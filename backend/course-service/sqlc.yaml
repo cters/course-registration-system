@@ -1,0 +1,9 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "./internal/course/infrastructure/persistence/schema"
+    queries: "./internal/course/infrastructure/persistence/queries"
+    gen:
+      go:
+        package: "sqlc"
+        out: "./internal/course/infrastructure/persistence/sqlc"
