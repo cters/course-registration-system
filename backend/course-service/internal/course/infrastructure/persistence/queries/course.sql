@@ -20,8 +20,10 @@ SET
 WHERE course_id = $5
 RETURNING *;
 
--- name: AddCourse :execresult
-INSERT INTO go_course (subject_id, course_term, course_max_slot, course_created_at, course_updated_at) VALUES ($1, $2, $3, NOW(), NOW());
+-- name: AddCourse :one
+INSERT INTO go_course (subject_id, course_term, course_max_slot, course_created_at, course_updated_at) 
+VALUES ($1, $2, $3, NOW(), NOW()) 
+RETURNING course_id;
 
 -- name: DeleteCourseById :execresult
 DELETE FROM go_course WHERE course_id = $1;

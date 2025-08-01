@@ -1,0 +1,196 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+	httpDto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
+	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
+	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
+	"go.uber.org/zap"
+)
+
+type sCourseAdmin struct {
+	courseRepo repo.CourseRepository
+	subjectRepo repo.SubjectRepository
+	config setting.Config
+	logger *zap.Logger
+	redisClient *redis.Client
+}
+
+
+func CourseAdminImpl(
+	courseRepo repo.CourseRepository,
+	subjectRepo	repo.SubjectRepository, 
+	config setting.Config,
+	logger *zap.Logger,
+	redisClient *redis.Client,
+) ICourseAdmin {
+	return &sCourseAdmin{
+		courseRepo: courseRepo,
+		subjectRepo: subjectRepo,
+		config: config,
+		logger: logger,
+		redisClient: redisClient,
+	}
+}
+
+
+// Helper to generate cache keys
+func courseIDKey(courseID int32) string {
+	return fmt.Sprintf("course:id:%d", courseID)
+}
+
+
+func courseSubjectTermKey(subjectID, term string) string {
+	return fmt.Sprintf("course:subject_term:%s:%s", subjectID, term)
+}
+
+
+// Helper to delete course cache
+func (s *sCourseAdmin) deleteCourseCache(ctx context.Context, course *entity.Course) {
+	// Create background context with timeout
+	bgCtx, cancel := context.WithTimeout(ctx, 1*time.Second)
+	defer cancel()
+
+	// Prepare keys
+	idKey := courseIDKey(course.CourseID)
+	subjectKey := courseSubjectTermKey(course.SubjectID, course.CourseTerm)
+
+	// Pipeline for atomic deletion
+	pipe := s.redisClient.TxPipeline()
+	pipe.Del(bgCtx, idKey)
+	pipe.Del(bgCtx, subjectKey)
+	
+	if _, err := pipe.Exec(bgCtx); err != nil {
+		log.Printf("Failed to delete course cache: %v", err)
+	}
+}
+
+
+func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (codeResult int,  err error){
+	subjectFound, err := s.subjectRepo.CheckSubjectExists(ctx, in.SubjectID)
+	if err != nil || !subjectFound {
+		return http.StatusNotFound, err
+	}
+
+	courseFound, err := s.courseRepo.CheckCourseBySubjectIdAndTerm(ctx, in.SubjectID, in.CourseTerm)
+	if err != nil || courseFound {
+		return http.StatusConflict, fmt.Errorf("course already exists for subject %s and term %s: %w", in.SubjectID, in.CourseTerm, err) 
+	}
+	
+	_, err = s.courseRepo.CreateCourse(ctx, &entity.Course{
+		SubjectID:         in.SubjectID,
+		CourseTerm:        in.CourseTerm,
+		CourseMaxSlot:     in.CourseMaxSlot,
+	})
+	if err != nil {
+		return http.StatusInternalServerError, fmt.Errorf("failed to create course: %w", err)
+	}
+
+	return http.StatusCreated, nil
+}
+
+
+func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (codeResult int, out *httpDto.UpdateCourseRes, err error){
+	oldCourse, err := s.courseRepo.GetCourseById(ctx, in.CourseID);
+	if err != nil {
+		return http.StatusNotFound, &httpDto.UpdateCourseRes{}, fmt.Errorf("course not found: %w", err) 
+	}
+
+	updatedCourse ,err := s.courseRepo.UpdateCourse(ctx, &entity.Course{
+		CourseID:          in.CourseID,
+		SubjectID:         in.SubjectID,
+		CourseTerm:        in.CourseTerm,
+		CourseMaxSlot:     in.CourseMaxSlot,
+		CourseCurrentSlot: in.CourseCurrentSlot,
+	})
+	if err != nil {
+		return http.StatusInternalServerError, &httpDto.UpdateCourseRes{}, fmt.Errorf("failed to update course: %w", err)
+	}
+
+	// Cache invalidation and update
+	go func(newCourse *entity.Course, oldSubjectID, oldTerm string) {
+		bgCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+
+		ttl := 5 * time.Minute
+		if s.config.RedisExpire > 0 {
+			ttl = time.Duration(s.config.RedisExpire) * time.Minute
+		}
+
+		// Prepare keys
+		idKey := courseIDKey(newCourse.CourseID)
+		newSubjectKey := courseSubjectTermKey(newCourse.SubjectID, newCourse.CourseTerm)
+		oldSubjectKey := courseSubjectTermKey(oldSubjectID, oldTerm)
+
+		// Course data
+		courseMap := map[string]interface{}{
+			"course_id": newCourse.CourseID,
+			"subject_id": newCourse.SubjectID,
+			"course_term":         newCourse.CourseTerm,
+			"course_max_slot":     newCourse.CourseMaxSlot,
+			"course_current_slot": newCourse.CourseCurrentSlot,
+		}
+
+		pipe := s.redisClient.TxPipeline()
+
+		// Always update ID-based key
+		pipe.HSet(bgCtx, idKey, courseMap)
+		pipe.Expire(bgCtx, idKey, ttl)
+
+		// Check if subject/term changed
+		if newCourse.SubjectID != oldSubjectID || newCourse.CourseTerm != oldTerm {
+			// Delete old subject_term key
+			pipe.Del(bgCtx, oldSubjectKey)
+			// Create new subject_term key
+			pipe.HSet(bgCtx, newSubjectKey, courseMap)
+			pipe.Expire(bgCtx, newSubjectKey, ttl)
+		} else {
+			// Update existing subject_term key
+			pipe.HSet(bgCtx, newSubjectKey, courseMap)
+			pipe.Expire(bgCtx, newSubjectKey, ttl)
+		}
+
+		if _, err := pipe.Exec(bgCtx); err != nil {
+			log.Printf("Failed to update course cache: %v", err)
+		}
+
+	}(updatedCourse, oldCourse.SubjectID, oldCourse.CourseTerm)
+
+	out = &httpDto.UpdateCourseRes{
+		CourseID: updatedCourse.CourseID,
+		SubjectID: updatedCourse.SubjectID,
+		CourseTerm: updatedCourse.CourseTerm,
+		CourseMaxSlot: updatedCourse.CourseMaxSlot,
+		CourseCurrentSlot: updatedCourse.CourseCurrentSlot,
+	}
+
+	return http.StatusOK, out, nil
+}
+
+
+func (s *sCourseAdmin) DeleteCourse(ctx context.Context, courseID int32) (codeResult int, err error){
+	courseFound, err := s.courseRepo.GetCourseById(ctx, courseID);
+	if err != nil || courseFound == nil{
+		return http.StatusNotFound, fmt.Errorf("course not found: %w", err)
+	}
+
+	// Delete from database
+	err = s.courseRepo.DeleteCourse(ctx, courseID)	
+	if err != nil {
+		return http.StatusInternalServerError, fmt.Errorf("failed to delete course: %w", err)
+	}
+
+	// Delete from cache async
+	go func(c *entity.Course) {
+		s.deleteCourseCache(context.Background(), c)
+	}(courseFound)
+
+	return http.StatusOK, nil
+}
