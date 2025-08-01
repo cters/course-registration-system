@@ -1,29 +1,26 @@
 package dto
 
-// CREATE ACCOUNT DTOs
+// CreateAccountReq yêu cầu đăng ký tài khoản
 type CreateAccountReq struct {
-	Email string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=6,max=50"`
-	Phone string `json:"phone" validate:"omitempty,min=10,max=15"`
-	Role string `json:"role" validate:"required,oneof=admin user"`
-	Name string `json:"name" validate:"required,min=3,max=50"`
+	Email    string `json:"email" example:"user@example.com" validate:"required,email"`
+	Password string `json:"password" example:"StrongP@ss1" validate:"required,min=6,max=50"`
+	Phone    string `json:"phone" example:"0987654321" validate:"omitempty,min=10,max=15"`
+	Role     string `json:"role" example:"user" validate:"required,oneof=admnin operator instructor student guest"`
+	Name     string `json:"name" example:"Nguyen Van A" validate:"required,min=3,max=50"`
 }
 
-type CreateAccountRes struct {
-	UserID int   `json:"user_id"`
-}
-
-// LOGIN DTOs
+// UserLoginReq yêu cầu đăng nhập người dùng
 type UserLoginReq struct {
-	Email string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=6,max=50"`
+	Email    string `json:"email" example:"user@example.com" validate:"required,email"`
+	Password string `json:"password" example:"StrongP@ss1" validate:"required,min=6,max=50"`
 }
 
+// UserLoginRes phản hồi khi đăng nhập thành công
 type UserLoginRes struct {
-	UserID   int32  `json:"id"`
-	UserAccount string `json:"account"`
-	Username string `json:"name"`
-	UserEmail    string `json:"email"`
-	UserPhone string `json:"phone"`
-	Token string `json:"token"`
-} 
+	UserID      int32  `json:"id" example:"123"`
+	UserAccount string `json:"account" example:"user123"`
+	Username    string `json:"name" example:"Nguyen Van A"`
+	UserEmail   string `json:"email" example:"user@example.com"`
+	UserPhone   string `json:"phone" example:"0987654321"`
+	Token       string `json:"token" example:"eyJhbGciOi..."` // truncated JWT
+}
