@@ -8,7 +8,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/controller/http"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/middleware"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/shared-libs/pkg/response"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg/response"
 	"go.uber.org/zap"
 )
 

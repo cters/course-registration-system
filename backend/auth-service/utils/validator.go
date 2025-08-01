@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/go-playground/validator"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/shared-libs/pkg/response"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg/response"
 )
 
 func ValidateStruct(data interface{}, validate *validator.Validate) *response.APIError{

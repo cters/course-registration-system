@@ -2,7 +2,7 @@ package http
 
 import (
 	"github.com/gin-gonic/gin"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/shared-libs/pkg/response"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg/response"
 )
 
 func RegisterAuthRoutes(rg *gin.RouterGroup, handler *AuthHandler) {
