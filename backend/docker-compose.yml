@@ -1,0 +1,56 @@
+networks:
+  local-networks:
+    driver: bridge
+
+services:
+  postgres-auth:
+    image: postgres:latest
+    container_name: postgres_auth
+    environment:
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: auth_pass
+      POSTGRES_DB: auth_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./data/postgres_auth:/var/lib/postgresql/data
+    networks:
+      - local-networks
+
+  postgres-course:
+    image: postgres:latest
+    container_name: postgres_course
+    environment:
+      POSTGRES_USER: course_user
+      POSTGRES_PASSWORD: course_pass
+      POSTGRES_DB: course_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./data/postgres_course:/var/lib/postgresql/data
+    networks:
+      - local-networks
+
+  postgres-registration:
+    image: postgres:latest
+    container_name: postgres_registration
+    environment:
+      POSTGRES_USER: registration_user
+      POSTGRES_PASSWORD: registration_pass
+      POSTGRES_DB: registration_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./data/postgres_registration:/var/lib/postgresql/data
+    networks:
+      - local-networks
+
+  redis:
+    image: redis:latest
+    container_name: redis_container
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./data/redis_data:/data
+    networks:
+      - local-networks
