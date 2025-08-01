@@ -24,6 +24,6 @@ sqlgen:
 
 swag:
 	@echo "Generating Swagger documentation..."
-	swag init -g cmd/server/main.go -o cmd/swag/docs
+	swag init -g ./cmd/server/main.go -d . -o ./cmd/swag/docs
 
 .PHONY: dev create_migration upse downse sqlgen swag
