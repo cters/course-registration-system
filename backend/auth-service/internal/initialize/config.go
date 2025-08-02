@@ -11,9 +11,7 @@ func LoadConfig() (config setting.Config, err error) {
 	viper.SetConfigFile(".env")
 	viper.SetConfigType("env")
 
-	viper.AutomaticEnv()
-
-	err = viper.ReadInConfig()	
+	err = viper.ReadInConfig()
 	if err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
 			return config, fmt.Errorf("config file not found: %w", err)
@@ -21,9 +19,24 @@ func LoadConfig() (config setting.Config, err error) {
 		return config, fmt.Errorf("error reading config file: %w", err)
 	}
 
+	viper.SetConfigFile(".env.secret")
+	err = viper.MergeInConfig()
+	if err != nil {
+		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
+			return config, fmt.Errorf("error reading config file: %w", err)
+		} else {
+			fmt.Println("config file not found: %w", err)
+		}
+	}
+
+	viper.AutomaticEnv()
+
 	err = viper.Unmarshal(&config)
 	if err != nil {
 		return config, fmt.Errorf("unable to decode config into struct: %w", err)
 	}
+
+	fmt.Println(config)
+
 	return
 }
