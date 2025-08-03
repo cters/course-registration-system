@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run Auth Service",
+      "type": "shell",
+      "command": "make",
+      "options": {
+        "cwd": "backend/auth-service"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Course Service",
+      "type": "shell",
+      "command": "make",
+      "options": {
+        "cwd": "backend/course-service"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Registration Service",
+      "type": "shell",
+      "command": "make",
+      "options": {
+        "cwd": "backend/registration-service"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

@@ -7,3 +7,6 @@
 /backend/course-service/cmd/swag/docs
 /backend/postgres
 /backend/data
+/backend/registration-service/logs
+/backend/registration-service/.env
+/backend/registration-service/cmd/swag/docs
