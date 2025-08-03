@@ -1,0 +1,18 @@
+[
+  {
+    "email": "student1@hcmut.edu.vn",
+    "password": "student1"
+  },
+  {
+    "email": "student2@hcmut.edu.vn",
+    "password": "student2"
+  },
+  {
+    "email": "student3@hcmut.edu.vn",
+    "password": "student3"
+  },
+  {
+    "email": "studenterror@hcmut.edu.vn",
+    "password": "studenterror"
+  }
+]

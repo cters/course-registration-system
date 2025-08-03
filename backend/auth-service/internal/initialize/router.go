@@ -40,6 +40,9 @@ func InitRouter(
 	// r.Use(middlewares.Validator())      // middleware
 
 	// r.Use(middlewares.NewRateLimiter().GlobalRateLimiter()) // 100 req/s
+
+	r.Use(MetricsMiddleware())
+
 	r.GET("/ping/100", func(ctx *gin.Context) {
 
 		response.SuccessResponse(ctx, 200, "pong", nil)
