@@ -12,6 +12,30 @@
     "password": "student3"
   },
   {
+    "email": "student4@hcmut.edu.vn",
+    "password": "student4"
+  },
+  {
+    "email": "student5@hcmut.edu.vn",
+    "password": "student5"
+  },
+  {
+    "email": "instructor2@hcmut.edu.vn",
+    "password": "instructor2"
+  },
+  {
+    "email": "instructor3@hcmut.edu.vn",
+    "password": "instructor3"
+  },
+  {
+    "email": "instructor4@hcmut.edu.vn",
+    "password": "instructor4"
+  },
+  {
+    "email": "instructor5@hcmut.edu.vn",
+    "password": "instructor5"
+  },
+  {
     "email": "studenterror@hcmut.edu.vn",
     "password": "studenterror"
   }

@@ -14,20 +14,22 @@ export let options = {
       executor: 'ramping-arrival-rate',
       startRate: 0,         
       timeUnit: '1s',
-      preAllocatedVUs: 50,
-      maxVUs: 500,           // Allow k6 to allocate more VUs as needed
+      preAllocatedVUs: 5,
+      maxVUs: 80,           // Allow k6 to allocate more VUs as needed
       stages: [
-        { target: 1000, duration: '100s' },   
-        { target: 1000, duration: '100s' },    
+        { target: 8000, duration: '100s' },   
+        { target: 8000, duration: '400s' },    
         { target: 0, duration: '100s' },      
+        // { target: 1000, duration: '20s' },   
+        // { target: 1000, duration: '30s' },    
+        // { target: 0, duration: '10s' },      
       ],
     },
   },
 };
 
 export default function () {
-  // const url = `${BASE_URL}/auth/login`;
-  const url = "http://kng.k8s.dev.local/v1/api/auth/login";
+  const url = `${BASE_URL}/auth/login`;
 
   const randomStudent = students[Math.floor(Math.random() * students.length)];
 

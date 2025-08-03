@@ -10,14 +10,12 @@ import (
 	"go.uber.org/zap"
 )
 
-
 type RedisConfig struct {
-	Host string
-	Port int
+	Host     string
+	Port     int
 	Password string
 	Database int
 }
-
 
 func InitRedis(ctx context.Context, config RedisConfig, logger *zap.Logger) (*redis.Client, error) {
 	const maxRetries = 3
@@ -28,19 +26,28 @@ func InitRedis(ctx context.Context, config RedisConfig, logger *zap.Logger) (*re
 			defer func() {
 				if r := recover(); r != nil {
 					logger.Error("Recovered from Redis panic",
-					zap.Any("error", r),
-					zap.Int("retry_count", retry),
-					zap.Int("maxRetries", maxRetries),
-					zap.String("stack", string(debug.Stack())),
-				)
-			}
+						zap.Any("error", r),
+						zap.Int("retry_count", retry),
+						zap.Int("maxRetries", maxRetries),
+						zap.String("stack", string(debug.Stack())),
+					)
+				}
 			}()
 
-			rdb = redis.NewClient(&redis.Options{
-				Addr: fmt.Sprintf("%s:%v", config.Host, config.Port),
-				Password: config.Password,
-				DB: config.Database,
-				PoolSize: 100,
+			// rdb = redis.NewClient(&redis.Options{
+			// 	Addr: fmt.Sprintf("%s:%v", config.Host, config.Port),
+			// 	Password: config.Password,
+			// 	DB: config.Database,
+			// 	PoolSize: 100,
+			// })
+
+			rdb = redis.NewFailoverClient(&redis.FailoverOptions{
+				MasterName:       "mymaster",                                               // Name of the Redis master
+				SentinelAddrs:    []string{fmt.Sprintf("%s:%v", config.Host, config.Port)}, // Sentinel addresses
+				Password:         config.Password,
+				SentinelPassword: config.Password, // Sentinel password if required
+				DB:               config.Database,
+				PoolSize:         1000,
 			})
 
 			if _, err := rdb.Ping(ctx).Result(); err != nil {
@@ -49,7 +56,7 @@ func InitRedis(ctx context.Context, config RedisConfig, logger *zap.Logger) (*re
 		}()
 		if rdb != nil {
 			if _, err := rdb.Ping(ctx).Result(); err == nil {
-				logger.Info("Redis initialized successfully",)
+				logger.Info("Redis initialized successfully")
 				return rdb, nil
 			}
 		}
