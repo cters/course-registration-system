@@ -40,7 +40,9 @@ func InitRedis(ctx context.Context, config RedisConfig, logger *zap.Logger) (*re
 				Addr: fmt.Sprintf("%s:%v", config.Host, config.Port),
 				Password: config.Password,
 				DB: config.Database,
-				PoolSize: 100,
+				PoolSize: 1000,
+				MinIdleConns: 100,
+				PoolTimeout: 30 * time.Second,
 			})
 
 			if _, err := rdb.Ping(ctx).Result(); err != nil {

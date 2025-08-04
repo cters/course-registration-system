@@ -32,6 +32,8 @@ type Course struct {
 	CourseCurrentSlot int16  `json:"course_current_slot"`  // Số lượng sinh viên hiện tại đã đăng ký
 }
 
+type Courses []Course 
+
 // GetCourseByIdRes là response trả về chi tiết học phần theo CourseID.
 type GetCourseByIdRes struct {
 	CourseID          int32  `json:"course_id"`            // ID của học phần

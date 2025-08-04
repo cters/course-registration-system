@@ -93,6 +93,11 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 		return http.StatusInternalServerError, fmt.Errorf("failed to create course: %w", err)
 	}
 
+	cacheKey := fmt.Sprintf("course:subject_term:%s:%s", in.SubjectID, in.CourseTerm)
+	if err := s.redisClient.Del(ctx, cacheKey).Err(); err != nil {
+		s.logger.Warn("Failed to delete cache after course creation", zap.String("cacheKey", cacheKey), zap.Error(err))
+	}
+
 	return http.StatusCreated, nil
 }
 

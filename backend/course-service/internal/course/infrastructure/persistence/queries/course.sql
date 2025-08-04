@@ -1,7 +1,7 @@
 -- name: GetCourseById :one
 SELECT course_id, subject_id, course_term, course_max_slot, course_current_slot FROM go_course WHERE course_id = $1;
 
--- name: GetCourseBySubjectIdAndTerm :one
+-- name: GetCourseBySubjectIdAndTerm :many
 SELECT course_id, subject_id, course_term, course_max_slot, course_current_slot FROM go_course WHERE subject_id = $1 AND course_term = $2;
 
 -- name: ListCoursesByTerm :many

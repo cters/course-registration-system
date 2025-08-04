@@ -84,10 +84,7 @@ func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res inte
 
 	codeResult, out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, req.SubjectID, req.Term)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "No courses found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve courses", err.Error())
+		return nil, response.NewAPIError(codeResult, "Failed to retrieve courses", err.Error())
 	}
 
 	// Return the list of courses in the response

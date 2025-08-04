@@ -84,22 +84,27 @@ func (cr *courseRepository) GetCourseById(ctx context.Context, courseId int32) (
 }
 
 func (cr *courseRepository) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectId string, term string) ([]*entity.Course, error) {
-	row, err := cr.queries.GetCourseBySubjectIdAndTerm(ctx, sqlc.GetCourseBySubjectIdAndTermParams{
+	rows, err := cr.queries.GetCourseBySubjectIdAndTerm(ctx, sqlc.GetCourseBySubjectIdAndTermParams{
 		SubjectID:  subjectId,
 		CourseTerm: term,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to get course: %w", err)
+		return nil, fmt.Errorf("failed to get courses: %w", err)
 	}
 
-	course := &entity.Course{
-		CourseID:          row.CourseID,
-		SubjectID:         row.SubjectID,
-		CourseTerm:        row.CourseTerm,
-		CourseMaxSlot:     row.CourseMaxSlot,
-		CourseCurrentSlot: row.CourseCurrentSlot,
+	var courses []*entity.Course
+	for _, row := range rows {
+		course := &entity.Course{
+			CourseID:          row.CourseID,
+			SubjectID:         row.SubjectID,
+			CourseTerm:        row.CourseTerm,
+			CourseMaxSlot:     row.CourseMaxSlot,
+			CourseCurrentSlot: row.CourseCurrentSlot,
+		}
+		courses = append(courses, course)
 	}
-	return []*entity.Course{course}, nil
+
+	return courses, nil
 }
 
 func (cr *courseRepository) DeleteCourse(ctx context.Context, courseId int32) error {

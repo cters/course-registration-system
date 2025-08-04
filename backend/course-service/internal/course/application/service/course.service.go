@@ -15,6 +15,6 @@ type (
 
 	ICourseInfo interface {
 		GetCourseById(ctx context.Context, courseID int32) (codeResult int, out *httpDto.GetCourseByIdRes, err error)
-		GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (codeResult int, out *httpDto.Course, err error)
+		GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (codeResult int, out *httpDto.Courses, err error)
 	}
 )
