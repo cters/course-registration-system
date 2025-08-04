@@ -2,9 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -76,51 +76,80 @@ func (a *authService) CreateAccount(ctx context.Context, account *httpDto.Create
 
 // Login implements AuthService.
 func (a *authService) Login(ctx context.Context, login *httpDto.UserLoginReq) (int, *httpDto.UserLoginRes, error) {
+	// 1. Tìm user bằng email
 	userFound, err := a.authRepo.GetUserByEmail(ctx, login.Email)
 	if err != nil {
-		return http.StatusInternalServerError, nil, err
+		return http.StatusNotFound, nil, err
 	}
 
+	// 2. Xác thực mật khẩu
 	if !crypto.MatchingPassword(userFound.UserPassword, login.Password, userFound.UserSalt) {
 		return http.StatusUnauthorized, nil, errors.New("incorrect password")
 	}
 
-	subToken := utils.GenerateTokenUUID(int(userFound.UserID))
-	ttl := time.Duration(a.config.RedisExpire)*time.Minute
-	userKey := fmt.Sprintf("user:%s", subToken)
+	// 3. Chuẩn bị dữ liệu cho session
+	userID := userFound.UserID
+	sessionKey := fmt.Sprintf("user_session:%d", userID)
+	ttl := time.Duration(a.config.RedisExpire) * time.Minute
+	subToken := utils.GenerateTokenUUID(int(userID))
+	ttlSeconds := int(ttl.Seconds())
 
-	// Create pipeline for atomic operations
-	pipe := a.redisClient.TxPipeline()
-	pipe.HSet(ctx, userKey, map[string]interface{}{
-		"user_id": userFound.UserID,
+	// 4. Chuẩn bị dữ liệu user dạng JSON
+	userData := map[string]interface{}{
+		"user_id":      userFound.UserID,
 		"user_account": userFound.UserAccount,
-		"user_name": userFound.UserName,
-		"user_email": userFound.UserEmail,
-		"user_phone": userFound.UserPhone,
-	})
-	pipe.Expire(ctx, userKey, ttl)
-
-	// Execute pipeline commands atomically
-	if _, err := pipe.Exec(ctx); err != nil {
-		log.Printf("failed to save user data to redis: %v", err)
-		return http.StatusUnauthorized, &httpDto.UserLoginRes{}, err
+		"user_name":    userFound.UserName,
+		"user_email":   userFound.UserEmail,
+		"user_phone":   userFound.UserPhone,
+	}
+	userDataJSON, err := json.Marshal(userData)
+	if err != nil {
+		return http.StatusInternalServerError, nil, fmt.Errorf("json marshal error: %w", err)
 	}
 
-	// Create Token
+	// 5. Lua script xử lý session atomic
+	script := `
+local sessionKey = KEYS[1]
+local ttl = tonumber(ARGV[1])
+local newToken = ARGV[2]
+local userDataJSON = ARGV[3]
+
+-- Kiểm tra và xóa session cũ
+local oldToken = redis.call('GET', sessionKey)
+if type(oldToken) == 'string' and oldToken ~= '' then
+    redis.call('DEL', 'user:' .. oldToken)
+end
+
+-- Lưu session mới
+redis.call('SET', sessionKey, newToken, 'EX', ttl)
+redis.call('SET', 'user:' .. newToken, userDataJSON, 'EX', ttl)
+
+return 1
+`
+
+	// 6. Thực thi Lua script
+	_, err = a.redisClient.Eval(ctx, script, []string{sessionKey}, ttlSeconds, subToken, userDataJSON).Result()
+	if err != nil {
+		return http.StatusInternalServerError, nil, fmt.Errorf("redis script error: %w", err)
+	}
+
+	// 7. Tạo token JWT
 	token, err := a.tokenManager.CreateToken(subToken, userFound.UserName, userFound.UserID)
 	if err != nil {
-		return http.StatusUnauthorized, &httpDto.UserLoginRes{} , err
+		return http.StatusUnauthorized, nil, err
 	}
 
+	// 8. Trả response
 	return http.StatusOK, &httpDto.UserLoginRes{
-		UserID: userFound.UserID,
+		UserID:      userFound.UserID,
 		UserAccount: userFound.UserAccount,
-		Username: userFound.UserName,
-		UserEmail: userFound.UserEmail,
-		UserPhone: userFound.UserPhone,
-		Token: token,
+		Username:    userFound.UserName,
+		UserEmail:   userFound.UserEmail,
+		UserPhone:   userFound.UserPhone,
+		Token:       token,
 	}, nil
 }
+
 
 // Logout implements AuthService.
 func (a *authService) Logout(ctx context.Context, token string) error {
