@@ -88,7 +88,7 @@ func (ah *AuthHandler) Login(ctx *gin.Context) (res interface{}, err error) {
 
 	statusCode, loginRes, err := ah.service.Login(ctx, &req)
 	if err != nil {
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to login", err.Error())
+		return nil, response.NewAPIError(statusCode, "Failed to login", err.Error())
 	}	
 
 	ah.cookieManager.SetTokenCookie(ctx, loginRes.Token)
