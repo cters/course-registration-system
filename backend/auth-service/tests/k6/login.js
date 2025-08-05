@@ -14,15 +14,15 @@ export let options = {
       executor: 'ramping-arrival-rate',
       startRate: 0,         
       timeUnit: '1s',
-      preAllocatedVUs: 5,
-      maxVUs: 80,           // Allow k6 to allocate more VUs as needed
+      preAllocatedVUs: 50,
+      maxVUs: 300,           // Allow k6 to allocate more VUs as needed
       stages: [
-        { target: 8000, duration: '100s' },   
-        { target: 8000, duration: '400s' },    
+        { target: 3000, duration: '100s' },   
+        { target: 3000, duration: '400s' },    
         { target: 0, duration: '100s' },      
-        // { target: 1000, duration: '20s' },   
-        // { target: 1000, duration: '30s' },    
-        // { target: 0, duration: '10s' },      
+        // { target: 2000, duration: '5s' },   
+        // { target: 2000, duration: '60s' },    
+        // { target: 0, duration: '5s' },      
       ],
     },
   },
