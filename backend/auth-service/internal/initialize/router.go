@@ -14,7 +14,7 @@ import (
 
 func InitRouter(
 	config setting.Config,
-	db *sql.DB, 
+	db *sql.DB,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *gin.Engine {
@@ -41,8 +41,6 @@ func InitRouter(
 
 	// r.Use(middlewares.NewRateLimiter().GlobalRateLimiter()) // 100 req/s
 
-	r.Use(MetricsMiddleware())
-
 	r.GET("/ping/100", func(ctx *gin.Context) {
 
 		response.SuccessResponse(ctx, 200, "pong", nil)
@@ -58,9 +56,9 @@ func InitRouter(
 	// === DI các handler
 	authHandler := InitAuth(
 		config,
-		db, 
+		db,
 		logger,
-		redisClient,	
+		redisClient,
 	)
 	http.RegisterAuthRoutes(v1, authHandler)
 
