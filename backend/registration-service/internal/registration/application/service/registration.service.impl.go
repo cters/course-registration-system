@@ -9,7 +9,9 @@ import (
 
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
 	"go.uber.org/zap"
@@ -21,7 +23,169 @@ type registrationService struct {
 	tokenManager *auth.TokenManager
 	logger       *zap.Logger
 	redisClient  *redis.Client
+	courseClient course.CourseServiceClient
 }
+
+// CreateSemester implements RegistrationService.
+func (r *registrationService) CreateSemester(ctx context.Context, req *dto.CreateSemesterReq) (*dto.CreateSemesterRes, error) {
+	createdSemester, err := r.regisRepo.CreateSemester(ctx, &entity.Semester{
+		SemesterCode: req.SemesterCode,
+		SemesterName: req.SemesterName,
+		StartDate:    req.StartDate,
+		EndDate:      req.EndDate,
+		IsActive:     req.IsActive,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create semester: %w", err)
+	}
+
+	return &dto.CreateSemesterRes{
+		SemesterID:   createdSemester.SemesterID,
+		SemesterCode: createdSemester.SemesterCode,
+		SemesterName: createdSemester.SemesterName,
+		StartDate:    createdSemester.StartDate,
+		EndDate:      createdSemester.EndDate,
+		IsActive:     createdSemester.IsActive,
+		CreatedAt:   createdSemester.CreatedAt,
+		UpdatedAt:  createdSemester.UpdatedAt,
+	}, nil
+}
+
+// CreateRegistrationPeriod implements RegistrationService.
+func (r *registrationService) CreateRegistrationPeriod(ctx context.Context, req *dto.CreateRegistrationPeriodReq) (*dto.RegistrationPeriodsRes, error) {
+	createdPeriod, err := r.regisRepo.CreateRegistrationPeriod(ctx, &entity.RegistrationPeriods{
+		SemesterID:        req.SemesterID,
+		PeriodName:        req.PeriodName,
+		PeriodDescription: req.PeriodDescription,
+		StartDate:         req.StartDate,
+		EndDate:           req.EndDate,
+		IsActive:          req.IsActive,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create registration period: %w", err)
+	}
+
+	return &dto.RegistrationPeriodsRes{
+		PeriodID:          createdPeriod.PeriodID,
+		SemesterID:        createdPeriod.SemesterID,
+		PeriodName:        createdPeriod.PeriodName,
+		PeriodDescription: createdPeriod.PeriodDescription,
+		StartDate:         createdPeriod.StartDate,
+		EndDate:           createdPeriod.EndDate,
+		IsActive:          createdPeriod.IsActive,
+	}, nil
+}
+
+// AdjustRegistration implements RegistrationService.
+func (r *registrationService) AdjustRegistration(ctx context.Context, resultID int32, classID int32, subjectID int32) (*dto.RegistrationResult, error) {
+	panic("unimplemented")
+}
+
+// ConfirmRegistrationResults implements RegistrationService.
+func (r *registrationService) ConfirmRegistrationResults(ctx context.Context, confirmationRequest *dto.ConfirmationRequest) error {
+	panic("unimplemented")
+}
+
+// DeleteRegistrationResult implements RegistrationService.
+func (r *registrationService) DeleteRegistrationResult(ctx context.Context, resultID int32, subjectCode string) error {
+	panic("unimplemented")
+}
+
+// GetClassInfo implements RegistrationService.
+func (r *registrationService) GetClassInfo(ctx context.Context, classID int32) (*dto.ClassInfo, error) {
+	panic("unimplemented")
+}
+
+// GetCourseRegistrationFormData implements RegistrationService.
+func (r *registrationService) GetCourseRegistrationFormData(ctx context.Context, studentID int32) (*dto.RegistrationForm, error) {
+	panic("unimplemented")
+}
+
+// GetCurrentRegistrationResults implements RegistrationService.
+func (r *registrationService) GetCurrentRegistrationResults(ctx context.Context, studentID int32) ([]*dto.RegistrationResult, error) {
+	panic("unimplemented")
+}
+
+// GetProvisionalSchedule implements RegistrationService.
+// func (r *registrationService) GetProvisionalSchedule(ctx context.Context, studentID int32) ([]*dto.ScheduleItem, error) {
+// 	panic("unimplemented")
+// }
+
+// GetRegisteredSubjects implements RegistrationService.
+func (r *registrationService) GetRegisteredSubjects(ctx context.Context, periodID int32, studentID int32) ([]*dto.RegisteredSubject, error) {
+	panic("unimplemented")
+}
+
+// GetRegistrationAdjustmentFormData implements RegistrationService.
+func (r *registrationService) GetRegistrationAdjustmentFormData(ctx context.Context, resultID int32) (*dto.RegistrationAdjustmentForm, error) {
+	panic("unimplemented")
+}
+
+// GetRegistrationHistory implements RegistrationService.
+// func (r *registrationService) GetRegistrationHistory(ctx context.Context, studentID int32) ([]*dto.RegistrationHistoryItem, error) {
+// 	panic("unimplemented")
+// }
+
+// GetRegistrationPeriods implements RegistrationService.
+func (r *registrationService) GetRegistrationPeriods(ctx context.Context, periodID int32) ([]*dto.RegistrationPeriodsRes, error) {
+	registrations, err := r.regisRepo.GetRegistrationPeriods(ctx, periodID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get registration periods: %w", err)
+	}
+
+	var res []*dto.RegistrationPeriodsRes
+	for _, result := range registrations {
+		res = append(res, &dto.RegistrationPeriodsRes{
+			PeriodID:          result.PeriodID,
+			SemesterID:        result.SemesterID,
+			PeriodName:        result.PeriodName,
+			PeriodDescription: result.PeriodDescription,
+			StartDate:         result.StartDate,
+			EndDate:           result.EndDate,
+			IsActive:          result.IsActive,
+		})
+	}
+
+	return res, nil
+}
+
+// GetRegistrationResults implements RegistrationService.
+func (r *registrationService) GetRegistrationResults(ctx context.Context, periodID int32) ([]*dto.RegistrationResult, error) {
+	registrations, err := r.regisRepo.GetRegistrationResults(ctx, periodID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get registration results: %w", err)
+	}
+
+	var res []*dto.RegistrationResult
+	for _, reg := range registrations {
+		res = append(res, &dto.RegistrationResult{
+			ID:               reg.RegistrationID,
+			StudentID:        reg.StudentID,
+			ClassID:          reg.ClassID,
+			RegistrationDate: reg.RegistrationDate,
+			Status:           reg.RegistrationStatus,
+			CreatedAt:        time.Now(),
+			UpdatedAt:        time.Now(),
+		})
+	}
+
+	return res, nil
+}
+
+// GetRegistrationSchedule implements RegistrationService.
+func (r *registrationService) GetRegistrationSchedule(ctx context.Context, periodID int32, studentID int32) (*dto.RegistrationSchedule, error) {
+	panic("unimplemented")
+}
+
+// GetRegistrationScheduleById implements RegistrationService.
+func (r *registrationService) GetRegistrationScheduleById(ctx context.Context, periodID int32) ([]*dto.RegistrationScheduleRes, error) {
+	panic("unimplemented")
+}
+
+// RegisterForClass implements RegistrationService.
+// func (r *registrationService) RegisterForClass(ctx context.Context, studentID int32, classID int32, subjectID int32) (*dto.RegistrationResult, error) {
+// 	panic("unimplemented")
+// }
 
 func (r *registrationService) CheckUserRegisteredCourse(ctx context.Context, courseId int32, studentId int32) (int, error) {
 	regisFound, err := r.regisRepo.CheckUserRegisteredCourse(ctx, studentId, courseId)
@@ -34,27 +198,56 @@ func (r *registrationService) CheckUserRegisteredCourse(ctx context.Context, cou
 	return http.StatusAccepted, nil
 }
 
-func (r *registrationService) Enroll(ctx context.Context, studentID int32, regisReq *dto.RegisterCourseReq) (int, error) {
-	_, err := r.regisRepo.CreateRegistrationWithTx(ctx, studentID, regisReq.CourseId, regisReq.CourseTerm)
-
+func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.RegisterCourseReq) (int, error) {
+	// 1. Tạo bảng ghi đăng ký trong DB
+	result, err := r.regisRepo.CreateRegistrationWithTx(ctx, regisReq.StudentId, regisReq.ClassId, regisReq.PeriodId, regisReq.CourseId, regisReq.GroupClass)
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to create registration: %w", err)
 	}
 
-	// Simulate successful registration
-	time.Sleep(10 * time.Second)
-	r.logger.Info("Course registered successfully", zap.Int32("courseID", regisReq.CourseId))
+	// 2. Gọi gRPC lấy thông tin Course
+	resp, err := r.courseClient.GetFullCourseInfoById(ctx, &course.GetCourseByIdRequest{
+		Id: fmt.Sprintf("%d", regisReq.CourseId),
+	})
+	if err != nil {
+		return http.StatusBadGateway, fmt.Errorf("failed to get course info: %w", err)
+	}
+
+	// 3. Xử lý thông tin course trả về (ở đây demo log)
+    if resp != nil && resp.Course != nil {
+        r.logger.Info("Fetched course info via gRPC",
+            zap.Int32("courseID", resp.Course.CourseID),
+            zap.String("subjectID", resp.Course.SubjectID),
+            zap.String("semester", resp.Course.CourseSemester),
+        )
+    }
+	logParams:= &entity.RegistrationLog {
+		RegistrationID:    result.RegistrationID,
+		Action: fmt.Sprintf("SV đăng ký %s - %s - Nhóm %s", resp.Course.SubjectID, resp.Course.SubjectTitle, regisReq.GroupClass),
+	}
+	_, err = r.regisRepo.CreateRegistrationLog(ctx, logParams)
+	if err != nil {
+		r.logger.Error("Failed to create registration log", zap.Error(err))
+		return http.StatusInternalServerError, fmt.Errorf("failed to create registration log: %w", err)
+	}
+	
+	// 4. (Optional) Simulate successful registration
+	time.Sleep(2 * time.Second)
+
+	// 5. Log kết quả
+	r.logger.Info("Course registered successfully", zap.Int32("classID", regisReq.ClassId))
+
 	return http.StatusCreated, nil
 }
 
-func (r *registrationService) Withdraw(ctx context.Context, courseID int32, studentID int32) (int, error) {
-	if courseID == 0 {
+func (r *registrationService) Withdraw(ctx context.Context, classID int32, studentID int32) (int, error) {
+	if classID == 0 {
 		return http.StatusBadRequest, errors.New("course ID is required")
 	}
 
-	r.regisRepo.UpdateRegistrationStatusByCourseIDAndStudentID(ctx, courseID, studentID, "canceled")
+	r.regisRepo.UpdateRegistrationStatusByCourseIDAndStudentID(ctx, classID, studentID, "canceled")
 	time.Sleep(10 * time.Second)
-	r.logger.Info("Course unregistered successfully", zap.Int32("courseID", courseID))
+	r.logger.Info("Course unregistered successfully", zap.Int32("classID", classID))
 	return http.StatusOK, nil
 }
 
@@ -113,7 +306,7 @@ func (r *registrationService) GetRegistrationsByStudentId(ctx context.Context, s
 		res = append(res, &dto.RegistrationRes{
 			RegistrationID:     reg.RegistrationID,
 			StudentID:          reg.StudentID,
-			CourseID:           reg.CourseID,
+			ClassID:            reg.ClassID,
 			RegistrationStatus: string(reg.RegistrationStatus),
 			RegistrationDate:   reg.RegistrationDate.Format(time.RFC3339),
 		})
@@ -128,6 +321,7 @@ func NewRegistrationService(
 	tokenManager *auth.TokenManager,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	courseClient course.CourseServiceClient,
 ) RegistrationService {
 	return &registrationService{
 		regisRepo:    regisRepo,
@@ -135,5 +329,6 @@ func NewRegistrationService(
 		tokenManager: tokenManager,
 		logger:       logger,
 		redisClient:  redisClient,
+		courseClient: courseClient,
 	}
 }
