@@ -19,7 +19,7 @@ import (
 // @license.name Apache 2.0
 // @license.url http://www.apache.org/licenses/LICENSE-2.0.html
 
-// @host localhost:8002
+// @host localhost:9092
 // @BasePath /v1/api
 
 // @externalDocs.description OpenAPI
