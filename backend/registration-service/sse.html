@@ -27,7 +27,7 @@
       }
 
       async function login(email, password) {
-        const res = await fetch("http://localhost:8001/v1/api/auth/login", {
+        const res = await fetch("http://localhost:9091/v1/api/auth/login", {
           method: "POST",
           credentials: "include", // Send cookies
           headers: {
@@ -42,7 +42,7 @@
       function startSSE(jobID) {
         const out = document.getElementById("out");
         es = new EventSource(
-          `http://localhost:8002/v1/api/registration/events`,
+          `http://localhost:9092/v1/api/registration/events`,
           { withCredentials: true } // allow cookie to be sent
         );
 
