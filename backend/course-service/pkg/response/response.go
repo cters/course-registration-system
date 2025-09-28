@@ -7,7 +7,7 @@ import (
 )
 
 type APIResponse struct {
-	Code    int         `json:"code"`
+	Status    int         `json:"status"`
 	Message string      `json:"message"`
 	Data    interface{} `json:"data,omitempty"`  // data return null not show
 	Error   interface{} `json:"error,omitempty"` // Error return null not show
@@ -15,7 +15,7 @@ type APIResponse struct {
 
 func SuccessResponse(c *gin.Context, code int, message string, data interface{}) {
 	c.JSON(code, APIResponse{
-		Code:    code,
+		Status:    code,
 		Message: message,
 		Data:    data,
 	})
@@ -23,7 +23,7 @@ func SuccessResponse(c *gin.Context, code int, message string, data interface{})
 
 func ErrorResponse(c *gin.Context, code int, message string, err interface{}) {
 	c.JSON(code, APIResponse{
-		Code:    code,
+		Status:    code,
 		Message: message,
 		Error:   err,
 	})
