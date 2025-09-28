@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"go.uber.org/zap"
+	"google.golang.org/grpc"
 )
 
 func Run() (*gin.Engine, string) {
@@ -49,9 +51,15 @@ func Run() (*gin.Engine, string) {
 		log.Fatalf("Could not initialize database: %v", err)
 	}
 
-	// 5> Initialize router
-	r := InitRouter(config, db, logger, redisClient)
+	// 5> Initialize service clients
+	conn, err := grpc.Dial(config.CourseAddr, grpc.WithInsecure())
+	if err != nil {
+		panic(err)
+	}
+	courseClient := course.NewCourseServiceClient(conn)
 
-	// 6> Initialize other services if needed (e.g., cache, message queue, etc.)
+	// 6> Initialize router
+	r := InitRouter(config, db, logger, redisClient, courseClient)
+
 	return r, config.ServerPort
 }
