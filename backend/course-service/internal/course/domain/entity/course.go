@@ -3,7 +3,18 @@ package entity
 type Course struct {
 	CourseID          int32
 	SubjectID         string
-	CourseTerm        string
+	CourseSemester        string
 	CourseMaxSlot     int16
 	CourseCurrentSlot int16
+}
+
+type FullCourseInfo struct {
+	CourseID          int32
+	SubjectID         string
+	CourseSemester        string
+	CourseMaxSlot     int32
+	CourseCurrentSlot int32
+	SubjectTitle      string
+	SubjectCredit     int32
+	SubjectNote       string
 }

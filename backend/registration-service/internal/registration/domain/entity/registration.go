@@ -3,12 +3,14 @@ package entity
 import "time"
 
 type Registration struct {
-	RegistrationID     int32
-	CourseID           int32
-	StudentID          int32
-	CourseTerm         string
-	RegistrationDate   time.Time
-	RegistrationStatus string
+	RegistrationID     	int32
+	ClassID           	int32
+	StudentID   	    int32
+	PeriodID        	int32 
+	CourseID 			int32
+	GroupClass 			string
+	RegistrationDate   	time.Time
+	RegistrationStatus 	string
 }
 
 type RegistrationStatus string
