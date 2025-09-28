@@ -60,7 +60,7 @@ func (s *sCourseAdmin) deleteCourseCache(ctx context.Context, course *entity.Cou
 
 	// Prepare keys
 	idKey := courseIDKey(course.CourseID)
-	subjectKey := courseSubjectTermKey(course.SubjectID, course.CourseTerm)
+	subjectKey := courseSubjectTermKey(course.SubjectID, course.CourseSemester)
 
 	// Pipeline for atomic deletion
 	pipe := s.redisClient.TxPipeline()
@@ -79,21 +79,22 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 		return http.StatusNotFound, err
 	}
 
-	courseFound, err := s.courseRepo.CheckCourseBySubjectIdAndTerm(ctx, in.SubjectID, in.CourseTerm)
+	courseFound, err := s.courseRepo.CheckCourseBySubjectIdAndTerm(ctx, in.SubjectID, in.CourseSemester)
 	if err != nil || courseFound {
-		return http.StatusConflict, fmt.Errorf("course already exists for subject %s and term %s: %w", in.SubjectID, in.CourseTerm, err) 
+		return http.StatusConflict, fmt.Errorf("course already exists for subject %s and term %s: %w", in.SubjectID, in.CourseSemester, err) 
 	}
 	
 	_, err = s.courseRepo.CreateCourse(ctx, &entity.Course{
 		SubjectID:         in.SubjectID,
-		CourseTerm:        in.CourseTerm,
+		CourseSemester:        in.CourseSemester,
+		CourseCurrentSlot: in.CourseCurrentSlot,
 		CourseMaxSlot:     in.CourseMaxSlot,
 	})
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to create course: %w", err)
 	}
 
-	cacheKey := fmt.Sprintf("course:subject_term:%s:%s", in.SubjectID, in.CourseTerm)
+	cacheKey := fmt.Sprintf("course:subject_term:%s:%s", in.SubjectID, in.CourseSemester)
 	if err := s.redisClient.Del(ctx, cacheKey).Err(); err != nil {
 		s.logger.Warn("Failed to delete cache after course creation", zap.String("cacheKey", cacheKey), zap.Error(err))
 	}
@@ -111,7 +112,7 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 	updatedCourse ,err := s.courseRepo.UpdateCourse(ctx, &entity.Course{
 		CourseID:          in.CourseID,
 		SubjectID:         in.SubjectID,
-		CourseTerm:        in.CourseTerm,
+		CourseSemester:        in.CourseSemester,
 		CourseMaxSlot:     in.CourseMaxSlot,
 		CourseCurrentSlot: in.CourseCurrentSlot,
 	})
@@ -131,14 +132,14 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 
 		// Prepare keys
 		idKey := courseIDKey(newCourse.CourseID)
-		newSubjectKey := courseSubjectTermKey(newCourse.SubjectID, newCourse.CourseTerm)
+		newSubjectKey := courseSubjectTermKey(newCourse.SubjectID, newCourse.CourseSemester)
 		oldSubjectKey := courseSubjectTermKey(oldSubjectID, oldTerm)
 
 		// Course data
 		courseMap := map[string]interface{}{
 			"course_id": newCourse.CourseID,
 			"subject_id": newCourse.SubjectID,
-			"course_term":         newCourse.CourseTerm,
+			"course_semester":         newCourse.CourseSemester,
 			"course_max_slot":     newCourse.CourseMaxSlot,
 			"course_current_slot": newCourse.CourseCurrentSlot,
 		}
@@ -150,7 +151,7 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 		pipe.Expire(bgCtx, idKey, ttl)
 
 		// Check if subject/term changed
-		if newCourse.SubjectID != oldSubjectID || newCourse.CourseTerm != oldTerm {
+		if newCourse.SubjectID != oldSubjectID || newCourse.CourseSemester != oldTerm {
 			// Delete old subject_term key
 			pipe.Del(bgCtx, oldSubjectKey)
 			// Create new subject_term key
@@ -166,12 +167,12 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 			log.Printf("Failed to update course cache: %v", err)
 		}
 
-	}(updatedCourse, oldCourse.SubjectID, oldCourse.CourseTerm)
+	}(updatedCourse, oldCourse.SubjectID, oldCourse.CourseSemester)
 
 	out = &httpDto.UpdateCourseRes{
 		CourseID: updatedCourse.CourseID,
 		SubjectID: updatedCourse.SubjectID,
-		CourseTerm: updatedCourse.CourseTerm,
+		CourseSemester: updatedCourse.CourseSemester,
 		CourseMaxSlot: updatedCourse.CourseMaxSlot,
 		CourseCurrentSlot: updatedCourse.CourseCurrentSlot,
 	}
