@@ -67,3 +67,35 @@ func (q *Queries) GetSubjectById(ctx context.Context, subjectID string) (GoSubje
 	)
 	return i, err
 }
+
+const searchSubjectsByCode = `-- name: SearchSubjectsByCode :many
+SELECT subject_id, subject_title, subject_credit, subject_note FROM go_subject WHERE subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
+`
+
+func (q *Queries) SearchSubjectsByCode(ctx context.Context, dollar_1 string) ([]GoSubject, error) {
+	rows, err := q.db.QueryContext(ctx, searchSubjectsByCode, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GoSubject
+	for rows.Next() {
+		var i GoSubject
+		if err := rows.Scan(
+			&i.SubjectID,
+			&i.SubjectTitle,
+			&i.SubjectCredit,
+			&i.SubjectNote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

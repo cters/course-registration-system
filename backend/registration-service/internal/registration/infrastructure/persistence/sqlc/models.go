@@ -5,14 +5,47 @@
 package sqlc
 
 import (
+	"database/sql"
 	"time"
 )
 
 type GoRegistration struct {
 	RegistrationID     int32
+	GroupClass         string
 	StudentID          int32
+	ClassID            int32
 	CourseID           int32
-	CourseTerm         string
 	RegistrationStatus string
+	PeriodID           int32
 	RegistrationDate   time.Time
+}
+
+type GoRegistrationLog struct {
+	LogID          int32
+	RegistrationID int32
+	Action         string
+	CreatedAt      sql.NullTime
+}
+
+type GoRegistrationPeriod struct {
+	PeriodID          int32
+	SemesterID        int32
+	PeriodName        string
+	PeriodDescription string
+	StartDate         time.Time
+	EndDate           time.Time
+	IsActive          bool
+	CreatedAt         sql.NullTime
+	UpdatedAt         sql.NullTime
+}
+
+type GoSemester struct {
+	SemesterID   int32
+	SemesterCode string
+	SemesterName string
+	StartDate    time.Time
+	EndDate      time.Time
+	IsActive     bool
+	CreatedAt    sql.NullTime
+	UpdatedAt    sql.NullTime
 }

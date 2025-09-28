@@ -10,22 +10,21 @@ import (
 )
 
 type GoClass struct {
-	ClassID       string
+	ClassID       int32
+	SemesterID    int32
 	CourseID      int32
 	ClassSemester string
-	InstructorID  int64
-	RoomID        int32
-}
-
-type GoClassSchedule struct {
-	ScheduleID int16
-	ClassID    string
+	GroupClass    string
+	InstructorID  sql.NullInt64
+	RoomID        sql.NullInt32
+	CreatedAt     sql.NullTime
+	UpdatedAt     sql.NullTime
 }
 
 type GoCourse struct {
 	CourseID          int32
 	SubjectID         string
-	CourseTerm        string
+	CourseSemester    string
 	CourseMaxSlot     int16
 	CourseCurrentSlot int16
 	CourseCreatedAt   sql.NullTime
@@ -35,10 +34,13 @@ type GoCourse struct {
 type GoDepartment struct {
 	DepartmentID   int32
 	DepartmentName string
+	DepartmentCode string
 }
 
-type GoInstructor struct {
-	InstructorID int64
+type GoPeriod struct {
+	PeriodID    int32
+	PeriodStart time.Time
+	PeriodEnd   time.Time
 }
 
 type GoPrerequisite struct {
@@ -51,15 +53,20 @@ type GoRoom struct {
 	RoomID       int32
 	RoomName     string
 	RoomBuilding string
-	Capacity     sql.NullInt16
+	RoomCapacity sql.NullInt16
 }
 
 type GoSchedule struct {
-	ScheduleID         int16
-	ScheduleStartTime  time.Time
-	ScheduleEndTime    time.Time
-	ScheduleName       string
-	ScheduleDateOfWeek string
+	ScheduleID  int32
+	ClassID     int32
+	SubjectID   string
+	ClassGroup  string
+	DayOfWeek   int16
+	PeriodStart int16
+	PeriodEnd   int16
+	RoomID      int32
+	Campus      string
+	Weeks       sql.NullString
 }
 
 type GoSubject struct {

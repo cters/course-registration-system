@@ -12,65 +12,88 @@ import (
 
 const changeCourse = `-- name: ChangeCourse :exec
 UPDATE go_registration
-SET course_id = $3
-WHERE course_id = $1 AND student_id = $2
+SET class_id = $3
+WHERE class_id = $1 AND student_id = $2
 `
 
 type ChangeCourseParams struct {
-	CourseID   int32
-	StudentID  int32
-	CourseID_2 int32
+	ClassID   int32
+	StudentID int32
+	ClassID_2 int32
 }
 
 func (q *Queries) ChangeCourse(ctx context.Context, arg ChangeCourseParams) error {
-	_, err := q.db.ExecContext(ctx, changeCourse, arg.CourseID, arg.StudentID, arg.CourseID_2)
+	_, err := q.db.ExecContext(ctx, changeCourse, arg.ClassID, arg.StudentID, arg.ClassID_2)
 	return err
 }
 
 const checkUserRegisteredCourse = `-- name: CheckUserRegisteredCourse :one
 SELECT COUNT(*) 
 FROM go_registration 
-WHERE student_id = $1 AND course_id = $2 AND registration_status = 'success'
+WHERE student_id = $1 AND class_id = $2 AND registration_status = 'success'
 `
 
 type CheckUserRegisteredCourseParams struct {
 	StudentID int32
-	CourseID  int32
+	ClassID   int32
 }
 
 func (q *Queries) CheckUserRegisteredCourse(ctx context.Context, arg CheckUserRegisteredCourseParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, checkUserRegisteredCourse, arg.StudentID, arg.CourseID)
+	row := q.db.QueryRowContext(ctx, checkUserRegisteredCourse, arg.StudentID, arg.ClassID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
 const createRegistration = `-- name: CreateRegistration :one
-INSERT INTO go_registration (student_id, course_id, course_term)
-VALUES ($1, $2, $3)
+INSERT INTO go_registration (student_id, class_id, period_id, course_id, group_class)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING
   registration_id,
   student_id,
+  class_id,
+  period_id,
   course_id,
-  course_term,
+  group_class,
   registration_status,
   registration_date
 `
 
 type CreateRegistrationParams struct {
 	StudentID  int32
+	ClassID    int32
+	PeriodID   int32
 	CourseID   int32
-	CourseTerm string
+	GroupClass string
 }
 
-func (q *Queries) CreateRegistration(ctx context.Context, arg CreateRegistrationParams) (GoRegistration, error) {
-	row := q.db.QueryRowContext(ctx, createRegistration, arg.StudentID, arg.CourseID, arg.CourseTerm)
-	var i GoRegistration
+type CreateRegistrationRow struct {
+	RegistrationID     int32
+	StudentID          int32
+	ClassID            int32
+	PeriodID           int32
+	CourseID           int32
+	GroupClass         string
+	RegistrationStatus string
+	RegistrationDate   time.Time
+}
+
+func (q *Queries) CreateRegistration(ctx context.Context, arg CreateRegistrationParams) (CreateRegistrationRow, error) {
+	row := q.db.QueryRowContext(ctx, createRegistration,
+		arg.StudentID,
+		arg.ClassID,
+		arg.PeriodID,
+		arg.CourseID,
+		arg.GroupClass,
+	)
+	var i CreateRegistrationRow
 	err := row.Scan(
 		&i.RegistrationID,
 		&i.StudentID,
+		&i.ClassID,
+		&i.PeriodID,
 		&i.CourseID,
-		&i.CourseTerm,
+		&i.GroupClass,
 		&i.RegistrationStatus,
 		&i.RegistrationDate,
 	)
@@ -88,7 +111,7 @@ func (q *Queries) DeleteRegistration(ctx context.Context, registrationID int32) 
 }
 
 const getRegistrationByID = `-- name: GetRegistrationByID :one
-SELECT registration_id, student_id, course_id, registration_status, registration_date
+SELECT registration_id, student_id, class_id, registration_status, registration_date
 FROM go_registration
 WHERE registration_id = $1
 `
@@ -96,7 +119,7 @@ WHERE registration_id = $1
 type GetRegistrationByIDRow struct {
 	RegistrationID     int32
 	StudentID          int32
-	CourseID           int32
+	ClassID            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
 }
@@ -107,18 +130,66 @@ func (q *Queries) GetRegistrationByID(ctx context.Context, registrationID int32)
 	err := row.Scan(
 		&i.RegistrationID,
 		&i.StudentID,
-		&i.CourseID,
+		&i.ClassID,
 		&i.RegistrationStatus,
 		&i.RegistrationDate,
 	)
 	return i, err
 }
 
+const getRegistrationByPeriodId = `-- name: GetRegistrationByPeriodId :many
+SELECT
+  registration_id,
+  student_id,
+  class_id,
+  registration_status,
+  registration_date
+FROM go_registration
+WHERE period_id = $1
+`
+
+type GetRegistrationByPeriodIdRow struct {
+	RegistrationID     int32
+	StudentID          int32
+	ClassID            int32
+	RegistrationStatus string
+	RegistrationDate   time.Time
+}
+
+func (q *Queries) GetRegistrationByPeriodId(ctx context.Context, periodID int32) ([]GetRegistrationByPeriodIdRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRegistrationByPeriodId, periodID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRegistrationByPeriodIdRow
+	for rows.Next() {
+		var i GetRegistrationByPeriodIdRow
+		if err := rows.Scan(
+			&i.RegistrationID,
+			&i.StudentID,
+			&i.ClassID,
+			&i.RegistrationStatus,
+			&i.RegistrationDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getRegistrationsByStudentId = `-- name: GetRegistrationsByStudentId :many
 SELECT
   registration_id,
   student_id,
-  course_id,
+  class_id,
   registration_status,
   registration_date
 FROM go_registration
@@ -128,7 +199,7 @@ WHERE student_id = $1
 type GetRegistrationsByStudentIdRow struct {
 	RegistrationID     int32
 	StudentID          int32
-	CourseID           int32
+	ClassID            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
 }
@@ -145,7 +216,7 @@ func (q *Queries) GetRegistrationsByStudentId(ctx context.Context, studentID int
 		if err := rows.Scan(
 			&i.RegistrationID,
 			&i.StudentID,
-			&i.CourseID,
+			&i.ClassID,
 			&i.RegistrationStatus,
 			&i.RegistrationDate,
 		); err != nil {
@@ -166,7 +237,7 @@ const listRegistrationsByStatus = `-- name: ListRegistrationsByStatus :many
 SELECT
   registration_id,
   student_id,
-  course_id,
+  class_id,
   registration_status,
   registration_date
 FROM go_registration
@@ -185,7 +256,7 @@ type ListRegistrationsByStatusParams struct {
 type ListRegistrationsByStatusRow struct {
 	RegistrationID     int32
 	StudentID          int32
-	CourseID           int32
+	ClassID            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
 }
@@ -202,7 +273,7 @@ func (q *Queries) ListRegistrationsByStatus(ctx context.Context, arg ListRegistr
 		if err := rows.Scan(
 			&i.RegistrationID,
 			&i.StudentID,
-			&i.CourseID,
+			&i.ClassID,
 			&i.RegistrationStatus,
 			&i.RegistrationDate,
 		); err != nil {
@@ -238,16 +309,16 @@ func (q *Queries) UpdateRegistrationStatus(ctx context.Context, arg UpdateRegist
 const updateRegistrationStatusByCourseIDAndStudentID = `-- name: UpdateRegistrationStatusByCourseIDAndStudentID :exec
 UPDATE go_registration
 SET registration_status = $3
-WHERE course_id = $1 AND student_id = $2
+WHERE class_id = $1 AND student_id = $2
 `
 
 type UpdateRegistrationStatusByCourseIDAndStudentIDParams struct {
-	CourseID           int32
+	ClassID            int32
 	StudentID          int32
 	RegistrationStatus string
 }
 
 func (q *Queries) UpdateRegistrationStatusByCourseIDAndStudentID(ctx context.Context, arg UpdateRegistrationStatusByCourseIDAndStudentIDParams) error {
-	_, err := q.db.ExecContext(ctx, updateRegistrationStatusByCourseIDAndStudentID, arg.CourseID, arg.StudentID, arg.RegistrationStatus)
+	_, err := q.db.ExecContext(ctx, updateRegistrationStatusByCourseIDAndStudentID, arg.ClassID, arg.StudentID, arg.RegistrationStatus)
 	return err
 }
