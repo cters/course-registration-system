@@ -2,9 +2,9 @@
 -- +goose StatementBegin
 CREATE TABLE
     IF NOT EXISTS go_prerequisite (
-        subject_id VARCHAR(255) NOT NULL,
+        subject_id VARCHAR(10) NOT NULL,
         prerequisite_id VARCHAR(255) NOT NULL,
-        prerequisite_type VARCHAR(255) CHECK (
+        prerequisite_type VARCHAR(20) CHECK (
             prerequisite_type IN ('prerequisite', 'corequisite', 'recommended')
         ),
         PRIMARY KEY (subject_id, prerequisite_id),

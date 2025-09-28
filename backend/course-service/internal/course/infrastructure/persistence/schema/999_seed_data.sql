@@ -1,26 +1,23 @@
 -- +goose Up
 -- +goose StatementBegin
 INSERT INTO
-    go_department (department_name)
+    go_department (department_code, department_name)
 VALUES
-    ('Faculty of Mechanical Engineering'),
-    ('Faculty of Material Technology'),
-    (
-        'Faculty of Electrical and Electronics Engineering'
-    ),
-    ('Faculty of Applied Science'),
-    ('Faculty of Computer Science and Engineering'),
-    ('Faculty of Geology and Petroleum Engineering'),
-    ('Faculty of Transportation Engineering'),
-    ('Faculty of Chemical Engineering'),
-    ('Faculty of Civil Engineering'),
-    ('Faculty of Environment and Natural Resources'),
-    ('Faculty of Industrial Management'),
-    ('Office of International Study Programs'),
-    ('Human Resource Development and Training Center'),
-    ('Industrial Maintenance Training Center'),
-    ('Foreign Language Center');
-
+    ('ME', 'Faculty of Mechanical Engineering'),
+    ('MT', 'Faculty of Material Technology'),
+    ('EE', 'Faculty of Electrical and Electronics Engineering'),
+    ('AS', 'Faculty of Applied Science'),
+    ('CS', 'Faculty of Computer Science and Engineering'),
+    ('GP', 'Faculty of Geology and Petroleum Engineering'),
+    ('TE', 'Faculty of Transportation Engineering'),
+    ('CH', 'Faculty of Chemical Engineering'),
+    ('CE', 'Faculty of Civil Engineering'),
+    ('EN', 'Faculty of Environment and Natural Resources'),
+    ('IM', 'Faculty of Industrial Management'),
+    ('ISP', 'Office of International Study Programs'),
+    ('HRD', 'Human Resource Development and Training Center'),
+    ('IMT', 'Industrial Maintenance Training Center'),
+    ('FLC', 'Foreign Language Center');
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO
@@ -150,12 +147,75 @@ VALUES
     ('CO4035', 'Graduation Project', 3),
     ('CO4037', 'Specialized Project', 3),
     ('CO4039', 'Capstone Project', 3);
-
 -- +goose StatementEnd
 -- +goose StatementBegin
+INSERT INTO 
+    go_course (subject_id, course_semester, course_max_slot, course_current_slot)
+VALUES
+    ('MT1003', '251', 200, 0),
+    ('CO1007', '251', 150, 0),
+    ('SP1031', '251', 100, 0);
+-- +goose StatementEnd
+-- +goose StatementBegin
+INSERT INTO 
+    go_room (room_name, room_building, room_capacity)
+VALUES
+    ('101', 'BK.B6', 45),
+    ('102', 'BK.B6', 45),
+    ('103', 'BK.B6', 80);
+-- +goose StatementEnd
+-- +goose StatementBegin
+INSERT INTO 
+    go_class (course_id, semester_id, class_semester, group_class, instructor_id, room_id)
+VALUES
+    (1, 1,'251', 'L01', 1, 1),
+    (2, 1, '251', 'L01', 2, 2),
+    (3, 1, '251', 'L01', 3, 3);
+-- +goose StatementEnd
+-- +goose StatementBegin
+INSERT INTO 
+    go_period (period_id, period_start, period_end)
+VALUES
+    (1,  '06:00', '06:50'),
+    (2,  '07:00', '07:50'),
+    (3,  '08:00', '08:50'),
+    (4,  '09:00', '09:50'),
+    (5,  '10:00', '10:50'),
+    (6,  '11:00', '11:50'),
+    (7,  '12:30', '13:20'),
+    (8,  '13:30', '14:20'),
+    (9,  '14:30', '15:20'),
+    (10, '15:30', '16:20'),
+    (11, '16:30', '17:20'),
+    (12, '17:30', '18:20');
+-- +goose StatementEnd
+-- +goose StatementBegin
+INSERT INTO
+    go_schedule (class_id, subject_id, class_group, day_of_week, period_start, period_end, room_id, campus, weeks)
+VALUES
+    (1, 'C04033', 'L01', 2, 5, 6, 1, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50');
+-- +goose StatementEnd
+-- +goose StatementBegin
+-- INSERT INTO 
+--     go_class_schedule (schedule_id, week_no, start_time, end_time)
+-- VALUES
+--     (1, 35, '10:00', '11:50'),
+--     (1, 36, '10:00', '11:50'),
+--     (1, 37, '10:00', '11:50'),
+--     (1, 38, '10:00', '11:50'),
+--     (1, 39, '10:00', '11:50'),
+--     (1, 40, '10:00', '11:50'),
+--     (1, 41, '10:00', '11:50'),
+--     (1, 42, '10:00', '11:50'),
+--     (1, 44, '10:00', '11:50'),
+--     (1, 45, '10:00', '11:50'),
+--     (1, 46, '10:00', '11:50'),
+--     (1, 47, '10:00', '11:50'),
+--     (1, 48, '10:00', '11:50'),
+--     (1, 49, '10:00', '11:50'),
+--     (1, 50, '10:00', '11:50');
 -- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin
--- SELECT
---     'down SQL query';
+TRUNCATE go_schedule, go_class, go_course, go_instructor, go_room, go_subject, go_department RESTART IDENTITY CASCADE;
 -- +goose StatementEnd

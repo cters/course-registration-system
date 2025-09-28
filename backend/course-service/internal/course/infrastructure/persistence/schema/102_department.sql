@@ -3,7 +3,8 @@
 CREATE TABLE
     IF NOT EXISTS go_department (
         department_id SERIAL PRIMARY KEY,
-        department_name VARCHAR(255) NOT NULL
+        department_name VARCHAR(255) UNIQUE NOT NULL,
+        department_code VARCHAR(10) UNIQUE NOT NULL
     );
 
 -- +goose StatementEnd

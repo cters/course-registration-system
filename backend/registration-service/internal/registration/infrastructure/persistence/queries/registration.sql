@@ -1,16 +1,18 @@
 -- name: CheckUserRegisteredCourse :one
 SELECT COUNT(*) 
 FROM go_registration 
-WHERE student_id = $1 AND course_id = $2 AND registration_status = 'success';
+WHERE student_id = $1 AND class_id = $2 AND registration_status = 'success';
 
 -- name: CreateRegistration :one
-INSERT INTO go_registration (student_id, course_id, course_term)
-VALUES ($1, $2, $3)
+INSERT INTO go_registration (student_id, class_id, period_id, course_id, group_class)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING
   registration_id,
   student_id,
+  class_id,
+  period_id,
   course_id,
-  course_term,
+  group_class,
   registration_status,
   registration_date;
 
@@ -26,15 +28,15 @@ WHERE registration_id = $1;
 -- name: UpdateRegistrationStatusByCourseIDAndStudentID :exec
 UPDATE go_registration
 SET registration_status = $3
-WHERE course_id = $1 AND student_id = $2;
+WHERE class_id = $1 AND student_id = $2;
 
 -- name: ChangeCourse :exec
 UPDATE go_registration
-SET course_id = $3
-WHERE course_id = $1 AND student_id = $2;
+SET class_id = $3
+WHERE class_id = $1 AND student_id = $2;
 
 -- name: GetRegistrationByID :one
-SELECT registration_id, student_id, course_id, registration_status, registration_date
+SELECT registration_id, student_id, class_id, registration_status, registration_date
 FROM go_registration
 WHERE registration_id = $1;
 
@@ -42,7 +44,7 @@ WHERE registration_id = $1;
 SELECT
   registration_id,
   student_id,
-  course_id,
+  class_id,
   registration_status,
   registration_date
 FROM go_registration
@@ -55,8 +57,18 @@ OFFSET $3;
 SELECT
   registration_id,
   student_id,
-  course_id,
+  class_id,
   registration_status,
   registration_date
 FROM go_registration
 WHERE student_id = $1;
+
+-- name: GetRegistrationByPeriodId :many
+SELECT
+  registration_id,
+  student_id,
+  class_id,
+  registration_status,
+  registration_date
+FROM go_registration
+WHERE period_id = $1;

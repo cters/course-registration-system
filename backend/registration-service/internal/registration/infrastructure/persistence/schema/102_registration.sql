@@ -20,10 +20,12 @@ $$;
 CREATE TABLE
     IF NOT EXISTS go_registration (
         registration_id SERIAL PRIMARY KEY,
+        group_class VARCHAR(10) NOT NULL,
         student_id INT NOT NULL,
+        class_id INT NOT NULL,
         course_id INT NOT NULL,
-        course_term VARCHAR(50) NOT NULL,
         registration_status VARCHAR(50) NOT NULL DEFAULT 'success',
+        period_id INT NOT NULL REFERENCES go_registration_periods(period_id) ON DELETE CASCADE,
         registration_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 -- +goose StatementEnd
