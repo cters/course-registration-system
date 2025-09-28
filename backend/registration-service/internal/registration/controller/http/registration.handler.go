@@ -26,6 +26,18 @@ type RegistrationHandler struct {
 	eventBus      event.EventBus
 }
 
+// Enroll godoc
+// @Summary Enroll in a course
+// @Description Đăng ký môn học (xử lý async, trả về Accepted)
+// @Tags registration
+// @Accept json
+// @Produce json
+// @Param request body dto.RegisterCourseReq true "Course registration request"
+// @Success 202 {object} response.StatusResponse "Course enrolled in background"
+// @Failure 400 {object} response.APIError "Invalid request data"
+// @Failure 401 {object} response.APIError "Unauthorized"
+// @Failure 500 {object} response.APIError "Failed to enroll course"
+// @Router /registration/register [post]
 func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err error) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
@@ -57,7 +69,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		btx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		_, err := rh.service.Enroll(btx, userID, &req)
+		_, err := rh.service.Enroll(btx, &req)
 		ev := event.RegistrationEvent{
 			CourseID:           courseID,
 			RegistrationStatus: "ENROLLED",
@@ -86,6 +98,19 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 	}, nil
 }
 
+
+// Withdraw godoc
+// @Summary Withdraw from a course
+// @Description Hủy đăng ký một môn học
+// @Tags registration
+// @Produce json
+// @Param courseID path int true "Course ID"
+// @Success 202 {object} response.StatusResponse "Withdraw in background"
+// @Failure 400 {object} response.APIError "Invalid course ID"
+// @Failure 401 {object} response.APIError "Unauthorized"
+// @Failure 404 {object} response.APIError "Course not found"
+// @Failure 500 {object} response.APIError "Failed to withdraw course"
+// @Router /registration/{courseID} [delete]
 func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err error) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
@@ -146,6 +171,21 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 	}, nil
 }
 
+
+// ChangeCourse godoc
+// @Summary Change registered course
+// @Description Đổi môn học đã đăng ký
+// @Tags registration
+// @Accept json
+// @Produce json
+// @Param courseID path int true "Current Course ID"
+// @Param request body dto.ChangeCourseReq true "Change course request"
+// @Success 202 {object} response.StatusResponse "Change course in background"
+// @Failure 400 {object} response.APIError "Invalid request data"
+// @Failure 401 {object} response.APIError "Unauthorized"
+// @Failure 404 {object} response.APIError "Course not found"
+// @Failure 500 {object} response.APIError "Failed to change course"
+// @Router /registration/{courseID} [patch]
 func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
@@ -216,6 +256,15 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	// }
 }
 
+
+// StreamStatus godoc
+// @Summary Stream registration status updates
+// @Description SSE stream gửi thông báo khi có thay đổi trạng thái đăng ký
+// @Tags registration
+// @Produce text/event-stream
+// @Success 200 {string} string "stream of registration events"
+// @Failure 401 {string} string "Unauthorized"
+// @Router /registration/events [get]
 func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, err error) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
@@ -284,6 +333,83 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 		Data:    nil,
 	}, nil
 }
+
+
+// CreateRegistrationPeriod godoc
+// @Summary Create registration period
+// @Description Admin tạo đợt đăng ký mới
+// @Tags registration
+// @Accept json
+// @Produce json
+// @Param request body dto.CreateRegistrationPeriodReq true "Create registration period request"
+// @Success 201 {object} response.StatusResponse "Registration period created"
+// @Failure 400 {object} response.APIError "Invalid request"
+// @Failure 401 {object} response.APIError "Unauthorized"
+// @Failure 500 {object} response.APIError "Failed to create registration period"
+// @Router /registration/period/create [post]
+func (rh *RegistrationHandler) CreateRegistrationPeriod(ctx *gin.Context) (res interface{}, err error) {
+	var req dto.CreateRegistrationPeriodReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+	}
+	validation, exists := ctx.Get("validation")
+	if !exists {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request", "Validation not found")
+	}
+	if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
+		return nil, apiErr
+	}
+
+	period, err := rh.service.CreateRegistrationPeriod(ctx.Request.Context(), &req)
+	if err != nil {
+		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to create registration period", err.Error())
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusCreated,
+		Message: "Registration period created successfully",
+		Data:    period,
+	}, nil
+}
+
+
+// CreateSemester godoc
+// @Summary Create semester
+// @Description Admin tạo học kỳ mới
+// @Tags semester
+// @Accept json
+// @Produce json
+// @Param request body dto.CreateSemesterReq true "Create semester request"
+// @Success 201 {object} response.StatusResponse "Semester created"
+// @Failure 400 {object} response.APIError "Invalid request"
+// @Failure 401 {object} response.APIError "Unauthorized"
+// @Failure 500 {object} response.APIError "Failed to create semester"
+// @Router /registration/semester/create [post]
+func (rh *RegistrationHandler) CreateSemester(ctx *gin.Context) (res interface{}, err error) {
+	var req dto.CreateSemesterReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+	}
+	validation, exists := ctx.Get("validation")
+	if !exists {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request", "Validation not found")
+	}
+	if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
+		return nil, apiErr
+	}
+
+	semester, err := rh.service.CreateSemester(ctx.Request.Context(), &req)
+	if err != nil {
+		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to create semester", err.Error())
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusCreated,
+		Message: "Semester created successfully",
+		Data:    semester,
+	}, nil
+}
+
 
 func NewRegistrationHandler(
 	service service.RegistrationService,
