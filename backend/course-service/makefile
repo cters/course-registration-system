@@ -4,6 +4,10 @@ GOOSE_DBSTRING ?= $(STR_POSTGRESQL)
 GOOSE_MIGRATION_DIR ?= internal/course/infrastructure/persistence/schema 
 GOOSE_DRIVER ?= postgres
 
+PROTOC := protoc
+PROTO_DIR = internal/course/proto
+OUT_DIR = internal/course/proto 
+
 APP_NAME := server
 
 dev: 
@@ -26,4 +30,7 @@ swag:
 	@echo "Generating Swagger documentation..."
 	swag init -g cmd/server/main.go -d . -o cmd/swag/docs
 
-.PHONY: dev create_migration upse downse sqlgen swag
+proto:
+	$(PROTOC) --go_out=$(OUT_DIR) --go-grpc_out=$(OUT_DIR) $(PROTO_DIR)/*.proto
+
+.PHONY: dev create_migration upse downse sqlgen swag proto
