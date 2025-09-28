@@ -43,3 +43,15 @@ func InitCourse(
 	handler := http.NewCourseHandler(courseAdmin, courseInfo, cookieManager, tokenManager)
 	return handler
 }
+
+func InitClass(
+	config setting.Config,
+	db *sql.DB,
+	logger *zap.Logger,
+	redisClient *redis.Client,
+) *http.ClassHandler {
+	classRepo := repo.NewClassRepository(db)
+	classService := service.ClassServiceImpl(classRepo, config, logger, redisClient)
+	handler := http.NewClassHandler(classService)
+	return handler
+}
