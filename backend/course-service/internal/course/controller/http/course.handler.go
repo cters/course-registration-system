@@ -63,6 +63,49 @@ func (ch *CourseHandler) GetCourseById(ctx *gin.Context) (res interface{}, err e
 	}, nil
 }
 
+// GetFullCourseInfoById godoc
+// @Summary Lấy full thông tin khóa học theo ID
+// @Description Trả về thông tin chi tiết đầy đủ (bao gồm môn học, giảng viên, phòng học, lịch học, ...) dựa trên course_id
+// @Tags Course
+// @Accept json
+// @Produce json
+// @Param course_id path int true "ID khóa học"
+// @Success 200 {object} response.StatusResponse{data=dto.GetFullCourseInfoByIdRes}
+// @Failure 400 {object} response.APIError
+// @Failure 404 {object} response.APIError
+// @Failure 500 {object} response.APIError
+// @Router /course/full/{course_id} [get]
+func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{}, err error) {
+	// Parse course ID from the request parameters
+	courseID := ctx.Param("course_id")
+	if courseID == "" {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Course ID is required")
+	}
+
+	// Convert courseID to int32
+	courseIdInt32, err := strconv.Atoi(courseID)
+	if err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Course ID must be an integer")
+	}
+
+	// Call the service layer to fetch the full course details
+	codeStatus, out, err := ch.courseInfo.GetFullCourseInfoById(ctx, int32(courseIdInt32))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewAPIError(http.StatusNotFound, "Course not found", err.Error())
+		}
+		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve full course info", err.Error())
+	}
+
+	// Return the full course details in the response
+	return response.StatusResponse{
+		Status:  codeStatus,
+		Message: "Full course info retrieved successfully",
+		Data:    out,
+	}, nil
+}
+
+
 
 // GetCourseBySubjectIdAndTerm godoc
 // @Summary Lấy danh sách khóa học theo môn học và học kỳ
@@ -76,24 +119,24 @@ func (ch *CourseHandler) GetCourseById(ctx *gin.Context) (res interface{}, err e
 // @Failure 404 {object} response.APIError
 // @Failure 500 {object} response.APIError
 // @Router /course/subject [post]
-func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
-	var req dto.GetCourseBySubjectIdAndTermReq
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
-	}
+// func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
+// 	var req dto.GetCourseBySubjectIdAndTermReq
+// 	if err := ctx.ShouldBindJSON(&req); err != nil {
+// 		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+// 	}
 
-	codeResult, out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, req.SubjectID, req.Term)
-	if err != nil {
-		return nil, response.NewAPIError(codeResult, "Failed to retrieve courses", err.Error())
-	}
+// 	codeResult, out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, req.SubjectID, req.Term)
+// 	if err != nil {
+// 		return nil, response.NewAPIError(codeResult, "Failed to retrieve courses", err.Error())
+// 	}
 
-	// Return the list of courses in the response
-	return response.StatusResponse{
-		Status:  codeResult,
-		Message: "Courses retrieved successfully",
-		Data:    out,
-	}, nil
-}
+// 	// Return the list of courses in the response
+// 	return response.StatusResponse{
+// 		Status:  codeResult,
+// 		Message: "Courses retrieved successfully",
+// 		Data:    out,
+// 	}, nil
+// }
 
 
 // CreateCourse godoc
@@ -193,6 +236,36 @@ func (ch *CourseHandler) DeleteCourse(ctx *gin.Context) (res interface{}, err er
 		Status:  codeStatus,
 		Message: "Course deleted successfully",
 		Data:    nil,
+	}, nil
+}
+
+
+// SearchSubjectsByCode godoc
+// @Summary Tìm kiếm môn học theo mã môn học
+// @Description Tìm kiếm và trả về danh sách môn học khớp với mã môn học được cung cấp
+// @Tags Subject 
+// @Accept json
+// @Produce json
+// @Param subject_code query string true "Mã môn học cần tìm kiếm"
+// @Success 200 {object} response.StatusResponse{data=[]dto.SearchSubjectRes}
+// @Failure 400 {object} response.APIError
+// @Failure 500 {object} response.APIError
+// @Router /subject/search [get]
+func (ch *CourseHandler) SearchSubjectsByCode(ctx *gin.Context) (res interface{}, err error) {
+	subjectCode := ctx.Query("subject_code")
+	if subjectCode == "" {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Subject code is required")
+	}
+
+	codeStatus, out, err := ch.courseInfo.SearchSubjectsByCode(ctx, subjectCode)
+	if err != nil {
+		return nil, response.NewAPIError(codeStatus, "Failed to search subjects", err.Error())
+	}
+
+	return response.StatusResponse{
+		Status:  codeStatus,
+		Message: "Subjects retrieved successfully",
+		Data:    out,
 	}, nil
 }
 
