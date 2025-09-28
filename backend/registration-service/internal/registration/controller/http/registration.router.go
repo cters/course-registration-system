@@ -6,12 +6,21 @@ import (
 )
 
 func RegisterRegistrationRoutes(rg *gin.RouterGroup, handler *RegistrationHandler) {
-	// Register the routes for registration
+	// Public group cho đăng ký
 	registrationGroup := rg.Group("/registration")
 	{
 		registrationGroup.POST("/register", response.Wrap(handler.Enroll))
 		registrationGroup.DELETE("/:courseID", response.Wrap(handler.Withdraw))
 		registrationGroup.PATCH("/:courseID", response.Wrap(handler.ChangeCourse))
 		registrationGroup.GET("/events", handler.StreamStatus)
+	}
+
+	// Private group cho quản trị
+	registrationAdminGroup := rg.Group("/registration")
+	// registrationAdminGroup.Use(middleware.AuthenMiddleware(handler.cookieManager, handler.tokenManager))
+	{
+		// API tạo đợt đăng ký
+		registrationAdminGroup.POST("/period/create", response.Wrap(handler.CreateRegistrationPeriod))
+		registrationAdminGroup.POST("/semester/create", response.Wrap(handler.CreateSemester))
 	}
 }
