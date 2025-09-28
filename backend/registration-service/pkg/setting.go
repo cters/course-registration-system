@@ -26,4 +26,6 @@ type Config struct {
 	LogMaxBackup int    `mapstructure:"LOG_MAX_BACKUP"`
 	LogMaxAge    int    `mapstructure:"LOG_MAX_AGE"`
 	LogCompress  bool   `mapstructure:"LOG_COMPRESS"`
+
+	CourseAddr string `mapstructure:"COURSE_ADDR"`
 }
