@@ -14,7 +14,7 @@ FROM gcr.io/distroless/static-debian12:latest
 COPY --from=builder /app/main /main
 
 # Expose the port the app runs on
-EXPOSE 8001
+EXPOSE 9091 
 EXPOSE 2112
 
 # Command to run the executable
