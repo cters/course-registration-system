@@ -53,13 +53,15 @@ func InitRouter(
 	v1 := r.Group("/v1/api")
 	// Register the auth routes
 	// === DI các handler
-	authHandler := InitCourse(
+	courseHandler := InitCourse(
 		config,
 		db, 
 		logger,
 		redisClient,	
 	)
-	http.RegisterCourseRoutes(v1, authHandler)
+	classHandler := InitClass(config, db, logger, redisClient)
+	http.RegisterCourseRoutes(v1, courseHandler)
+	http.RegisterClassRoutes(v1, classHandler)
 
 	return r
 
