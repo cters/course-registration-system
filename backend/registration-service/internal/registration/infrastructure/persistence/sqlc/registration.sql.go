@@ -306,19 +306,36 @@ func (q *Queries) UpdateRegistrationStatus(ctx context.Context, arg UpdateRegist
 	return err
 }
 
-const updateRegistrationStatusByCourseIDAndStudentID = `-- name: UpdateRegistrationStatusByCourseIDAndStudentID :exec
+const updateRegistrationStatusByClassIDAndStudentID = `-- name: UpdateRegistrationStatusByClassIDAndStudentID :one
 UPDATE go_registration
 SET registration_status = $3
 WHERE class_id = $1 AND student_id = $2
+RETURNING registration_id, student_id, class_id, registration_status, registration_date
 `
 
-type UpdateRegistrationStatusByCourseIDAndStudentIDParams struct {
+type UpdateRegistrationStatusByClassIDAndStudentIDParams struct {
 	ClassID            int32
 	StudentID          int32
 	RegistrationStatus string
 }
 
-func (q *Queries) UpdateRegistrationStatusByCourseIDAndStudentID(ctx context.Context, arg UpdateRegistrationStatusByCourseIDAndStudentIDParams) error {
-	_, err := q.db.ExecContext(ctx, updateRegistrationStatusByCourseIDAndStudentID, arg.ClassID, arg.StudentID, arg.RegistrationStatus)
-	return err
+type UpdateRegistrationStatusByClassIDAndStudentIDRow struct {
+	RegistrationID     int32
+	StudentID          int32
+	ClassID            int32
+	RegistrationStatus string
+	RegistrationDate   time.Time
+}
+
+func (q *Queries) UpdateRegistrationStatusByClassIDAndStudentID(ctx context.Context, arg UpdateRegistrationStatusByClassIDAndStudentIDParams) (UpdateRegistrationStatusByClassIDAndStudentIDRow, error) {
+	row := q.db.QueryRowContext(ctx, updateRegistrationStatusByClassIDAndStudentID, arg.ClassID, arg.StudentID, arg.RegistrationStatus)
+	var i UpdateRegistrationStatusByClassIDAndStudentIDRow
+	err := row.Scan(
+		&i.RegistrationID,
+		&i.StudentID,
+		&i.ClassID,
+		&i.RegistrationStatus,
+		&i.RegistrationDate,
+	)
+	return i, err
 }

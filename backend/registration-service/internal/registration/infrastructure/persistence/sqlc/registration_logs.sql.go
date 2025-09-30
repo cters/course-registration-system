@@ -31,3 +31,13 @@ func (q *Queries) CreateRegistrationLog(ctx context.Context, arg CreateRegistrat
 	)
 	return i, err
 }
+
+const deleteRegistrationLogsByRegistrationID = `-- name: DeleteRegistrationLogsByRegistrationID :exec
+DELETE FROM go_registration_logs
+WHERE registration_id = $1
+`
+
+func (q *Queries) DeleteRegistrationLogsByRegistrationID(ctx context.Context, registrationID int32) error {
+	_, err := q.db.ExecContext(ctx, deleteRegistrationLogsByRegistrationID, registrationID)
+	return err
+}
