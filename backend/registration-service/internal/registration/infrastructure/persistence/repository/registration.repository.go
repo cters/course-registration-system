@@ -125,6 +125,14 @@ func (rr *registrationRepository) GetRegistrationPeriods(ctx context.Context, pe
 	return registrationPeriods, nil
 }
 
+func (rr *registrationRepository) DeleteRegistrationLogsByRegistrationID(ctx context.Context, registrationID int32) error {
+	err := rr.queries.DeleteRegistrationLogsByRegistrationID(ctx, registrationID)
+	if err != nil {
+		return fmt.Errorf("failed to delete registration logs by registration ID: %w", err)
+	}
+	return nil
+}
+
 func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, studentID, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error) {
 	var err error
 
@@ -199,17 +207,23 @@ func (rr *registrationRepository) UpdateRegistrationStatus(ctx context.Context, 
 	return nil
 }
 
-func (rr *registrationRepository) UpdateRegistrationStatusByCourseIDAndStudentID(ctx context.Context, classID int32, studentID int32, status string) error {
-	params := sqlc.UpdateRegistrationStatusByCourseIDAndStudentIDParams{
+func (rr *registrationRepository) UpdateRegistrationStatusByClassIDAndStudentID(ctx context.Context, classID int32, studentID int32, status string) (*entity.Registration ,error) {
+	params := sqlc.UpdateRegistrationStatusByClassIDAndStudentIDParams{
 		ClassID:            classID,
 		StudentID:          studentID,
 		RegistrationStatus: status,
 	}
-	err := rr.queries.UpdateRegistrationStatusByCourseIDAndStudentID(ctx, params)
+	result, err := rr.queries.UpdateRegistrationStatusByClassIDAndStudentID(ctx, params)
 	if err != nil {
-		return fmt.Errorf("failed to update registration status by course ID and student ID: %w", err)
+		return nil, fmt.Errorf("failed to update registration status by class ID and student ID: %w", err)
 	}
-	return nil
+	return &entity.Registration{
+		RegistrationID:     result.RegistrationID,
+		StudentID:          result.StudentID,
+		ClassID:            result.ClassID,
+		RegistrationStatus: result.RegistrationStatus,
+		RegistrationDate:   result.RegistrationDate,
+	},nil
 }
 
 func (rr *registrationRepository) GetRegistrationByID(ctx context.Context, registrationID int32) (*entity.Registration, error) {

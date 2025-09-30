@@ -104,13 +104,13 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 // @Description Hủy đăng ký một môn học
 // @Tags registration
 // @Produce json
-// @Param courseID path int true "Course ID"
+// @Param classID path int true "Class ID"
 // @Success 202 {object} response.StatusResponse "Withdraw in background"
 // @Failure 400 {object} response.APIError "Invalid course ID"
 // @Failure 401 {object} response.APIError "Unauthorized"
 // @Failure 404 {object} response.APIError "Course not found"
 // @Failure 500 {object} response.APIError "Failed to withdraw course"
-// @Router /registration/{courseID} [delete]
+// @Router /registration/{classID} [delete]
 func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err error) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
@@ -123,36 +123,36 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 		return
 	}
 
-	courseIDRaw := ctx.Param("courseID")
-	courseIDInt64, err := strconv.ParseInt(courseIDRaw, 10, 32)
+	classIDRaw := ctx.Param("classID")
+	classIDInt64, err := strconv.ParseInt(classIDRaw, 10, 32)
 	if err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid course ID", err.Error())
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid class ID", err.Error())
 	}
-	courseID := int32(courseIDInt64)
+	classID := int32(classIDInt64)
 
-	statusCode, err := rh.service.CheckUserRegisteredCourse(ctx.Request.Context(), courseID, tokenClaims.UserID)
+	statusCode, err := rh.service.CheckUserRegisteredCourse(ctx.Request.Context(), classID, tokenClaims.UserID)
 	if err != nil && statusCode != http.StatusConflict {
-		return nil, response.NewAPIError(http.StatusNotFound, "Failed to change course", err.Error())
+		return nil, response.NewAPIError(http.StatusNotFound, "Failed to change class", err.Error())
 	}
 	if statusCode == http.StatusAccepted {
-		return nil, response.NewAPIError(http.StatusConflict, "User not registered for this course", "")
+		return nil, response.NewAPIError(http.StatusConflict, "User not registered for this class", "")
 	}
 
-	go func(courseID, userID int32) {
+	go func(classID, userID int32) {
 		btx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		_, err := rh.service.Withdraw(btx, courseID, userID)
+		_, err := rh.service.Withdraw(btx, classID, userID)
 		ev := event.RegistrationEvent{
-			CourseID:           courseID,
+			CourseID:           classID,
 			RegistrationStatus: "WITHDRAWN",
 		}
 		if err != nil {
 			ev.RegistrationStatus = "WITHDRAW_FAILED"
 			ev.Error = err.Error()
-			fmt.Printf("Failed to withdraw course: %v\n", err)
+			fmt.Printf("Failed to withdraw class: %v\n", err)
 		} else {
-			fmt.Printf("Course %d withdrawn successfully for user %d\n", courseID, userID)
+			fmt.Printf("Class %d withdrawn successfully for user %d\n", classID, userID)
 		}
 
 		ch := rh.eventBus.GetChannel(userID)
@@ -162,7 +162,7 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 		default:
 			// không block nếu client không lắng nghe
 		}
-	}(courseID, tokenClaims.UserID)
+	}(classID, tokenClaims.UserID)
 
 	return response.StatusResponse{
 		Status:  http.StatusAccepted,
@@ -277,12 +277,12 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 		return
 	}
 
-	courseIDRaw := ctx.Param("courseID")
-	courseIDInt64, err := strconv.ParseInt(courseIDRaw, 10, 64)
+	classIDRaw := ctx.Param("classID")
+	classIDInt32, err := strconv.ParseInt(classIDRaw, 10, 32)
 	if err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid course ID", err.Error())
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid class ID", err.Error())
 	}
-	courseID := int32(courseIDInt64)
+	classID := int32(classIDInt32)
 
 	var req dto.ChangeCourseReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -296,26 +296,26 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 		return nil, apiErr
 	}
 
-	statusCode, err := rh.service.CheckCanChangeCourse(ctx.Request.Context(), courseID, tokenClaims.UserID, &req)
+	statusCode, err := rh.service.CheckCanChangeCourse(ctx.Request.Context(), classID, tokenClaims.UserID, &req)
 	if err != nil {
 		return nil, response.NewAPIError(statusCode, "Failed to change course", err.Error())
 	}
 
-	go func(courseID, userID int32) {
+	go func(classID, userID int32) {
 		btx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		_, err := rh.service.ChangeCourse(btx, courseID, userID, &req)
+		_, err := rh.service.ChangeCourse(btx, classID, userID, &req)
 		ev := event.RegistrationEvent{
-			CourseID:           courseID,
+			CourseID:           classID,
 			RegistrationStatus: "CHANGED",
 		}
 		if err != nil {
 			ev.RegistrationStatus = "CHANGE_FAILED"
 			ev.Error = err.Error()
-			fmt.Printf("Failed to change course: %v\n", err)
+			fmt.Printf("Failed to change class: %v\n", err)
 		} else {
-			fmt.Printf("Course %d changed successfully for user %d\n", courseID, userID)
+			fmt.Printf("Class %d changed successfully for user %d\n", classID, userID)
 		}
 
 		ch := rh.eventBus.GetChannel(userID)
@@ -325,7 +325,7 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 		default:
 			// không block nếu client không lắng nghe
 		}
-	}(courseID, tokenClaims.UserID)
+	}(classID, tokenClaims.UserID)
 
 	return response.StatusResponse{
 		Status:  http.StatusAccepted,

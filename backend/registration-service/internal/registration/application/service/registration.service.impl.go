@@ -91,11 +91,6 @@ func (r *registrationService) DeleteRegistrationResult(ctx context.Context, resu
 	panic("unimplemented")
 }
 
-// GetClassInfo implements RegistrationService.
-func (r *registrationService) GetClassInfo(ctx context.Context, classID int32) (*dto.ClassInfo, error) {
-	panic("unimplemented")
-}
-
 // GetCourseRegistrationFormData implements RegistrationService.
 func (r *registrationService) GetCourseRegistrationFormData(ctx context.Context, studentID int32) (*dto.RegistrationForm, error) {
 	panic("unimplemented")
@@ -187,8 +182,8 @@ func (r *registrationService) GetRegistrationScheduleById(ctx context.Context, p
 // 	panic("unimplemented")
 // }
 
-func (r *registrationService) CheckUserRegisteredCourse(ctx context.Context, courseId int32, studentId int32) (int, error) {
-	regisFound, err := r.regisRepo.CheckUserRegisteredCourse(ctx, studentId, courseId)
+func (r *registrationService) CheckUserRegisteredCourse(ctx context.Context, classId int32, studentId int32) (int, error) {
+	regisFound, err := r.regisRepo.CheckUserRegisteredCourse(ctx, studentId, classId)
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to check registration: %w", err)
 	}
@@ -241,13 +236,24 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 }
 
 func (r *registrationService) Withdraw(ctx context.Context, classID int32, studentID int32) (int, error) {
-	if classID == 0 {
-		return http.StatusBadRequest, errors.New("course ID is required")
+	if classID == 0 || studentID == 0 {
+		return http.StatusBadRequest, errors.New("class ID and student ID is required")
 	}
 
-	r.regisRepo.UpdateRegistrationStatusByCourseIDAndStudentID(ctx, classID, studentID, "canceled")
-	time.Sleep(10 * time.Second)
-	r.logger.Info("Course unregistered successfully", zap.Int32("classID", classID))
+	// 1. Update trạng thái đăng ký
+	_, err := r.regisRepo.UpdateRegistrationStatusByClassIDAndStudentID(ctx, classID, studentID, "canceled")
+	if err != nil {
+		r.logger.Error("Failed to update registration status", zap.Error(err))
+		return http.StatusInternalServerError, fmt.Errorf("failed to update registration status: %w", err)
+	}
+
+	// err = r.regisRepo.DeleteRegistrationLogsByRegistrationID(ctx, result.RegistrationID)
+	// if err != nil {
+	// 	r.logger.Error("Failed to delete registration logs", zap.Error(err))
+	// }
+
+	time.Sleep(2 * time.Second)
+	r.logger.Info("Class unregistered successfully", zap.Int32("classID", classID))
 	return http.StatusOK, nil
 }
 

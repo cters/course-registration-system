@@ -10,8 +10,8 @@ func RegisterRegistrationRoutes(rg *gin.RouterGroup, handler *RegistrationHandle
 	registrationGroup := rg.Group("/registration")
 	{
 		registrationGroup.POST("/register", response.Wrap(handler.Enroll))
-		registrationGroup.DELETE("/:courseID", response.Wrap(handler.Withdraw))
-		registrationGroup.PATCH("/:courseID", response.Wrap(handler.ChangeCourse))
+		registrationGroup.DELETE("/:classID", response.Wrap(handler.Withdraw))
+		registrationGroup.PATCH("/:classID", response.Wrap(handler.ChangeCourse))
 		registrationGroup.GET("/events", handler.StreamStatus)
 	}
 

@@ -25,10 +25,11 @@ UPDATE go_registration
 SET registration_status = $2
 WHERE registration_id = $1;
 
--- name: UpdateRegistrationStatusByCourseIDAndStudentID :exec
+-- name: UpdateRegistrationStatusByClassIDAndStudentID :one
 UPDATE go_registration
 SET registration_status = $3
-WHERE class_id = $1 AND student_id = $2;
+WHERE class_id = $1 AND student_id = $2
+RETURNING registration_id, student_id, class_id, registration_status, registration_date;
 
 -- name: ChangeCourse :exec
 UPDATE go_registration

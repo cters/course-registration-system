@@ -8,7 +8,7 @@ import (
 
 type RegistrationService interface {
 	// Kiểm tra sinh viên đã đăng ký môn học chưa
-	CheckUserRegisteredCourse(ctx context.Context, courseId int32, studentId int32) (int, error)
+	CheckUserRegisteredCourse(ctx context.Context, classId int32, studentId int32) (int, error)
 
 	// Đăng ký môn học với thông tin yêu cầu
 	Enroll(ctx context.Context, regisReq *dto.RegisterCourseReq) (int, error)
@@ -60,9 +60,6 @@ type RegistrationService interface {
 
 	// Lấy lịch đăng ký theo đợt và sinh viên
 	GetRegistrationSchedule(ctx context.Context, periodID int32, studentID int32) (*dto.RegistrationSchedule, error)
-
-	// Lấy thông tin nhóm lớp môn học
-	GetClassInfo(ctx context.Context, classID int32) (*dto.ClassInfo, error)
 
 	// Lấy môn học đã đăng ký theo đợt
 	GetRegisteredSubjects(ctx context.Context, periodID int32, studentID int32) ([]*dto.RegisteredSubject, error)
