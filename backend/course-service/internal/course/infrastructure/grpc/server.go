@@ -17,10 +17,10 @@ import (
 
 func InitializeGRPCServer(
 	config setting.Config,
-	db *sql.DB, 
+	db *sql.DB,
 	logger *zap.Logger,
-	redisClient *redis.Client,) {
-	lis, err := net.Listen("tcp", ":50051")
+	redisClient *redis.Client) {
+	lis, err := net.Listen("tcp", ":"+config.GRPCPort)
 	if err != nil {
 		log.Fatalf("failed to listen: %v", err)
 	}
@@ -28,7 +28,7 @@ func InitializeGRPCServer(
 	courseRepo := repo.NewCourseRepository(db)
 	subjectRepo := repo.NewSubjectRepository(db)
 	courseInfo := service.CourseInfoImpl(
-		courseRepo, 
+		courseRepo,
 		subjectRepo,
 		config,
 		logger,
@@ -37,7 +37,7 @@ func InitializeGRPCServer(
 
 	grpcServer := grpc.NewServer()
 	courseServer := grpc_server.NewCourseServer(courseInfo)
-	
+
 	course.RegisterCourseServiceServer(grpcServer, courseServer)
 	log.Printf("gRPC server listening at %v", lis.Addr())
 	if err := grpcServer.Serve(lis); err != nil {

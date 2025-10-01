@@ -4,7 +4,7 @@ networks:
 
 services:
   postgres-auth:
-    image: postgres:latest
+    image: postgres:18.0
     container_name: postgres_auth
     environment:
       POSTGRES_USER: auth_user
@@ -13,12 +13,12 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - ./data/postgres_auth:/var/lib/postgresql/data
+      - ./data/postgres_auth:/var/lib/postgresql/18/docker
     networks:
       - local-networks
 
   postgres-course:
-    image: postgres:latest
+    image: postgres:18.0
     container_name: postgres_course
     environment:
       POSTGRES_USER: course_user
@@ -27,12 +27,12 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - ./data/postgres_course:/var/lib/postgresql/data
+      - ./data/postgres_course:/var/lib/postgresql/18/docker
     networks:
       - local-networks
 
   postgres-registration:
-    image: postgres:latest
+    image: postgres:18.0
     container_name: postgres_registration
     environment:
       POSTGRES_USER: registration_user
@@ -41,16 +41,57 @@ services:
     ports:
       - "5434:5432"
     volumes:
-      - ./data/postgres_registration:/var/lib/postgresql/data
+      - ./data/postgres_registration:/var/lib/postgresql/18/docker
+    networks:
+      - local-networks
+
+  postgres-operator:
+    image: postgres:18.0
+    container_name: postgres_operator
+    environment:
+      POSTGRES_USER: operator_user
+      POSTGRES_PASSWORD: operator_pass
+      POSTGRES_DB: operator_db
+    ports:
+      - "5435:5432"
+    volumes:
+      - ./data/postgres_operator:/var/lib/postgresql/18/docker
     networks:
       - local-networks
 
   redis:
-    image: redis:latest
-    container_name: redis_container
+    image: bitnamisecure/redis:latest
+    container_name: redis
     ports:
       - "6379:6379"
     volumes:
       - ./data/redis_data:/data
+    environment:
+      - REDIS_PASSWORD=redis_pass
+    networks:
+      - local-networks
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-sentinel:
+    image: bitnamisecure/redis-sentinel:latest
+    container_name: redis_sentinel
+    ports:
+      - "26379:26379"
+    volumes:
+      - ./data/redis_sentinel_data:/data
+    environment:
+      - REDIS_MASTER_NAME=mymaster
+      - REDIS_MASTER_HOST=redis
+      - REDIS_MASTER_PORT_NUMBER=6379
+      - REDIS_SENTINEL_QUORUM=1
+      - REDIS_MASTER_PASSWORD=redis_pass
+      - REDIS_SENTINEL_PASSWORD=redis_pass
+    depends_on:
+      redis:
+        condition: service_healthy
     networks:
       - local-networks

@@ -1,6 +1,6 @@
 include .env
 
-GOOSE_DBSTRING ?= $(STR_POSTGRESQL)
+GOOSE_DBSTRING ?= "postgresql://$(strip $(DB_USER)):$(strip $(DB_PASSWORD))@$(strip $(DB_HOST)):$(strip $(DB_PORT))/$(strip $(DB_NAME))?sslmode=$(strip $(DB_SSL))"
 GOOSE_MIGRATION_DIR ?= internal/registration/infrastructure/persistence/schema 
 GOOSE_DRIVER ?= postgres
 
@@ -9,6 +9,8 @@ PROTO_DIR = internal/registration/proto
 OUT_DIR = internal/registration/proto 
 
 APP_NAME := server
+
+all: sqlgen upse proto swag dev
 
 dev: 
 	@echo "Starting development server..."

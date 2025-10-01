@@ -10,6 +10,7 @@ type Config struct {
 	DBName     string `mapstructure:"DB_NAME"`
 	DBSSL      string `mapstructure:"DB_SSL"`
 	ServerPort string `mapstructure:"SERVER_PORT"`
+	GRPCPort   string `mapstructure:"GRPC_PORT"`
 
 	RedisHost     string `mapstructure:"REDIS_HOST"`
 	RedisPort     int    `mapstructure:"REDIS_PORT"`
