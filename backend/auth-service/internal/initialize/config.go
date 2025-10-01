@@ -36,7 +36,5 @@ func LoadConfig() (config setting.Config, err error) {
 		return config, fmt.Errorf("unable to decode config into struct: %w", err)
 	}
 
-	fmt.Println(config)
-
 	return
 }
