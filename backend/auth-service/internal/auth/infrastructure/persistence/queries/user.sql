@@ -8,7 +8,7 @@ SELECT user_id, user_account, user_email, user_name, user_phone FROM go_user WHE
 INSERT INTO go_user (
     user_account, user_email, user_phone, user_salt, user_name, user_password, user_created_at, user_updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, NOW(), NOW()
+    $1, $2, $3, $4, $5, $6, NOW(), NOW()
 ) RETURNING user_id;
 
 -- name: CheckUserExist :one
