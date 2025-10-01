@@ -3,7 +3,6 @@ package initialize
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/natefinch/lumberjack"
 	"go.uber.org/zap"
@@ -31,23 +30,15 @@ func NewLogger(config LoggerConfig) (*zap.Logger, error) {
 		return nil, err
 	}
 
-	// Tạo thư mục log nếu cần
-	if config.LogFile != "" {
-		if err := os.MkdirAll(filepath.Dir(config.LogFile), 0755); err != nil {
-			return nil, fmt.Errorf("failed to create log directory: %w", err)
-		}
-	}
-
 	core := zapcore.NewTee(
 		createConsoleCore(level, config.Development),
-		createFileCore(level, config),
 	)
 
 	logger := zap.New(core, zap.AddCaller(), zap.AddStacktrace(zap.ErrorLevel))
-	
+
 	// Thay thế global logger của Zap
 	zap.ReplaceGlobals(logger)
-	
+
 	return logger, nil
 }
 
