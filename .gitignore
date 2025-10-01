@@ -10,3 +10,7 @@
 /backend/registration-service/logs
 /backend/registration-service/.env
 /backend/registration-service/cmd/swag/docs
+/backend/operator-service/logs
+/backend/operator-service/.env
+/backend/operator-service/cmd/swag/docs
+**/proto/gen/**
