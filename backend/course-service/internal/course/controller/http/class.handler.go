@@ -16,7 +16,6 @@ type ClassHandler struct {
 	classService service.IClassService
 }
 
-
 // GetClassById godoc
 // @Summary      Get class by ID
 // @Description  Retrieve class details by class ID
@@ -59,6 +58,40 @@ func (ch *ClassHandler) GetClassById(ctx *gin.Context) (res interface{}, err err
 	}, nil
 }
 
+// GetClassesByCourse godoc
+// @Summary      Get class by course ID
+// @Description  Retrieve class details by course ID
+// @Tags         class
+// @Accept       json
+// @Produce      json
+// @Param        course_id   path      int  true  "Course ID"
+// @Success      200 {object} response.StatusResponse{data=[]dto.GetClassRes}
+// @Failure      400 {object} response.APIError
+// @Failure      404 {object} response.APIError
+// @Failure      500 {object} response.APIError
+// @Router       /class/course/{course_id} [get]
+func (ch *ClassHandler) GetClassesByCourse(ctx *gin.Context) (res interface{}, err error) {
+	courseID := ctx.Param("course_id")
+
+	courseIDInt32, err := strconv.Atoi(courseID)
+	if err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Course ID must be an integer")
+	}
+
+	codeStatus, out, err := ch.classService.GetClassesByCourse(ctx, int32(courseIDInt32))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewAPIError(http.StatusNotFound, "Classes not found", err.Error())
+		}
+		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve classes", err.Error())
+	}
+
+	return response.StatusResponse{
+		Status:  codeStatus,
+		Message: "Classes retrieved successfully",
+		Data:    out,
+	}, nil
+}
 
 // CreateClass godoc
 // @Summary      Create a new class
@@ -88,7 +121,6 @@ func (ch *ClassHandler) CreateClass(ctx *gin.Context) (res interface{}, err erro
 		Data:    out,
 	}, nil
 }
-
 
 // UpdateClass godoc
 // @Summary      Update class
@@ -123,7 +155,6 @@ func (ch *ClassHandler) UpdateClass(ctx *gin.Context) (res interface{}, err erro
 	}, nil
 }
 
-
 // DeleteClass godoc
 // @Summary      Delete class
 // @Description  Delete a class by ID
@@ -156,7 +187,6 @@ func (ch *ClassHandler) DeleteClass(ctx *gin.Context) (res interface{}, err erro
 		Data:    nil,
 	}, nil
 }
-
 
 func NewClassHandler(
 	classService service.IClassService,

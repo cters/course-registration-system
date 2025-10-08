@@ -37,8 +37,8 @@ func (s *sClassService) CreateClass(ctx context.Context, in *dto.CreateClassReq)
 		CourseID:      in.CourseID,
 		ClassSemester: in.ClassSemester,
 		GroupClass:    in.GroupClass,
-		InstructorID: utils.ToNullInt64(in.InstructorID),
-		RoomID: utils.ToNullInt32(in.RoomID),
+		InstructorID:  utils.ToNullInt64(in.InstructorID),
+		RoomID:        utils.ToNullInt32(in.RoomID),
 	})
 	if err != nil {
 		return http.StatusInternalServerError, nil, fmt.Errorf("failed to create class: %w", err)
@@ -69,20 +69,42 @@ func (s *sClassService) DeleteClass(ctx context.Context, classID int32) (codeRes
 // UpdateClass implements IClassService.
 func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq) (codeResult int, output *dto.UpdateClassRes, err error) {
 	result, err := s.classRepo.UpdateClass(ctx, &entity.Class{
-        ClassID:       in.ClassID,
-        SemesterID:    in.SemesterID,
-        CourseID:      in.CourseID,
-        ClassSemester: in.ClassSemester,
-        GroupClass:    in.GroupClass,
-        InstructorID:  utils.ToNullInt64(in.InstructorID),
-        RoomID:        utils.ToNullInt32(in.RoomID),
-    })
-    if err != nil {
-        return http.StatusInternalServerError, nil, fmt.Errorf("failed to update class: %w", err)
-    }
+		ClassID:       in.ClassID,
+		SemesterID:    in.SemesterID,
+		CourseID:      in.CourseID,
+		ClassSemester: in.ClassSemester,
+		GroupClass:    in.GroupClass,
+		InstructorID:  utils.ToNullInt64(in.InstructorID),
+		RoomID:        utils.ToNullInt32(in.RoomID),
+	})
+	if err != nil {
+		return http.StatusInternalServerError, nil, fmt.Errorf("failed to update class: %w", err)
+	}
 
-    // Return success code and updated class details
-    return http.StatusOK, result, nil
+	// Return success code and updated class details
+	return http.StatusOK, result, nil
+}
+
+func (s *sClassService) GetClassesByCourse(ctx context.Context, courseID int32) (codeResult int, output []*dto.GetClassRes, err error) {
+	results, err := s.classRepo.GetClassesByCourse(ctx, courseID)
+	if err != nil {
+		return http.StatusInternalServerError, nil, fmt.Errorf("failed to get classes by course: %w", err)
+	}
+	fmt.Println("Results:", len(results))
+
+	classes := make([]*dto.GetClassRes, 0, len(results))
+	for _, r := range results {
+		classes = append(classes, &dto.GetClassRes{
+			ClassID:       r.ClassID,
+			SemesterID:    r.SemesterID,
+			CourseID:      r.CourseID,
+			ClassSemester: r.ClassSemester,
+			GroupClass:    r.GroupClass,
+			InstructorID:  utils.NullInt64ToPtr(r.InstructorID),
+			RoomID:        utils.NullInt32ToPtr(r.RoomID),
+		})
+	}
+	return http.StatusOK, classes, nil
 }
 
 func ClassServiceImpl(

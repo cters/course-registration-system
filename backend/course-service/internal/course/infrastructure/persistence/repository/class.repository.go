@@ -32,8 +32,8 @@ func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*dt
 		GroupClass:    out.GroupClass,
 		InstructorID:  utils.NullInt64ToPtr(out.InstructorID),
 		RoomID:        utils.NullInt32ToPtr(out.RoomID),
-		CreatedAt:   utils.NullTimeToPtr(out.CreatedAt),
-		UpdatedAt:   utils.NullTimeToPtr(out.UpdatedAt),
+		CreatedAt:     utils.NullTimeToPtr(out.CreatedAt),
+		UpdatedAt:     utils.NullTimeToPtr(out.UpdatedAt),
 	}, nil
 }
 
@@ -81,6 +81,7 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 		return nil, fmt.Errorf("failed to get classes by semester: %w", err)
 	}
 
+	// Preallocate slice with exact length then append so that first indices are null lmao
 	classes := make([]*entity.Class, len(results))
 	for _, r := range results {
 		classes = append(classes, &entity.Class{
@@ -92,6 +93,27 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 			InstructorID:  r.InstructorID,
 			RoomID:        r.RoomID,
 		})
+	}
+	return classes, nil
+}
+
+func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int32) ([]*entity.Class, error) {
+	results, err := cr.queries.GetClassesByCourse(ctx, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get classes by semester: %w", err)
+	}
+
+	classes := make([]*entity.Class, len(results))
+	for i, r := range results {
+		classes[i] = &entity.Class{
+			ClassID:       r.ClassID,
+			SemesterID:    r.SemesterID,
+			CourseID:      r.CourseID,
+			ClassSemester: r.ClassSemester,
+			GroupClass:    r.GroupClass,
+			InstructorID:  r.InstructorID,
+			RoomID:        r.RoomID,
+		}
 	}
 	return classes, nil
 }
@@ -141,8 +163,8 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 		GroupClass:    result.GroupClass,
 		InstructorID:  utils.NullInt64ToPtr(result.InstructorID),
 		RoomID:        utils.NullInt32ToPtr(result.RoomID),
-		CreatedAt:  utils.NullTimeToPtr(result.CreatedAt),
-		UpdatedAt:  utils.NullTimeToPtr(result.UpdatedAt),
+		CreatedAt:     utils.NullTimeToPtr(result.CreatedAt),
+		UpdatedAt:     utils.NullTimeToPtr(result.UpdatedAt),
 	}, nil
 }
 

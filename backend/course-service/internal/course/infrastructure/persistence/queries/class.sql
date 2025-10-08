@@ -14,6 +14,11 @@ SELECT class_id, semester_id, course_id, class_semester, group_class, instructor
 FROM go_class
 WHERE semester_id = $1;
 
+-- name: GetClassesByCourse :many
+SELECT class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id
+FROM go_class
+WHERE course_id = $1;
+
 -- name: UpdateClass :one
 UPDATE go_class
 SET 

@@ -15,6 +15,7 @@ type (
 		UpdateClass(ctx context.Context, in *httpDto.UpdateClassReq) (codeResult int, output *httpDto.UpdateClassRes, err error)
 
 		DeleteClass(ctx context.Context, classID int32) (codeResult int, err error)
-	}
 
+		GetClassesByCourse(ctx context.Context, courseID int32) (codeResult int, output []*httpDto.GetClassRes, err error)
+	}
 )

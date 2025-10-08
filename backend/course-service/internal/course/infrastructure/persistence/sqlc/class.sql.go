@@ -80,6 +80,53 @@ func (q *Queries) GetClassByID(ctx context.Context, classID int32) (GoClass, err
 	return i, err
 }
 
+const getClassesByCourse = `-- name: GetClassesByCourse :many
+SELECT class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id
+FROM go_class
+WHERE course_id = $1
+`
+
+type GetClassesByCourseRow struct {
+	ClassID       int32
+	SemesterID    int32
+	CourseID      int32
+	ClassSemester string
+	GroupClass    string
+	InstructorID  sql.NullInt64
+	RoomID        sql.NullInt32
+}
+
+func (q *Queries) GetClassesByCourse(ctx context.Context, courseID int32) ([]GetClassesByCourseRow, error) {
+	rows, err := q.db.QueryContext(ctx, getClassesByCourse, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetClassesByCourseRow
+	for rows.Next() {
+		var i GetClassesByCourseRow
+		if err := rows.Scan(
+			&i.ClassID,
+			&i.SemesterID,
+			&i.CourseID,
+			&i.ClassSemester,
+			&i.GroupClass,
+			&i.InstructorID,
+			&i.RoomID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getClassesBySemester = `-- name: GetClassesBySemester :many
 SELECT class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id
 FROM go_class

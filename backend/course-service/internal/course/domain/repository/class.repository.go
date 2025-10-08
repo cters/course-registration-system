@@ -21,10 +21,13 @@ type ClassRepository interface {
 	GetClassesBySemester(ctx context.Context, semesterID int32) ([]*entity.Class, error)
 
 	// Update instructor for a class
-	UpdateClass(ctx context.Context, class *entity.Class) (*dto.UpdateClassRes ,error)
+	UpdateClass(ctx context.Context, class *entity.Class) (*dto.UpdateClassRes, error)
 
 	// Delete a class
 	DeleteClass(ctx context.Context, classID int32) error
+
+	// List classes in a course
+	GetClassesByCourse(ctx context.Context, courseID int32) ([]*entity.Class, error)
 
 	// Get all classes in a given room
 	// GetClassesByRoom(ctx context.Context, roomID int32) ([]*entity.Class, error)
