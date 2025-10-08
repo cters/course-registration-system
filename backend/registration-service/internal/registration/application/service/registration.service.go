@@ -25,8 +25,11 @@ type RegistrationService interface {
 	// Lấy danh sách kết quả đăng ký theo sinh viên
 	GetRegistrationsByStudentId(ctx context.Context, studentID int32) ([]*dto.RegistrationRes, error)
 
-	// Lấy danh sách đợt đăng ký theo học kỳ
-	GetRegistrationPeriods(ctx context.Context, semesterID int32) ([]*dto.RegistrationPeriodsRes, error)
+	// Lấy danh sách đợt đăng ký theo học kỳ (sai tên)
+	// GetRegistrationPeriods(ctx context.Context, semesterID int32) ([]*dto.RegistrationPeriodsRes, error)
+
+	// Lấy hết danh sách đợt đăng ký
+	GetRegistrationPeriods(ctx context.Context) ([]*dto.RegistrationPeriodsRes, error)
 
 	// Điều chỉnh kết quả đăng ký
 	AdjustRegistration(ctx context.Context, resultID int32, classID int32, subjectID int32) (*dto.RegistrationResult, error)

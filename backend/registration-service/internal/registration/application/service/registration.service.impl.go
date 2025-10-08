@@ -46,8 +46,8 @@ func (r *registrationService) CreateSemester(ctx context.Context, req *dto.Creat
 		StartDate:    createdSemester.StartDate,
 		EndDate:      createdSemester.EndDate,
 		IsActive:     createdSemester.IsActive,
-		CreatedAt:   createdSemester.CreatedAt,
-		UpdatedAt:  createdSemester.UpdatedAt,
+		CreatedAt:    createdSemester.CreatedAt,
+		UpdatedAt:    createdSemester.UpdatedAt,
 	}, nil
 }
 
@@ -122,8 +122,8 @@ func (r *registrationService) GetRegistrationAdjustmentFormData(ctx context.Cont
 // }
 
 // GetRegistrationPeriods implements RegistrationService.
-func (r *registrationService) GetRegistrationPeriods(ctx context.Context, periodID int32) ([]*dto.RegistrationPeriodsRes, error) {
-	registrations, err := r.regisRepo.GetRegistrationPeriods(ctx, periodID)
+func (r *registrationService) GetRegistrationPeriods(ctx context.Context) ([]*dto.RegistrationPeriodsRes, error) {
+	registrations, err := r.regisRepo.GetRegistrationPeriods(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get registration periods: %w", err)
 	}
@@ -209,23 +209,23 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	}
 
 	// 3. Xử lý thông tin course trả về (ở đây demo log)
-    if resp != nil && resp.Course != nil {
-        r.logger.Info("Fetched course info via gRPC",
-            zap.Int32("courseID", resp.Course.CourseID),
-            zap.String("subjectID", resp.Course.SubjectID),
-            zap.String("semester", resp.Course.CourseSemester),
-        )
-    }
-	logParams:= &entity.RegistrationLog {
-		RegistrationID:    result.RegistrationID,
-		Action: fmt.Sprintf("SV đăng ký %s - %s - Nhóm %s", resp.Course.SubjectID, resp.Course.SubjectTitle, regisReq.GroupClass),
+	if resp != nil && resp.Course != nil {
+		r.logger.Info("Fetched course info via gRPC",
+			zap.Int32("courseID", resp.Course.CourseID),
+			zap.String("subjectID", resp.Course.SubjectID),
+			zap.String("semester", resp.Course.CourseSemester),
+		)
+	}
+	logParams := &entity.RegistrationLog{
+		RegistrationID: result.RegistrationID,
+		Action:         fmt.Sprintf("SV đăng ký %s - %s - Nhóm %s", resp.Course.SubjectID, resp.Course.SubjectTitle, regisReq.GroupClass),
 	}
 	_, err = r.regisRepo.CreateRegistrationLog(ctx, logParams)
 	if err != nil {
 		r.logger.Error("Failed to create registration log", zap.Error(err))
 		return http.StatusInternalServerError, fmt.Errorf("failed to create registration log: %w", err)
 	}
-	
+
 	// 4. (Optional) Simulate successful registration
 	time.Sleep(2 * time.Second)
 

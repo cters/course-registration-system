@@ -49,12 +49,33 @@ func (q *Queries) CreateRegistrationPeriod(ctx context.Context, arg CreateRegist
 	return i, err
 }
 
-const getRegistrationPeriods = `-- name: GetRegistrationPeriods :many
+const getRegistrationPeriodById = `-- name: GetRegistrationPeriodById :one
 SELECT period_id, semester_id, period_name, period_description, start_date, end_date, is_active, created_at, updated_at FROM go_registration_periods WHERE period_id = $1
 `
 
-func (q *Queries) GetRegistrationPeriods(ctx context.Context, periodID int32) ([]GoRegistrationPeriod, error) {
-	rows, err := q.db.QueryContext(ctx, getRegistrationPeriods, periodID)
+func (q *Queries) GetRegistrationPeriodById(ctx context.Context, periodID int32) (GoRegistrationPeriod, error) {
+	row := q.db.QueryRowContext(ctx, getRegistrationPeriodById, periodID)
+	var i GoRegistrationPeriod
+	err := row.Scan(
+		&i.PeriodID,
+		&i.SemesterID,
+		&i.PeriodName,
+		&i.PeriodDescription,
+		&i.StartDate,
+		&i.EndDate,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getRegistrationPeriods = `-- name: GetRegistrationPeriods :many
+SELECT period_id, semester_id, period_name, period_description, start_date, end_date, is_active, created_at, updated_at FROM go_registration_periods
+`
+
+func (q *Queries) GetRegistrationPeriods(ctx context.Context) ([]GoRegistrationPeriod, error) {
+	rows, err := q.db.QueryContext(ctx, getRegistrationPeriods)
 	if err != nil {
 		return nil, err
 	}

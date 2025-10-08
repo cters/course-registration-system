@@ -21,7 +21,7 @@ type RegistrationRepository interface {
 	ChangeCourse(ctx context.Context, courseID int32, studentID int32, newCourseID int32) error
 
 	GetRegistrationsByStudentId(ctx context.Context, studentID int32) ([]*entity.Registration, error)
-	GetRegistrationPeriods(ctx context.Context, periodID int32) ([]*entity.RegistrationPeriods, error)
+	GetRegistrationPeriods(ctx context.Context) ([]*entity.RegistrationPeriods, error)
 	GetRegistrationResults(ctx context.Context, periodID int32) ([]*entity.Registration, error)
 	CreateRegistrationPeriod(ctx context.Context, period *entity.RegistrationPeriods) (*entity.RegistrationPeriods, error)
 	CreateRegistrationLog(ctx context.Context, log *entity.RegistrationLog) (*entity.RegistrationLog, error)

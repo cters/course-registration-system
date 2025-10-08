@@ -13,6 +13,7 @@ func RegisterRegistrationRoutes(rg *gin.RouterGroup, handler *RegistrationHandle
 		registrationGroup.DELETE("/:classID", response.Wrap(handler.Withdraw))
 		registrationGroup.PATCH("/:classID", response.Wrap(handler.ChangeCourse))
 		registrationGroup.GET("/events", handler.StreamStatus)
+		registrationGroup.GET("/periods", response.Wrap(handler.GetRegistrationPeriods))
 	}
 
 	// Private group cho quản trị

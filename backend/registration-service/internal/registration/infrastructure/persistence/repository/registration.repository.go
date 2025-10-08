@@ -38,11 +38,12 @@ func (rr *registrationRepository) CreateSemester(ctx context.Context, semester *
 		IsActive:     result.IsActive,
 	}, nil
 }
+
 // CreateRegistrationLog implements repository.RegistrationRepository.
 func (rr *registrationRepository) CreateRegistrationLog(ctx context.Context, log *entity.RegistrationLog) (*entity.RegistrationLog, error) {
 	params := sqlc.CreateRegistrationLogParams{
 		RegistrationID: log.RegistrationID,
-		Action: 	   log.Action,
+		Action:         log.Action,
 	}
 
 	result, err := rr.queries.CreateRegistrationLog(ctx, params)
@@ -53,7 +54,7 @@ func (rr *registrationRepository) CreateRegistrationLog(ctx context.Context, log
 	return &entity.RegistrationLog{
 		LogID:          result.LogID,
 		RegistrationID: result.RegistrationID,
-		Action: result.Action,
+		Action:         result.Action,
 	}, nil
 }
 
@@ -105,8 +106,8 @@ func (rr *registrationRepository) GetRegistrationResults(ctx context.Context, pe
 }
 
 // GetRegistrationPeriods implements repository.RegistrationRepository.
-func (rr *registrationRepository) GetRegistrationPeriods(ctx context.Context, periodID int32) ([]*entity.RegistrationPeriods, error) {
-	results, err := rr.queries.GetRegistrationPeriods(ctx, periodID)
+func (rr *registrationRepository) GetRegistrationPeriods(ctx context.Context) ([]*entity.RegistrationPeriods, error) {
+	results, err := rr.queries.GetRegistrationPeriods(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get registration by ID: %w", err)
 	}
@@ -207,7 +208,7 @@ func (rr *registrationRepository) UpdateRegistrationStatus(ctx context.Context, 
 	return nil
 }
 
-func (rr *registrationRepository) UpdateRegistrationStatusByClassIDAndStudentID(ctx context.Context, classID int32, studentID int32, status string) (*entity.Registration ,error) {
+func (rr *registrationRepository) UpdateRegistrationStatusByClassIDAndStudentID(ctx context.Context, classID int32, studentID int32, status string) (*entity.Registration, error) {
 	params := sqlc.UpdateRegistrationStatusByClassIDAndStudentIDParams{
 		ClassID:            classID,
 		StudentID:          studentID,
@@ -223,7 +224,7 @@ func (rr *registrationRepository) UpdateRegistrationStatusByClassIDAndStudentID(
 		ClassID:            result.ClassID,
 		RegistrationStatus: result.RegistrationStatus,
 		RegistrationDate:   result.RegistrationDate,
-	},nil
+	}, nil
 }
 
 func (rr *registrationRepository) GetRegistrationByID(ctx context.Context, registrationID int32) (*entity.Registration, error) {

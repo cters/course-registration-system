@@ -1,4 +1,7 @@
 -- name: GetRegistrationPeriods :many
+SELECT * FROM go_registration_periods;
+
+-- name: GetRegistrationPeriodById :one
 SELECT * FROM go_registration_periods WHERE period_id = $1;
 
 -- name: CreateRegistrationPeriod :one

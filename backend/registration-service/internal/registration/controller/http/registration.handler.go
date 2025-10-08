@@ -26,6 +26,28 @@ type RegistrationHandler struct {
 	eventBus      event.EventBus
 }
 
+// GetRegistrationPeriods godoc
+// @Summary Get registration periods
+// @Description Lấy danh sách đợt đăng ký môn học
+// @Tags registration
+// @Accept json
+// @Produce json
+// @Success 200 {object} response.StatusResponse{data=[]dto.RegistrationPeriodsRes} "List of registration periods"
+// @Failure 400 {object} response.APIError "Invalid request data"
+// @Failure 500 {object} response.APIError "Failed to get registration periods"
+// @Router /registration/periods [get]
+func (rh *RegistrationHandler) GetRegistrationPeriods(ctx *gin.Context) (res interface{}, err error) {
+	periods, err := rh.service.GetRegistrationPeriods(ctx.Request.Context())
+	if err != nil {
+		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to get registration periods", err.Error())
+	}
+	return response.StatusResponse{
+		Status:  http.StatusOK,
+		Message: "Registration periods fetched successfully",
+		Data:    periods,
+	}, nil
+}
+
 // Enroll godoc
 // @Summary Enroll in a course
 // @Description Đăng ký môn học (xử lý async, trả về Accepted)
@@ -98,7 +120,6 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 	}, nil
 }
 
-
 // Withdraw godoc
 // @Summary Withdraw from a course
 // @Description Hủy đăng ký một môn học
@@ -170,7 +191,6 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 		Data:    nil,
 	}, nil
 }
-
 
 // ChangeCourse godoc
 // @Summary Change registered course
@@ -256,7 +276,6 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	// }
 }
 
-
 // StreamStatus godoc
 // @Summary Stream registration status updates
 // @Description SSE stream gửi thông báo khi có thay đổi trạng thái đăng ký
@@ -334,7 +353,6 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 	}, nil
 }
 
-
 // CreateRegistrationPeriod godoc
 // @Summary Create registration period
 // @Description Admin tạo đợt đăng ký mới
@@ -372,7 +390,6 @@ func (rh *RegistrationHandler) CreateRegistrationPeriod(ctx *gin.Context) (res i
 	}, nil
 }
 
-
 // CreateSemester godoc
 // @Summary Create semester
 // @Description Admin tạo học kỳ mới
@@ -409,7 +426,6 @@ func (rh *RegistrationHandler) CreateSemester(ctx *gin.Context) (res interface{}
 		Data:    semester,
 	}, nil
 }
-
 
 func NewRegistrationHandler(
 	service service.RegistrationService,
