@@ -16,7 +16,10 @@ JOIN go_subject s ON c.subject_id = s.subject_id
 WHERE c.course_id = $1;
 
 -- name: GetCourseBySubjectIdAndTerm :many
-SELECT course_id, subject_id, course_semester, course_max_slot, course_current_slot FROM go_course WHERE subject_id = $1 AND course_semester = $2;
+SELECT course_id, subject_id, course_semester, course_max_slot, course_current_slot 
+FROM go_course 
+WHERE subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
+AND course_semester = $2;
 
 -- name: ListCoursesByTerm :many
 SELECT * FROM go_course 

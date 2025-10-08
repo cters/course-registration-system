@@ -14,12 +14,11 @@ import (
 )
 
 type CourseHandler struct {
-	courseAdmin service.ICourseAdmin
-	courseInfo service.ICourseInfo
+	courseAdmin   service.ICourseAdmin
+	courseInfo    service.ICourseInfo
 	cookieManager *auth.CookieManager
-	tokenManager *auth.TokenManager
+	tokenManager  *auth.TokenManager
 }
-
 
 // GetCourseById godoc
 // @Summary Lấy thông tin khóa học theo ID
@@ -105,10 +104,8 @@ func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{
 	}, nil
 }
 
-
-
 // GetCourseBySubjectIdAndTerm godoc
-// @Summary Lấy danh sách khóa học theo môn học và học kỳ
+// @Summary Tìm danh sách khóa học theo môn học và học kỳ
 // @Description Trả về danh sách các khóa học dựa trên subject_id và term
 // @Tags Course
 // @Accept json
@@ -118,26 +115,25 @@ func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{
 // @Failure 400 {object} response.APIError
 // @Failure 404 {object} response.APIError
 // @Failure 500 {object} response.APIError
-// @Router /course/subject [post]
-// func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
-// 	var req dto.GetCourseBySubjectIdAndTermReq
-// 	if err := ctx.ShouldBindJSON(&req); err != nil {
-// 		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
-// 	}
+// @Router /course/subject [get]
+func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
+	var req dto.GetCourseBySubjectIdAndTermReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+	}
 
-// 	codeResult, out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, req.SubjectID, req.Term)
-// 	if err != nil {
-// 		return nil, response.NewAPIError(codeResult, "Failed to retrieve courses", err.Error())
-// 	}
+	codeResult, out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, req.SubjectID, req.Term)
+	if err != nil {
+		return nil, response.NewAPIError(codeResult, "Failed to retrieve courses", err.Error())
+	}
 
-// 	// Return the list of courses in the response
-// 	return response.StatusResponse{
-// 		Status:  codeResult,
-// 		Message: "Courses retrieved successfully",
-// 		Data:    out,
-// 	}, nil
-// }
-
+	// Return the list of courses in the response
+	return response.StatusResponse{
+		Status:  codeResult,
+		Message: "Courses retrieved successfully",
+		Data:    out,
+	}, nil
+}
 
 // CreateCourse godoc
 // @Summary Tạo mới một khóa học
@@ -168,7 +164,6 @@ func (ch *CourseHandler) CreateCourse(ctx *gin.Context) (res interface{}, err er
 		Data:    nil,
 	}, nil
 }
-
 
 // UpdateCourse godoc
 // @Summary Cập nhật thông tin khóa học
@@ -204,7 +199,6 @@ func (ch *CourseHandler) UpdateCourse(ctx *gin.Context) (res interface{}, err er
 	}, nil
 }
 
-
 // DeleteCourse godoc
 // @Summary Xóa một khóa học
 // @Description Xóa khóa học theo ID
@@ -239,11 +233,10 @@ func (ch *CourseHandler) DeleteCourse(ctx *gin.Context) (res interface{}, err er
 	}, nil
 }
 
-
 // SearchSubjectsByCode godoc
 // @Summary Tìm kiếm môn học theo mã môn học
 // @Description Tìm kiếm và trả về danh sách môn học khớp với mã môn học được cung cấp
-// @Tags Subject 
+// @Tags Subject
 // @Accept json
 // @Produce json
 // @Param subject_code query string true "Mã môn học cần tìm kiếm"
@@ -269,7 +262,6 @@ func (ch *CourseHandler) SearchSubjectsByCode(ctx *gin.Context) (res interface{}
 	}, nil
 }
 
-
 func NewCourseHandler(
 	courseAdmin service.ICourseAdmin,
 	courseInfo service.ICourseInfo,
@@ -277,9 +269,9 @@ func NewCourseHandler(
 	tokenManager *auth.TokenManager,
 ) *CourseHandler {
 	return &CourseHandler{
-		courseAdmin: courseAdmin,
-		courseInfo: courseInfo,
+		courseAdmin:   courseAdmin,
+		courseInfo:    courseInfo,
 		cookieManager: cookieManager,
-		tokenManager: tokenManager,
+		tokenManager:  tokenManager,
 	}
 }

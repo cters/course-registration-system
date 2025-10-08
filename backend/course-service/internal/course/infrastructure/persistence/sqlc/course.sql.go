@@ -96,11 +96,14 @@ func (q *Queries) GetCourseById(ctx context.Context, courseID int32) (GetCourseB
 }
 
 const getCourseBySubjectIdAndTerm = `-- name: GetCourseBySubjectIdAndTerm :many
-SELECT course_id, subject_id, course_semester, course_max_slot, course_current_slot FROM go_course WHERE subject_id = $1 AND course_semester = $2
+SELECT course_id, subject_id, course_semester, course_max_slot, course_current_slot 
+FROM go_course 
+WHERE subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
+AND course_semester = $2
 `
 
 type GetCourseBySubjectIdAndTermParams struct {
-	SubjectID      string
+	Column1        string
 	CourseSemester string
 }
 
@@ -113,7 +116,7 @@ type GetCourseBySubjectIdAndTermRow struct {
 }
 
 func (q *Queries) GetCourseBySubjectIdAndTerm(ctx context.Context, arg GetCourseBySubjectIdAndTermParams) ([]GetCourseBySubjectIdAndTermRow, error) {
-	rows, err := q.db.QueryContext(ctx, getCourseBySubjectIdAndTerm, arg.SubjectID, arg.CourseSemester)
+	rows, err := q.db.QueryContext(ctx, getCourseBySubjectIdAndTerm, arg.Column1, arg.CourseSemester)
 	if err != nil {
 		return nil, err
 	}

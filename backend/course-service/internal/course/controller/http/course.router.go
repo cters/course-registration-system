@@ -6,7 +6,7 @@ import (
 )
 
 func RegisterCourseRoutes(rg *gin.RouterGroup, handler *CourseHandler) {
-	// Register the routes for course 
+	// Register the routes for course
 	courseGroupPublic := rg.Group("/course")
 	{
 		// Lấy thông tin cơ bản
@@ -14,7 +14,7 @@ func RegisterCourseRoutes(rg *gin.RouterGroup, handler *CourseHandler) {
 
 		// Lấy full thông tin 1 course (gọi service GetFullCourseInfoById)
 		courseGroupPublic.GET("/full/:course_id", response.Wrap(handler.GetFullCourseInfoById))
-		// courseGroupPublic.POST("/subject", response.Wrap(handler.GetCourseBySubjectIdAndTerm))
+		courseGroupPublic.GET("/subject", response.Wrap(handler.GetCourseBySubjectIdAndTerm))
 	}
 	// Register the routes for subject
 	subjectGroupPublic := rg.Group("/subject")
@@ -24,8 +24,8 @@ func RegisterCourseRoutes(rg *gin.RouterGroup, handler *CourseHandler) {
 	courseGroupPrivate := rg.Group("/course")
 	// courseGroupPrivate.Use(middleware.AuthenMiddleware(handler.cookieManager, handler.tokenManager))
 	{
-		courseGroupPrivate.POST("/create", response.Wrap(handler.CreateCourse))	
-		courseGroupPrivate.POST("/update", response.Wrap(handler.UpdateCourse))	
+		courseGroupPrivate.POST("/create", response.Wrap(handler.CreateCourse))
+		courseGroupPrivate.POST("/update", response.Wrap(handler.UpdateCourse))
 		courseGroupPrivate.POST("/delete", response.Wrap(handler.DeleteCourse))
 	}
 }
