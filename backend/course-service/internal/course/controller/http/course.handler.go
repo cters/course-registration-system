@@ -110,19 +110,22 @@ func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{
 // @Tags Course
 // @Accept json
 // @Produce json
-// @Param payload body dto.GetCourseBySubjectIdAndTermReq true "Thông tin môn học và học kỳ"
+// @Param subject_id query string false "ID môn học"
+// @Param semester query string true "Học kỳ (term)"
 // @Success 200 {object} response.StatusResponse{data=dto.GetCourseBySubjectIdAndTermRes}
 // @Failure 400 {object} response.APIError
 // @Failure 404 {object} response.APIError
 // @Failure 500 {object} response.APIError
-// @Router /course/subject [get]
+// @Router /course [get]
 func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
-	var req dto.GetCourseBySubjectIdAndTermReq
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
-	}
+	// var req dto.GetCourseBySubjectIdAndTermReq
+	// if err := ctx.ShouldBindJSON(&req); err != nil {
+	// 	return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+	// }
+	subjectID := ctx.Query("subject_id")
+	term := ctx.Query("semester")
 
-	codeResult, out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, req.SubjectID, req.Term)
+	codeResult, out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
 	if err != nil {
 		return nil, response.NewAPIError(codeResult, "Failed to retrieve courses", err.Error())
 	}
