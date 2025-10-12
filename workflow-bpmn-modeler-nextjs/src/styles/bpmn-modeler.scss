@@ -1,0 +1,180 @@
+/* BPMN Modeler Styles - Converted from Vue SCSS */
+
+/* View mode styles */
+.view-mode {
+  .ant-layout-header,
+  .ant-layout-sider,
+  .djs-palette,
+  .bjs-powered-by {
+    display: none;
+  }
+  
+  .ant-spin-nested-loading {
+    background-color: initial;
+  }
+  
+  .ant-spin-spinning {
+    display: none;
+  }
+}
+
+/* Main container styles */
+.flow-containers {
+  width: 100%;
+  height: 100%;
+  
+  .canvas {
+    width: 100%;
+    height: 100%;
+  }
+  
+  .panel {
+    position: absolute;
+    right: 0;
+    top: 50px;
+    width: 300px;
+  }
+  
+  .load {
+    margin-right: 10px;
+  }
+  
+  /* Form item label styling */
+  .ant-form-item-label > label {
+    font-size: 13px;
+  }
+  
+  /* Palette styling */
+  .djs-palette {
+    left: 0px !important;
+    top: 0px;
+    border-top: none;
+    opacity: 1 !important;
+    z-index: 1000 !important;
+    
+    /* Ensure palette entries are visible */
+    .djs-palette-entries {
+      opacity: 1 !important;
+      
+      .entry {
+        opacity: 1 !important;
+        background-color: #f8f9fa !important;
+        border: 1px solid #e9ecef !important;
+        border-radius: 4px !important;
+        margin-bottom: 2px !important;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1) !important;
+        transition: all 0.2s ease !important;
+        
+        &:hover {
+          background-color: #e9ecef !important;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.15) !important;
+        }
+        
+        /* Ensure text is visible */
+        div {
+          color: #333 !important;
+          font-size: 16px !important;
+          font-weight: 600 !important;
+          text-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;
+          opacity: 1 !important;
+        }
+      }
+    }
+  }
+  
+  /* SVG container styling */
+  .djs-container svg {
+    min-height: 650px;
+  }
+}
+
+/* Property panel styles */
+.property-panel {
+  padding: 20px;
+  
+  /* Reset Ant Design form styles */
+  .ant-form-item-label {
+    padding: 0;
+  }
+  
+  .ant-form-item {
+    margin-bottom: 6px;
+  }
+  
+  .tab-table .ant-form-item {
+    margin-bottom: 16px;
+  }
+  
+  .node-name {
+    border-bottom: 1px solid #ccc;
+    padding: 0 0 10px 20px;
+    margin-bottom: 10px;
+    font-size: 16px;
+    font-weight: bold;
+    color: #444;
+  }
+}
+
+/* Workflow BPMN Modeler container */
+.workflow-bpmn-modeler {
+  height: 100%;
+  margin: 0;
+}
+
+/* Global styles for the app */
+html, body, #__next {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+/* Ant Design overrides for BPMN integration */
+.ant-layout {
+  height: 100%;
+}
+
+.ant-layout-header {
+  padding: 0 16px;
+}
+
+.ant-layout-content {
+  overflow: hidden;
+}
+
+.ant-layout-sider {
+  background: #f0f2f5;
+}
+
+/* Button group styling */
+.ant-btn-group .ant-btn {
+  margin-right: 8px;
+}
+
+.ant-btn-group .ant-btn:last-child {
+  margin-right: 0;
+}
+
+/* Tooltip styling */
+.ant-tooltip {
+  z-index: 9999;
+}
+
+/* Upload component styling */
+.ant-upload {
+  display: inline-block;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .flow-containers {
+    .ant-layout-sider {
+      width: 300px !important;
+      min-width: 300px !important;
+      max-width: 300px !important;
+    }
+  }
+  
+  .property-panel {
+    padding: 10px;
+  }
+}

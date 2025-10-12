@@ -1,0 +1,1258 @@
+'use client';
+
+import React, { useState, useRef, useEffect } from 'react';
+import { JSX } from 'react/jsx-runtime';
+import { useRouter } from 'next/navigation';
+import { 
+  Button, 
+  Tooltip, 
+  Dropdown, 
+  Menu, 
+  Input, 
+  Select, 
+  Space,
+  Card,
+  Table,
+  Tag,
+  message,
+  Modal,
+  Form,
+  Row,
+  Col,
+  Divider
+} from 'antd';
+import { useModelSource, useDmnParser } from '@/hooks';
+import {
+  SaveOutlined,
+  UndoOutlined,
+  RedoOutlined,
+  DownloadOutlined,
+  ReloadOutlined,
+  PlusOutlined,
+  QuestionCircleOutlined,
+  ShareAltOutlined,
+  LeftOutlined,
+  SettingOutlined,
+  EyeOutlined,
+  EditOutlined,
+  UserOutlined,
+  DownOutlined,
+  MoreOutlined,
+  DeleteOutlined,
+  EditFilled,
+  PlusCircleOutlined,
+  MinusCircleOutlined,
+  ArrowLeftOutlined,
+  ArrowRightOutlined
+} from '@ant-design/icons';
+
+const { Option } = Select;
+
+interface DmnEditorProps {
+  modelName?: string;
+  modelId?: string;
+  modelData?: any;
+  modelSource?: string;
+  workspaceId?: string;
+  appId?: string;
+  onSave?: (data: any) => void;
+  onExport?: (data: any) => void;
+  saveModelSource?: (modelId: string, xmlContent: string, filename?: string) => Promise<any>;
+  saveLoading?: boolean;
+  saveError?: string | null;
+}
+
+interface DecisionRule {
+  id: string;
+  inputs: { [key: string]: { value: string; operator: string } };
+  outputs: { [key: string]: string };
+  description?: string;
+}
+
+interface DecisionTable {
+  hitPolicy: 'F' | 'U' | 'A' | 'C' | 'O' | 'R';
+  inputs: Array<{
+    id: string;
+    name: string;
+    type: string;
+    expression?: string;
+    variableName?: string;
+    allowedValues?: string[];
+    customProperties?: { [key: string]: string };
+  }>;
+  outputs: Array<{
+    id: string;
+    name: string;
+    type: string;
+    expression?: string;
+    variableName?: string;
+    allowedValues?: string[];
+    customProperties?: { [key: string]: string };
+  }>;
+  rules: DecisionRule[];
+}
+
+interface ColumnModalProps {
+  visible: boolean;
+  onCancel: () => void;
+  onSave: (data: any) => void;
+  type: 'input' | 'output';
+  mode: 'new' | 'edit';
+  initialData?: any;
+}
+
+const DmnEditor: React.FC<DmnEditorProps> = ({ 
+  modelName = 'dmn1',
+  modelId,
+  modelData,
+  modelSource,
+  workspaceId,
+  appId,
+  onSave, 
+  onExport,
+  saveModelSource: externalSaveModelSource,
+  saveLoading: externalSaveLoading,
+  saveError: externalSaveError
+}) => {
+  const router = useRouter();
+  const [showSidebar, setShowSidebar] = useState(false);
+  const [hitPolicy, setHitPolicy] = useState<'F' | 'U' | 'A' | 'C' | 'O' | 'R'>('F');
+  const [columnModal, setColumnModal] = useState<{
+    visible: boolean;
+    type: 'input' | 'output';
+    mode: 'new' | 'edit';
+    columnId?: string;
+  }>({ visible: false, type: 'input', mode: 'new' });
+  const [form] = Form.useForm();
+  
+  // Use external save function if provided, otherwise use internal hook
+  const { saveModelSource: internalSaveModelSource, loading: internalSaveLoading, error: internalSaveError } = useModelSource();
+  
+  // Use external props if available, otherwise fall back to internal hook
+  const saveModelSource = externalSaveModelSource || internalSaveModelSource;
+  const saveLoading = externalSaveLoading !== undefined ? externalSaveLoading : internalSaveLoading;
+  const saveError = externalSaveError !== undefined ? externalSaveError : internalSaveError;
+
+  // Use DMN parser hook
+  const { parseDmn, generateDmn, loading: parseLoading, error: parseError } = useDmnParser();
+
+  // Load model source into decision table when modelSource is provided
+  useEffect(() => {
+    if (modelSource && modelSource.trim()) {
+      try {
+        // Parse DMN XML using the parser
+        const dmnDefinitions = parseDmn(modelSource);
+        
+        if (dmnDefinitions && dmnDefinitions.decisions.length > 0) {
+          const decision = dmnDefinitions.decisions[0]; // Use first decision
+          const parsedTable = decision.decisionTable;
+          
+          // Update the decision table state with parsed data
+          setDecisionTable(prev => ({
+            ...prev,
+            hitPolicy: parsedTable.hitPolicy,
+            inputs: parsedTable.inputs.map(input => ({
+              id: input.id,
+              name: input.name,
+              type: input.type,
+              variableName: input.variableName,
+              expression: input.expression,
+              allowedValues: input.allowedValues,
+              customProperties: input.customProperties
+            })),
+            outputs: parsedTable.outputs.map(output => ({
+              id: output.id,
+              name: output.name,
+              type: output.type,
+              variableName: output.variableName,
+              expression: output.expression,
+              allowedValues: output.allowedValues,
+              customProperties: output.customProperties
+            })),
+            rules: parsedTable.rules.map(rule => ({
+              id: rule.id,
+              inputs: rule.inputs,
+              outputs: rule.outputs
+            }))
+          }));
+          
+          message.success('DMN model loaded successfully');
+        } else {
+          console.warn('No valid decision table found in DMN XML');
+          message.warning('No valid decision table found in the model');
+        }
+      } catch (error) {
+        console.error('Error parsing model source:', error);
+        message.error('Failed to parse DMN model source');
+      }
+    }
+  }, [modelSource, parseDmn]);
+  
+  const [decisionTable, setDecisionTable] = useState<DecisionTable>({
+    hitPolicy: 'F',
+    inputs: [
+      { 
+        id: 'input1', 
+        name: 'Input 1', 
+        type: 'string', 
+        expression: '',
+        variableName: 'input_1',
+        allowedValues: [],
+        customProperties: {}
+      }
+    ],
+    outputs: [
+      { 
+        id: 'output1', 
+        name: 'Output 1', 
+        type: 'string', 
+        expression: '',
+        variableName: 'output_1',
+        allowedValues: [],
+        customProperties: {}
+      }
+    ],
+    rules: [
+      { 
+        id: 'rule1', 
+        inputs: { input1: { value: '', operator: '==' } }, 
+        outputs: { output1: '' } 
+      },
+      { 
+        id: 'rule2', 
+        inputs: { input1: { value: '', operator: '==' } }, 
+        outputs: { output1: '' } 
+      }
+    ]
+  });
+
+  const hitPolicyOptions = [
+    { value: 'F', label: 'First (F)', description: 'First matching rule' },
+    { value: 'U', label: 'Unique (U)', description: 'Unique matching rule' },
+    { value: 'A', label: 'Any (A)', description: 'Any matching rule' },
+    { value: 'C', label: 'Collect (C)', description: 'Collect all matching rules' },
+    { value: 'O', label: 'Ordered (O)', description: 'Ordered collection' },
+    { value: 'R', label: 'Rule Order (R)', description: 'Rule order collection' }
+  ];
+
+  // Get the input type for a specific input column
+  const getInputType = (inputId: string) => {
+    const input = decisionTable.inputs.find(inp => inp.id === inputId);
+    return input?.type || 'string';
+  };
+
+  // Dynamic operator options based on variable type
+  const getOperatorOptions = (variableType: string) => {
+    const type = variableType?.toLowerCase() || 'string';
+    
+    switch (type) {
+      case 'string':
+        return [
+          { value: '==', label: '==' },
+          { value: '!=', label: '!=' },
+          { value: 'IS IN', label: 'IS IN' },
+          { value: 'IS NOT IN', label: 'IS NOT IN' }
+        ];
+      
+      case 'number':
+        return [
+          { value: '==', label: '==' },
+          { value: '!=', label: '!=' },
+          { value: '>', label: '>' },
+          { value: '<', label: '<' },
+          { value: '>=', label: '>=' },
+          { value: '<=', label: '<=' },
+          { value: 'IS IN', label: 'IS IN' },
+          { value: 'IS NOT IN', label: 'IS NOT IN' }
+        ];
+      
+      case 'boolean':
+        return [
+          { value: '==', label: '==' },
+          { value: '!=', label: '!=' }
+        ];
+      
+      case 'date':
+        return [
+          { value: '==', label: '==' },
+          { value: '!=', label: '!=' },
+          { value: '>', label: '>' },
+          { value: '<', label: '<' },
+          { value: '>=', label: '>=' },
+          { value: '<=', label: '<=' },
+          { value: 'IS IN', label: 'IS IN' },
+          { value: 'IS NOT IN', label: 'IS NOT IN' }
+        ];
+      
+      case 'collection':
+        return [
+          { value: 'ANY OF', label: 'ANY OF' },
+          { value: 'NONE OF', label: 'NONE OF' },
+          { value: 'ALL OF', label: 'ALL OF' },
+          { value: 'NOT ALL OF', label: 'NOT ALL OF' },
+          { value: '==', label: '==' },
+          { value: '!=', label: '!=' }
+        ];
+      
+      default:
+        return [
+          { value: '==', label: 'Equals (==)' },
+          { value: '!=', label: 'Not equals (!=)' }
+        ];
+    }
+  };
+
+  const getColumnContextMenu = (type: 'input' | 'output', columnId: string, columnIndex: number, totalColumns: number) => [
+    {
+      key: 'move-left',
+      icon: <ArrowLeftOutlined />,
+      disabled: columnIndex === 0,
+      onClick: () => handleColumnMove(type, columnId, 'left'),
+      label: 'Move left'
+    },
+    {
+      key: 'move-right',
+      icon: <ArrowRightOutlined />,
+      disabled: columnIndex === totalColumns - 1,
+      onClick: () => handleColumnMove(type, columnId, 'right'),
+      label: 'Move right'
+    },
+    {
+      type: 'divider' as const
+    },
+    {
+      key: 'edit',
+      icon: <EditFilled />,
+      onClick: () => handleColumnEdit(type, columnId),
+      label: 'Edit column'
+    },
+    {
+      key: 'add',
+      icon: <PlusCircleOutlined />,
+      onClick: () => handleColumnAdd(type),
+      label: 'Add column'
+    },
+    {
+      type: 'divider' as const
+    },
+    {
+      key: 'delete',
+      icon: <DeleteOutlined />,
+      danger: true,
+      onClick: () => handleColumnDelete(type, columnId),
+      label: 'Remove column'
+    }
+  ];
+
+  const handleHitPolicyChange = (newPolicy: 'F' | 'U' | 'A' | 'C' | 'O' | 'R') => {
+    setHitPolicy(newPolicy);
+    setDecisionTable(prev => ({ ...prev, hitPolicy: newPolicy }));
+  };
+
+  const handleAddInput = () => {
+    const newInput = {
+      id: `input${Date.now()}`,
+      name: `Input ${decisionTable.inputs.length + 1}`,
+      type: 'string',
+      expression: '',
+      variableName: `input_${decisionTable.inputs.length + 1}`,
+      allowedValues: [],
+      customProperties: {}
+    };
+    setDecisionTable(prev => ({
+      ...prev,
+      inputs: [...prev.inputs, newInput],
+      rules: prev.rules.map(rule => ({
+        ...rule,
+        inputs: { ...rule.inputs, [newInput.id]: { value: '', operator: '==' } }
+      }))
+    }));
+  };
+
+  const handleAddOutput = () => {
+    const newOutput = {
+      id: `output${Date.now()}`,
+      name: `Output ${decisionTable.outputs.length + 1}`,
+      type: 'string',
+      expression: '',
+      variableName: `output_${decisionTable.outputs.length + 1}`,
+      allowedValues: [],
+      customProperties: {}
+    };
+    setDecisionTable(prev => ({
+      ...prev,
+      outputs: [...prev.outputs, newOutput],
+      rules: prev.rules.map(rule => ({
+        ...rule,
+        outputs: { ...rule.outputs, [newOutput.id]: '' }
+      }))
+    }));
+  };
+
+  const handleAddRule = () => {
+    const newRule: DecisionRule = {
+      id: `rule${Date.now()}`,
+      inputs: decisionTable.inputs.reduce((acc, input) => ({ ...acc, [input.id]: { value: '', operator: '==' } }), {}),
+      outputs: decisionTable.outputs.reduce((acc, output) => ({ ...acc, [output.id]: '' }), {})
+    };
+    setDecisionTable(prev => ({
+      ...prev,
+      rules: [...prev.rules, newRule]
+    }));
+  };
+
+  const handleCellChange = (ruleId: string, type: 'input' | 'output', variableId: string, value: string, operator?: string) => {
+    setDecisionTable(prev => {
+      const updatedRules = prev.rules.map(rule => 
+        rule.id === ruleId 
+                ? { 
+                    ...rule, 
+                    [type === 'input' ? 'inputs' : 'outputs']: { 
+                      ...rule[type === 'input' ? 'inputs' : 'outputs'], 
+                      [variableId]: type === 'input' 
+                        ? { value, operator: operator || rule.inputs[variableId]?.operator || '==' }
+                        : value
+                    } 
+                  }
+          : rule
+      );
+
+      // Check if this is the last row and a condition (input) is being set
+      const isLastRow = ruleId === prev.rules[prev.rules.length - 1].id;
+      const isInputChange = type === 'input';
+      const hasValue = value.trim() !== '';
+
+      // If it's the last row, input change, and has a value, add a new row
+      if (isLastRow && isInputChange && hasValue) {
+        const newRule: DecisionRule = {
+          id: `rule${Date.now()}`,
+          inputs: prev.inputs.reduce((acc, input) => ({ ...acc, [input.id]: { value: '', operator: '==' } }), {}),
+          outputs: prev.outputs.reduce((acc, output) => ({ ...acc, [output.id]: '' }), {})
+        };
+        
+        return {
+          ...prev,
+          rules: [...updatedRules, newRule]
+        };
+      }
+
+      return {
+        ...prev,
+        rules: updatedRules
+      };
+    });
+  };
+
+  const handleOperatorChange = (ruleId: string, variableId: string, operator: string) => {
+    setDecisionTable(prev => {
+      const updatedRules = prev.rules.map(rule => 
+        rule.id === ruleId 
+          ? { 
+              ...rule, 
+              inputs: { 
+                ...rule.inputs, 
+                [variableId]: { 
+                  ...rule.inputs[variableId], 
+                  operator 
+                } 
+              } 
+            }
+          : rule
+      );
+
+      // Check if this is the last row and operator is being set
+      const isLastRow = ruleId === prev.rules[prev.rules.length - 1].id;
+      const currentRule = prev.rules.find(rule => rule.id === ruleId);
+      const hasInputValue = currentRule?.inputs[variableId]?.value?.trim() !== '';
+
+      // If it's the last row, has input value, and operator is being set, add a new row
+      if (isLastRow && hasInputValue && operator) {
+        const newRule: DecisionRule = {
+          id: `rule${Date.now()}`,
+          inputs: prev.inputs.reduce((acc, input) => ({ ...acc, [input.id]: { value: '', operator: '==' } }), {}),
+          outputs: prev.outputs.reduce((acc, output) => ({ ...acc, [output.id]: '' }), {})
+        };
+        
+        return {
+          ...prev,
+          rules: [...updatedRules, newRule]
+        };
+      }
+
+      return {
+        ...prev,
+        rules: updatedRules
+      };
+    });
+  };
+
+  const handleVariableNameChange = (type: 'input' | 'output', variableId: string, name: string) => {
+    setDecisionTable(prev => ({
+      ...prev,
+      [type === 'input' ? 'inputs' : 'outputs']: prev[type === 'input' ? 'inputs' : 'outputs'].map((variable: any) => 
+        variable.id === variableId ? { ...variable, name } : variable
+      )
+    }));
+  };
+
+  const handleColumnMove = (type: 'input' | 'output', columnId: string, direction: 'left' | 'right') => {
+    setDecisionTable(prev => {
+      const columns = [...prev[type === 'input' ? 'inputs' : 'outputs']];
+      const currentIndex = columns.findIndex((col: any) => col.id === columnId);
+      const newIndex = direction === 'left' ? currentIndex - 1 : currentIndex + 1;
+      
+      if (newIndex >= 0 && newIndex < columns.length) {
+        [columns[currentIndex], columns[newIndex]] = [columns[newIndex], columns[currentIndex]];
+        return { ...prev, [type === 'input' ? 'inputs' : 'outputs']: columns };
+      }
+      return prev;
+    });
+  };
+
+  const handleColumnDelete = (type: 'input' | 'output', columnId: string) => {
+    setDecisionTable(prev => ({
+      ...prev,
+      [type === 'input' ? 'inputs' : 'outputs']: prev[type === 'input' ? 'inputs' : 'outputs'].filter((col: any) => col.id !== columnId),
+        rules: prev.rules.map(rule => ({
+          ...rule,
+          [type === 'input' ? 'inputs' : 'outputs']: Object.fromEntries(
+            Object.entries(rule[type === 'input' ? 'inputs' : 'outputs']).filter(([key]) => key !== columnId)
+          )
+        }))
+    }));
+  };
+
+  const handleColumnEdit = (type: 'input' | 'output', columnId: string) => {
+    const column = decisionTable[type === 'input' ? 'inputs' : 'outputs'].find((col: any) => col.id === columnId);
+    setColumnModal({
+      visible: true,
+      type,
+      mode: 'edit',
+      columnId
+    });
+    form.setFieldsValue({
+      ...column,
+      variableName: column?.name || column?.variableName
+    });
+  };
+
+  const handleColumnAdd = (type: 'input' | 'output') => {
+    setColumnModal({
+      visible: true,
+      type,
+      mode: 'new'
+    });
+    form.resetFields();
+  };
+
+  const handleColumnSave = (values: any) => {
+    const { type, mode, columnId } = columnModal;
+    
+    if (mode === 'new') {
+      const newColumn = {
+        id: `new_${Date.now()}`,
+        name: values.name,
+        type: values.type,
+        variableName: values.variableName || values.name,
+        allowedValues: values.allowedValues || [],
+        customProperties: values.customProperties || {}
+      };
+      
+      setDecisionTable(prev => ({
+        ...prev,
+        [type === 'input' ? 'inputs' : 'outputs']: [...prev[type === 'input' ? 'inputs' : 'outputs'], newColumn],
+        rules: prev.rules.map(rule => ({
+          ...rule,
+          [type === 'input' ? 'inputs' : 'outputs']: { 
+            ...rule[type === 'input' ? 'inputs' : 'outputs'], 
+            [newColumn.id]: type === 'input' ? { value: '', operator: '==' } : '' 
+          }
+        }))
+      }));
+    } else {
+      setDecisionTable(prev => ({
+        ...prev,
+        [type === 'input' ? 'inputs' : 'outputs']: prev[type === 'input' ? 'inputs' : 'outputs'].map((col: any) => 
+          col.id === columnId 
+            ? { 
+                ...col, 
+                ...values,
+                name: values.variableName || values.name || col.name
+              }
+            : col
+        )
+      }));
+    }
+    
+    setColumnModal({ visible: false, type: 'input', mode: 'new' });
+    form.resetFields();
+  };
+
+  const handleSave = async () => {
+    try {
+      // Convert decision table to DMN XML using the parser
+      const dmnXml = generateDmn(decisionTable, modelName || 'Decision');
+      
+      if (!dmnXml) {
+        message.error('Failed to generate DMN XML');
+        return;
+      }
+      
+      if (modelId) {
+        // Save to server using the model source hook
+        const result = await saveModelSource(modelId, dmnXml, `${modelName}.dmn`);
+        
+        if (result.success) {
+          message.success('Decision table saved successfully');
+          onSave?.(decisionTable);
+        } else {
+          message.error(result.error || 'Failed to save decision table');
+        }
+      } else {
+        // Local save only
+        onSave?.(decisionTable);
+        message.success('Decision table saved locally');
+      }
+    } catch (error) {
+      message.error('Failed to save decision table');
+      console.error('Save error:', error);
+    }
+  };
+
+  const handleExport = () => {
+    onExport?.(decisionTable);
+    message.success('Decision table exported successfully');
+  };
+
+  const handleValidate = () => {
+    // Basic validation logic
+    const hasEmptyRules = decisionTable.rules.some(rule => 
+      Object.values(rule.inputs).every(val => !val) && 
+      Object.values(rule.outputs).every(val => !val)
+    );
+    
+    if (hasEmptyRules) {
+      message.warning('Some rules are empty. Please fill in the decision logic.');
+    } else {
+      message.success('Decision table is valid');
+    }
+  };
+
+  // Navigation handlers
+  const handleBreadcrumbClick = (path: string) => {
+    switch (path) {
+      case 'workspaces':
+        router.push('/workspaces');
+        break;
+      case 'workspace':
+        router.push('/workspaces');
+        break;
+      case 'app':
+        if (workspaceId && appId) {
+          router.push(`/workspaces/${workspaceId}/${appId}`);
+        }
+        break;
+      default:
+        break;
+    }
+  };
+
+  const hitPolicyMenu = {
+    items: hitPolicyOptions.map(option => ({
+      key: option.value,
+      label: (
+        <div>
+          <div style={{ fontWeight: 'bold' }}>{option.label}</div>
+          <div style={{ fontSize: '12px', color: '#666' }}>{option.description}</div>
+        </div>
+      )
+    })),
+    onClick: ({ key }: { key: string }) => handleHitPolicyChange(key as any)
+  };
+
+  const toolbarMenu = {
+    items: [
+      {
+        key: 'add-input',
+        icon: <PlusOutlined />,
+        onClick: handleAddInput,
+        label: 'Add Input'
+      },
+      {
+        key: 'add-output',
+        icon: <PlusOutlined />,
+        onClick: handleAddOutput,
+        label: 'Add Output'
+      },
+      {
+        key: 'add-rule',
+        icon: <PlusOutlined />,
+        onClick: handleAddRule,
+        label: 'Add Rule'
+      }
+    ]
+  };
+
+  return (
+    <div style={{ 
+      height: '100vh', 
+      backgroundColor: '#f5f5f5',
+      display: 'flex',
+      flexDirection: 'column'
+    }}>
+      <style jsx>{`
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(-10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
+      {/* Header */}
+      <div style={{
+        backgroundColor: '#ffffff',
+        borderBottom: '1px solid #e8e8e8',
+        padding: '12px 24px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between'
+      }}>
+        {/* Left: Logo and Breadcrumbs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{
+              width: '24px',
+              height: '24px',
+              backgroundColor: '#ff4d4f',
+              borderRadius: '4px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white',
+              fontSize: '12px',
+              fontWeight: 'bold'
+            }}>
+              ↑
+            </div>
+            <span style={{ fontSize: '16px', fontWeight: '600', color: '#262626' }}>
+              Flowable DESIGN
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#8c8c8c' }}>
+            <span 
+              style={{ cursor: 'pointer', color: '#1890ff' }}
+              onClick={() => handleBreadcrumbClick('workspaces')}
+            >
+              Workspaces
+            </span>
+            <span>/</span>
+            <span 
+              style={{ cursor: 'pointer', color: '#1890ff' }}
+              onClick={() => handleBreadcrumbClick('workspace')}
+            >
+              My workspace
+            </span>
+            <span>/</span>
+            <span 
+              style={{ cursor: 'pointer', color: '#1890ff' }}
+              onClick={() => handleBreadcrumbClick('app')}
+            >
+              bpmn2
+            </span>
+          </div>
+
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px 8px',
+            backgroundColor: '#f5f5f5',
+            borderRadius: '4px',
+            border: '1px solid #d9d9d9'
+          }}>
+            <div style={{
+              width: '12px',
+              height: '12px',
+              backgroundColor: '#1890ff',
+              borderRadius: '2px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white',
+              fontSize: '8px'
+            }}>
+              ⚡
+            </div>
+            <span style={{ fontSize: '12px' }}>{modelName}</span>
+            <Button type="text" size="small" icon={<PlusOutlined />} />
+          </div>
+        </div>
+
+        {/* Center: Search */}
+        <div style={{ flex: 1, maxWidth: '400px', margin: '0 24px' }}>
+          <Input
+            placeholder="Search for apps, models and more"
+            prefix={<span style={{ color: '#8c8c8c', fontSize: '12px' }}>Ctrl + K</span>}
+            style={{ width: '100%' }}
+          />
+        </div>
+
+        {/* Right: Navigation */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button type="text" size="small">Overview</Button>
+            <Button type="text" size="small">Models</Button>
+            <Button type="text" size="small" style={{ color: '#ff4d4f', borderBottom: '2px solid #ff4d4f' }}>
+              Editing
+            </Button>
+          </div>
+          <Button type="text" icon={<UserOutlined />} />
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        {/* Central Editor Area */}
+        <div style={{ flex: 1, backgroundColor: '#ffffff', position: 'relative' }}>
+          {/* Toolbar */}
+          <div style={{
+            padding: '12px 16px',
+            borderBottom: '1px solid #e8e8e8',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <Tooltip title="Save">
+              <Button 
+                type="text" 
+                icon={<SaveOutlined />} 
+                onClick={handleSave}
+                loading={saveLoading}
+              />
+            </Tooltip>
+            <Tooltip title="Undo">
+              <Button type="text" icon={<UndoOutlined />} />
+            </Tooltip>
+            <Tooltip title="Redo">
+              <Button type="text" icon={<RedoOutlined />} />
+            </Tooltip>
+            <Tooltip title="Download">
+              <Button type="text" icon={<DownloadOutlined />} onClick={handleExport} />
+            </Tooltip>
+            <Tooltip title="Copy">
+              <Button type="text" icon={<EditOutlined />} />
+            </Tooltip>
+            <Tooltip title="Structure view">
+              <Button type="text" icon={<EyeOutlined />} />
+            </Tooltip>
+            <Tooltip title="Refresh">
+              <Button type="text" icon={<ReloadOutlined />} />
+            </Tooltip>
+            <Dropdown menu={toolbarMenu} trigger={['click']}>
+              <Button type="text" icon={<PlusOutlined />} />
+            </Dropdown>
+            <Tooltip title="Validate">
+              <Button type="text" icon={<QuestionCircleOutlined />} onClick={handleValidate} />
+            </Tooltip>
+          </div>
+
+          {/* Decision Table Area */}
+          <div style={{ padding: '20px' }}>
+            {/* Hit Policy */}
+            <div style={{ marginBottom: '16px' }}>
+              <Dropdown menu={hitPolicyMenu} trigger={['click']}>
+                <Button 
+                  type="primary" 
+                  style={{ 
+                    backgroundColor: '#13c2c2', 
+                    borderColor: '#13c2c2',
+                    borderRadius: '4px'
+                  }}
+                >
+                  Hit Policy: {hitPolicy}
+                </Button>
+              </Dropdown>
+            </div>
+
+            {/* Decision Table - Dynamic Grid */}
+            <div style={{ 
+              display: 'flex', 
+              justifyContent: 'center', 
+              marginTop: '20px',
+              marginBottom: '20px'
+            }}>
+              <div style={{ 
+                border: '1px solid #d9d9d9',
+                borderRadius: '4px',
+                backgroundColor: '#ffffff',
+                overflowX: 'auto'
+              }}>
+                <table style={{ 
+                  borderCollapse: 'collapse',
+                  fontSize: '14px'
+                }}>
+                  <thead>
+                    <tr>
+                      {/* Input columns */}
+                      {decisionTable.inputs.map((input, inputIndex) => (
+                        <th key={input.id} style={{ 
+                          border: '1px solid #d9d9d9', 
+                          padding: '8px',
+                          backgroundColor: '#fafafa',
+                          position: 'relative'
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                              <span style={{ fontSize: '12px', color: '#8c8c8c' }}>Condition</span>
+                              <span style={{ fontSize: '14px', fontWeight: '500', color: '#262626' }}>
+                                {input.name || `Input ${inputIndex + 1}`}
+                              </span>
+                              <span style={{ 
+                                fontSize: '10px', 
+                                color: '#1890ff', 
+                                backgroundColor: '#f0f8ff', 
+                                padding: '2px 6px', 
+                                borderRadius: '3px',
+                                marginTop: '2px'
+                              }}>
+                                {getInputType(input.id).toUpperCase()}
+                              </span>
+                            </div>
+                            <Dropdown 
+                              menu={{ items: getColumnContextMenu('input', input.id, inputIndex, decisionTable.inputs.length) }}
+                              trigger={['click']}
+                            >
+                              <Button type="text" size="small" icon={<DownOutlined />} style={{ padding: '0', minWidth: 'auto' }} />
+                            </Dropdown>
+                          </div>
+                        </th>
+                      ))}
+                      {/* Output columns */}
+                      {decisionTable.outputs.map((output, outputIndex) => (
+                        <th key={output.id} style={{ 
+                          border: '1px solid #d9d9d9', 
+                          padding: '8px',
+                          backgroundColor: '#e6f7ff',
+                          position: 'relative'
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                              <span style={{ fontSize: '12px', color: '#8c8c8c' }}>Output</span>
+                              <span style={{ fontSize: '14px', fontWeight: '500', color: '#262626' }}>
+                                {output.name || `Output ${outputIndex + 1}`}
+                              </span>
+                            </div>
+                            <Dropdown 
+                              menu={{ items: getColumnContextMenu('output', output.id, outputIndex, decisionTable.outputs.length) }}
+                              trigger={['click']}
+                            >
+                              <Button type="text" size="small" icon={<DownOutlined />} style={{ padding: '0', minWidth: 'auto' }} />
+                            </Dropdown>
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {decisionTable.rules.map((rule, ruleIndex) => {
+                      const isLastRow = ruleIndex === decisionTable.rules.length - 1;
+                      return (
+                        <tr key={rule.id} style={{
+                          animation: isLastRow ? 'none' : 'fadeIn 0.3s ease-in'
+                        }}>
+                          {/* Input cells */}
+                          {decisionTable.inputs.map((input, inputIndex) => (
+                            <td key={input.id} style={{ 
+                              border: '1px solid #d9d9d9', 
+                              padding: '8px',
+                              backgroundColor: isLastRow ? '#f8f9fa' : '#fafafa',
+                              height: '40px',
+                              position: 'relative'
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}>
+                                <Tooltip title={`Available operators for ${getInputType(input.id)} type`}>
+                                  <Select
+                                    value={rule.inputs[input.id]?.operator || '=='}
+                                    size="small"
+                                    style={{ width: '100px', fontSize: '12px' }}
+                                    onChange={(value) => handleOperatorChange(rule.id, input.id, value)}
+                                    styles={{
+                                      popup: {
+                                        root: {
+                                          maxHeight: '200px', 
+                                          overflowY: 'auto',
+                                          zIndex: 9999
+                                        }
+                                      }
+                                    }}
+                                    getPopupContainer={(trigger) => trigger.parentNode}
+                                  >
+                                    {getOperatorOptions(getInputType(input.id)).map(op => (
+                                      <Option key={op.value} value={op.value}>
+                                        {op.label}
+                                      </Option>
+                                    ))}
+                                  </Select>
+                                </Tooltip>
+                                <Input
+                                  value={rule.inputs[input.id]?.value || ''}
+                                  onChange={(e) => handleCellChange(rule.id, 'input', input.id, e.target.value)}
+                                  placeholder={isLastRow ? "Type to add new rule..." : "–"}
+                                  style={{ 
+                                    border: isLastRow ? '1px solid #d9d9d9' : 'none', 
+                                    backgroundColor: isLastRow ? '#ffffff' : 'transparent', 
+                                    flex: 1,
+                                    fontSize: '12px',
+                                    borderRadius: isLastRow ? '4px' : '0'
+                                  }}
+                                  size="small"
+                                />
+                                {isLastRow && inputIndex === 0 && (
+                                  <div style={{
+                                    position: 'absolute',
+                                    top: '2px',
+                                    right: '8px',
+                                    fontSize: '10px',
+                                    color: '#8c8c8c',
+                                    fontStyle: 'italic'
+                                  }}>
+                                    Auto-add
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          ))}
+                          {/* Output cells */}
+                          {decisionTable.outputs.map((output, outputIndex) => (
+                            <td key={output.id} style={{ 
+                              border: '1px solid #d9d9d9', 
+                              padding: '8px',
+                              backgroundColor: isLastRow ? '#f8f9fa' : '#ffffff',
+                              height: '40px',
+                              position: 'relative'
+                            }}>
+                              <Input
+                                value={rule.outputs[output.id] || ''}
+                                onChange={(e) => handleCellChange(rule.id, 'output', output.id, e.target.value)}
+                                placeholder={isLastRow ? "Type to add new rule..." : "–"}
+                                style={{ 
+                                  border: isLastRow ? '1px solid #d9d9d9' : 'none', 
+                                  backgroundColor: isLastRow ? '#ffffff' : 'transparent', 
+                                  width: '100%',
+                                  fontSize: '12px',
+                                  borderRadius: isLastRow ? '4px' : '0'
+                                }}
+                                size="small"
+                              />
+                              {isLastRow && outputIndex === 0 && (
+                                <div style={{
+                                  position: 'absolute',
+                                  top: '2px',
+                                  right: '8px',
+                                  fontSize: '10px',
+                                  color: '#8c8c8c',
+                                  fontStyle: 'italic'
+                                }}>
+                                  Auto-add
+                                </div>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Sidebar */}
+        <div style={{
+          width: showSidebar ? '300px' : '40px',
+          backgroundColor: '#fafafa',
+          borderLeft: '1px solid #e8e8e8',
+          display: 'flex',
+          flexDirection: 'column',
+          transition: 'width 0.3s ease'
+        }}>
+          {/* Sidebar Toggle */}
+          <div style={{
+            padding: '12px',
+            borderBottom: '1px solid #e8e8e8',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center'
+          }}>
+            <Button
+              type="text"
+              icon={<ShareAltOutlined />}
+              onClick={() => setShowSidebar(!showSidebar)}
+              style={{ color: '#8c8c8c' }}
+            />
+          </div>
+
+          {showSidebar && (
+            <div style={{ padding: '16px', flex: 1 }}>
+              <h4 style={{ marginBottom: '16px' }}>Decision Properties</h4>
+              
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: '#666' }}>
+                  Decision Name
+                </label>
+                <Input value="Decision Table" size="small" />
+              </div>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: '#666' }}>
+                  Decision Key
+                </label>
+                <Input value="decision-table" size="small" />
+              </div>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: '#666' }}>
+                  Hit Policy
+                </label>
+                <Select value={hitPolicy} size="small" style={{ width: '100%' }} onChange={handleHitPolicyChange}>
+                  {hitPolicyOptions.map(option => (
+                    <Option key={option.value} value={option.value}>
+                      {option.label}
+                    </Option>
+                  ))}
+                </Select>
+              </div>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: '#666' }}>
+                  Description
+                </label>
+                <Input.TextArea 
+                  rows={3} 
+                  placeholder="Enter decision description"
+                  size="small"
+                />
+              </div>
+
+              <div>
+                <h5 style={{ marginBottom: '8px' }}>Input Variables</h5>
+                {decisionTable.inputs.map(input => (
+                  <div key={input.id} style={{ 
+                    padding: '8px', 
+                    backgroundColor: '#ffffff', 
+                    border: '1px solid #e8e8e8',
+                    borderRadius: '4px',
+                    marginBottom: '4px'
+                  }}>
+                    <div style={{ fontSize: '12px', fontWeight: 'bold' }}>{input.name}</div>
+                    <div style={{ fontSize: '10px', color: '#666' }}>Type: {input.type}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ marginTop: '16px' }}>
+                <h5 style={{ marginBottom: '8px' }}>Output Variables</h5>
+                {decisionTable.outputs.map(output => (
+                  <div key={output.id} style={{ 
+                    padding: '8px', 
+                    backgroundColor: '#ffffff', 
+                    border: '1px solid #e8e8e8',
+                    borderRadius: '4px',
+                    marginBottom: '4px'
+                  }}>
+                    <div style={{ fontSize: '12px', fontWeight: 'bold' }}>{output.name}</div>
+                    <div style={{ fontSize: '10px', color: '#666' }}>Type: {output.type}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Column Modal */}
+      <Modal
+        title={`${columnModal.mode === 'new' ? 'New' : 'Edit'} ${columnModal.type}`}
+        open={columnModal.visible}
+        onCancel={() => setColumnModal({ visible: false, type: 'input', mode: 'new' })}
+        footer={null}
+        width={600}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleColumnSave}
+        >
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="name"
+                label="Label"
+                rules={[{ required: true, message: 'Please enter column label' }]}
+              >
+                <Input placeholder="Enter column label" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="type"
+                label="Variable type"
+                rules={[{ required: true, message: 'Please select variable type' }]}
+              >
+                <Select placeholder="Select type">
+                  <Option value="string">String</Option>
+                  <Option value="number">Number</Option>
+                  <Option value="boolean">Boolean</Option>
+                  <Option value="date">Date</Option>
+                  <Option value="collection">Collection</Option>
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Form.Item
+            name="variableName"
+            label="Variable Name"
+            rules={[{ required: true, message: 'Please enter variable name' }]}
+          >
+            <Input 
+              placeholder="Enter variable name"
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="allowedValues"
+            label="Allowed values (optional)"
+          >
+            <Select
+              mode="tags"
+              placeholder="Enter allowed values"
+              style={{ width: '100%' }}
+            />
+          </Form.Item>
+
+          <Divider>Custom Properties</Divider>
+          
+          <Form.Item>
+            <Button type="dashed" icon={<PlusOutlined />} style={{ width: '100%' }}>
+              Add custom property
+            </Button>
+          </Form.Item>
+
+          <Form.Item style={{ marginBottom: 0 }}>
+            <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+              <Button onClick={() => setColumnModal({ visible: false, type: 'input', mode: 'new' })}>
+                Cancel
+              </Button>
+              <Button type="primary" htmlType="submit">
+                Save
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+};
+
+export default DmnEditor;
