@@ -1,5 +1,5 @@
 import { SharedArray } from 'k6/data';
-import { loginAndGetToken } from '../lib/functions.js';
+import { login } from '../lib/functions.js';
 
 const students = new SharedArray('students', function () {
   return JSON.parse(open('../data/login/students.json'));
@@ -35,5 +35,5 @@ export let options = {
 
 export default function () {
   const randomStudent = students[__VU % students.length];
-  loginAndGetToken(AUTH_BASE_URL, randomStudent);
+  login(AUTH_BASE_URL, randomStudent);
 }
