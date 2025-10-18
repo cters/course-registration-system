@@ -1,5 +1,8 @@
 -- name: GetRegistrationPeriods :many
-SELECT * FROM go_registration_periods;
+SELECT p.*, s.semester_code, s.semester_name
+FROM go_registration_periods as p
+JOIN go_semester as s ON p.semester_id = s.semester_id
+WHERE s.is_active = TRUE;
 
 -- name: GetRegistrationPeriodById :one
 SELECT * FROM go_registration_periods WHERE period_id = $1;

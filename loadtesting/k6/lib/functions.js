@@ -27,9 +27,6 @@ export function login(auth_base_url, student) {
 export function getRegistrationPeriods(registration_base_url, token) {
   const periodUrl = `${registration_base_url}/registration/periods`;
   const params = {
-    headers: {
-      'Authorization': `Bearer ${token}`,
-    },
   };
 
   const res = http.get(periodUrl, params);
@@ -47,9 +44,6 @@ export function getRegistrationPeriods(registration_base_url, token) {
 export function searchCourse(course_base_url, token, subjectId, semesterId) {
   const searchUrl = `${course_base_url}/course?subject_id=${subjectId}&semester=${semesterId}`;
   const params = {
-    headers: {
-      'Authorization': `Bearer ${token}`,
-    },
   };
 
   const res = http.get(searchUrl, params);
@@ -68,9 +62,6 @@ export function searchCourse(course_base_url, token, subjectId, semesterId) {
 export function getCourseClasses(course_base_url, token, courseId) {
   const classesUrl = `${course_base_url}/class/course/${courseId}`;
   const params = {
-    headers: {
-      'Authorization': `Bearer ${token}`,
-    },
   };
 
   const res = http.get(classesUrl, params);
@@ -89,16 +80,15 @@ export function getCourseClasses(course_base_url, token, courseId) {
 export function registerCourseClass(registration_base_url, token, classId, courseId, groupClass, periodId, studentId) {
   const registerUrl = `${registration_base_url}/registration/register`;
   const payload = JSON.stringify({ 
-    classId: classId, 
-    courseId: courseId, 
-    groupClass: groupClass, 
-    periodId: periodId, 
-    studentId: studentId
+    class_id: classId, 
+    course_id: courseId, 
+    group_class: groupClass, 
+    period_id: periodId, 
+    student_id: studentId
   });
   const params = {
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
     },
   };
 

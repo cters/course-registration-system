@@ -7,6 +7,7 @@ package sqlc
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
@@ -71,18 +72,35 @@ func (q *Queries) GetRegistrationPeriodById(ctx context.Context, periodID int32)
 }
 
 const getRegistrationPeriods = `-- name: GetRegistrationPeriods :many
-SELECT period_id, semester_id, period_name, period_description, start_date, end_date, is_active, created_at, updated_at FROM go_registration_periods
+SELECT p.period_id, p.semester_id, p.period_name, p.period_description, p.start_date, p.end_date, p.is_active, p.created_at, p.updated_at, s.semester_code, s.semester_name
+FROM go_registration_periods as p
+JOIN go_semester as s ON p.semester_id = s.semester_id
+WHERE s.is_active = TRUE
 `
 
-func (q *Queries) GetRegistrationPeriods(ctx context.Context) ([]GoRegistrationPeriod, error) {
+type GetRegistrationPeriodsRow struct {
+	PeriodID          int32
+	SemesterID        int32
+	PeriodName        string
+	PeriodDescription string
+	StartDate         time.Time
+	EndDate           time.Time
+	IsActive          bool
+	CreatedAt         sql.NullTime
+	UpdatedAt         sql.NullTime
+	SemesterCode      string
+	SemesterName      string
+}
+
+func (q *Queries) GetRegistrationPeriods(ctx context.Context) ([]GetRegistrationPeriodsRow, error) {
 	rows, err := q.db.QueryContext(ctx, getRegistrationPeriods)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GoRegistrationPeriod
+	var items []GetRegistrationPeriodsRow
 	for rows.Next() {
-		var i GoRegistrationPeriod
+		var i GetRegistrationPeriodsRow
 		if err := rows.Scan(
 			&i.PeriodID,
 			&i.SemesterID,
@@ -93,6 +111,8 @@ func (q *Queries) GetRegistrationPeriods(ctx context.Context) ([]GoRegistrationP
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.SemesterCode,
+			&i.SemesterName,
 		); err != nil {
 			return nil, err
 		}
