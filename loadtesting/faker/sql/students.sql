@@ -8,7 +8,7 @@ DELETE FROM go_user where user_id in (select user_id from go_student);
   user_name,
   user_phone,
   user_salt
-) from 'users.csv' DELIMITER ',' CSV HEADER;
+) from '../data/users.csv' DELIMITER ',' CSV HEADER;
 
 \COPY go_student (
   student_id,
@@ -17,4 +17,4 @@ DELETE FROM go_user where user_id in (select user_id from go_student);
   student_gpa,
   student_department_id,
   user_id
-) from 'students.csv' DELIMITER ',' CSV HEADER;
+) from '../data/students.csv' DELIMITER ',' CSV HEADER;

@@ -2,6 +2,7 @@ import { SharedArray } from 'k6/data';
 import * as lib from '../lib/functions.js';
 import { fail } from 'k6';
 import { cookieJar } from 'k6/http';
+import exec from 'k6/execution';
 
 const students = new SharedArray('students', function () {
   return JSON.parse(open('../data/courseRegistration/users.json'));
@@ -20,7 +21,7 @@ export let options = {
 };
 
 export default function () {
-  const randomStudent = students[__ITER % students.length];
+  const randomStudent = students[exec.scenario.iterationInTest % students.length];
   const randomStudentPayload = {
     email: randomStudent.user_email,
     password: randomStudent.user_password,
@@ -28,7 +29,7 @@ export default function () {
 
   const fiveRandomSubjectIndices = [];
   for (let i = 0; i < 5; i++) {
-    fiveRandomSubjectIndices.push((__ITER + i) % subjectKeywords.length);
+    fiveRandomSubjectIndices.push((exec.scenario.iterationInTest + i) % subjectKeywords.length);
   }
 
   const student = lib.login(AUTH_BASE_URL, randomStudentPayload);
@@ -37,8 +38,9 @@ export default function () {
   cookieJar().set(COURSE_BASE_URL, 'auth_token', token);
   cookieJar().set(REGISTRATION_BASE_URL, 'auth_token', token);
 
+  const registrationPeriods = lib.getRegistrationPeriods(REGISTRATION_BASE_URL, token);
+
   for (const index of fiveRandomSubjectIndices) {
-    const registrationPeriods = lib.getRegistrationPeriods(REGISTRATION_BASE_URL, token);
 
     const courses = lib.searchCourse(COURSE_BASE_URL, token, subjectKeywords[index].keyword, registrationPeriods[0].SemesterID);
 
