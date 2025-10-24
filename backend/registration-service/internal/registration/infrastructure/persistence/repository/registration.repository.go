@@ -116,6 +116,8 @@ func (rr *registrationRepository) GetRegistrationPeriods(ctx context.Context) ([
 		registrationPeriods = append(registrationPeriods, &entity.RegistrationPeriods{
 			PeriodID:          result.PeriodID,
 			SemesterID:        result.SemesterID,
+			SemesterCode:      result.SemesterCode,
+			SemesterName:      result.SemesterName,
 			PeriodName:        result.PeriodName,
 			PeriodDescription: result.PeriodDescription,
 			StartDate:         result.StartDate,

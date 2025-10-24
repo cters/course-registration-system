@@ -28,15 +28,15 @@ type CreateRegistrationPeriodReq struct {
 }
 
 type RegistrationPeriodsRes struct {
-	PeriodID          int32
-	SemesterID        int32
-	SemesterCode      string
-	SemesterName      string
-	PeriodName        string
-	PeriodDescription string
-	StartDate         time.Time
-	EndDate           time.Time
-	IsActive          bool
+	PeriodID          int32     `json:"period_id"`
+	SemesterID        int32     `json:"semester_id"`
+	SemesterCode      string    `json:"semester_code"`
+	SemesterName      string    `json:"semester_name"`
+	PeriodName        string    `json:"period_name"`
+	PeriodDescription string    `json:"period_description"`
+	StartDate         time.Time `json:"start_date"`
+	EndDate           time.Time `json:"end_date"`
+	IsActive          bool      `json:"is_active"`
 }
 
 type ChangeCourseReq struct {

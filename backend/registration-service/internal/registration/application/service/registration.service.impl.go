@@ -133,6 +133,8 @@ func (r *registrationService) GetRegistrationPeriods(ctx context.Context) ([]*dt
 		res = append(res, &dto.RegistrationPeriodsRes{
 			PeriodID:          result.PeriodID,
 			SemesterID:        result.SemesterID,
+			SemesterCode:      result.SemesterCode,
+			SemesterName:      result.SemesterName,
 			PeriodName:        result.PeriodName,
 			PeriodDescription: result.PeriodDescription,
 			StartDate:         result.StartDate,
