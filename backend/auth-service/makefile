@@ -6,11 +6,15 @@ GOOSE_DRIVER ?= postgres
 
 APP_NAME := server
 
-all: sqlgen upse swag dev
+all: sqlgen proto upse swag dev
 
 dev: 
 	@echo "Starting development server..."
 	go run ./cmd/$(APP_NAME)
+
+build:
+	@echo "Building development server..."
+	go build -o build/$(APP_NAME) ./cmd/$(APP_NAME)
 
 create_migration:
 	@goose -dir=$(GOOSE_MIGRATION_DIR) create $(name) sql
@@ -28,4 +32,8 @@ swag:
 	@echo "Generating Swagger documentation..."
 	swag init -g ./cmd/server/main.go -d . -o ./cmd/swag/docs
 
-.PHONY: dev create_migration upse downse sqlgen swag
+proto:
+	@echo "Generating gRPC code..."
+	protoc --go_out=internal/auth/proto --go-grpc_out=internal/auth/proto internal/auth/proto/*.proto
+
+.PHONY: dev build create_migration upse downse sqlgen swag proto
