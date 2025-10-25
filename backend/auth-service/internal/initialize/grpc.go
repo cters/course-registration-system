@@ -1,0 +1,56 @@
+package initialize
+
+import (
+	"database/sql"
+	"fmt"
+	"net"
+
+	"github.com/redis/go-redis/v9"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/application/service"
+	grpcController "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/controller/grpc"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/infrastructure/persistence/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/proto/gen/auth"
+	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg"
+	"go.uber.org/zap"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/reflection"
+)
+
+func InitGRPCServer(
+	config setting.Config,
+	db *sql.DB,
+	logger *zap.Logger,
+	redisClient *redis.Client,
+) {
+	// Initialize instructor repository and service
+	instructorRepo := repository.NewInstructorRepository(db)
+	instructorService := service.InstructorServiceImpl(instructorRepo)
+
+	// Create gRPC server
+	server := grpc.NewServer()
+	authServer := grpcController.NewAuthServer(instructorService)
+	
+	// Register the auth service
+	auth.RegisterAuthServiceServer(server, authServer)
+	
+	// Enable reflection for debugging
+	reflection.Register(server)
+
+	// Start gRPC server in a goroutine
+	go func() {
+		grpcPort := config.GRPCPort
+		if grpcPort == "" {
+			grpcPort = "50050" // Default gRPC port
+		}
+		
+		lis, err := net.Listen("tcp", fmt.Sprintf(":%s", grpcPort))
+		if err != nil {
+			logger.Fatal("Failed to listen on gRPC port", zap.Error(err))
+		}
+
+		logger.Info("Starting gRPC server", zap.String("port", grpcPort))
+		if err := server.Serve(lis); err != nil {
+			logger.Fatal("Failed to serve gRPC server", zap.Error(err))
+		}
+	}()
+}

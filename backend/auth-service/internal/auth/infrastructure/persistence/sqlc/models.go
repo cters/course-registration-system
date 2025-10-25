@@ -10,7 +10,7 @@ import (
 )
 
 type GoInstructor struct {
-	InstructorID           int64
+	InstructorID           string
 	InstructorDepartmentID int16
 	InstructorHireDate     time.Time
 	InstructorTitle        string
@@ -18,7 +18,7 @@ type GoInstructor struct {
 }
 
 type GoOperator struct {
-	OperatorID       int64
+	OperatorID       string
 	OperatorHireDate time.Time
 	OperatorUnitName string
 	UserID           int64
@@ -46,7 +46,7 @@ type GoRolePermission struct {
 }
 
 type GoStudent struct {
-	StudentID             int64
+	StudentID             string
 	StudentCredit         int16
 	StudentEnrollmentYear int16
 	StudentGpa            string

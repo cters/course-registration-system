@@ -17,7 +17,7 @@ CREATE TABLE
 -- +goose StatementBegin
 CREATE TABLE
     IF NOT EXISTS go_operator (
-        operator_id BIGSERIAL PRIMARY KEY,
+        operator_id VARCHAR(255) PRIMARY KEY,
         operator_hire_date DATE NOT NULL,
         operator_unit_name VARCHAR(255) NOT NULL DEFAULT '',
         user_id BIGINT NOT NULL UNIQUE,
@@ -28,7 +28,7 @@ CREATE TABLE
 -- +goose StatementBegin
 CREATE TABLE
     IF NOT EXISTS go_student (
-        student_id BIGSERIAL PRIMARY KEY,
+        student_id VARCHAR(255) PRIMARY KEY,
         student_credit SMALLINT NOT NULL DEFAULT 0,
         student_enrollment_year SMALLINT NOT NULL,
         student_gpa DECIMAL(8, 2) NOT NULL DEFAULT 0.0,
@@ -41,7 +41,7 @@ CREATE TABLE
 -- +goose StatementBegin
 CREATE TABLE
     IF NOT EXISTS go_instructor (
-        instructor_id BIGSERIAL PRIMARY KEY,
+        instructor_id VARCHAR(255) PRIMARY KEY,
         instructor_department_id SMALLINT NOT NULL,
         instructor_hire_date DATE NOT NULL,
         instructor_title VARCHAR(255) NOT NULL DEFAULT '',

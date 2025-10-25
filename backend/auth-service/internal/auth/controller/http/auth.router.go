@@ -12,5 +12,6 @@ func RegisterAuthRoutes(rg *gin.RouterGroup, handler *AuthHandler) {
 		authGroup.POST("/register", response.Wrap(handler.CreateAccount))
 		authGroup.POST("/login", response.Wrap(handler.Login))
 		authGroup.POST("/logout", response.Wrap(handler.Logout))
+		authGroup.GET("/user/:id", response.Wrap(handler.GetUserById))
 	}
 }

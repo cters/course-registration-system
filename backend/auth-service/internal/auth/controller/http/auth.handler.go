@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator"
@@ -127,6 +128,37 @@ func (ah *AuthHandler) Logout(ctx *gin.Context) (res interface{}, err error) {
 	return response.StatusResponse{
 		Status: http.StatusOK,
 		Message: "Logout successful",
+	}, nil
+}
+
+// GetUserById godoc
+// @Summary Lấy thông tin người dùng theo ID
+// @Description Lấy thông tin chi tiết của người dùng dựa trên ID
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param id path int true "User ID"
+// @Success 200 {object} response.StatusResponse{data=dto.GetUserByIdRes}
+// @Failure 400 {object} response.APIError
+// @Failure 404 {object} response.APIError
+// @Failure 500 {object} response.APIError
+// @Router /auth/user/{id} [get]
+func (ah *AuthHandler) GetUserById(ctx *gin.Context) (res interface{}, err error) {
+	userIDStr := ctx.Param("id")
+	userID, err := strconv.Atoi(userIDStr)
+	if err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid user ID", "User ID must be a number")
+	}
+
+	statusCode, user, err := ah.service.GetUserById(ctx, int32(userID))
+	if err != nil {
+		return nil, response.NewAPIError(statusCode, "Failed to get user", err.Error())
+	}
+
+	return response.StatusResponse{
+		Status:  statusCode,
+		Message: "User retrieved successfully",
+		Data:    user,
 	}, nil
 }
 

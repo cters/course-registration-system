@@ -49,9 +49,12 @@ func Run() (*gin.Engine, string) {
 		log.Fatalf("Could not initialize database: %v", err)
 	}
 
-	// 5> Initialize router
+	// 5> Initialize gRPC server
+	InitGRPCServer(config, db, logger, redisClient)
+
+	// 6> Initialize router
 	r := InitRouter(config, db, logger, redisClient)
 
-	// 6> Initialize other services if needed (e.g., cache, message queue, etc.)
+	// 7> Initialize other services if needed (e.g., cache, message queue, etc.)
 	return r, config.ServerPort
 }

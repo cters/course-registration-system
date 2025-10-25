@@ -7,6 +7,9 @@ package sqlc
 
 import (
 	"context"
+	"time"
+
+	"github.com/lib/pq"
 )
 
 const addUser = `-- name: AddUser :one
@@ -44,7 +47,7 @@ const checkInstructorExist = `-- name: CheckInstructorExist :one
 SELECT COUNT(*) FROM go_instructor WHERE instructor_id = $1
 `
 
-func (q *Queries) CheckInstructorExist(ctx context.Context, instructorID int64) (int64, error) {
+func (q *Queries) CheckInstructorExist(ctx context.Context, instructorID string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, checkInstructorExist, instructorID)
 	var count int64
 	err := row.Scan(&count)
@@ -55,7 +58,7 @@ const checkOperatorExist = `-- name: CheckOperatorExist :one
 SELECT COUNT(*) FROM go_operator WHERE operator_id = $1
 `
 
-func (q *Queries) CheckOperatorExist(ctx context.Context, operatorID int64) (int64, error) {
+func (q *Queries) CheckOperatorExist(ctx context.Context, operatorID string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, checkOperatorExist, operatorID)
 	var count int64
 	err := row.Scan(&count)
@@ -66,7 +69,7 @@ const checkStudentExist = `-- name: CheckStudentExist :one
 SELECT COUNT(*) FROM go_student WHERE student_id = $1
 `
 
-func (q *Queries) CheckStudentExist(ctx context.Context, studentID int64) (int64, error) {
+func (q *Queries) CheckStudentExist(ctx context.Context, studentID string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, checkStudentExist, studentID)
 	var count int64
 	err := row.Scan(&count)
@@ -82,6 +85,100 @@ func (q *Queries) CheckUserExist(ctx context.Context, userEmail string) (int64, 
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const getInstructorById = `-- name: GetInstructorById :one
+SELECT 
+    i.instructor_id,
+    i.instructor_department_id,
+    i.instructor_hire_date,
+    i.instructor_title,
+    i.user_id,
+    u.user_name as instructor_name,
+    u.user_email as instructor_email
+FROM go_instructor i
+JOIN go_user u ON i.user_id = u.user_id
+WHERE i.instructor_id = $1
+`
+
+type GetInstructorByIdRow struct {
+	InstructorID           string
+	InstructorDepartmentID int16
+	InstructorHireDate     time.Time
+	InstructorTitle        string
+	UserID                 int64
+	InstructorName         string
+	InstructorEmail        string
+}
+
+func (q *Queries) GetInstructorById(ctx context.Context, instructorID string) (GetInstructorByIdRow, error) {
+	row := q.db.QueryRowContext(ctx, getInstructorById, instructorID)
+	var i GetInstructorByIdRow
+	err := row.Scan(
+		&i.InstructorID,
+		&i.InstructorDepartmentID,
+		&i.InstructorHireDate,
+		&i.InstructorTitle,
+		&i.UserID,
+		&i.InstructorName,
+		&i.InstructorEmail,
+	)
+	return i, err
+}
+
+const getInstructorsByIds = `-- name: GetInstructorsByIds :many
+SELECT 
+    i.instructor_id,
+    i.instructor_department_id,
+    i.instructor_hire_date,
+    i.instructor_title,
+    i.user_id,
+    u.user_name as instructor_name,
+    u.user_email as instructor_email
+FROM go_instructor i
+JOIN go_user u ON i.user_id = u.user_id
+WHERE i.instructor_id = ANY($1::varchar[])
+`
+
+type GetInstructorsByIdsRow struct {
+	InstructorID           string
+	InstructorDepartmentID int16
+	InstructorHireDate     time.Time
+	InstructorTitle        string
+	UserID                 int64
+	InstructorName         string
+	InstructorEmail        string
+}
+
+func (q *Queries) GetInstructorsByIds(ctx context.Context, dollar_1 []string) ([]GetInstructorsByIdsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getInstructorsByIds, pq.Array(dollar_1))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetInstructorsByIdsRow
+	for rows.Next() {
+		var i GetInstructorsByIdsRow
+		if err := rows.Scan(
+			&i.InstructorID,
+			&i.InstructorDepartmentID,
+			&i.InstructorHireDate,
+			&i.InstructorTitle,
+			&i.UserID,
+			&i.InstructorName,
+			&i.InstructorEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one

@@ -10,4 +10,5 @@ type AuthService interface {
 	Login(ctx context.Context, login *httpDto.UserLoginReq) (int, *httpDto.UserLoginRes, error)
 	Logout(ctx context.Context, token string) error
 	CreateAccount(ctx context.Context, account *httpDto.CreateAccountReq) (int, error)
+	GetUserById(ctx context.Context, userID int32) (int, *httpDto.GetUserByIdRes, error)
 }

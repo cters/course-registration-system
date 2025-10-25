@@ -10,4 +10,5 @@ type AuthRepository interface {
 	CheckUserExist(ctx context.Context, email string) (bool, error)
 	CreateAccountWithTx(ctx context.Context, account *entity.Account) (int32, error)
 	GetUserByEmail(ctx context.Context, email string) (*entity.Account, error)
+	GetUserById(ctx context.Context, userID int32) (*entity.Account, error)
 }

@@ -156,6 +156,31 @@ func (a *authService) Logout(ctx context.Context, token string) error {
 	return nil
 }
 
+// GetUserById implements AuthService.
+func (a *authService) GetUserById(ctx context.Context, userID int32) (int, *httpDto.GetUserByIdRes, error) {
+	user, err := a.authRepo.GetUserById(ctx, userID)
+	if err != nil {
+		return http.StatusInternalServerError, nil, fmt.Errorf("failed to get user: %w", err)
+	}
+	
+	if user == nil {
+		return http.StatusNotFound, nil, errors.New("user not found")
+	}
+
+	// For now, we'll return "student" as default role
+	// In a real implementation, you'd query the user roles table
+	role := "student"
+
+	return http.StatusOK, &httpDto.GetUserByIdRes{
+		UserID:      user.UserID,
+		UserAccount: user.UserAccount,
+		Username:    user.UserName,
+		UserEmail:   user.UserEmail,
+		UserPhone:   user.UserPhone,
+		Role:        role,
+	}, nil
+}
+
 func NewAuthService(
 	authRepo authRepo.AuthRepository, 
 	config setting.Config,

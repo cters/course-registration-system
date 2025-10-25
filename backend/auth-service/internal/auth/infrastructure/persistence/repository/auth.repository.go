@@ -89,6 +89,25 @@ func (ar *authRepository) GetUserByEmail(ctx context.Context, email string) (*en
 	}, nil
 }
 
+func (ar *authRepository) GetUserById(ctx context.Context, userID int32) (*entity.Account, error) {
+	account, err := ar.queries.GetUserById(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user by id: %w", err)
+	}
+
+	if account.UserID == 0 {
+		return nil, nil // User not found
+	}
+
+	return &entity.Account{
+		UserID:       account.UserID,
+		UserEmail:    account.UserEmail,
+		UserAccount:  account.UserAccount,
+		UserName:     account.UserName,
+		UserPhone:    account.UserPhone,
+	}, nil
+}
+
 func NewAuthRepository(db *sql.DB) repository.AuthRepository {
 	return &authRepository{
 		queries: sqlc.New(db),

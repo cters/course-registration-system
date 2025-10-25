@@ -24,3 +24,13 @@ type UserLoginRes struct {
 	UserPhone   string `json:"phone" example:"0987654321"`
 	Token       string `json:"token" example:"eyJhbGciOi..."` // truncated JWT
 }
+
+// GetUserByIdRes phản hồi khi lấy thông tin người dùng theo ID
+type GetUserByIdRes struct {
+	UserID      int32  `json:"id" example:"123"`
+	UserAccount string `json:"account" example:"user123"`
+	Username    string `json:"name" example:"Nguyen Van A"`
+	UserEmail   string `json:"email" example:"user@example.com"`
+	UserPhone   string `json:"phone" example:"0987654321"`
+	Role        string `json:"role" example:"student"`
+}

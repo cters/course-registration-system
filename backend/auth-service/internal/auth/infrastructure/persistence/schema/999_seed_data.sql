@@ -134,6 +134,36 @@ VALUES
     (2212005, 85, 2022, 2.5, 5, 5);
 
 -- +goose StatementEnd
+-- +goose StatementBegin
+INSERT INTO
+    go_instructor (
+        instructor_id,
+        instructor_department_id,
+        instructor_hire_date,
+        instructor_title,
+        user_id
+    )
+VALUES
+    ('INST001', 5, '2020-01-15', 'Associate Professor', 6),
+    ('INST002', 5, '2019-03-20', 'Assistant Professor', 7),
+    ('INST003', 5, '2021-08-10', 'Professor', 8),
+    ('INST004', 5, '2018-09-05', 'Lecturer', 9),
+    ('INST005', 5, '2022-02-14', 'Senior Lecturer', 10);
+
+-- +goose StatementEnd
+-- +goose StatementBegin
+INSERT INTO
+    go_operator (
+        operator_id,
+        operator_hire_date,
+        operator_unit_name,
+        user_id
+    )
+VALUES
+    ('OP001', '2020-06-01', 'System Administrator', 11),
+    ('OP002', '2021-01-15', 'Database Administrator', 12);
+
+-- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin
 -- SELECT
