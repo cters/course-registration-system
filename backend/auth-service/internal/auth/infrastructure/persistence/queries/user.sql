@@ -22,3 +22,29 @@ SELECT COUNT(*) FROM go_instructor WHERE instructor_id = $1;
 
 -- name: CheckOperatorExist :one
 SELECT COUNT(*) FROM go_operator WHERE operator_id = $1;
+
+-- name: GetInstructorById :one
+SELECT 
+    i.instructor_id,
+    i.instructor_department_id,
+    i.instructor_hire_date,
+    i.instructor_title,
+    i.user_id,
+    u.user_name as instructor_name,
+    u.user_email as instructor_email
+FROM go_instructor i
+JOIN go_user u ON i.user_id = u.user_id
+WHERE i.instructor_id = $1;
+
+-- name: GetInstructorsByIds :many
+SELECT 
+    i.instructor_id,
+    i.instructor_department_id,
+    i.instructor_hire_date,
+    i.instructor_title,
+    i.user_id,
+    u.user_name as instructor_name,
+    u.user_email as instructor_email
+FROM go_instructor i
+JOIN go_user u ON i.user_id = u.user_id
+WHERE i.instructor_id = ANY($1::varchar[]);
