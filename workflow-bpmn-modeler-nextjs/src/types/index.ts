@@ -78,3 +78,6 @@ export * from './workspace';
 
 // Re-export model types
 export * from './model';
+
+// Re-export Flowable API types
+export * from './flowable';

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   SearchOutlined, 
@@ -8,44 +8,303 @@ import {
   UserOutlined, 
   DownOutlined,
   FilterOutlined,
-  MoreOutlined
+  MoreOutlined,
+  EditOutlined,
+  CopyOutlined,
+  DeleteOutlined
 } from '@ant-design/icons';
-import { Input, Button, Card, Avatar, Space, Row, Col, Dropdown, Menu } from 'antd';
+import { Input, Button, Card, Avatar, Space, Row, Col, Dropdown, Modal, message } from 'antd';
+import { 
+  useFlowableAppDefinitions, 
+  useModel,
+  useModels,
+  useFlowableAppVariables 
+} from '@/hooks';
+import { 
+  AppDefinitionResponse, 
+  AppDeploymentResponse,
+  AppDefinitionActionRequest 
+} from '@/types/flowable';
+import { App, AppCreateRequest, AppUpdateRequest } from '@/types/app';
+import CreateAppModal from '@/components/CreateAppModal';
+import EditAppModal from '@/components/EditAppModal';
 
 const { Search } = Input;
 
-export default function WorkspaceDetailPage({ params }: { params: { workspaceId: string } }) {
+// Helper functions to map between Flowable API and App types
+const mapAppDefinitionToApp = (appDef: AppDefinitionResponse): App => ({
+  id: appDef.id,
+  name: appDef.name,
+  key: appDef.key,
+  description: appDef.description,
+  workspaceId: 'workspace-1', // Default workspace for now
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  status: 'active' as const,
+  metadata: {
+    category: appDef.category,
+    version: appDef.version,
+    deploymentId: appDef.deploymentId,
+    tenantId: appDef.tenantId
+  }
+});
+
+const mapAppToAppDefinitionAction = (app: App): AppDefinitionActionRequest => ({
+  category: app.metadata?.category || 'default'
+});
+
+
+export default function WorkspaceDetailPage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const router = useRouter();
+  const resolvedParams = use(params);
   const [searchValue, setSearchValue] = useState('');
   const [filterValue, setFilterValue] = useState('');
   const [activeTab, setActiveTab] = useState('apps');
+  const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [editingApp, setEditingApp] = useState<App | null>(null);
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [appToDelete, setAppToDelete] = useState<App | null>(null);
 
-  const handleCreateApp = () => {
-    console.log('Create new app');
+  // Helper function to convert models to apps for display
+  const mapModelToApp = (model: any): App => ({
+    id: model.id,
+    name: model.name || 'Unnamed App',
+    key: model.key || model.id,
+    description: model.metaInfo || '',
+    workspaceId: resolvedParams.workspaceId,
+    createdAt: model.createTime || new Date().toISOString(),
+    updatedAt: model.lastUpdateTime || new Date().toISOString(),
+    status: 'active' as const,
+    metadata: {
+      category: model.category,
+      version: model.version,
+      deploymentId: model.deploymentId,
+      tenantId: model.tenantId
+    }
+  });
+
+  // Use Flowable hooks for managing apps
+  const {
+    appDefinitions,
+    loading: appsLoading,
+    error: appsError,
+    fetchAppDefinitions,
+    getAppDefinition,
+    executeAppDefinitionAction
+  } = useFlowableAppDefinitions();
+
+
+  const {
+    model: app,
+    loading: appLoading,
+    error: appError,
+    createModel: createApp,
+    updateModel: updateApp,
+    deleteModel: deleteApp
+  } = useModel();
+
+  const {
+    models: appModels,
+    loading: modelsLoading,
+    error: modelsError,
+    queryModels: fetchAppModels
+  } = useModels({
+    category: 'app',
+    tenantId: resolvedParams.workspaceId
+  });
+
+  // Store the original parameters to ensure consistent filtering
+  const appModelParams = {
+    category: 'app',
+    tenantId: resolvedParams.workspaceId
   };
 
-  const handleAppMenu = (appName: string) => {
-    console.log(`Menu for ${appName}`);
+  // Convert models with category 'app' to apps for display
+  const apps = appModels.map(mapModelToApp);
+
+  // Load apps when component mounts
+  useEffect(() => {
+    fetchAppModels(appModelParams);
+  }, [fetchAppModels, resolvedParams.workspaceId]);
+
+  const handleCreateApp = () => {
+    setIsCreateModalVisible(true);
+  };
+
+  const handleCreateAppSubmit = async (values: AppCreateRequest): Promise<boolean> => {
+    try {
+        const result = await createApp({
+          name: values.name,
+          key: values.key,
+          category: 'app',
+          metaInfo: values.description,
+          tenantId: resolvedParams.workspaceId
+        });
+      
+      if (result) {
+        message.success('App created successfully');
+        setIsCreateModalVisible(false);
+        
+        // Refresh the app models
+        fetchAppModels(appModelParams);
+        return true;
+      } else {
+        message.error('Failed to create app');
+        return false;
+      }
+    } catch (error) {
+      console.error('Error creating app:', error);
+      message.error('Failed to create app');
+      return false;
+    }
+  };
+
+  const handleEditApp = (app: App) => {
+    setEditingApp(app);
+    setIsEditModalVisible(true);
+  };
+
+  const handleUpdateApp = async (values: AppUpdateRequest) => {
+    if (!editingApp) return false;
+    
+    try {
+      // Update app using the useModel hook (treating apps as models)
+      const result = await updateApp(editingApp.id, {
+        name: values.name,
+        category: values.metadata?.category || 'default',
+        metaInfo: values.description
+      });
+      
+      if (result) {
+        message.success('App updated successfully');
+        setIsEditModalVisible(false);
+        setEditingApp(null);
+        
+        // Try to update the app definition category using Flowable API
+        // This is optional and won't fail the entire operation if it fails
+        try {
+          const action: AppDefinitionActionRequest = {
+            category: values.metadata?.category || 'default'
+          };
+          
+          await executeAppDefinitionAction(editingApp.id, action);
+          console.log('App definition updated successfully');
+        } catch (flowableError) {
+          // Log the error but don't fail the entire operation
+          console.warn('Failed to update Flowable app definition:', flowableError);
+          
+          // Check if it's a "not found" error and provide more specific guidance
+          const errorMessage = flowableError instanceof Error ? flowableError.message : String(flowableError);
+          if (errorMessage.includes('not found')) {
+            console.log('App definition not found in Flowable - this is normal for local-only apps');
+          } else {
+            // Show a warning message for other types of errors
+            message.warning('App updated locally, but Flowable sync may have failed');
+          }
+        }
+        
+        // Refresh the app models
+        fetchAppModels(appModelParams);
+        return true;
+      } else {
+        message.error('Failed to update app');
+        return false;
+      }
+    } catch (error) {
+      console.error('Error updating app:', error);
+      message.error('Failed to update app');
+      return false;
+    }
+  };
+
+  const handleDuplicateApp = async (app: App) => {
+    try {
+      // Create a new app with similar properties (duplicate using useModel)
+      const result = await createApp({
+        name: `${app.name} (Copy)`,
+        key: `${app.key}-copy-${Date.now()}`,
+        category: 'app',
+        metaInfo: app.description,
+        tenantId: resolvedParams.workspaceId
+      });
+      
+      if (result) {
+        message.success('App duplicated successfully');
+        fetchAppModels(appModelParams);
+      } else {
+        message.error('Failed to duplicate app');
+      }
+    } catch (error) {
+      console.error('Error duplicating app:', error);
+      message.error('Failed to duplicate app');
+    }
+  };
+
+  const handleDeleteApp = (app: App) => {
+    setAppToDelete(app);
+    setDeleteModalVisible(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!appToDelete) return;
+    
+    try {
+      // Delete the app using the useModel hook (treating apps as models)
+      const success = await deleteApp(appToDelete.id);
+      
+      if (success) {
+        message.success('App deleted successfully');
+        fetchAppModels(appModelParams);
+      } else {
+        message.error('Failed to delete app');
+      }
+    } catch (error) {
+      console.error('Delete error:', error);
+      message.error('Failed to delete app');
+    } finally {
+      setDeleteModalVisible(false);
+      setAppToDelete(null);
+    }
+  };
+
+  const cancelDelete = () => {
+    setDeleteModalVisible(false);
+    setAppToDelete(null);
   };
 
   const handleAppClick = (appId: string) => {
-    console.log(`Navigate to app ${appId}`);
-    router.push(`/workspaces/${params.workspaceId}/${appId}`);
+    router.push(`/workspaces/${resolvedParams.workspaceId}/${appId}`);
   };
 
-  const workspaceMenu = (
-    <Menu>
-      <Menu.Item key="set-default">Set as default</Menu.Item>
-    </Menu>
-  );
+  const workspaceMenu = [
+    {
+      key: 'set-default',
+      label: 'Set as default'
+    }
+  ];
 
-  const appMenu = (appName: string) => (
-    <Menu>
-      <Menu.Item key="edit">Edit</Menu.Item>
-      <Menu.Item key="duplicate">Duplicate</Menu.Item>
-      <Menu.Item key="delete">Delete</Menu.Item>
-    </Menu>
-  );
+  const appMenu = (app: App) => [
+    {
+      key: 'edit',
+      label: 'Edit',
+      icon: <EditOutlined />,
+      onClick: () => handleEditApp(app)
+    },
+    {
+      key: 'duplicate',
+      label: 'Duplicate',
+      icon: <CopyOutlined />,
+      onClick: () => handleDuplicateApp(app)
+    },
+    {
+      key: 'delete',
+      label: 'Delete',
+      icon: <DeleteOutlined />,
+      danger: true,
+      onClick: () => handleDeleteApp(app)
+    }
+  ];
 
   return (
     <div style={{ 
@@ -91,7 +350,7 @@ export default function WorkspaceDetailPage({ params }: { params: { workspaceId:
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '14px', color: '#8c8c8c' }}>Workspaces</span>
             <span style={{ fontSize: '14px', color: '#8c8c8c' }}>→</span>
-            <Dropdown overlay={workspaceMenu} trigger={['click']}>
+            <Dropdown menu={{ items: workspaceMenu }} trigger={['click']}>
               <div style={{ 
                 display: 'flex', 
                 alignItems: 'center', 
@@ -216,159 +475,86 @@ export default function WorkspaceDetailPage({ params }: { params: { workspaceId:
 
       {/* Main Content: App Grid */}
       <Row gutter={[24, 24]}>
-        {/* bpmn2 App Card */}
-        <Col xs={24} sm={12} md={8} lg={6}>
-          <Card
-            hoverable
-            onClick={() => handleAppClick('bpmn2')}
-            style={{
-              borderRadius: '12px',
-              border: '1px solid #f0f0f0',
-              height: '160px',
-              position: 'relative',
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
-            }}
-            bodyStyle={{
-              padding: '20px',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            {/* Three-dot menu */}
-            <Dropdown overlay={appMenu('bpmn2')} trigger={['click']}>
-              <div 
-                style={{
-                  position: 'absolute',
-                  top: '12px',
-                  right: '12px',
-                  cursor: 'pointer',
-                  padding: '4px'
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                }}
-              >
-                <MoreOutlined style={{ color: '#8c8c8c' }} />
-              </div>
-            </Dropdown>
+        {/* Dynamic App Cards */}
+        {apps.map((app) => (
+          <Col xs={24} sm={12} md={8} lg={6} key={app.id}>
+            <Card
+              hoverable
+              onClick={() => handleAppClick(app.id)}
+              style={{
+                borderRadius: '12px',
+                border: '1px solid #f0f0f0',
+                height: '160px',
+                position: 'relative',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
+              }}
+              styles={{
+                body: {
+                  padding: '20px',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }
+              }}
+            >
+              {/* Three-dot menu */}
+              <Dropdown menu={{ items: appMenu(app) }} trigger={['click']}>
+                <div 
+                  style={{
+                    position: 'absolute',
+                    top: '12px',
+                    right: '12px',
+                    cursor: 'pointer',
+                    padding: '4px'
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                  }}
+                >
+                  <MoreOutlined style={{ color: '#8c8c8c' }} />
+                </div>
+              </Dropdown>
 
-            {/* App Icon */}
-            <div style={{
-              width: '48px',
-              height: '48px',
-              backgroundColor: '#1890ff',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '16px'
-            }}>
+              {/* App Icon */}
               <div style={{
-                width: '24px',
-                height: '24px',
-                color: 'white',
-                fontSize: '20px',
-                fontWeight: 'bold',
+                width: '48px',
+                height: '48px',
+                backgroundColor: '#1890ff',
+                borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                marginBottom: '16px'
               }}>
-                *
+                <div style={{
+                  width: '24px',
+                  height: '24px',
+                  color: 'white',
+                  fontSize: '20px',
+                  fontWeight: 'bold',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {app.name.charAt(0).toUpperCase()}
+                </div>
               </div>
-            </div>
 
-            {/* App Name */}
-            <h3 style={{ 
-              margin: '0',
-              fontSize: '16px',
-              fontWeight: '500',
-              textAlign: 'center',
-              color: '#262626'
-            }}>
-              bpmn2
-            </h3>
-          </Card>
-        </Col>
-
-        {/* bpmn1 App Card */}
-        <Col xs={24} sm={12} md={8} lg={6}>
-          <Card
-            hoverable
-            onClick={() => handleAppClick('bpmn1')}
-            style={{
-              borderRadius: '12px',
-              border: '1px solid #f0f0f0',
-              height: '160px',
-              position: 'relative',
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)'
-            }}
-            bodyStyle={{
-              padding: '20px',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            {/* Three-dot menu */}
-            <Dropdown overlay={appMenu('bpmn1')} trigger={['click']}>
-              <div 
-                style={{
-                  position: 'absolute',
-                  top: '12px',
-                  right: '12px',
-                  cursor: 'pointer',
-                  padding: '4px'
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                }}
-              >
-                <MoreOutlined style={{ color: '#8c8c8c' }} />
-              </div>
-            </Dropdown>
-
-            {/* App Icon */}
-            <div style={{
-              width: '48px',
-              height: '48px',
-              backgroundColor: '#1890ff',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '16px'
-            }}>
-              <div style={{
-                width: '24px',
-                height: '24px',
-                color: 'white',
-                fontSize: '20px',
-                fontWeight: 'bold',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
+              {/* App Name */}
+              <h3 style={{ 
+                margin: '0',
+                fontSize: '16px',
+                fontWeight: '500',
+                textAlign: 'center',
+                color: '#262626'
               }}>
-                *
-              </div>
-            </div>
-
-            {/* App Name */}
-            <h3 style={{ 
-              margin: '0',
-              fontSize: '16px',
-              fontWeight: '500',
-              textAlign: 'center',
-              color: '#262626'
-            }}>
-              bpmn1
-            </h3>
-          </Card>
-        </Col>
+                {app.name}
+              </h3>
+            </Card>
+          </Col>
+        ))}
 
         {/* Add New App Card */}
         <Col xs={24} sm={12} md={8} lg={6}>
@@ -381,13 +567,15 @@ export default function WorkspaceDetailPage({ params }: { params: { workspaceId:
               height: '160px',
               backgroundColor: '#fafafa'
             }}
-            bodyStyle={{
-              padding: '20px',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center'
+            styles={{
+              body: {
+                padding: '20px',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }
             }}
           >
             {/* Plus Icon */}
@@ -415,6 +603,41 @@ export default function WorkspaceDetailPage({ params }: { params: { workspaceId:
           </Card>
         </Col>
       </Row>
+
+      {/* Modals */}
+      <CreateAppModal
+        visible={isCreateModalVisible}
+        workspaceId="workspace-1"
+        onCancel={() => setIsCreateModalVisible(false)}
+        onCreate={handleCreateAppSubmit}
+        loading={appsLoading || appLoading || modelsLoading}
+      />
+
+      <EditAppModal
+        visible={isEditModalVisible}
+        app={editingApp}
+        onCancel={() => {
+          setIsEditModalVisible(false);
+          setEditingApp(null);
+        }}
+        onSave={handleUpdateApp}
+        loading={appsLoading}
+      />
+
+      <Modal
+        title="Delete App"
+        open={deleteModalVisible}
+        onOk={confirmDelete}
+        onCancel={cancelDelete}
+        okText="Delete"
+        cancelText="Cancel"
+        okButtonProps={{ danger: true }}
+      >
+        <p>Are you sure you want to delete the app "{appToDelete?.name}"?</p>
+        <p style={{ color: '#ff4d4f', fontSize: '14px' }}>
+          This action cannot be undone.
+        </p>
+      </Modal>
     </div>
   );
 }

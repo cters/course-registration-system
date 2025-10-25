@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, use } from 'react';
+import React, { useState, use, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   SearchOutlined, 
@@ -25,6 +25,7 @@ import {
 import { Input, Button, Table, Avatar, Space, Row, Col, Dropdown, Menu, Card, Tag, Form, Upload, message, Modal } from 'antd';
 import { useModels, useModel } from '@/hooks';
 import { ModelRequest, QueryModelsParams } from '@/types';
+import { App } from '@/types/app';
 import CreateModelModal from '@/components/CreateModelModal';
 
 const { Search } = Input;
@@ -49,8 +50,9 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
   const [deleteModalVisible, setDeleteModalVisible] = useState<boolean>(false);
   const [modelToDelete, setModelToDelete] = useState<string | null>(null);
   const [form] = Form.useForm();
+  const [appInfo, setAppInfo] = useState<App | null>(null);
 
-  // Use the models hook
+  // Use the models hook with filtering for specific categories
   const {
     models,
     loading,
@@ -60,54 +62,71 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
     createModel: createModelFromHook,
     deleteModel,
     queryModels
-  } = useModels();
+  } = useModels({
+    tenantId: resolvedParams.workspaceId
+  });
 
-  // Add some mock models for testing different model types
-  const mockModels = [
-    {
-      id: '1',
-      name: 'Process Model',
-      key: 'process-model',
-      category: 'Business Process',
-      version: 1,
-      deploymentId: null,
-      lastUpdateTime: new Date().toISOString(),
-      createTime: new Date().toISOString()
-    },
-    {
-      id: '2',
-      name: 'Decision Table',
-      key: 'dmn-decision',
-      category: 'Decision',
-      version: 1,
-      deploymentId: null,
-      lastUpdateTime: new Date().toISOString(),
-      createTime: new Date().toISOString()
-    },
-    {
-      id: '3',
-      name: 'User Form',
-      key: 'user-form',
-      category: 'Form',
-      version: 1,
-      deploymentId: null,
-      lastUpdateTime: new Date().toISOString(),
-      createTime: new Date().toISOString()
-    },
-    {
-      id: '4',
-      name: 'Case Management',
-      key: 'case-model',
-      category: 'Case',
-      version: 1,
-      deploymentId: null,
-      lastUpdateTime: new Date().toISOString(),
-      createTime: new Date().toISOString()
+  // Get app information
+  const {
+    model: appModel,
+    loading: appLoading
+  } = useModel(resolvedParams.appId);
+
+
+  // Load app information when appModel changes
+  useEffect(() => {
+    if (appModel) {
+      setAppInfo({
+        id: appModel.id,
+        name: appModel.name || 'Unnamed App',
+        key: appModel.key || appModel.id,
+        description: appModel.metaInfo || '',
+        workspaceId: resolvedParams.workspaceId,
+        createdAt: appModel.createTime || new Date().toISOString(),
+        updatedAt: appModel.lastUpdateTime || new Date().toISOString(),
+        status: 'active' as const,
+        metadata: {
+          category: appModel.category,
+          version: appModel.version,
+          deploymentId: appModel.deploymentId,
+          tenantId: appModel.tenantId
+        }
+      });
+    } else if (!appLoading) {
+      // Set default app info if no app model is found
+      setAppInfo({
+        id: resolvedParams.appId,
+        name: 'App',
+        key: resolvedParams.appId,
+        description: '',
+        workspaceId: resolvedParams.workspaceId,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        status: 'active' as const,
+        metadata: {}
+      });
     }
-  ];
+  }, [appModel, appLoading, resolvedParams.appId, resolvedParams.workspaceId]);
 
-  // Use mock models if no real models are loaded
-  const displayModels = models.length > 0 ? models : mockModels;
+  // Load models when component mounts
+  useEffect(() => {
+    refetch();
+  }, [refetch]);
+
+  // Filter models to show only specific categories (dmn, bpmn, form, cmmn)
+  const filteredModels = models.filter(model => {
+    const category = model.category?.toLowerCase() || '';
+    return category === 'dmn' || 
+           category === 'bpmn' || 
+           category === 'form' || 
+           category === 'cmmn' ||
+           category === 'decision' || // Alternative for dmn
+           category === 'process' ||  // Alternative for bpmn
+           category === 'case';       // Alternative for cmmn
+  });
+
+  // Use filtered models from API
+  const displayModels = filteredModels;
 
   // Use the single model hook for editing
   const {
@@ -123,7 +142,13 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
   };
 
   const handleCreateModelSubmit = async (values: ModelRequest) => {
-    const result = await createModelFromHook(values);
+    // Add tenantId to the model request
+    const modelData = {
+      ...values,
+      tenantId: resolvedParams.workspaceId
+    };
+    
+    const result = await createModelFromHook(modelData);
     if (result) {
       message.success('Model created successfully');
       setIsCreateModalVisible(false);
@@ -244,11 +269,13 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
     }
     
     // Default to BPMN Process editor for all other models
-    router.push(`/workspaces/${resolvedParams.workspaceId}/${resolvedParams.appId}/editor?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'bpmn1')}`);
+    router.push(`/workspaces/${resolvedParams.workspaceId}/${resolvedParams.appId}/bpmn?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'bpmn1')}`);
   };
 
   const handleSearch = () => {
-    const params: QueryModelsParams = {};
+    const params: QueryModelsParams = {
+      tenantId: resolvedParams.workspaceId
+    };
     if (filterValue) params.nameLike = filterValue;
     queryModels(params);
   };
@@ -477,7 +504,7 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
                 }}>
                   *
                 </div>
-                <span style={{ fontSize: '14px', color: '#262626' }}>bpmn2</span>
+                <span style={{ fontSize: '14px', color: '#262626' }}>{appInfo?.name || 'App'}</span>
                 <DownOutlined style={{ fontSize: '12px', color: '#8c8c8c' }} />
               </div>
             </Dropdown>
@@ -584,7 +611,7 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
             color: '#262626',
             margin: '0'
           }}>
-            bpmn2
+            {appInfo?.name || 'Loading...'}
           </h1>
 
           {/* Control Section */}
@@ -673,6 +700,9 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
                   showQuickJumper: true,
                   showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} models`,
                 }}
+                locale={{
+                  emptyText: loading ? 'Loading models...' : 'No models found. Create your first model to get started.'
+                }}
                 style={{
                   backgroundColor: '#ffffff',
                   borderRadius: '8px',
@@ -691,7 +721,7 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
                     border: '1px solid #f0f0f0',
                     backgroundColor: '#fafafa'
                   }}
-                  bodyStyle={{ padding: '16px' }}
+                  styles={{ body: { padding: '16px' } }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                     <FileTextOutlined style={{ fontSize: '16px', color: '#8c8c8c' }} />
@@ -712,7 +742,7 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
                     border: '1px solid #f0f0f0',
                     backgroundColor: '#fafafa'
                   }}
-                  bodyStyle={{ padding: '16px' }}
+                  styles={{ body: { padding: '16px' } }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                     <BranchesOutlined style={{ fontSize: '16px', color: '#8c8c8c' }} />
@@ -733,7 +763,7 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
                     border: '1px solid #f0f0f0',
                     backgroundColor: '#fafafa'
                   }}
-                  bodyStyle={{ padding: '16px' }}
+                  styles={{ body: { padding: '16px' } }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                     <FolderOutlined style={{ fontSize: '16px', color: '#8c8c8c' }} />
@@ -893,6 +923,7 @@ export default function AppOverviewPage({ params }: { params: Promise<{ workspac
         onSuccess={() => {
           refetch();
         }}
+        tenantId={resolvedParams.workspaceId}
       />
 
       {/* Delete Confirmation Modal */}

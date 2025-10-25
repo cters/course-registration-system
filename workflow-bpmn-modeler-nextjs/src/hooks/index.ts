@@ -7,3 +7,12 @@ export { useModelSource } from './useModelSource';
 export { useGetModel } from './useGetModel';
 export { useGetModelSource } from './useGetModelSource';
 export { useDmnParser } from './useDmnParser';
+export { useApps } from './useApps';
+export { useApp } from './useApp';
+
+// Flowable API hooks
+export { useFlowableAppDefinitions } from './useFlowableAppDefinitions';
+export { useFlowableAppDeployments } from './useFlowableAppDeployments';
+export { useAppDeployment } from './useAppDeployment';
+export { useFlowableAppVariables } from './useFlowableAppVariables';
+export { useFlowablePageDefinitions } from './useFlowablePageDefinitions';

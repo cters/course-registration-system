@@ -8,7 +8,10 @@ import EndEventPanel from './panels/EndEventPanel';
 import ProcessPanel from './panels/ProcessPanel';
 import SequenceFlowPanel from './panels/SequenceFlowPanel';
 import GatewayPanel from './panels/GatewayPanel';
+import HttpTaskPanel from './panels/HttpTaskPanel';
+import DecisionTaskPanel from './panels/DecisionTaskPanel';
 import { NodeName } from '../lib/lang/en';
+import TimerIntermediateEventPanel from './panels/TimerIntermediateEventPanel';
 
 const Panel: React.FC<PanelProps> = ({ modeler, users, groups, categorys }) => {
   const propertyPanelRef = useRef<HTMLDivElement>(null);
@@ -72,8 +75,13 @@ const Panel: React.FC<PanelProps> = ({ modeler, users, groups, categorys }) => {
       return 'endEventPanel';
     }
     
-    if (type === 'bpmn:IntermediateThrowEvent') {
-      return 'startEndPanel';
+    // Intermediate Catch Events
+    if (type === 'bpmn:IntermediateCatchEvent') {
+      const elementWithBO = element as { businessObject: { eventDefinitions?: { $type: string }[] } };
+      const defs = elementWithBO.businessObject?.eventDefinitions || [];
+      if (defs[0]?.$type === 'bpmn:TimerEventDefinition') {
+        return 'timerIntermediateEventPanel';
+      }
     }
     
     if ([
@@ -86,6 +94,40 @@ const Panel: React.FC<PanelProps> = ({ modeler, users, groups, categorys }) => {
       'bpmn:ServiceTask',
       'bpmn:ScriptTask'
     ].includes(type)) {
+      // Check if it's an HTTP task (ServiceTask with flowable:type='http')
+      if (type === 'bpmn:ServiceTask') {
+        const elementWithBO = element as { businessObject: { $attrs?: Record<string, string>, type?: string } };
+        const flowableType = elementWithBO.businessObject?.$attrs?.['flowable:type'] || elementWithBO.businessObject?.type;
+        console.log('🔍 ServiceTask detected:', {
+          type,
+          businessObject: elementWithBO.businessObject,
+          $attrs: elementWithBO.businessObject?.$attrs,
+          businessObjectType: elementWithBO.businessObject?.type,
+          flowableType
+        });
+        if (flowableType === 'http') {
+          console.log('✅ HTTP Task detected, using HttpTaskPanel');
+          return 'httpTaskPanel';
+        }
+      }
+
+      // Check if it's a Decision task (BusinessRuleTask with flowable:type='dmn')
+      if (type === 'bpmn:BusinessRuleTask') {
+        const elementWithBO = element as { businessObject: { $attrs?: Record<string, string>, type?: string } };
+        const flowableType = elementWithBO.businessObject?.$attrs?.['flowable:type'] || elementWithBO.businessObject?.type;
+        console.log('🔍 BusinessRuleTask detected:', {
+          type,
+          businessObject: elementWithBO.businessObject,
+          $attrs: elementWithBO.businessObject?.$attrs,
+          businessObjectType: elementWithBO.businessObject?.type,
+          flowableType
+        });
+        if (flowableType === 'dmn') {
+          console.log('✅ Decision Task detected, using DecisionTaskPanel');
+          return 'decisionTaskPanel';
+        }
+      }
+      console.log('📋 Using regular TaskPanel for:', type);
       return 'taskPanel';
     }
     
@@ -181,6 +223,36 @@ const Panel: React.FC<PanelProps> = ({ modeler, users, groups, categorys }) => {
       case 'processPanel':
         return (
           <ProcessPanel
+            element={element}
+            modeler={modeler}
+            users={users}
+            groups={groups}
+            categorys={categorys}
+          />
+        );
+      case 'timerIntermediateEventPanel':
+        return (
+          <TimerIntermediateEventPanel
+            element={element}
+            modeler={modeler}
+            users={users}
+            groups={groups}
+            categorys={categorys}
+          />
+        );
+      case 'httpTaskPanel':
+        return (
+          <HttpTaskPanel
+            element={element}
+            modeler={modeler}
+            users={users}
+            groups={groups}
+            categorys={categorys}
+          />
+        );
+      case 'decisionTaskPanel':
+        return (
+          <DecisionTaskPanel
             element={element}
             modeler={modeler}
             users={users}

@@ -90,38 +90,54 @@ export default function BpmnEditorPage({ params }: { params: Promise<{ workspace
   }, [modelId, getModel, getModelSource]);
 
   const handleSave = async (data: SaveResult) => {
-    console.log('Save result:', data);
+    console.log('=== BPMN SAVE DEBUG START ===');
+    console.log('Save result received:', data);
     console.log('Model ID:', modelId);
     console.log('Model Data:', modelData);
     console.log('Model Name:', modelName);
+    console.log('Save loading state:', saveLoading);
+    console.log('Save error state:', saveError);
     setLastSaveResult(data);
     
     try {
       if (modelId && data.xml) {
-        console.log('Attempting to save model source...');
+        console.log('✅ Model ID and XML present, proceeding with save...');
         const filename = `${modelData?.name || modelName}.bpmn20.xml`;
-        console.log('Filename:', filename);
-        console.log('XML content length:', data.xml.length);
+        console.log('📁 Filename:', filename);
+        console.log('📄 XML content length:', data.xml.length);
+        console.log('🔗 API Base URL:', process.env.NEXT_PUBLIC_API_BASE_URL);
+        
+        // Show loading message
+        message.loading('Saving BPMN model...', 0);
         
         // Save BPMN XML to server using the model source hook
         const result = await saveModelSource(modelId, data.xml, filename);
-        console.log('Save result:', result);
+        console.log('💾 Save API result:', result);
+        
+        // Hide loading message
+        message.destroy();
         
         if (result.success) {
+          console.log('✅ Save successful!');
           message.success('BPMN model saved successfully');
         } else {
+          console.log('❌ Save failed:', result.error);
           message.error(result.error || 'Failed to save BPMN model');
         }
       } else {
-        console.warn('Missing model ID or XML content');
+        console.warn('❌ Missing required data:');
         console.warn('Model ID:', modelId);
         console.warn('XML content:', data.xml ? 'Present' : 'Missing');
+        console.warn('Data object:', data);
         message.warning('No model ID or XML content to save');
       }
     } catch (error) {
-      console.error('Save error:', error);
+      console.error('💥 Save error caught:', error);
+      console.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace');
+      message.destroy(); // Hide loading message
       message.error('Failed to save BPMN model');
     }
+    console.log('=== BPMN SAVE DEBUG END ===');
   };
 
 

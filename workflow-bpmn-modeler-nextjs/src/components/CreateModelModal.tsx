@@ -23,6 +23,7 @@ interface CreateModelModalProps {
   visible: boolean;
   onCancel: () => void;
   onSuccess?: () => void;
+  tenantId?: string;
 }
 
 interface ModelType {
@@ -82,7 +83,7 @@ const templates = [
   'Call Activity Process'
 ];
 
-const CreateModelModal: React.FC<CreateModelModalProps> = ({ visible, onCancel, onSuccess }) => {
+const CreateModelModal: React.FC<CreateModelModalProps> = ({ visible, onCancel, onSuccess, tenantId }) => {
   const [form] = Form.useForm();
   const [activeTab, setActiveTab] = useState('create');
   const [selectedModelType, setSelectedModelType] = useState<string>('case');
@@ -120,15 +121,15 @@ const CreateModelModal: React.FC<CreateModelModalProps> = ({ visible, onCancel, 
         console.log('Model type for category mapping:', modelType); // Debug log
         switch (modelType) {
           case 'process':
-            return 'Process';
+            return 'bpmn';
           case 'case':
-            return 'Case';
+            return 'cmmn';
           case 'form':
-            return 'Form';
+            return 'form';
           case 'decision':
-            return 'Decision';
+            return 'dmn';
           default:
-            return 'General';
+            return 'bpmn';
         }
       };
 
@@ -144,7 +145,7 @@ const CreateModelModal: React.FC<CreateModelModalProps> = ({ visible, onCancel, 
         key: values.key,
         category: category || 'General',
         metaInfo: values.description,
-        tenantId: values.tenantId
+        tenantId: tenantId
       };
       
       console.log('Model data being sent:', modelData); // Debug log

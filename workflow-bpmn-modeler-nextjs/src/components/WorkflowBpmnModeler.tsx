@@ -9,11 +9,13 @@ import {
   ZoomInOutlined,
   ZoomOutOutlined,
   FullscreenOutlined,
-  UserOutlined
+  UserOutlined,
+  RocketOutlined
 } from '@ant-design/icons';
-import { Button, Tooltip } from 'antd';
+import { Button, Tooltip, message } from 'antd';
 import BpmnModeler from './BpmnModeler';
 import { WorkflowBpmnModelerProps, MessageEventData, SaveResult } from '../types';
+import { useDeployment } from '../hooks/useDeployment';
 
 const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
   xml: initialXml = '',
@@ -36,6 +38,9 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
   const [isView, setIsView] = useState(initialIsView);
   const [zoom, setZoom] = useState(100);
   const bpmnModelerRef = useRef<any>(null);
+  
+  // Deployment hook
+  const { createDeployment, loading: deploymentLoading, error: deploymentError } = useDeployment();
 
   // Expose methods through ref
   React.useImperativeHandle(ref, () => ({
@@ -88,10 +93,16 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
   };
 
   const handleSaveClick = () => {
+    console.log('🔘 Save button clicked!');
+    console.log('BpmnModeler ref exists:', !!bpmnModelerRef.current);
+    console.log('handleSave method exists:', !!(bpmnModelerRef.current && bpmnModelerRef.current.handleSave));
+    
     if (bpmnModelerRef.current && bpmnModelerRef.current.handleSave) {
+      console.log('📞 Calling BpmnModeler.handleSave()...');
       bpmnModelerRef.current.handleSave();
     } else {
-      console.warn('BpmnModeler ref not available for save operation');
+      console.warn('❌ BpmnModeler ref not available for save operation');
+      console.warn('Ref:', bpmnModelerRef.current);
     }
   };
 
@@ -125,6 +136,59 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
     if (bpmnModelerRef.current && bpmnModelerRef.current.fitViewport) {
       bpmnModelerRef.current.fitViewport();
       setZoom(100);
+    }
+  };
+
+  const handlePublish = async () => {
+    console.log('🚀 Publish model button clicked!');
+    console.log('Workspace ID:', workspaceId);
+    console.log('App ID:', appId);
+    console.log('Model ID:', modelId);
+    console.log('Model Name:', modelName);
+    
+    try {
+      // Get the current BPMN XML from the modeler
+      if (!bpmnModelerRef.current) {
+        message.error('BPMN modeler not available');
+        return;
+      }
+
+      const currentXml = await bpmnModelerRef.current.saveXML();
+      
+      if (!currentXml) {
+        message.error('No BPMN content to deploy');
+        return;
+      }
+
+      // Create a BPMN file from the XML
+      const bpmnBlob = new Blob([currentXml], { type: 'application/xml' });
+      const bpmnFile = new File([bpmnBlob], `${modelName || 'process'}.bpmn20.xml`, {
+        type: 'application/xml'
+      });
+
+      // Create deployment request
+      const deploymentData = {
+        file: bpmnFile,
+        deploymentName: `${modelName || 'process'}-deployment`,
+        deploymentKey: `${modelId || 'process'}-${Date.now()}`,
+        tenantId: workspaceId
+      };
+
+      console.log('📤 Deploying BPMN model...', deploymentData);
+      
+      const result = await createDeployment(deploymentData);
+      
+      if (result) {
+        message.success(`Model "${modelName}" deployed successfully!`);
+        console.log('✅ Deployment successful:', result);
+      } else {
+        message.error('Failed to deploy model');
+        console.error('❌ Deployment failed');
+      }
+      
+    } catch (error) {
+      console.error('❌ Error during deployment:', error);
+      message.error(`Deployment failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
@@ -201,6 +265,20 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
             icon={<SaveOutlined />} 
             onClick={handleSaveClick}
             style={{ color: '#595959' }}
+          />
+        </Tooltip>
+        
+        <Tooltip title={deploymentLoading ? "Deploying..." : "Publish Model"}>
+          <Button 
+            type="text" 
+            icon={<RocketOutlined />} 
+            onClick={handlePublish}
+            loading={deploymentLoading}
+            disabled={deploymentLoading}
+            style={{ 
+              color: deploymentLoading ? '#8c8c8c' : '#52c41a',
+              opacity: deploymentLoading ? 0.6 : 1
+            }}
           />
         </Tooltip>
         

@@ -45,50 +45,6 @@ export default function WorkspacesDashboard() {
       appCount: 3,
       memberCount: 1
     },
-    {
-      id: '2',
-      name: 'Team Collaboration',
-      description: 'Shared workspace for team projects',
-      isPublic: true,
-      isDefault: false,
-      createdAt: '2024-01-10',
-      updatedAt: '2024-01-18',
-      appCount: 7,
-      memberCount: 5
-    },
-    {
-      id: '3',
-      name: 'Client Projects',
-      description: 'Workspace for client-specific workflows',
-      isPublic: false,
-      isDefault: false,
-      createdAt: '2024-01-05',
-      updatedAt: '2024-01-16',
-      appCount: 12,
-      memberCount: 3
-    },
-    {
-      id: '4',
-      name: 'Research & Development',
-      description: 'Experimental workflows and prototypes',
-      isPublic: false,
-      isDefault: false,
-      createdAt: '2024-01-01',
-      updatedAt: '2024-01-14',
-      appCount: 5,
-      memberCount: 2
-    },
-    {
-      id: '5',
-      name: 'Production Workflows',
-      description: 'Live production business processes',
-      isPublic: true,
-      isDefault: false,
-      createdAt: '2023-12-20',
-      updatedAt: '2024-01-12',
-      appCount: 15,
-      memberCount: 8
-    }
   ];
 
   const handleCreateWorkspace = () => {
@@ -243,13 +199,15 @@ export default function WorkspacesDashboard() {
                 height: '200px',
                 position: 'relative'
               }}
-              bodyStyle={{
-                padding: '20px',
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center'
+              styles={{
+                body: {
+                  padding: '20px',
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }
               }}
             >
               {/* Three-dot menu */}
@@ -345,13 +303,15 @@ export default function WorkspacesDashboard() {
               height: '200px',
               backgroundColor: '#fafafa'
             }}
-            bodyStyle={{
-              padding: '20px',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center'
+            styles={{
+              body: {
+                padding: '20px',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }
             }}
           >
             {/* Plus Icon */}
