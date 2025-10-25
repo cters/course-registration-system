@@ -27,4 +27,6 @@ type Config struct {
 
 	JwtExpiration time.Duration `mapstructure:"JWT_EXPIRATION"`
 	SecretKey     string        `mapstructure:"SECRET_KEY"`
+	
+	AuthServiceURL string `mapstructure:"AUTH_SERVICE_URL"`
 }

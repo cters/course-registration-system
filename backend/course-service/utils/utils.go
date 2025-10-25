@@ -58,3 +58,24 @@ func ToNullInt32(v *int32) sql.NullInt32 {
     }
     return sql.NullInt32{Valid: false}
 }
+
+func ToNullString(v *string) sql.NullString {
+    if v != nil {
+        return sql.NullString{String: *v, Valid: true}
+    }
+    return sql.NullString{Valid: false}
+}
+
+func FromNullString(n sql.NullString) *string {
+    if n.Valid {
+        return &n.String
+    }
+    return nil
+}
+
+func FromNullInt32(n sql.NullInt32) *int32 {
+    if n.Valid {
+        return &n.Int32
+    }
+    return nil
+}

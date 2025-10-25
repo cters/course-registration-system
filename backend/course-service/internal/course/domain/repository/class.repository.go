@@ -37,4 +37,7 @@ type ClassRepository interface {
 
 	// Get class with course details (JOIN course)
 	// GetClassWithCourseDetails(ctx context.Context) ([]*entity.ClassWithCourse, error)
+
+	// Get detailed class information for registration service
+	GetClassDetails(ctx context.Context, classID int32) (*dto.ClassDetailsRes, error)
 }

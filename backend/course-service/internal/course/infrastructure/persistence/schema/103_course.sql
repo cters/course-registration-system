@@ -4,7 +4,7 @@ CREATE TABLE
     IF NOT EXISTS go_course (
         course_id SERIAL PRIMARY KEY,
         subject_id VARCHAR(20) NOT NULL,
-        course_semester VARCHAR(5) NOT NULL,
+        semester_id INT NOT NULL,
         course_max_slot SMALLINT NOT NULL DEFAULT 2000 CHECK (course_max_slot > 0),
         course_current_slot SMALLINT NOT NULL DEFAULT 0 CHECK (course_current_slot >= 0),
         course_created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

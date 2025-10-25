@@ -25,15 +25,22 @@ func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*dt
 	}
 
 	return &dto.GetClassRes{
-		ClassID:       out.ClassID,
-		SemesterID:    out.SemesterID,
-		CourseID:      out.CourseID,
-		ClassSemester: out.ClassSemester,
-		GroupClass:    out.GroupClass,
-		InstructorID:  utils.NullInt64ToPtr(out.InstructorID),
-		RoomID:        utils.NullInt32ToPtr(out.RoomID),
-		CreatedAt:     utils.NullTimeToPtr(out.CreatedAt),
-		UpdatedAt:     utils.NullTimeToPtr(out.UpdatedAt),
+		ClassID:              out.ClassID,
+		SemesterID:           out.SemesterID,
+		CourseID:             out.CourseID,
+		ClassSemester:        out.ClassSemester,
+		GroupClass:           out.GroupClass,
+		RoomID:               utils.NullInt32ToPtr(out.RoomID),
+		Language:             utils.NullStringToPtr(out.Language),
+		TheoryLecturer:       utils.NullStringToPtr(out.TheoryLecturer),
+		PracticeLecturer:     utils.NullStringToPtr(out.PracticeLecturer),
+		PracticeRoomID:       utils.NullInt32ToPtr(out.PracticeRoomID),
+		TheoryCapacity:       utils.NullInt32ToPtr(out.TheoryCapacity),
+		PracticeCapacity:     utils.NullInt32ToPtr(out.PracticeCapacity),
+		TheoryInstructorID:   utils.NullStringToPtr(out.TheoryInstructorID),
+		PracticeInstructorID: utils.NullStringToPtr(out.PracticeInstructorID),
+		CreatedAt:            *utils.NullTimeToPtr(out.CreatedAt),
+		UpdatedAt:            *utils.NullTimeToPtr(out.UpdatedAt),
 	}, nil
 }
 
@@ -44,25 +51,41 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 	}
 
 	out, err := cr.queries.CreateClass(ctx, sqlc.CreateClassParams{
-		SemesterID:    class.SemesterID,
-		CourseID:      class.CourseID,
-		ClassSemester: class.ClassSemester,
-		GroupClass:    class.GroupClass,
-		InstructorID:  class.InstructorID,
-		RoomID:        class.RoomID,
+		SemesterID:           class.SemesterID,
+		CourseID:             class.CourseID,
+		ClassSemester:        class.ClassSemester,
+		GroupClass:           class.GroupClass,
+		RoomID:               class.RoomID,
+		Language:             utils.ToNullString(class.Language),
+		TheoryLecturer:       class.TheoryLecturer,
+		PracticeLecturer:     class.PracticeLecturer,
+		PracticeRoomID:       class.PracticeRoomID,
+		TheoryCapacity:       utils.ToNullInt32(class.TheoryCapacity),
+		PracticeCapacity:     utils.ToNullInt32(class.PracticeCapacity),
+		TheoryInstructorID:   class.TheoryInstructorID,
+		PracticeInstructorID: class.PracticeInstructorID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create course: %w", err)
 	}
 
 	return &dto.CreateClassRes{
-		ClassID:       out.ClassID,
-		SemesterID:    out.SemesterID,
-		CourseID:      out.CourseID,
-		ClassSemester: out.ClassSemester,
-		GroupClass:    out.GroupClass,
-		InstructorID:  utils.NullInt64ToPtr(out.InstructorID),
-		RoomID:        utils.NullInt32ToPtr(out.RoomID),
+		ClassID:              out.ClassID,
+		SemesterID:           out.SemesterID,
+		CourseID:             out.CourseID,
+		ClassSemester:        out.ClassSemester,
+		GroupClass:           out.GroupClass,
+		RoomID:               utils.NullInt32ToPtr(out.RoomID),
+		Language:             utils.NullStringToPtr(out.Language),
+		TheoryLecturer:       utils.NullStringToPtr(out.TheoryLecturer),
+		PracticeLecturer:     utils.NullStringToPtr(out.PracticeLecturer),
+		PracticeRoomID:       utils.NullInt32ToPtr(out.PracticeRoomID),
+		TheoryCapacity:       utils.NullInt32ToPtr(out.TheoryCapacity),
+		PracticeCapacity:     utils.NullInt32ToPtr(out.PracticeCapacity),
+		TheoryInstructorID:   utils.NullStringToPtr(out.TheoryInstructorID),
+		PracticeInstructorID: utils.NullStringToPtr(out.PracticeInstructorID),
+		CreatedAt:            *utils.NullTimeToPtr(out.CreatedAt),
+		UpdatedAt:            *utils.NullTimeToPtr(out.UpdatedAt),
 	}, nil
 }
 
@@ -82,16 +105,25 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 	}
 
 	// Preallocate slice with exact length then append so that first indices are null lmao
-	classes := make([]*entity.Class, len(results))
+	classes := make([]*entity.Class, 0, len(results))
 	for _, r := range results {
 		classes = append(classes, &entity.Class{
-			ClassID:       r.ClassID,
-			SemesterID:    r.SemesterID,
-			CourseID:      r.CourseID,
-			ClassSemester: r.ClassSemester,
-			GroupClass:    r.GroupClass,
-			InstructorID:  r.InstructorID,
-			RoomID:        r.RoomID,
+			ClassID:              r.ClassID,
+			SemesterID:           r.SemesterID,
+			CourseID:             r.CourseID,
+			ClassSemester:        r.ClassSemester,
+			GroupClass:           r.GroupClass,
+			RoomID:               r.RoomID,
+			Language:             utils.NullStringToPtr(r.Language),
+			TheoryLecturer:       r.TheoryLecturer,
+			PracticeLecturer:     r.PracticeLecturer,
+			PracticeRoomID:       r.PracticeRoomID,
+			TheoryCapacity:       utils.NullInt32ToPtr(r.TheoryCapacity),
+			PracticeCapacity:     utils.NullInt32ToPtr(r.PracticeCapacity),
+			TheoryInstructorID:   r.TheoryInstructorID,
+			PracticeInstructorID: r.PracticeInstructorID,
+			CreatedAt:            utils.NullTimeToPtr(r.CreatedAt),
+			UpdatedAt:            utils.NullTimeToPtr(r.UpdatedAt),
 		})
 	}
 	return classes, nil
@@ -111,8 +143,15 @@ func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int3
 			CourseID:      r.CourseID,
 			ClassSemester: r.ClassSemester,
 			GroupClass:    r.GroupClass,
-			InstructorID:  r.InstructorID,
 			RoomID:        r.RoomID,
+			Language:      utils.NullStringToPtr(r.Language),
+			TheoryLecturer: r.TheoryLecturer,
+			PracticeLecturer: r.PracticeLecturer,
+			PracticeRoomID: r.PracticeRoomID,
+			TheoryCapacity: utils.NullInt32ToPtr(r.TheoryCapacity),
+			PracticeCapacity: utils.NullInt32ToPtr(r.PracticeCapacity),
+			TheoryInstructorID: r.TheoryInstructorID,
+			PracticeInstructorID: r.PracticeInstructorID,
 		}
 	}
 	return classes, nil
@@ -133,7 +172,14 @@ func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, er
 			CourseID:      r.CourseID,
 			ClassSemester: r.ClassSemester,
 			GroupClass:    r.GroupClass,
-			InstructorID:  r.InstructorID,
+			Language:      utils.NullStringToPtr(r.Language),
+			TheoryLecturer: r.TheoryLecturer,
+			PracticeLecturer: r.PracticeLecturer,
+			PracticeRoomID: r.PracticeRoomID,
+			TheoryCapacity: utils.NullInt32ToPtr(r.TheoryCapacity),
+			PracticeCapacity: utils.NullInt32ToPtr(r.PracticeCapacity),
+			TheoryInstructorID: r.TheoryInstructorID,
+			PracticeInstructorID: r.PracticeInstructorID,
 			RoomID:        r.RoomID,
 		})
 	}
@@ -148,7 +194,14 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 		CourseID:      class.CourseID,
 		ClassSemester: class.ClassSemester,
 		GroupClass:    class.GroupClass,
-		InstructorID:  class.InstructorID,
+		Language:      utils.ToNullString(class.Language),
+		TheoryLecturer: class.TheoryLecturer,
+		PracticeLecturer: class.PracticeLecturer,
+		PracticeRoomID: class.PracticeRoomID,
+		TheoryCapacity: utils.ToNullInt32(class.TheoryCapacity),
+		PracticeCapacity: utils.ToNullInt32(class.PracticeCapacity),
+		TheoryInstructorID: class.TheoryInstructorID,
+		PracticeInstructorID: class.PracticeInstructorID,
 		RoomID:        class.RoomID,
 	})
 	if err != nil {
@@ -161,10 +214,17 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 		CourseID:      result.CourseID,
 		ClassSemester: result.ClassSemester,
 		GroupClass:    result.GroupClass,
-		InstructorID:  utils.NullInt64ToPtr(result.InstructorID),
+		Language:      utils.NullStringToPtr(result.Language),
+		TheoryLecturer: utils.NullStringToPtr(result.TheoryLecturer),
+		PracticeLecturer: utils.NullStringToPtr(result.PracticeLecturer),
+		PracticeRoomID: utils.NullInt32ToPtr(result.PracticeRoomID),
+		TheoryCapacity: utils.NullInt32ToPtr(result.TheoryCapacity),
+		PracticeCapacity: utils.NullInt32ToPtr(result.PracticeCapacity),
+		TheoryInstructorID: utils.NullStringToPtr(result.TheoryInstructorID),
+		PracticeInstructorID: utils.NullStringToPtr(result.PracticeInstructorID),
 		RoomID:        utils.NullInt32ToPtr(result.RoomID),
-		CreatedAt:     utils.NullTimeToPtr(result.CreatedAt),
-		UpdatedAt:     utils.NullTimeToPtr(result.UpdatedAt),
+		CreatedAt:     *utils.NullTimeToPtr(result.CreatedAt),
+		UpdatedAt:     *utils.NullTimeToPtr(result.UpdatedAt),
 	}, nil
 }
 
@@ -173,4 +233,33 @@ func NewClassRepository(db *sql.DB) repository.ClassRepository {
 		queries: sqlc.New(db),
 		db:      db,
 	}
+}
+
+// GetClassDetails implements repository.ClassRepository.
+func (cr *classRepository) GetClassDetails(ctx context.Context, classID int32) (*dto.ClassDetailsRes, error) {
+	result, err := cr.queries.GetClassDetails(ctx, classID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get class details: %w", err)
+	}
+
+	return &dto.ClassDetailsRes{
+		ClassId:          result.ClassID,
+		SubjectCode:      result.SubjectCode,
+		SubjectName:      result.SubjectName,
+		Language:         *utils.NullStringToPtr(result.Language),
+		GroupClass:      result.GroupClass,
+		TheoryLecturer:   utils.NullStringToPtr(result.TheoryLecturer),
+		PracticeLecturer: utils.NullStringToPtr(result.PracticeLecturer),
+		TheoryCapacity:   *utils.NullInt32ToPtr(result.TheoryCapacity),
+		PracticeCapacity: *utils.NullInt32ToPtr(result.PracticeCapacity),
+		CurrentEnrollment: int32(result.CurrentEnrollment),
+		DayOfWeek:        result.DayOfWeek,
+		TimeSlot:         result.TimeSlot,
+		Room:             result.Room,
+		Campus:           result.Campus,
+		PracticeRoom:     result.PracticeRoom,
+		StudyWeek:        result.StudyWeek,
+		TheoryInstructorID: utils.NullStringToPtr(result.TheoryInstructorID),
+		PracticeInstructorID: utils.NullStringToPtr(result.PracticeInstructorID),
+	}, nil
 }

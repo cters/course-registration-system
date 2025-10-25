@@ -6,6 +6,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/repository"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils/auth"
@@ -51,7 +52,15 @@ func InitClass(
 	redisClient *redis.Client,
 ) *http.ClassHandler {
 	classRepo := repo.NewClassRepository(db)
-	classService := service.ClassServiceImpl(classRepo, config, logger, redisClient)
+	
+	// Initialize Auth Client	
+	authClient, err := client.NewAuthClient(config.AuthServiceURL)
+	if err != nil {
+		logger.Error("Failed to initialize auth client", zap.Error(err))
+		panic(err)
+	}
+	defer authClient.Close()
+	classService := service.ClassServiceImpl(classRepo, authClient, logger, redisClient)
 	handler := http.NewClassHandler(classService)
 	return handler
 }

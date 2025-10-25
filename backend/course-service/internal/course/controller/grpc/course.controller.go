@@ -6,14 +6,15 @@ import (
 	"errors"
 	"strconv"
 
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
+	course_service "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/proto/gen/course"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 type CourseServer struct {
-	courseInfo service.ICourseInfo
+	courseInfo course_service.ICourseInfo
+	classService course_service.IClassService
 	course.UnimplementedCourseServiceServer
 }
 
@@ -47,10 +48,45 @@ func (s *CourseServer) GetFullCourseInfoById(ctx context.Context, req *course.Ge
 	return resp, nil
 }
 
+func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClassDetailsRequest) (resp *course.GetClassDetailsResponse, err error) {
+	_, out, err := s.classService.GetClassDetails(ctx, req.ClassId)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, status.Errorf(codes.NotFound, "class not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to retrieve class details: %v", err)
+	}
+
+	resp = &course.GetClassDetailsResponse{
+		Class: &course.Class{
+			ClassId:          out.ClassId,
+			SubjectCode:      out.SubjectCode,
+			SubjectName:      out.SubjectName,
+			Language:         out.Language,
+			GroupClass:      out.GroupClass,
+			TheoryLecturer:   *out.TheoryLecturer,
+			PracticeLecturer: *out.PracticeLecturer,
+			TheoryCapacity:   out.TheoryCapacity,
+			PracticeCapacity: out.PracticeCapacity,
+			CurrentEnrollment: int32(out.CurrentEnrollment),
+			DayOfWeek:        out.DayOfWeek,
+			TimeSlot:         out.TimeSlot,
+			Room:             out.Room,
+			Campus:           out.Campus,
+			PracticeRoom:     out.PracticeRoom,
+			StudyWeek:        out.StudyWeek,
+		},
+	}
+
+	return resp, nil
+}
+
 func NewCourseServer(
-	courseInfo service.ICourseInfo,
+	courseInfo course_service.ICourseInfo,
+	classService course_service.IClassService,
 ) *CourseServer {
 	return &CourseServer{
 		courseInfo: courseInfo,
+		classService: classService,
 	}
 }

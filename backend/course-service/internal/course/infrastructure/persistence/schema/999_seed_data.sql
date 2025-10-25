@@ -149,28 +149,34 @@ VALUES
     ('CO4039', 'Capstone Project', 3);
 -- +goose StatementEnd
 -- +goose StatementBegin
-INSERT INTO 
-    go_course (subject_id, course_semester, course_max_slot, course_current_slot)
+INSERT INTO
+    go_course (course_id, subject_id, semester_id, course_max_slot, course_current_slot)
 VALUES
-    ('MT1003', '251', 200, 0),
-    ('CO1007', '251', 150, 0),
-    ('SP1031', '251', 100, 0);
+    (1, 'MT1003', 1, 200, 0),
+    (2, 'CO1007', 1, 150, 0),
+    (3, 'SP1031', 1, 100, 0);
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO 
-    go_room (room_name, room_building, room_capacity)
+    go_room (room_id, room_name, room_building, room_capacity)
 VALUES
-    ('101', 'BK.B6', 45),
-    ('102', 'BK.B6', 45),
-    ('103', 'BK.B6', 80);
+    (1, '101', 'BK.B6', 45),
+    (2, '102', 'BK.B6', 45),
+    (3, '103', 'BK.B6', 80);
+
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO 
-    go_class (course_id, semester_id, class_semester, group_class, instructor_id, room_id)
+    go_class (course_id, semester_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id)
 VALUES
-    (1, 1,'251', 'L01', 1, 1),
-    (2, 1, '251', 'L01', 2, 2),
-    (3, 1, '251', 'L01', 3, 3);
+    (1, 1, '251', 'L01', 1, 'Vietnamese', 'Dr. Nguyen Van A', 'MSc. Tran Thi B', 1, 50, 30, 'INST001', 'INST001'),
+    (2, 1, '251', 'L01', 2, 'Vietnamese', 'Dr. Le Van C', 'MSc. Pham Van D', 2, 45, 25, 'INST002', 'INST002'),
+    (3, 1, '251', 'L01', 3, 'English', 'Dr. Smith John', 'MSc. Brown Mary', 3, 40, 20, 'INST003', 'INST003'),
+    (1, 1, '251', 'L02', 1, 'Vietnamese', 'Dr. Nguyen Van A', 'MSc. Tran Thi B', 1, 50, 30, 'INST001', 'INST001'),
+    (2, 1, '251', 'L02', 2, 'Vietnamese', 'Dr. Le Van C', 'MSc. Pham Van D', 2, 45, 25, 'INST002', 'INST002'),
+    (3, 1, '251', 'L02', 3, 'English', 'Dr. Smith John', 'MSc. Brown Mary', 3, 40, 20, 'INST003', 'INST003'),
+    (1, 1, '251', 'L03', 1, 'Vietnamese', 'Dr. Nguyen Van A', 'MSc. Tran Thi B', 1, 50, 30, 'INST001', 'INST001'),
+    (2, 1, '251', 'L03', 2, 'Vietnamese', 'Dr. Le Van C', 'MSc. Pham Van D', 2, 45, 25, 'INST002', 'INST002');
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO 
@@ -191,9 +197,16 @@ VALUES
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO
-    go_schedule (class_id, subject_id, class_group, day_of_week, period_start, period_end, room_id, campus, weeks)
+    go_schedule (class_id, subject_id, class_group, day_of_week, period_start, period_end, room_id, campus, weeks, time_slot, room_name, building, day_of_week_name)
 VALUES
-    (1, 'C04033', 'L01', 2, 5, 6, 1, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50');
+    (1, 'MT1003', 'L01', 2, 5, 6, 1, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '13:30-15:30', 'A101', 'Building A', 'Monday'),
+    (2, 'CO1007', 'L01', 3, 3, 4, 2, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '9:30-11:30', 'A102', 'Building A', 'Tuesday'),
+    (3, 'SP1031', 'L01', 4, 7, 8, 3, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '15:30-17:30', 'A103', 'Building A', 'Wednesday'),
+    (4, 'MT1003', 'L02', 5, 5, 6, 1, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '13:30-15:30', 'B101', 'Building B', 'Thursday'),
+    (5, 'CO1007', 'L02', 6, 3, 4, 2, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '9:30-11:30', 'B102', 'Building B', 'Friday'),
+    (6, 'SP1031', 'L02', 7, 7, 8, 3, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '15:30-17:30', 'B103', 'Building B', 'Saturday'),
+    (7, 'MT1003', 'L03', 2, 1, 2, 1, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '7:00-8:50', 'C101', 'Building C', 'Monday'),
+    (8, 'CO1007', 'L03', 3, 9, 10, 2, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '16:30-18:20', 'C102', 'Building C', 'Tuesday');
 -- +goose StatementEnd
 -- +goose StatementBegin
 -- INSERT INTO 
@@ -217,5 +230,5 @@ VALUES
 -- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin
-TRUNCATE go_schedule, go_class, go_course, go_instructor, go_room, go_subject, go_department RESTART IDENTITY CASCADE;
+TRUNCATE go_schedule, go_class, go_course,  go_room, go_subject, go_department RESTART IDENTITY CASCADE;
 -- +goose StatementEnd

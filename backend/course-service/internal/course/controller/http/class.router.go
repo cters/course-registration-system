@@ -10,6 +10,7 @@ func RegisterClassRoutes(rg *gin.RouterGroup, handler *ClassHandler) {
 	classGroupPublic := rg.Group("/class")
 	{
 		classGroupPublic.GET("/:class_id", response.Wrap(handler.GetClassById))
+		classGroupPublic.GET("/:class_id/details", response.Wrap(handler.GetClassDetails))
 		classGroupPublic.GET("/course/:course_id", response.Wrap(handler.GetClassesByCourse))
 	}
 	classGroupPrivate := rg.Group("/class")

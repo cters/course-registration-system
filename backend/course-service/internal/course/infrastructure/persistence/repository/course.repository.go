@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
@@ -24,7 +25,7 @@ func (cr *courseRepository) GetFullCourseInfoById(ctx context.Context, courseId 
 	return &entity.FullCourseInfo{
 		CourseID:          result.CourseID,
 		SubjectID:         result.SubjectID,
-		CourseSemester:    result.CourseSemester,
+		CourseSemester:    fmt.Sprintf("%d", result.SemesterID), // Convert semester_id to string
 		CourseMaxSlot:     int32(result.CourseMaxSlot),
 		CourseCurrentSlot: int32(result.CourseCurrentSlot),
 		SubjectTitle:      result.SubjectTitle,
@@ -39,9 +40,15 @@ func (cr *courseRepository) GetFullCourseInfoById(ctx context.Context, courseId 
 }
 
 func (cr *courseRepository) CheckCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, courseSemester string) (bool, error) {
+	// Convert courseSemester string to int32
+	semesterID, err := strconv.Atoi(courseSemester)
+	if err != nil {
+		return false, fmt.Errorf("invalid semester format: %w", err)
+	}
+	
 	count, err := cr.queries.CheckCourseBySubjectIdAndTerm(ctx, sqlc.CheckCourseBySubjectIdAndTermParams{
-		SubjectID:      subjectID,
-		CourseSemester: courseSemester,
+		SubjectID:   subjectID,
+		SemesterID:  int32(semesterID),
 	})
 	if err != nil {
 		return false, fmt.Errorf("failed to check course existence: %w", err)
@@ -54,9 +61,15 @@ func (cr *courseRepository) CreateCourse(ctx context.Context, course *entity.Cou
 		return 0, fmt.Errorf("course cannot be nil")
 	}
 
+	// Convert CourseSemester string to int32
+	semesterID, err := strconv.Atoi(course.CourseSemester)
+	if err != nil {
+		return 0, fmt.Errorf("invalid semester format: %w", err)
+	}
+
 	id, err := cr.queries.AddCourse(ctx, sqlc.AddCourseParams{
 		SubjectID:         course.SubjectID,
-		CourseSemester:    course.CourseSemester,
+		SemesterID:        int32(semesterID),
 		CourseCurrentSlot: course.CourseCurrentSlot,
 		CourseMaxSlot:     course.CourseMaxSlot,
 	})
@@ -72,10 +85,16 @@ func (cr *courseRepository) UpdateCourse(ctx context.Context, course *entity.Cou
 		return &entity.Course{}, fmt.Errorf("course cannot be nil")
 	}
 
+	// Convert CourseSemester string to int32
+	semesterID, err := strconv.Atoi(course.CourseSemester)
+	if err != nil {
+		return &entity.Course{}, fmt.Errorf("invalid semester format: %w", err)
+	}
+
 	result, err := cr.queries.UpdateCourseById(ctx, sqlc.UpdateCourseByIdParams{
 		CourseID:          course.CourseID,
 		SubjectID:         course.SubjectID,
-		CourseSemester:    course.CourseSemester,
+		SemesterID:        int32(semesterID),
 		CourseMaxSlot:     course.CourseMaxSlot,
 		CourseCurrentSlot: course.CourseCurrentSlot,
 	})
@@ -86,7 +105,7 @@ func (cr *courseRepository) UpdateCourse(ctx context.Context, course *entity.Cou
 	return &entity.Course{
 		CourseID:          result.CourseID,
 		SubjectID:         result.SubjectID,
-		CourseSemester:    result.CourseSemester,
+		CourseSemester:    fmt.Sprintf("%d", result.SemesterID), // Convert back to string
 		CourseMaxSlot:     result.CourseMaxSlot,
 		CourseCurrentSlot: result.CourseCurrentSlot,
 	}, nil
@@ -101,16 +120,22 @@ func (cr *courseRepository) GetCourseById(ctx context.Context, courseId int32) (
 	return &entity.Course{
 		CourseID:          row.CourseID,
 		SubjectID:         row.SubjectID,
-		CourseSemester:    row.CourseSemester,
+		CourseSemester:    fmt.Sprintf("%d", row.SemesterID), // Convert to string
 		CourseMaxSlot:     row.CourseMaxSlot,
 		CourseCurrentSlot: row.CourseCurrentSlot,
 	}, nil
 }
 
 func (cr *courseRepository) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectId string, semester string) ([]*entity.Course, error) {
+	// Convert semester string to int32
+	semesterID, err := strconv.Atoi(semester)
+	if err != nil {
+		return nil, fmt.Errorf("invalid semester format: %w", err)
+	}
+
 	rows, err := cr.queries.GetCourseBySubjectIdAndTerm(ctx, sqlc.GetCourseBySubjectIdAndTermParams{
-		Column1:        subjectId,
-		CourseSemester: semester,
+		Column1:   subjectId,
+		SemesterID: int32(semesterID),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get courses: %w", err)
@@ -121,7 +146,7 @@ func (cr *courseRepository) GetCourseBySubjectIdAndTerm(ctx context.Context, sub
 		course := &entity.Course{
 			CourseID:          row.CourseID,
 			SubjectID:         row.SubjectID,
-			CourseSemester:    row.CourseSemester,
+			CourseSemester:    fmt.Sprintf("%d", row.SemesterID), // Convert to string
 			CourseMaxSlot:     row.CourseMaxSlot,
 			CourseCurrentSlot: row.CourseCurrentSlot,
 		}

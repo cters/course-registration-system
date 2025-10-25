@@ -188,6 +188,48 @@ func (ch *ClassHandler) DeleteClass(ctx *gin.Context) (res interface{}, err erro
 	}, nil
 }
 
+// GetClassDetails godoc
+// @Summary      Get detailed class information
+// @Description  Retrieve detailed class information including subject, lecturer, schedule, etc.
+// @Tags         class
+// @Accept       json
+// @Produce      json
+// @Param        class_id   path      int  true  "Class ID"
+// @Success      200 {object} response.StatusResponse{data=dto.ClassDetailsRes}
+// @Failure      400 {object} response.APIError
+// @Failure      404 {object} response.APIError
+// @Failure      500 {object} response.APIError
+// @Router       /class/{class_id}/details [get]
+func (ch *ClassHandler) GetClassDetails(ctx *gin.Context) (res interface{}, err error) {
+	// Parse class ID from the request parameters
+	classID := ctx.Param("class_id")
+	if classID == "" {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Class ID is required")
+	}
+
+	// Convert classID to int32
+	classIdInt32, err := strconv.Atoi(classID)
+	if err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Class ID must be an integer")
+	}
+
+	// Call the service layer to fetch the detailed class information
+	codeStatus, out, err := ch.classService.GetClassDetails(ctx, int32(classIdInt32))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewAPIError(http.StatusNotFound, "Class not found", err.Error())
+		}
+		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve class details", err.Error())
+	}
+
+	// Return the detailed class information in the response
+	return response.StatusResponse{
+		Status:  codeStatus,
+		Message: "Class details retrieved successfully",
+		Data:    out,
+	}, nil
+}
+
 func NewClassHandler(
 	classService service.IClassService,
 ) *ClassHandler {

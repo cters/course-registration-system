@@ -1,7 +1,7 @@
 -- name: CreateClass :one
-INSERT INTO go_class (semester_id, course_id, class_semester, group_class, instructor_id, room_id)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id, created_at, updated_at;
+INSERT INTO go_class (semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at;
 
 -- name: ListClasses :many
 SELECT * FROM go_class;
@@ -10,12 +10,12 @@ SELECT * FROM go_class;
 SELECT * FROM go_class WHERE class_id = $1;
 
 -- name: GetClassesBySemester :many
-SELECT class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id
+SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at
 FROM go_class
 WHERE semester_id = $1;
 
 -- name: GetClassesByCourse :many
-SELECT class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id
+SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at
 FROM go_class
 WHERE course_id = $1;
 
@@ -26,15 +26,50 @@ SET
     course_id = $3,
     class_semester = $4,
     group_class = $5,
-    instructor_id = $6,
-    room_id = $7,
+    room_id = $6,
+    language = $7,
+    theory_lecturer = $8,
+    practice_lecturer = $9,
+    practice_room_id = $10,
+    theory_capacity = $11,
+    practice_capacity = $12,
+    theory_instructor_id = $13,
+    practice_instructor_id = $14,
     updated_at = CURRENT_TIMESTAMP
 WHERE class_id = $1
-RETURNING class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id, created_at, updated_at;
+RETURNING class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at;
 
 -- name: DeleteClass :exec
 DELETE FROM go_class
 WHERE class_id = $1;
+
+-- name: GetClassDetails :one
+SELECT 
+    gc.class_id,
+    gs.subject_id as subject_code,
+    gs.subject_title as subject_name,
+    gc.language,
+    gc.group_class,
+    gc.theory_lecturer,
+    gc.practice_lecturer,
+    gc.theory_capacity,
+    gc.practice_capacity,
+    gco.course_current_slot as current_enrollment,
+    COALESCE(gs_schedule.day_of_week_name, 'TBD') as day_of_week,
+    COALESCE(gs_schedule.time_slot, 'TBD') as time_slot,
+    COALESCE(gr.room_name, 'TBD') as room,
+    COALESCE(gs_schedule.campus, 'Main Campus') as campus,
+    COALESCE(gr_practice.room_name, 'TBD') as practice_room,
+    COALESCE(gs_schedule.weeks, 'All weeks') as study_week,
+    gc.theory_instructor_id,
+    gc.practice_instructor_id
+FROM go_class gc
+JOIN go_course gco ON gc.course_id = gco.course_id
+JOIN go_subject gs ON gco.subject_id = gs.subject_id
+LEFT JOIN go_schedule gs_schedule ON gc.class_id = gs_schedule.class_id
+LEFT JOIN go_room gr ON gc.room_id = gr.room_id
+LEFT JOIN go_room gr_practice ON gc.practice_room_id = gr_practice.room_id
+WHERE gc.class_id = $1;
 
 -- name: GetClassesByRoom :many
 -- SELECT class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id
@@ -50,4 +85,5 @@ WHERE class_id = $1;
 -- SELECT gc.class_id, gc.class_semester, gc.group_class, gc.instructor_id, gc.room_id, gco.course_name
 -- FROM go_class gc
 -- JOIN go_course gco ON gc.course_id = gco.course_id;
+
 
