@@ -92,12 +92,12 @@ func (r *registrationService) DeleteRegistrationResult(ctx context.Context, resu
 }
 
 // GetCourseRegistrationFormData implements RegistrationService.
-func (r *registrationService) GetCourseRegistrationFormData(ctx context.Context, studentID int32) (*dto.RegistrationForm, error) {
+func (r *registrationService) GetCourseRegistrationFormData(ctx context.Context, studentID string) (*dto.RegistrationForm, error) {
 	panic("unimplemented")
 }
 
 // GetCurrentRegistrationResults implements RegistrationService.
-func (r *registrationService) GetCurrentRegistrationResults(ctx context.Context, studentID int32) ([]*dto.RegistrationResult, error) {
+func (r *registrationService) GetCurrentRegistrationResults(ctx context.Context, studentID string) ([]*dto.RegistrationResult, error) {
 	panic("unimplemented")
 }
 
@@ -107,12 +107,7 @@ func (r *registrationService) GetCurrentRegistrationResults(ctx context.Context,
 // }
 
 // GetRegisteredSubjects implements RegistrationService.
-func (r *registrationService) GetRegisteredSubjects(ctx context.Context, periodID int32, studentID int32) ([]*dto.RegisteredSubject, error) {
-	panic("unimplemented")
-}
-
-// GetRegistrationAdjustmentFormData implements RegistrationService.
-func (r *registrationService) GetRegistrationAdjustmentFormData(ctx context.Context, resultID int32) (*dto.RegistrationAdjustmentForm, error) {
+func (r *registrationService) GetRegisteredSubjects(ctx context.Context, periodID int32, studentID string) ([]*dto.RegisteredSubject, error) {
 	panic("unimplemented")
 }
 
@@ -170,7 +165,7 @@ func (r *registrationService) GetRegistrationResults(ctx context.Context, period
 }
 
 // GetRegistrationSchedule implements RegistrationService.
-func (r *registrationService) GetRegistrationSchedule(ctx context.Context, periodID int32, studentID int32) (*dto.RegistrationSchedule, error) {
+func (r *registrationService) GetRegistrationSchedule(ctx context.Context, periodID int32, studentID string) (*dto.RegistrationSchedule, error) {
 	panic("unimplemented")
 }
 
@@ -184,7 +179,7 @@ func (r *registrationService) GetRegistrationScheduleById(ctx context.Context, p
 // 	panic("unimplemented")
 // }
 
-func (r *registrationService) CheckUserRegisteredCourse(ctx context.Context, classId int32, studentId int32) (int, error) {
+func (r *registrationService) CheckUserRegisteredCourse(ctx context.Context, classId int32, studentId string) (int, error) {
 	regisFound, err := r.regisRepo.CheckUserRegisteredCourse(ctx, studentId, classId)
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to check registration: %w", err)
@@ -237,8 +232,8 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	return http.StatusCreated, nil
 }
 
-func (r *registrationService) Withdraw(ctx context.Context, classID int32, studentID int32) (int, error) {
-	if classID == 0 || studentID == 0 {
+func (r *registrationService) Withdraw(ctx context.Context, classID int32, studentID string) (int, error) {
+	if classID == 0 || studentID == "" {
 		return http.StatusBadRequest, errors.New("class ID and student ID is required")
 	}
 
@@ -259,7 +254,7 @@ func (r *registrationService) Withdraw(ctx context.Context, classID int32, stude
 	return http.StatusOK, nil
 }
 
-func (r *registrationService) ChangeCourse(ctx context.Context, courseID int32, studentId int32, changeReq *dto.ChangeCourseReq) (int, error) {
+func (r *registrationService) ChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) (int, error) {
 	if courseID == 0 {
 		return http.StatusBadRequest, errors.New("course ID is required")
 	}
@@ -271,7 +266,7 @@ func (r *registrationService) ChangeCourse(ctx context.Context, courseID int32, 
 	return http.StatusOK, nil
 }
 
-func (r *registrationService) CheckCanChangeCourse(ctx context.Context, courseID int32, studentId int32, changeReq *dto.ChangeCourseReq) (int, error) {
+func (r *registrationService) CheckCanChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) (int, error) {
 	if courseID == 0 {
 		return http.StatusBadRequest, errors.New("course ID is required")
 	}
@@ -303,7 +298,7 @@ func (r *registrationService) CheckCanChangeCourse(ctx context.Context, courseID
 	return http.StatusAccepted, nil
 }
 
-func (r *registrationService) GetRegistrationsByStudentId(ctx context.Context, studentID int32) ([]*dto.RegistrationRes, error) {
+func (r *registrationService) GetRegistrationsByStudentId(ctx context.Context, studentID string) ([]*dto.RegistrationRes, error) {
 	registrations, err := r.regisRepo.GetRegistrationsByStudentId(ctx, studentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get registrations: %w", err)
@@ -339,4 +334,156 @@ func NewRegistrationService(
 		redisClient:  redisClient,
 		courseClient: courseClient,
 	}
+}
+
+// OpenRegistrationPeriod implements RegistrationService.
+func (r *registrationService) OpenRegistrationPeriod(ctx context.Context, periodID int32) error {
+    if periodID == 0 {
+        return fmt.Errorf("invalid period ID")
+    }
+    if err := r.regisRepo.SetRegistrationPeriodActive(ctx, periodID, true); err != nil {
+        return fmt.Errorf("failed to open registration period: %w", err)
+    }
+    return nil
+}
+
+// CloseRegistrationPeriod implements RegistrationService.
+func (r *registrationService) CloseRegistrationPeriod(ctx context.Context, periodID int32) error {
+	if periodID == 0 {
+		return fmt.Errorf("invalid period ID")
+	}
+	if err := r.regisRepo.SetRegistrationPeriodActive(ctx, periodID, false); err != nil {
+		return fmt.Errorf("failed to close registration period: %w", err)
+	}
+	return nil
+}
+
+// GetRegistrationPeriodById implements RegistrationService.
+func (r *registrationService) GetRegistrationPeriodById(ctx context.Context, periodID int32) (*dto.RegistrationPeriodsRes, error) {
+	if periodID == 0 {
+		return nil, fmt.Errorf("invalid period ID")
+	}
+
+	period, err := r.regisRepo.GetRegistrationPeriodById(ctx, periodID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get registration period: %w", err)
+	}
+
+	return &dto.RegistrationPeriodsRes{
+		PeriodID:          period.PeriodID,
+		SemesterID:        period.SemesterID,
+		PeriodName:        period.PeriodName,
+		PeriodDescription: period.PeriodDescription,
+		StartDate:         period.StartDate,
+		EndDate:           period.EndDate,
+		IsActive:          period.IsActive,
+	}, nil
+}
+
+// GetStudentRegisteredClassesInPeriod implements RegistrationService.
+func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Context, studentID string, periodID int32) ([]*dto.DetailedClassInfo, error) {
+	if studentID == "" {
+		return nil, fmt.Errorf("student ID is required")
+	}
+	if periodID == 0 {
+		return nil, fmt.Errorf("period ID is required")
+	}
+
+	registrations, err := r.regisRepo.GetRegistrationsByStudentIdAndPeriodId(ctx, studentID, periodID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get registrations by student ID and period ID: %w", err)
+	}
+
+	period_detail, err := r.regisRepo.GetRegistrationPeriodById(ctx, periodID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get registration period details: %w", err)
+	}
+
+	var res []*dto.DetailedClassInfo
+	for _, reg := range registrations {
+		// Lấy thông tin chi tiết lớp học từ course service
+		courseResp, err := r.courseClient.GetClassDetails(ctx, &course.GetClassDetailsRequest{
+			ClassId: reg.ClassID,
+		})
+		if err != nil {
+			r.logger.Error("Failed to get class details from course service", 
+				zap.Int32("classID", reg.ClassID), 
+				zap.Error(err))
+			// Nếu không lấy được thông tin chi tiết, vẫn trả về thông tin cơ bản
+			res = append(res, &dto.DetailedClassInfo{
+				RegistrationID:     reg.RegistrationID,
+				StudentID:          reg.StudentID,
+				ClassID:            reg.ClassID,
+				CourseID:           reg.CourseID,
+				GroupClass:         reg.GroupClass,
+				RegistrationStatus: string(reg.RegistrationStatus),
+				RegistrationDate:   reg.RegistrationDate.Format(time.RFC3339),
+				SubjectCode:        "N/A",
+				SubjectName:        "N/A",
+				Language:           "N/A",
+				TheoryLecturer:     "N/A",
+				PracticeLecturer:   "N/A",
+				TheoryCapacity:     0,
+				PracticeCapacity:   0,
+				CurrentEnrollment:  0,
+				DayOfWeek:          "N/A",
+				TimeSlot:           "N/A",
+				Room:               "N/A",
+				Campus:             "N/A",
+				PracticeRoom:       "N/A",
+				StudyWeek:          "N/A",
+				PeriodID: 		period_detail.PeriodID,
+				SemesterID: 	period_detail.SemesterID,
+				PeriodName: 	period_detail.PeriodName,
+				PeriodDescription: period_detail.PeriodDescription,
+				StartDate:   period_detail.StartDate,
+				EndDate:     period_detail.EndDate,
+				IsActive:    period_detail.IsActive,
+			})
+			continue
+		}
+
+		// Tạo DetailedClassInfo với thông tin đầy đủ
+		detailedInfo := &dto.DetailedClassInfo{
+			RegistrationID:     reg.RegistrationID,
+			StudentID:          reg.StudentID,
+			ClassID:            reg.ClassID,
+			CourseID:           reg.CourseID,
+			GroupClass:         reg.GroupClass,
+			RegistrationStatus: string(reg.RegistrationStatus),
+			RegistrationDate:   reg.RegistrationDate.Format(time.RFC3339),
+		}
+
+		// Điền thông tin từ course service response
+		if courseResp != nil && courseResp.Class != nil {
+			detailedInfo.SubjectCode = courseResp.Class.SubjectCode
+			detailedInfo.SubjectName = courseResp.Class.SubjectName
+			detailedInfo.Language = courseResp.Class.Language
+			detailedInfo.GroupClass = courseResp.Class.GroupClass
+			detailedInfo.TheoryLecturer = courseResp.Class.TheoryLecturer
+			detailedInfo.PracticeLecturer = courseResp.Class.PracticeLecturer
+			detailedInfo.TheoryCapacity = courseResp.Class.TheoryCapacity
+			detailedInfo.PracticeCapacity = courseResp.Class.PracticeCapacity
+			detailedInfo.CurrentEnrollment = courseResp.Class.CurrentEnrollment
+			detailedInfo.DayOfWeek = courseResp.Class.DayOfWeek
+			detailedInfo.TimeSlot = courseResp.Class.TimeSlot
+			detailedInfo.Room = courseResp.Class.Room
+			detailedInfo.Campus = courseResp.Class.Campus
+			detailedInfo.PracticeRoom = courseResp.Class.PracticeRoom
+			detailedInfo.StudyWeek = courseResp.Class.StudyWeek
+		}
+
+		// Điền thông tin đợt đăng ký
+		detailedInfo.PeriodID = period_detail.PeriodID
+		detailedInfo.SemesterID = period_detail.SemesterID
+		detailedInfo.PeriodName = period_detail.PeriodName
+		detailedInfo.PeriodDescription = period_detail.PeriodDescription
+		detailedInfo.StartDate = period_detail.StartDate
+		detailedInfo.EndDate = period_detail.EndDate
+		detailedInfo.IsActive = period_detail.IsActive
+
+		res = append(res, detailedInfo)
+	}
+
+	return res, nil
 }

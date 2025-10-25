@@ -128,6 +128,39 @@ func (rr *registrationRepository) GetRegistrationPeriods(ctx context.Context) ([
 	return registrationPeriods, nil
 }
 
+// SetRegistrationPeriodActive implements repository.RegistrationRepository.
+func (rr *registrationRepository) SetRegistrationPeriodActive(ctx context.Context, periodID int32, isActive bool) error {
+	_, err := rr.db.ExecContext(ctx,
+		"UPDATE go_registration_periods SET is_active = $1, updated_at = CURRENT_TIMESTAMP WHERE period_id = $2",
+		isActive, periodID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update registration period active state: %w", err)
+	}
+	return nil
+}
+
+// GetRegistrationPeriodById implements repository.RegistrationRepository.
+func (rr *registrationRepository) GetRegistrationPeriodById(ctx context.Context, periodID int32) (*entity.RegistrationPeriods, error) {
+	result, err := rr.queries.GetRegistrationPeriodById(ctx, periodID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("registration period not found: %w", err)
+		}
+		return nil, fmt.Errorf("failed to get registration period by ID: %w", err)
+	}
+
+	return &entity.RegistrationPeriods{
+		PeriodID:          result.PeriodID,
+		SemesterID:        result.SemesterID,
+		PeriodName:        result.PeriodName,
+		PeriodDescription: result.PeriodDescription,
+		StartDate:         result.StartDate,
+		EndDate:           result.EndDate,
+		IsActive:          result.IsActive,
+	}, nil
+}
+
 func (rr *registrationRepository) DeleteRegistrationLogsByRegistrationID(ctx context.Context, registrationID int32) error {
 	err := rr.queries.DeleteRegistrationLogsByRegistrationID(ctx, registrationID)
 	if err != nil {
@@ -136,7 +169,7 @@ func (rr *registrationRepository) DeleteRegistrationLogsByRegistrationID(ctx con
 	return nil
 }
 
-func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, studentID, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error) {
+func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, studentID string, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error) {
 	var err error
 
 	tx, err := rr.db.BeginTx(ctx, nil)
@@ -186,7 +219,7 @@ func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, 
 	return reg, nil
 }
 
-func (rr *registrationRepository) CheckUserRegisteredCourse(ctx context.Context, studentID, classID int32) (bool, error) {
+func (rr *registrationRepository) CheckUserRegisteredCourse(ctx context.Context, studentID string, classID int32) (bool, error) {
 	params := sqlc.CheckUserRegisteredCourseParams{
 		StudentID: studentID,
 		ClassID:   classID,
@@ -210,7 +243,7 @@ func (rr *registrationRepository) UpdateRegistrationStatus(ctx context.Context, 
 	return nil
 }
 
-func (rr *registrationRepository) UpdateRegistrationStatusByClassIDAndStudentID(ctx context.Context, classID int32, studentID int32, status string) (*entity.Registration, error) {
+func (rr *registrationRepository) UpdateRegistrationStatusByClassIDAndStudentID(ctx context.Context, classID int32, studentID, status string) (*entity.Registration, error) {
 	params := sqlc.UpdateRegistrationStatusByClassIDAndStudentIDParams{
 		ClassID:            classID,
 		StudentID:          studentID,
@@ -273,7 +306,7 @@ func (rr *registrationRepository) ListRegistrationsByStatus(
 	return out, nil
 }
 
-func (rr *registrationRepository) ChangeCourse(ctx context.Context, classID int32, studentID int32, newClassID int32) error {
+func (rr *registrationRepository) ChangeCourse(ctx context.Context, classID int32, studentID string, newClassID int32) error {
 	params := sqlc.ChangeCourseParams{
 		ClassID:   classID,
 		StudentID: studentID,
@@ -286,7 +319,7 @@ func (rr *registrationRepository) ChangeCourse(ctx context.Context, classID int3
 	return nil
 }
 
-func (rr *registrationRepository) GetRegistrationsByStudentId(ctx context.Context, studentID int32) ([]*entity.Registration, error) {
+func (rr *registrationRepository) GetRegistrationsByStudentId(ctx context.Context, studentID string) ([]*entity.Registration, error) {
 	rows, err := rr.queries.GetRegistrationsByStudentId(ctx, studentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get registrations by student ID: %w", err)
@@ -298,6 +331,31 @@ func (rr *registrationRepository) GetRegistrationsByStudentId(ctx context.Contex
 			RegistrationID:     r.RegistrationID,
 			StudentID:          r.StudentID,
 			ClassID:            r.ClassID,
+			RegistrationStatus: r.RegistrationStatus,
+			RegistrationDate:   r.RegistrationDate,
+		})
+	}
+	return out, nil
+}
+
+func (rr *registrationRepository) GetRegistrationsByStudentIdAndPeriodId(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error) {
+	rows, err := rr.queries.GetRegistrationsByStudentIdAndPeriodId(ctx, sqlc.GetRegistrationsByStudentIdAndPeriodIdParams{
+		StudentID: studentID,
+		PeriodID:  periodID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get registrations by student ID and period ID: %w", err)
+	}
+
+	out := make([]*entity.Registration, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, &entity.Registration{
+			RegistrationID:     r.RegistrationID,
+			StudentID:          r.StudentID,
+			ClassID:            r.ClassID,
+			PeriodID:           r.PeriodID,
+			CourseID:           r.CourseID,
+			GroupClass:         r.GroupClass,
 			RegistrationStatus: r.RegistrationStatus,
 			RegistrationDate:   r.RegistrationDate,
 		})

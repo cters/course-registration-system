@@ -1,20 +1,27 @@
 package middleware
 
-import "github.com/gin-gonic/gin"
+import (
+	"github.com/gin-gonic/gin"
+)
 
 func CORS(ctx *gin.Context) {
-	method := ctx.Request.Method
+    origin := ctx.Request.Header.Get("Origin")
 
-	// set response header
-	ctx.Header("Access-Control-Allow-Origin", ctx.Request.Header.Get("Origin"))
-	ctx.Header("Access-Control-Allow-Credentials", "true")
-	ctx.Header("Access-Control-Allow-Headers", "Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With")
-	ctx.Header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
+    if origin != "" {
+        ctx.Header("Access-Control-Allow-Origin", origin)
+        ctx.Header("Vary", "Origin")
+    }
 
-	if method == "OPTIONS" || method == "HEAD" {
-		ctx.AbortWithStatus(204)
-		return
-	}
+    // ctx.Header("Access-Control-Allow-Credentials", "true")
+    ctx.Header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD")
+    ctx.Header("Access-Control-Allow-Headers",
+        "Content-Type, Authorization, X-Requested-With, Accept, Origin, Cache-Control, Pragma, Date, If-Modified-Since, X-Flowable-User, X-Flowable-Tenant, X-API-Key")
+    ctx.Header("Access-Control-Max-Age", "86400")
 
-	ctx.Next()
+    if ctx.Request.Method == "OPTIONS" {
+        ctx.AbortWithStatus(204)
+        return
+    }
+
+    ctx.Next()
 }

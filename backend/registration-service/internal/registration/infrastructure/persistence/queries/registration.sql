@@ -73,3 +73,17 @@ SELECT
   registration_date
 FROM go_registration
 WHERE period_id = $1;
+
+-- name: GetRegistrationsByStudentIdAndPeriodId :many
+SELECT
+  registration_id,
+  student_id,
+  class_id,
+  period_id,
+  course_id,
+  group_class,
+  registration_status,
+  registration_date
+FROM go_registration
+WHERE student_id = $1 AND period_id = $2
+ORDER BY registration_date DESC;

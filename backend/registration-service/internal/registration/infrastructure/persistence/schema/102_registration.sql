@@ -21,7 +21,7 @@ CREATE TABLE
     IF NOT EXISTS go_registration (
         registration_id SERIAL PRIMARY KEY,
         group_class VARCHAR(10) NOT NULL,
-        student_id INT NOT NULL,
+        student_id VARCHAR(255) NOT NULL,
         class_id INT NOT NULL,
         course_id INT NOT NULL,
         registration_status VARCHAR(50) NOT NULL DEFAULT 'success',

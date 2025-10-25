@@ -5,7 +5,7 @@ import "time"
 type Registration struct {
 	RegistrationID     	int32
 	ClassID           	int32
-	StudentID   	    int32
+	StudentID   	    string
 	PeriodID        	int32 
 	CourseID 			int32
 	GroupClass 			string

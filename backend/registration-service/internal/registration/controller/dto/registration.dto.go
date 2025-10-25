@@ -4,16 +4,28 @@ import "time"
 
 type RegisterCourseReq struct {
 	GroupClass string `json:"group_class" validate:"required"`
+<<<<<<< HEAD
 	StudentId  int32  `json:"student_id" validate:"required"`
 	CourseId   int32  `json:"course_id" validate:"required"`
 	ClassId    int32  `json:"class_id" validate:"required"`
 	PeriodId   int32  `json:"period_id" validate:"required"`
+=======
+	StudentId string  `json:"student_id" validate:"required"`
+	CourseId int32  `json:"course_id" validate:"required"`
+	ClassId   int32  `json:"class_id" validate:"required"`
+	PeriodId  int32 `json:"period_id" validate:"required"`
+>>>>>>> 15a25c8 (update api)
 }
 
 type RegistrationRes struct {
 	RegistrationID     int32  `json:"registration_id"`
+<<<<<<< HEAD
 	StudentID          int32  `json:"student_id"`
 	ClassID            int32  `json:"class_id"`
+=======
+	StudentID          string  `json:"student_id"`
+	ClassID           int32  `json:"class_id"`
+>>>>>>> 15a25c8 (update api)
 	RegistrationStatus string `json:"registration_status"`
 	RegistrationDate   string `json:"registration_date"`
 }
@@ -40,7 +52,8 @@ type RegistrationPeriodsRes struct {
 }
 
 type ChangeCourseReq struct {
-	NewCourseID int32 `json:"new_course_id" validate:"required"`
+	StudentID 	string	`json:"student_id" validate:"required"`
+	NewCourseID int32 	`json:"new_course_id" validate:"required"`
 }
 
 type RegistrationScheduleRes struct {
@@ -88,7 +101,7 @@ type CreateSemesterRes struct {
 
 type RegistrationResult struct {
 	ID               int32     `json:"id"`
-	StudentID        int32     `json:"student_id"`
+	StudentID        string     `json:"student_id"`
 	ClassID          int32     `json:"class_id"`
 	SubjectID        string    `json:"subject_id"`
 	RegistrationDate time.Time `json:"registration_date"`
@@ -111,14 +124,20 @@ type RegistrationForm struct {
 }
 
 type ConfirmationRequest struct {
+<<<<<<< HEAD
 	StudentID       int32     `json:"student_id"`
 	RegistrationIDs []int32   `json:"registration_ids"`
 	ConfirmedAt     time.Time `json:"confirmed_at"`
+=======
+	StudentID      string   `json:"student_id"`
+	RegistrationIDs []int32 `json:"registration_ids"`
+	ConfirmedAt    time.Time `json:"confirmed_at"`
+>>>>>>> 15a25c8 (update api)
 }
 
 type RegistrationHistoryItem struct {
 	ID               int32     `json:"id"`
-	StudentID        int32     `json:"student_id"`
+	StudentID        string     `json:"student_id"`
 	ClassID          int32     `json:"class_id"`
 	SubjectID        string    `json:"subject_id"`
 	SubjectName      string    `json:"subject_name"`
@@ -150,7 +169,7 @@ type RegistrationSchedule struct {
 }
 
 type StudentSchedule struct {
-	StudentID int32      `json:"student_id"`
+	StudentID string      `json:"student_id"`
 	TimeSlots []TimeSlot `json:"time_slots"`
 }
 
@@ -234,3 +253,45 @@ type Student struct {
 	Email     string `json:"email"`
 	Program   string `json:"program"`
 }
+<<<<<<< HEAD
+=======
+
+type DetailedClassInfo struct {
+	RegistrationID     int32  `json:"registration_id"`
+	StudentID          string `json:"student_id"`
+	ClassID            int32  `json:"class_id"`
+	CourseID           int32  `json:"course_id"`
+	GroupClass         string `json:"group_class"`
+	RegistrationStatus string `json:"registration_status"`
+	RegistrationDate   string `json:"registration_date"`
+	
+	// Thông tin chi tiết lớp học
+	SubjectCode        string `json:"subject_code"`
+	SubjectName        string `json:"subject_name"`
+	Language           string `json:"language"`
+	TheoryLecturer     string `json:"theory_lecturer"`
+	PracticeLecturer   string `json:"practice_lecturer"`
+	TheoryCapacity     int32  `json:"theory_capacity"`
+	PracticeCapacity   int32  `json:"practice_capacity"`
+	CurrentEnrollment  int32  `json:"current_enrollment"`
+	DayOfWeek          string `json:"day_of_week"`
+	TimeSlot           string `json:"time_slot"`
+	Room               string `json:"room"`
+	Campus             string `json:"campus"`
+	PracticeRoom       string `json:"practice_room"`
+	StudyWeek          string `json:"study_week"`
+
+	// Thông tin đợt đăng ký
+	PeriodID   int32
+	SemesterID int32 
+	PeriodName string
+	PeriodDescription string
+	StartDate time.Time 
+	EndDate time.Time
+	IsActive   bool
+}
+
+type WithdrawCourseReq  struct {
+	StudentID string `json:"student_id"`
+}
+>>>>>>> 15a25c8 (update api)

@@ -12,7 +12,7 @@ import (
 type GoRegistration struct {
 	RegistrationID     int32
 	GroupClass         string
-	StudentID          int32
+	StudentID          string
 	ClassID            int32
 	CourseID           int32
 	RegistrationStatus string

@@ -126,3 +126,19 @@ func (q *Queries) GetRegistrationPeriods(ctx context.Context) ([]GetRegistration
 	}
 	return items, nil
 }
+
+const setRegistrationPeriodActive = `-- name: SetRegistrationPeriodActive :exec
+UPDATE go_registration_periods
+SET is_active = $2, updated_at = CURRENT_TIMESTAMP
+WHERE period_id = $1
+`
+
+type SetRegistrationPeriodActiveParams struct {
+	PeriodID int32
+	IsActive bool
+}
+
+func (q *Queries) SetRegistrationPeriodActive(ctx context.Context, arg SetRegistrationPeriodActiveParams) error {
+	_, err := q.db.ExecContext(ctx, setRegistrationPeriodActive, arg.PeriodID, arg.IsActive)
+	return err
+}

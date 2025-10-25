@@ -18,7 +18,7 @@ WHERE class_id = $1 AND student_id = $2
 
 type ChangeCourseParams struct {
 	ClassID   int32
-	StudentID int32
+	StudentID string
 	ClassID_2 int32
 }
 
@@ -34,7 +34,7 @@ WHERE student_id = $1 AND class_id = $2 AND registration_status = 'success'
 `
 
 type CheckUserRegisteredCourseParams struct {
-	StudentID int32
+	StudentID string
 	ClassID   int32
 }
 
@@ -60,7 +60,7 @@ RETURNING
 `
 
 type CreateRegistrationParams struct {
-	StudentID  int32
+	StudentID  string
 	ClassID    int32
 	PeriodID   int32
 	CourseID   int32
@@ -69,7 +69,7 @@ type CreateRegistrationParams struct {
 
 type CreateRegistrationRow struct {
 	RegistrationID     int32
-	StudentID          int32
+	StudentID          string
 	ClassID            int32
 	PeriodID           int32
 	CourseID           int32
@@ -118,7 +118,7 @@ WHERE registration_id = $1
 
 type GetRegistrationByIDRow struct {
 	RegistrationID     int32
-	StudentID          int32
+	StudentID          string
 	ClassID            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
@@ -150,7 +150,7 @@ WHERE period_id = $1
 
 type GetRegistrationByPeriodIdRow struct {
 	RegistrationID     int32
-	StudentID          int32
+	StudentID          string
 	ClassID            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
@@ -198,13 +198,13 @@ WHERE student_id = $1
 
 type GetRegistrationsByStudentIdRow struct {
 	RegistrationID     int32
-	StudentID          int32
+	StudentID          string
 	ClassID            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
 }
 
-func (q *Queries) GetRegistrationsByStudentId(ctx context.Context, studentID int32) ([]GetRegistrationsByStudentIdRow, error) {
+func (q *Queries) GetRegistrationsByStudentId(ctx context.Context, studentID string) ([]GetRegistrationsByStudentIdRow, error) {
 	rows, err := q.db.QueryContext(ctx, getRegistrationsByStudentId, studentID)
 	if err != nil {
 		return nil, err
@@ -217,6 +217,69 @@ func (q *Queries) GetRegistrationsByStudentId(ctx context.Context, studentID int
 			&i.RegistrationID,
 			&i.StudentID,
 			&i.ClassID,
+			&i.RegistrationStatus,
+			&i.RegistrationDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getRegistrationsByStudentIdAndPeriodId = `-- name: GetRegistrationsByStudentIdAndPeriodId :many
+SELECT
+  registration_id,
+  student_id,
+  class_id,
+  period_id,
+  course_id,
+  group_class,
+  registration_status,
+  registration_date
+FROM go_registration
+WHERE student_id = $1 AND period_id = $2
+ORDER BY registration_date DESC
+`
+
+type GetRegistrationsByStudentIdAndPeriodIdParams struct {
+	StudentID string
+	PeriodID  int32
+}
+
+type GetRegistrationsByStudentIdAndPeriodIdRow struct {
+	RegistrationID     int32
+	StudentID          string
+	ClassID            int32
+	PeriodID           int32
+	CourseID           int32
+	GroupClass         string
+	RegistrationStatus string
+	RegistrationDate   time.Time
+}
+
+func (q *Queries) GetRegistrationsByStudentIdAndPeriodId(ctx context.Context, arg GetRegistrationsByStudentIdAndPeriodIdParams) ([]GetRegistrationsByStudentIdAndPeriodIdRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRegistrationsByStudentIdAndPeriodId, arg.StudentID, arg.PeriodID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRegistrationsByStudentIdAndPeriodIdRow
+	for rows.Next() {
+		var i GetRegistrationsByStudentIdAndPeriodIdRow
+		if err := rows.Scan(
+			&i.RegistrationID,
+			&i.StudentID,
+			&i.ClassID,
+			&i.PeriodID,
+			&i.CourseID,
+			&i.GroupClass,
 			&i.RegistrationStatus,
 			&i.RegistrationDate,
 		); err != nil {
@@ -255,7 +318,7 @@ type ListRegistrationsByStatusParams struct {
 
 type ListRegistrationsByStatusRow struct {
 	RegistrationID     int32
-	StudentID          int32
+	StudentID          string
 	ClassID            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
@@ -315,13 +378,13 @@ RETURNING registration_id, student_id, class_id, registration_status, registrati
 
 type UpdateRegistrationStatusByClassIDAndStudentIDParams struct {
 	ClassID            int32
-	StudentID          int32
+	StudentID          string
 	RegistrationStatus string
 }
 
 type UpdateRegistrationStatusByClassIDAndStudentIDRow struct {
 	RegistrationID     int32
-	StudentID          int32
+	StudentID          string
 	ClassID            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
