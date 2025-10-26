@@ -4,28 +4,16 @@ import "time"
 
 type RegisterCourseReq struct {
 	GroupClass string `json:"group_class" validate:"required"`
-<<<<<<< HEAD
-	StudentId  int32  `json:"student_id" validate:"required"`
-	CourseId   int32  `json:"course_id" validate:"required"`
-	ClassId    int32  `json:"class_id" validate:"required"`
-	PeriodId   int32  `json:"period_id" validate:"required"`
-=======
 	StudentId string  `json:"student_id" validate:"required"`
 	CourseId int32  `json:"course_id" validate:"required"`
 	ClassId   int32  `json:"class_id" validate:"required"`
 	PeriodId  int32 `json:"period_id" validate:"required"`
->>>>>>> 15a25c8 (update api)
 }
 
 type RegistrationRes struct {
 	RegistrationID     int32  `json:"registration_id"`
-<<<<<<< HEAD
-	StudentID          int32  `json:"student_id"`
-	ClassID            int32  `json:"class_id"`
-=======
 	StudentID          string  `json:"student_id"`
 	ClassID           int32  `json:"class_id"`
->>>>>>> 15a25c8 (update api)
 	RegistrationStatus string `json:"registration_status"`
 	RegistrationDate   string `json:"registration_date"`
 }
@@ -124,15 +112,9 @@ type RegistrationForm struct {
 }
 
 type ConfirmationRequest struct {
-<<<<<<< HEAD
-	StudentID       int32     `json:"student_id"`
-	RegistrationIDs []int32   `json:"registration_ids"`
-	ConfirmedAt     time.Time `json:"confirmed_at"`
-=======
 	StudentID      string   `json:"student_id"`
 	RegistrationIDs []int32 `json:"registration_ids"`
 	ConfirmedAt    time.Time `json:"confirmed_at"`
->>>>>>> 15a25c8 (update api)
 }
 
 type RegistrationHistoryItem struct {
@@ -253,8 +235,6 @@ type Student struct {
 	Email     string `json:"email"`
 	Program   string `json:"program"`
 }
-<<<<<<< HEAD
-=======
 
 type DetailedClassInfo struct {
 	RegistrationID     int32  `json:"registration_id"`
@@ -294,4 +274,3 @@ type DetailedClassInfo struct {
 type WithdrawCourseReq  struct {
 	StudentID string `json:"student_id"`
 }
->>>>>>> 15a25c8 (update api)
