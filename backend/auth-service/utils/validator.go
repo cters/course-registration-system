@@ -16,7 +16,7 @@ func ValidateStruct(data interface{}, validate *validator.Validate) *response.AP
 
 	validationErrs, ok := err.(validator.ValidationErrors)
 	if !ok {
-		return response.NewAPIError(http.StatusBadRequest, "Validation failed", err.Error())
+		return response.NewValidationError("validation failed")
 	}
 
 	errorMessages := make(map[string]string)
@@ -30,5 +30,5 @@ func ValidateStruct(data interface{}, validate *validator.Validate) *response.AP
 		)
 	}
 
-	return response.NewAPIError(http.StatusBadRequest, "Validation failed", errorMessages)
+	return response.NewAPIError(http.StatusBadRequest, "VALIDATION_FAILED","Validation failed", errorMessages)
 }
