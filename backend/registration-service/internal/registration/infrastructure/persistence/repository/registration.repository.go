@@ -363,6 +363,25 @@ func (rr *registrationRepository) GetRegistrationsByStudentIdAndPeriodId(ctx con
 	return out, nil
 }
 
+func (rr *registrationRepository) GetSemesterById(ctx context.Context, semesterID int32) (*entity.Semester, error) {
+	result, err := rr.queries.GetSemesterById(ctx, semesterID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("semester not found: %w", err)
+		}
+		return nil, fmt.Errorf("failed to get semester by ID: %w", err)
+	}
+
+	return &entity.Semester{
+		SemesterID:   result.SemesterID,
+		SemesterCode: result.SemesterCode,
+		SemesterName: result.SemesterName,
+		StartDate:    result.StartDate,
+		EndDate:      result.EndDate,
+		IsActive:     result.IsActive,
+	}, nil
+}
+
 func NewRegistrationRepository(db *sql.DB) repository.RegistrationRepository {
 	return &registrationRepository{
 		queries: sqlc.New(db),

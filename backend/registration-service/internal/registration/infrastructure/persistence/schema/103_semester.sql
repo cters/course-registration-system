@@ -1,5 +1,8 @@
 -- +goose Up
 -- +goose StatementBegin
+SET TIME ZONE 'Asia/Ho_Chi_Minh';
+-- +goose StatementEnd
+-- +goose StatementBegin
 CREATE TABLE
     IF NOT EXISTS go_semester (
         semester_id SERIAL PRIMARY KEY,
@@ -8,8 +11,9 @@ CREATE TABLE
         start_date DATE NOT NULL,
         end_date DATE NOT NULL,
         is_active BOOLEAN DEFAULT FALSE NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT ck_semester_dates CHECK (end_date >= start_date)
     );
 -- +goose StatementEnd
 

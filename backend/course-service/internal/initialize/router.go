@@ -8,7 +8,6 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/middleware"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"go.uber.org/zap"
 )
 
@@ -40,14 +39,6 @@ func InitRouter(
 	// r.Use(middlewares.Validator())      // middleware
 
 	// r.Use(middlewares.NewRateLimiter().GlobalRateLimiter()) // 100 req/s
-	r.GET("/ping/100", func(ctx *gin.Context) {
-
-		response.SuccessResponse(ctx, 200, "pong", nil)
-	})
-
-	r.GET("/ping/200", response.Wrap(func(ctx *gin.Context) (res interface{}, err error) {
-		return "pong", nil
-	}))
 
 	// === Đăng ký routes theo module
 	v1 := r.Group("/v1/api")

@@ -173,6 +173,28 @@ func (q *Queries) GetAllSemesters(ctx context.Context, arg GetAllSemestersParams
 	return items, nil
 }
 
+const getSemesterById = `-- name: GetSemesterById :one
+SELECT semester_id, semester_code, semester_name, start_date, end_date, is_active, created_at, updated_at
+FROM go_semester
+WHERE semester_id = $1
+`
+
+func (q *Queries) GetSemesterById(ctx context.Context, semesterID int32) (GoSemester, error) {
+	row := q.db.QueryRowContext(ctx, getSemesterById, semesterID)
+	var i GoSemester
+	err := row.Scan(
+		&i.SemesterID,
+		&i.SemesterCode,
+		&i.SemesterName,
+		&i.StartDate,
+		&i.EndDate,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const updateSemester = `-- name: UpdateSemester :one
 UPDATE go_semester
 SET semester_code = $2, semester_name = $3, start_date = $4, end_date = $5, is_active = $6, updated_at = CURRENT_TIMESTAMP

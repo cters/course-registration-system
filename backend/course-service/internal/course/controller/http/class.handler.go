@@ -1,8 +1,6 @@
 package http
 
 import (
-	"database/sql"
-	"errors"
 	"net/http"
 	"strconv"
 
@@ -32,31 +30,23 @@ func (ch *ClassHandler) GetClassById(ctx *gin.Context) (res interface{}, err err
 	// Parse course ID from the request parameters
 	classID := ctx.Param("class_id")
 	if classID == "" {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Class ID is required")
+		return nil, response.NewAPIError(http.StatusBadRequest, response.ErrValidationFailed, "Invalid request data", "Class ID is required")
 	}
 
 	// Convert classID to int32
 	classIdInt32, err := strconv.Atoi(classID)
 	if err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Class ID must be an integer")
+		return nil, response.NewAPIError(http.StatusBadRequest, response.ErrValidationFailed, "Invalid request data", "Class ID must be an integer")
 	}
 
 	// Call the service layer to fetch the course details
-	codeStatus, out, err := ch.classService.GetClassById(ctx, int32(classIdInt32))
+	out, err := ch.classService.GetClassById(ctx, int32(classIdInt32))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Class not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve course", err.Error())
+		return nil, err
 	}
-
 	// Return the course details in the response
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Class retrieved successfully",
-		Data:    out,
-	}, nil
-}
+	return out, nil
+} 
 
 // GetClassesByCourse godoc
 // @Summary      Get class by course ID
@@ -75,22 +65,15 @@ func (ch *ClassHandler) GetClassesByCourse(ctx *gin.Context) (res interface{}, e
 
 	courseIDInt32, err := strconv.Atoi(courseID)
 	if err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Course ID must be an integer")
+		return nil, response.NewAPIError(http.StatusBadRequest, response.ErrValidationFailed, "Invalid request data", "Course ID must be an integer")
 	}
 
-	codeStatus, out, err := ch.classService.GetClassesByCourse(ctx, int32(courseIDInt32))
+	out, err := ch.classService.GetClassesByCourse(ctx, int32(courseIDInt32))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Classes not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve classes", err.Error())
+		return nil, err
 	}
 
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Classes retrieved successfully",
-		Data:    out,
-	}, nil
+	return out, nil
 }
 
 // CreateClass godoc
@@ -107,19 +90,15 @@ func (ch *ClassHandler) GetClassesByCourse(ctx *gin.Context) (res interface{}, e
 func (ch *ClassHandler) CreateClass(ctx *gin.Context) (res interface{}, err error) {
 	var req dto.CreateClassReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+		return nil, response.NewValidationError(err.Error())
 	}
 
-	codeStatus, out, err := ch.classService.CreateClass(ctx, &req)
+	out, err := ch.classService.CreateClass(ctx, &req)
 	if err != nil {
-		return nil, response.NewAPIError(codeStatus, "Failed to create course", err.Error())
+		return nil, err
 	}
 
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Class created successfully",
-		Data:    out,
-	}, nil
+	return response.NewCreatedResponse(out),nil 
 }
 
 // UpdateClass godoc
@@ -137,22 +116,16 @@ func (ch *ClassHandler) CreateClass(ctx *gin.Context) (res interface{}, err erro
 func (ch *ClassHandler) UpdateClass(ctx *gin.Context) (res interface{}, err error) {
 	var req dto.UpdateClassReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+		return nil, response.NewValidationError(err.Error())
+
 	}
 
-	codeStatus, out, err := ch.classService.UpdateClass(ctx, &req)
+	out, err := ch.classService.UpdateClass(ctx, &req)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Course not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to update course", err.Error())
+		return nil, err
 	}
 
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Class updated successfully",
-		Data:    out,
-	}, nil
+	return out, nil
 }
 
 // DeleteClass godoc
@@ -162,7 +135,7 @@ func (ch *ClassHandler) UpdateClass(ctx *gin.Context) (res interface{}, err erro
 // @Accept       json
 // @Produce      json
 // @Param        request body dto.DeleteClassReq true "Class delete payload"
-// @Success      200 {object} response.StatusResponse
+// @Success      200 {object} response.StatusResponse{data=dto.MessageRes}
 // @Failure      400 {object} response.APIError
 // @Failure      404 {object} response.APIError
 // @Failure      500 {object} response.APIError
@@ -170,22 +143,15 @@ func (ch *ClassHandler) UpdateClass(ctx *gin.Context) (res interface{}, err erro
 func (ch *ClassHandler) DeleteClass(ctx *gin.Context) (res interface{}, err error) {
 	var req dto.DeleteClassReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+		return nil, response.NewAPIError(http.StatusBadRequest, response.ErrValidationFailed, "Invalid request data", err.Error())
 	}
 
-	codeStatus, err := ch.classService.DeleteClass(ctx, req.ClassID)
+	err = ch.classService.DeleteClass(ctx, req.ClassID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Class not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to delete course", err.Error())
+		return nil, err
 	}
 
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Class deleted successfully",
-		Data:    nil,
-	}, nil
+	return dto.MessageRes{Message: "Class deleted successfully"}, nil
 }
 
 // GetClassDetails godoc
@@ -201,33 +167,22 @@ func (ch *ClassHandler) DeleteClass(ctx *gin.Context) (res interface{}, err erro
 // @Failure      500 {object} response.APIError
 // @Router       /class/{class_id}/details [get]
 func (ch *ClassHandler) GetClassDetails(ctx *gin.Context) (res interface{}, err error) {
-	// Parse class ID from the request parameters
-	classID := ctx.Param("class_id")
-	if classID == "" {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Class ID is required")
+	classIDStr := ctx.Param("class_id")
+	if classIDStr == "" {
+		return nil, response.NewValidationError("class_id is required")
 	}
-
-	// Convert classID to int32
-	classIdInt32, err := strconv.Atoi(classID)
-	if err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Class ID must be an integer")
+	classID, err := strconv.ParseInt(classIDStr, 10, 64)
+	if err != nil || classID <= 0 {
+		return nil, response.NewValidationError("class_id must be a positive integer")
 	}
 
 	// Call the service layer to fetch the detailed class information
-	codeStatus, out, err := ch.classService.GetClassDetails(ctx, int32(classIdInt32))
+	out, err := ch.classService.GetClassDetails(ctx, int32(classID))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Class not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve class details", err.Error())
+		return nil, err
 	}
 
-	// Return the detailed class information in the response
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Class details retrieved successfully",
-		Data:    out,
-	}, nil
+	return out, nil
 }
 
 func NewClassHandler(

@@ -11,16 +11,16 @@ type RegistrationService interface {
 	CheckUserRegisteredCourse(ctx context.Context, classId int32, studentId string) (int, error)
 
 	// Đăng ký môn học với thông tin yêu cầu
-	Enroll(ctx context.Context, regisReq *dto.RegisterCourseReq) (int, error)
+	Enroll(ctx context.Context, regisReq *dto.RegisterCourseReq) (error)
 
 	// Hủy đăng ký môn học
-	Withdraw(ctx context.Context, courseId int32, studentId string) (int, error)
+	Withdraw(ctx context.Context, courseId int32, studentId string) (error)
 
 	// Thay đổi thông tin đăng ký môn học
-	ChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) (int, error)
+	ChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) (error)
 
 	// Kiểm tra khả năng thay đổi môn học
-	CheckCanChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) (int, error)
+	CheckCanChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) (error)
 
 	// Lấy danh sách kết quả đăng ký theo sinh viên
 	GetRegistrationsByStudentId(ctx context.Context, studentID string) ([]*dto.RegistrationRes, error)
@@ -45,9 +45,6 @@ type RegistrationService interface {
 
 	// Xóa kết quả đăng ký
 	DeleteRegistrationResult(ctx context.Context, resultID int32, subjectCode string) error
-
-	// Đăng ký vào nhóm lớp môn học cụ thể
-	// RegisterForClass(ctx context.Context, studentID int32, classID int32, subjectID int32) (*dto.RegistrationResult, error)
 
 	// Lấy lịch sử đăng ký của sinh viên
 	// GetRegistrationHistory(ctx context.Context, studentID int32) ([]*dto.RegistrationHistoryItem, error)

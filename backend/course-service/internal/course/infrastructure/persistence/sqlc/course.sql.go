@@ -13,7 +13,7 @@ import (
 const addCourse = `-- name: AddCourse :one
 INSERT INTO go_course (subject_id, semester_id, course_current_slot, course_max_slot, course_created_at, course_updated_at) 
 VALUES ($1, $2, $3, $4, NOW(), NOW()) 
-RETURNING course_id
+RETURNING course_id, subject_id, semester_id, course_max_slot, course_current_slot, course_created_at, course_updated_at
 `
 
 type AddCourseParams struct {
@@ -23,16 +23,24 @@ type AddCourseParams struct {
 	CourseMaxSlot     int16
 }
 
-func (q *Queries) AddCourse(ctx context.Context, arg AddCourseParams) (int32, error) {
+func (q *Queries) AddCourse(ctx context.Context, arg AddCourseParams) (GoCourse, error) {
 	row := q.db.QueryRowContext(ctx, addCourse,
 		arg.SubjectID,
 		arg.SemesterID,
 		arg.CourseCurrentSlot,
 		arg.CourseMaxSlot,
 	)
-	var course_id int32
-	err := row.Scan(&course_id)
-	return course_id, err
+	var i GoCourse
+	err := row.Scan(
+		&i.CourseID,
+		&i.SubjectID,
+		&i.SemesterID,
+		&i.CourseMaxSlot,
+		&i.CourseCurrentSlot,
+		&i.CourseCreatedAt,
+		&i.CourseUpdatedAt,
+	)
+	return i, err
 }
 
 const checkCourseBySubjectIdAndTerm = `-- name: CheckCourseBySubjectIdAndTerm :one

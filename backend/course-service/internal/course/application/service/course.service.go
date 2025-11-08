@@ -9,21 +9,21 @@ import (
 type (
 	ICourseAdmin interface {
 
-		CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (codeResult int,  err error)
+		CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (output *httpDto.CreateCourseRes, err error)
 
-		UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (codeResult int, output *httpDto.UpdateCourseRes, err error)
+		UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (output *httpDto.UpdateCourseRes, err error)
 
-		DeleteCourse(ctx context.Context, courseID int32) (codeResult int, err error)
+		DeleteCourse(ctx context.Context, courseID int32) (err error)
 	}
 
 	ICourseInfo interface {
 		
-		GetCourseById(ctx context.Context, courseID int32) (codeResult int, out *httpDto.GetCourseByIdRes, err error)
+		GetCourseById(ctx context.Context, courseID int32) (out *httpDto.GetCourseByIdRes, err error)
 
-		GetFullCourseInfoById(ctx context.Context, courseID int32) (codeResult int, out *httpDto.GetFullCourseInfoByIdRes, err error)
+		GetFullCourseInfoById(ctx context.Context, courseID int32) (out *httpDto.GetFullCourseInfoByIdRes, err error)
 
-		GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (codeResult int, out *httpDto.Courses, err error)
+		GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (out *httpDto.Courses, err error)
 
-		SearchSubjectsByCode(ctx context.Context, subjectCode string) (int, []*httpDto.Subject, error)
+		SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*httpDto.Subject, error)
 	}
 )

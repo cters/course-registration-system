@@ -36,4 +36,7 @@ type RegistrationRepository interface {
 
 	// Get registrations by student ID and period ID
 	GetRegistrationsByStudentIdAndPeriodId(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error)
+
+	// Get Semester By ID
+	GetSemesterById(ctx context.Context, semesterID int32) (*entity.Semester, error)
 }
