@@ -259,7 +259,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 		if err != nil {
 			r.logger.Warn("grpc course GetFullCourseInfoById failed",
 				zap.Int32("course_id", regisReq.CourseId), zap.Error(err))
-		} else if resp != nil && resp.Course == nil {
+		} else if resp != nil && resp.Course != nil {
 			subjectID = resp.Course.SubjectID
 			subjectTitle = resp.Course.SubjectTitle
 		}
