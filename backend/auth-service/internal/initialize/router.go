@@ -1,8 +1,6 @@
 package initialize
 
 import (
-	"database/sql"
-
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/controller/http"
@@ -13,7 +11,7 @@ import (
 
 func InitRouter(
 	config setting.Config,
-	db *sql.DB,
+	dbClients *DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *gin.Engine {
@@ -46,7 +44,7 @@ func InitRouter(
 	// === DI các handler
 	authHandler := InitAuth(
 		config,
-		db,
+		dbClients,
 		logger,
 		redisClient,
 	)

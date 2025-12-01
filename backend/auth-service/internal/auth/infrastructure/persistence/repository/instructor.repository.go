@@ -11,12 +11,12 @@ import (
 )
 
 type instructorRepository struct {
-	db      *sql.DB
-	queries *sqlc.Queries
+	writeQueries *sqlc.Queries
+	readQueries *sqlc.Queries
 }
 
 func (r *instructorRepository) GetInstructorById(ctx context.Context, instructorID string) (*entity.Instructor, error) {
-	result, err := r.queries.GetInstructorById(ctx, instructorID)
+	result, err := r.readQueries.GetInstructorById(ctx, instructorID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("instructor not found")
@@ -36,7 +36,7 @@ func (r *instructorRepository) GetInstructorById(ctx context.Context, instructor
 }
 
 func (r *instructorRepository) GetInstructorsByIds(ctx context.Context, instructorIDs []string) ([]*entity.Instructor, error) {
-	results, err := r.queries.GetInstructorsByIds(ctx, instructorIDs)
+	results, err := r.readQueries.GetInstructorsByIds(ctx, instructorIDs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get instructors by ids: %w", err)
 	}
@@ -57,9 +57,9 @@ func (r *instructorRepository) GetInstructorsByIds(ctx context.Context, instruct
 	return instructors, nil
 }
 
-func NewInstructorRepository(db *sql.DB) repository.InstructorRepository {
+func NewInstructorRepository(writeQueries *sqlc.Queries, readQueries *sqlc.Queries) repository.InstructorRepository {
 	return &instructorRepository{
-		db:      db,
-		queries: sqlc.New(db),
+		writeQueries: writeQueries,
+		readQueries: readQueries,
 	}
 }
