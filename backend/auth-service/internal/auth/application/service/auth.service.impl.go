@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/domain/entity"
 	authRepo "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/domain/repository"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/utils"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/utils/auth"
 	crypto "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/utils/crypto"
@@ -21,70 +23,107 @@ import (
 )
 
 type authService struct {
-	authRepo authRepo.AuthRepository	
-	config setting.Config
+	authRepo     authRepo.AuthRepository
+	config       setting.Config
 	tokenManager *auth.TokenManager
-	logger *zap.Logger
-	redisClient *redis.Client
+	logger       *zap.Logger
+	redisClient  *redis.Client
+}
+
+func (a *authService) Me(ctx context.Context, token string) (*httpDto.MeRes, error) {
+	claims, err := a.tokenManager.ParseJwtTokenSubject(token)
+	if err != nil {
+		return nil, response.NewUnauthorizedError("invalid or expired token")
+	}
+
+	sessionKey := fmt.Sprintf("user_session:%d", claims.UserID)
+	sub, err := a.redisClient.Get(ctx, sessionKey).Result()
+	if err != nil || sub != claims.Subject {
+		return nil, response.NewUnauthorizedError("session revoked or rotated")
+	}
+
+	user, err := a.authRepo.GetUserById(ctx, claims.UserID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewNotFoundError("user")
+		}
+		return nil, response.NewInternalServerError(fmt.Errorf("get user by id: %w", err))
+
+	}
+
+	if user == nil {
+		return nil, response.NewNotFoundError("user")
+	}
+
+	return &httpDto.MeRes{
+		UserID:      int64(user.UserID),
+		UserAccount: user.UserAccount,
+		Username:    user.UserName,
+		UserEmail:   user.UserEmail,
+		UserPhone:   user.UserPhone,
+	}, nil
 }
 
 // CreateAccount implements AuthService.
-func (a *authService) CreateAccount(ctx context.Context, account *httpDto.CreateAccountReq) (int, error) {
-	// Check username exists 
+func (a *authService) CreateAccount(ctx context.Context, account *httpDto.CreateAccountReq) (*httpDto.CreateAccountRes, error) {
+	// Check username exists
 	userFound, err := a.authRepo.CheckUserExist(ctx, account.Email)
 	if err != nil {
-		return http.StatusInternalServerError, err
+		return nil, response.NewInternalServerError(fmt.Errorf("check email exist: %w", err))
 	}
 	if userFound {
-		return http.StatusConflict, errors.New("email already exist")
+		return nil, response.NewConflictError("email already exists")
 	}
-
-	// role := "guest"
-	// if account.Role != nil {
-	// 	role = *account.Role
-	// }
 
 	salt, err := crypto.GenerateSalt(16)
 	if err != nil {
-		return http.StatusInternalServerError, err
+		return nil, response.NewInternalServerError(fmt.Errorf("generate salt: %w", err))
 	}
 	hashedPassword := crypto.HashPassword(account.Password, salt)
 
+	userAccount := strings.Split(account.Email, "@")[0]
 	newAccount := &entity.Account{
-		UserEmail: account.Email,
-		UserAccount: strings.Split(account.Email, "@")[0],
+		UserEmail:    account.Email,
+		UserAccount:  userAccount,
 		UserPassword: hashedPassword,
-		UserSalt: salt,
-		UserName: account.Name,
-		UserPhone: account.Phone,
+		UserSalt:     salt,
+		UserName:     account.Name,
+		UserPhone:    account.Phone,
 	}
 
-	_, err = a.authRepo.CreateAccountWithTx(ctx, newAccount)
+	createdID, err := a.authRepo.CreateAccountWithTx(ctx, newAccount)
 	if err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("failed to create account: %w", err) 
+		return nil, response.NewInternalServerError(fmt.Errorf("create account: %w", err))
 	}
 
-	// _, err = qtx.AssignRoleToUser(ctx, database.AssignRoleToUserParams{
-	// 	UserID: _UserID,
-	// 	RoleID: roleFound.RoleID,
-	// })
-	// if err != nil {
-	// 	return  response.ErrCodeInternal, fmt.Errorf("failed to assign role: %w",err)
-	// }
-	return http.StatusCreated, nil
+	return &httpDto.CreateAccountRes{
+		UserID:      createdID, // giả định repo trả về kiểu int64/uint
+		UserAccount: userAccount,
+		Username:    account.Name,
+		UserEmail:   account.Email,
+		UserPhone:   account.Phone,
+	}, nil
 }
 
 // Login implements AuthService.
-func (a *authService) Login(ctx context.Context, login *httpDto.UserLoginReq) (int, *httpDto.UserLoginRes, error) {
+func (a *authService) Login(ctx context.Context, login *httpDto.UserLoginReq) (*httpDto.UserLoginRes, error) {
 	// 1. Tìm user bằng email
 	userFound, err := a.authRepo.GetUserByEmail(ctx, login.Email)
 	if err != nil {
-		return http.StatusNotFound, nil, err
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewNotFoundError("user not found")
+		}
+		return nil, response.NewInternalServerError(fmt.Errorf("failed to get user: %w", err))
 	}
 
 	// 2. Xác thực mật khẩu
 	if !crypto.MatchingPassword(userFound.UserPassword, login.Password, userFound.UserSalt) {
-		return http.StatusUnauthorized, nil, errors.New("incorrect password")
+		return nil, response.NewAPIError(
+			http.StatusUnauthorized,
+			response.ErrUnauthorized,
+			"Incorrect email or password",
+			nil,
+		)
 	}
 
 	// 3. Chuẩn bị dữ liệu cho session
@@ -104,7 +143,7 @@ func (a *authService) Login(ctx context.Context, login *httpDto.UserLoginReq) (i
 	}
 	userDataJSON, err := json.Marshal(userData)
 	if err != nil {
-		return http.StatusInternalServerError, nil, fmt.Errorf("json marshal error: %w", err)
+		return nil, response.NewInternalServerError(fmt.Errorf("json marshal: %w", err))
 	}
 
 	// 5. Lua script xử lý session atomic
@@ -117,7 +156,7 @@ local userDataJSON = ARGV[3]
 -- Kiểm tra và xóa session cũ
 local oldToken = redis.call('GET', sessionKey)
 if type(oldToken) == 'string' and oldToken ~= '' then
-    redis.call('DEL', 'user:' .. oldToken)
+	redis.call('DEL', 'user:' .. oldToken)
 end
 
 -- Lưu session mới
@@ -130,17 +169,18 @@ return 1
 	// 6. Thực thi Lua script
 	_, err = a.redisClient.Eval(ctx, script, []string{sessionKey}, ttlSeconds, subToken, userDataJSON).Result()
 	if err != nil {
-		return http.StatusInternalServerError, nil, fmt.Errorf("redis script error: %w", err)
+		fmt.Printf("Redis Eval error: %v\n", err)
+		return nil, response.NewInternalServerError(fmt.Errorf("redis script: %w", err))
 	}
 
 	// 7. Tạo token JWT
 	token, err := a.tokenManager.CreateToken(subToken, userFound.UserName, userFound.UserID)
 	if err != nil {
-		return http.StatusUnauthorized, nil, err
+		return nil, response.NewInternalServerError(fmt.Errorf("token creation: %w", err))
 	}
 
 	// 8. Trả response
-	return http.StatusOK, &httpDto.UserLoginRes{
+	return &httpDto.UserLoginRes{
 		UserID:      userFound.UserID,
 		UserAccount: userFound.UserAccount,
 		Username:    userFound.UserName,
@@ -150,49 +190,73 @@ return 1
 	}, nil
 }
 
-
 // Logout implements AuthService.
 func (a *authService) Logout(ctx context.Context, token string) error {
+	claims, err := a.tokenManager.ParseJwtTokenSubject(token)
+	if err != nil {
+		return response.NewUnauthorizedError("invalid or expired token")
+	}
+
+	sessionKey := fmt.Sprintf("user_session:%d", claims.UserID)
+	subToken := claims.Subject
+	userKey := "user:" + subToken
+
+	const script = `
+		local sessionKey = KEYS[1]
+		local userKey    = KEYS[2]
+		local expectTok  = ARGV[1]
+
+		local current = redis.call('GET', sessionKey)
+		if type(current) == 'string' and current == expectTok then
+		redis.call('DEL', sessionKey)
+		end
+		redis.call('DEL', userKey)
+		return 1
+	`
+
+	if _, err := a.redisClient.Eval(ctx, script, []string{sessionKey, userKey}, subToken).Result(); err != nil {
+		return response.NewInternalServerError(fmt.Errorf("redis script: %w", err))
+	}
 	return nil
 }
 
 // GetUserById implements AuthService.
-func (a *authService) GetUserById(ctx context.Context, userID int32) (int, *httpDto.GetUserByIdRes, error) {
+func (a *authService) GetUserById(ctx context.Context, userID int32) (*httpDto.GetUserByIdRes, error) {
 	user, err := a.authRepo.GetUserById(ctx, userID)
 	if err != nil {
-		return http.StatusInternalServerError, nil, fmt.Errorf("failed to get user: %w", err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewNotFoundError("user")
+		}
+		return nil, response.NewInternalServerError(fmt.Errorf("get user by id: %w", err))
+
 	}
-	
+
 	if user == nil {
-		return http.StatusNotFound, nil, errors.New("user not found")
+		return nil, response.NewNotFoundError("user")
 	}
 
-	// For now, we'll return "student" as default role
-	// In a real implementation, you'd query the user roles table
-	role := "student"
-
-	return http.StatusOK, &httpDto.GetUserByIdRes{
+	return &httpDto.GetUserByIdRes{
 		UserID:      user.UserID,
 		UserAccount: user.UserAccount,
 		Username:    user.UserName,
 		UserEmail:   user.UserEmail,
 		UserPhone:   user.UserPhone,
-		Role:        role,
+		// Role:        role,
 	}, nil
 }
 
 func NewAuthService(
-	authRepo authRepo.AuthRepository, 
+	authRepo authRepo.AuthRepository,
 	config setting.Config,
 	tokenManager *auth.TokenManager,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) AuthService {
 	return &authService{
-		authRepo: authRepo,
-		config: config,
+		authRepo:     authRepo,
+		config:       config,
 		tokenManager: tokenManager,
-		logger: logger,
-		redisClient: redisClient,
+		logger:       logger,
+		redisClient:  redisClient,
 	}
 }

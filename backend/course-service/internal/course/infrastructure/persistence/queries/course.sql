@@ -40,7 +40,7 @@ RETURNING *;
 -- name: AddCourse :one
 INSERT INTO go_course (subject_id, semester_id, course_current_slot, course_max_slot, course_created_at, course_updated_at) 
 VALUES ($1, $2, $3, $4, NOW(), NOW()) 
-RETURNING course_id;
+RETURNING *;
 
 -- name: DeleteCourseById :execresult
 DELETE FROM go_course WHERE course_id = $1;

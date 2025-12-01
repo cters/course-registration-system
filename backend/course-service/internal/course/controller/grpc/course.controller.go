@@ -24,7 +24,7 @@ func (s *CourseServer) GetFullCourseInfoById(ctx context.Context, req *course.Ge
 		return nil, status.Errorf(codes.InvalidArgument, "invalid course id: %v", err)
 	}
 
-	_, out, err := s.courseInfo.GetFullCourseInfoById(ctx, int32(courseIdInt32))
+	out, err := s.courseInfo.GetFullCourseInfoById(ctx, int32(courseIdInt32))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, status.Errorf(codes.NotFound, "course not found")
@@ -49,7 +49,7 @@ func (s *CourseServer) GetFullCourseInfoById(ctx context.Context, req *course.Ge
 }
 
 func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClassDetailsRequest) (resp *course.GetClassDetailsResponse, err error) {
-	_, out, err := s.classService.GetClassDetails(ctx, req.ClassId)
+	out, err := s.classService.GetClassDetails(ctx, req.ClassId)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, status.Errorf(codes.NotFound, "class not found")

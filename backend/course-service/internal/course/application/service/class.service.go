@@ -9,16 +9,16 @@ import (
 
 type (
 	IClassService interface {
-		GetClassById(ctx context.Context, classID int32) (codeResult int, output *httpDto.GetClassRes, err error)
+		GetClassById(ctx context.Context, classID int32) (output *httpDto.GetClassRes, err error)
 
-		CreateClass(ctx context.Context, in *httpDto.CreateClassReq) (codeResult int, output *httpDto.CreateClassRes, err error)
+		CreateClass(ctx context.Context, in *httpDto.CreateClassReq) (output *httpDto.CreateClassRes, err error)
 
-		UpdateClass(ctx context.Context, in *httpDto.UpdateClassReq) (codeResult int, output *httpDto.UpdateClassRes, err error)
+		UpdateClass(ctx context.Context, in *httpDto.UpdateClassReq) (output *httpDto.UpdateClassRes, err error)
 
-		DeleteClass(ctx context.Context, classID int32) (codeResult int, err error)
+		DeleteClass(ctx context.Context, classID int32) (err error)
 
-		GetClassesByCourse(ctx context.Context, courseID int32) (codeResult int, output []*httpDto.GetClassRes, err error)
+		GetClassesByCourse(ctx context.Context, courseID int32) (output []*httpDto.GetClassRes, err error)
 
-		GetClassDetails(ctx context.Context, classID int32) (codeResult int, output *httpDto.ClassDetailsRes, err error)
+		GetClassDetails(ctx context.Context, classID int32) (output *httpDto.ClassDetailsRes, err error)
 	}
 )

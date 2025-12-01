@@ -56,28 +56,34 @@ func (cr *courseRepository) CheckCourseBySubjectIdAndTerm(ctx context.Context, s
 	return count > 0, nil
 }
 
-func (cr *courseRepository) CreateCourse(ctx context.Context, course *entity.Course) (int32, error) {
+func (cr *courseRepository) CreateCourse(ctx context.Context, course *entity.Course) (*entity.Course, error) {
 	if course == nil {
-		return 0, fmt.Errorf("course cannot be nil")
+		return nil, fmt.Errorf("course cannot be nil")
 	}
 
 	// Convert CourseSemester string to int32
 	semesterID, err := strconv.Atoi(course.CourseSemester)
 	if err != nil {
-		return 0, fmt.Errorf("invalid semester format: %w", err)
+		return nil, fmt.Errorf("invalid semester format: %w", err)
 	}
 
-	id, err := cr.queries.AddCourse(ctx, sqlc.AddCourseParams{
+	result, err := cr.queries.AddCourse(ctx, sqlc.AddCourseParams{
 		SubjectID:         course.SubjectID,
 		SemesterID:        int32(semesterID),
 		CourseCurrentSlot: course.CourseCurrentSlot,
 		CourseMaxSlot:     course.CourseMaxSlot,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("failed to create course: %w", err)
+		return nil, fmt.Errorf("failed to create course: %w", err)
 	}
 
-	return id, nil
+	return &entity.Course{
+		CourseID:          result.CourseID,
+		SubjectID:         result.SubjectID,
+		CourseSemester:    fmt.Sprintf("%d", result.SemesterID), // Convert back to string
+		CourseMaxSlot:     result.CourseMaxSlot,
+		CourseCurrentSlot: result.CourseCurrentSlot,
+	}, nil
 }
 
 func (cr *courseRepository) UpdateCourse(ctx context.Context, course *entity.Course) (*entity.Course, error) {

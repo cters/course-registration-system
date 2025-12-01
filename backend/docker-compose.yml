@@ -90,6 +90,10 @@ services:
       - REDIS_SENTINEL_QUORUM=1
       - REDIS_MASTER_PASSWORD=redis_pass
       - REDIS_SENTINEL_PASSWORD=redis_pass
+      - REDIS_SENTINEL_ANNOUNCE_IP=127.0.0.1
+      - REDIS_SENTINEL_ANNOUNCE_PORT=6379
+      - REDIS_SENTINEL_RESOLVE_HOSTNAMES=yes
+      - REDIS_SENTINEL_ANNOUNCE_HOSTNAMES=yes
     depends_on:
       redis:
         condition: service_healthy

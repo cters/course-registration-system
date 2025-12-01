@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"net/http"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -12,6 +11,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"go.uber.org/zap"
 )
 
@@ -73,25 +73,35 @@ func (s *sCourseAdmin) deleteCourseCache(ctx context.Context, course *entity.Cou
 }
 
 
-func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (codeResult int,  err error){
+func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (output *httpDto.CreateCourseRes, err error){
 	subjectFound, err := s.subjectRepo.CheckSubjectExists(ctx, in.SubjectID)
-	if err != nil || !subjectFound {
-		return http.StatusNotFound, err
+	if err != nil {
+		return nil, response.NewInternalServerError(fmt.Errorf("check subject exists: %w", err))
 	}
+	if !subjectFound {
+		return nil, response.NewNotFoundError("subject")
+	}	
 
 	courseFound, err := s.courseRepo.CheckCourseBySubjectIdAndTerm(ctx, in.SubjectID, in.CourseSemester)
-	if err != nil || courseFound {
-		return http.StatusConflict, fmt.Errorf("course already exists for subject %s and term %s: %w", in.SubjectID, in.CourseSemester, err) 
+	if err != nil {
+		return nil, response.NewInternalServerError(fmt.Errorf("check course by subject/term: %w", err))
+	}
+	if courseFound {
+		return nil, response.NewConflictError(map[string]any{
+			"subject_id": in.SubjectID,
+			"term":       in.CourseSemester,
+			"reason":     "course already exists for subject & term",
+		})
 	}
 	
-	_, err = s.courseRepo.CreateCourse(ctx, &entity.Course{
+	created, err := s.courseRepo.CreateCourse(ctx, &entity.Course{
 		SubjectID:         in.SubjectID,
 		CourseSemester:        in.CourseSemester,
 		CourseCurrentSlot: in.CourseCurrentSlot,
 		CourseMaxSlot:     in.CourseMaxSlot,
 	})
 	if err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("failed to create course: %w", err)
+		return nil, response.NewInternalServerError(fmt.Errorf("create course: %w", err))
 	}
 
 	cacheKey := fmt.Sprintf("course:subject_term:%s:%s", in.SubjectID, in.CourseSemester)
@@ -99,14 +109,23 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 		s.logger.Warn("Failed to delete cache after course creation", zap.String("cacheKey", cacheKey), zap.Error(err))
 	}
 
-	return http.StatusCreated, nil
+	return &httpDto.CreateCourseRes{
+		CourseID:         created.CourseID,
+		SubjectID:        created.SubjectID,
+		CourseSemester:   created.CourseSemester,
+		CourseMaxSlot:    created.CourseMaxSlot,
+		CourseCurrentSlot: created.CourseCurrentSlot,
+	}, nil
 }
 
 
-func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (codeResult int, out *httpDto.UpdateCourseRes, err error){
+func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (out *httpDto.UpdateCourseRes, err error){
 	oldCourse, err := s.courseRepo.GetCourseById(ctx, in.CourseID);
 	if err != nil {
-		return http.StatusNotFound, &httpDto.UpdateCourseRes{}, fmt.Errorf("course not found: %w", err) 
+		return nil, response.NewInternalServerError(fmt.Errorf("get course by id: %w", err))
+	}
+	if oldCourse == nil {
+		return nil, response.NewNotFoundError("course")
 	}
 
 	updatedCourse ,err := s.courseRepo.UpdateCourse(ctx, &entity.Course{
@@ -117,7 +136,7 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 		CourseCurrentSlot: in.CourseCurrentSlot,
 	})
 	if err != nil {
-		return http.StatusInternalServerError, &httpDto.UpdateCourseRes{}, fmt.Errorf("failed to update course: %w", err)
+		return nil, response.NewInternalServerError(fmt.Errorf("update course: %w", err))
 	}
 
 	// Cache invalidation and update
@@ -177,20 +196,23 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 		CourseCurrentSlot: updatedCourse.CourseCurrentSlot,
 	}
 
-	return http.StatusOK, out, nil
+	return out, nil
 }
 
 
-func (s *sCourseAdmin) DeleteCourse(ctx context.Context, courseID int32) (codeResult int, err error){
+func (s *sCourseAdmin) DeleteCourse(ctx context.Context, courseID int32) (err error){
 	courseFound, err := s.courseRepo.GetCourseById(ctx, courseID);
-	if err != nil || courseFound == nil{
-		return http.StatusNotFound, fmt.Errorf("course not found: %w", err)
+	if err != nil {
+		return response.NewInternalServerError(fmt.Errorf("get course by id: %w", err))
+	}
+	if courseFound == nil {
+		return response.NewNotFoundError("course")
 	}
 
 	// Delete from database
 	err = s.courseRepo.DeleteCourse(ctx, courseID)	
 	if err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("failed to delete course: %w", err)
+		return response.NewInternalServerError(fmt.Errorf("delete course: %w", err))
 	}
 
 	// Delete from cache async
@@ -198,5 +220,5 @@ func (s *sCourseAdmin) DeleteCourse(ctx context.Context, courseID int32) (codeRe
 		s.deleteCourseCache(context.Background(), c)
 	}(courseFound)
 
-	return http.StatusOK, nil
+	return nil
 }
