@@ -11,6 +11,10 @@ type CreateCourseReq struct {
 // CreateCourseRes đại diện cho response sau khi tạo học phần thành công.
 type CreateCourseRes struct {
 	CourseID int32 `json:"course_id"` // ID của học phần vừa được tạo
+	SubjectID    string `json:"subject_id"`          // ID của môn học
+	CourseSemester   string `json:"course_semester"`        // Học kỳ
+	CourseCurrentSlot int16  `json:"course_current_slot"` // Số lượng sinh viên hiện tại
+	CourseMaxSlot int16  `json:"course_max_slot"`     // Số lượng sinh viên tối đa
 }
 
 // GetCourseBySubjectIdAndTermReq là request để lấy danh sách học phần theo môn học và học kỳ.

@@ -119,3 +119,7 @@ type ClassDetailsRes struct {
 	TheoryInstructorID   *string  `json:"theory_instructor_id"`
 	PracticeInstructorID *string  `json:"practice_instructor_id"`
 }
+
+type MessageRes struct {
+	Message string `json:"message"`
+}

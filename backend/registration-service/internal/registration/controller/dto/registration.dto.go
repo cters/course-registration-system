@@ -2,8 +2,26 @@ package dto
 
 import "time"
 
+// =========================
+// Common types / enums
+// =========================
+
+type RegistrationStatus string
+
+const (
+	StatusSuccess  RegistrationStatus = "success"
+	StatusPending  RegistrationStatus = "pending"
+	StatusCanceled RegistrationStatus = "canceled"
+)
+
+type DayOfWeek int
+
+// =========================
+// Requests
+// =========================
+
 type RegisterCourseReq struct {
-	GroupClass string `json:"group_class" validate:"required"`
+	GroupClass string `json:"group_class" `
 	StudentId string  `json:"student_id" validate:"required"`
 	CourseId int32  `json:"course_id" validate:"required"`
 	ClassId   int32  `json:"class_id" validate:"required"`
@@ -66,6 +84,17 @@ type RegistrationPeriod struct {
 	IsActive    bool      `json:"is_active"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type EnrollResponse struct {
+	Status string `json:"status" example:"success"`
+	ClassID int32 `json:"class_id" example:"101"`
+	CourseID int32 `json:"course_id" example:"202"`
+}
+
+type WithdrawResponse struct {
+	Status string `json:"status" example:"success"`
+	ClassID int32 `json:"class_id" example:"101"`
 }
 
 type CreateSemesterReq struct {
@@ -273,4 +302,14 @@ type DetailedClassInfo struct {
 
 type WithdrawCourseReq  struct {
 	StudentID string `json:"student_id"`
+}
+
+type OpenRegistrationPeriodResponse struct {
+	PeriodID int32  `json:"period_id"`
+	IsActive bool   `json:"is_active"`
+}
+
+type CloseRegistrationPeriodResponse struct {
+	PeriodID int32  `json:"period_id"`
+	IsActive bool   `json:"is_active"`
 }

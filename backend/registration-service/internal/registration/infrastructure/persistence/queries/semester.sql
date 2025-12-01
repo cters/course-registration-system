@@ -35,3 +35,8 @@ WHERE semester_id = $1;
 SELECT semester_id, semester_code, semester_name, start_date, end_date, is_active, created_at, updated_at
 FROM go_semester
 WHERE $1 BETWEEN start_date AND end_date;
+
+-- name: GetSemesterById :one
+SELECT semester_id, semester_code, semester_name, start_date, end_date, is_active, created_at, updated_at
+FROM go_semester
+WHERE semester_id = $1;

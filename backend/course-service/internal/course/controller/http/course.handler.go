@@ -1,8 +1,6 @@
 package http
 
 import (
-	"database/sql"
-	"errors"
 	"net/http"
 	"strconv"
 
@@ -36,30 +34,23 @@ func (ch *CourseHandler) GetCourseById(ctx *gin.Context) (res interface{}, err e
 	// Parse course ID from the request parameters
 	courseID := ctx.Param("course_id")
 	if courseID == "" {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Course ID is required")
+		return nil, response.NewValidationError("course_id is required")
 	}
 
 	// Convert courseID to int32
 	courseIdInt32, err := strconv.Atoi(courseID)
 	if err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Course ID must be an integer")
+		return nil, response.NewValidationError("course_id must be a positive 32-bit integer")
 	}
 
 	// Call the service layer to fetch the course details
-	codeStatus, out, err := ch.courseInfo.GetCourseById(ctx, int32(courseIdInt32))
+	out, err := ch.courseInfo.GetCourseById(ctx, int32(courseIdInt32))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Course not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve course", err.Error())
+		return nil, err
 	}
 
 	// Return the course details in the response
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Course retrieved successfully",
-		Data:    out,
-	}, nil
+	return out, nil
 }
 
 // GetFullCourseInfoById godoc
@@ -78,65 +69,54 @@ func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{
 	// Parse course ID from the request parameters
 	courseID := ctx.Param("course_id")
 	if courseID == "" {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Course ID is required")
+		return nil, response.NewValidationError("course_id is required")
 	}
 
 	// Convert courseID to int32
 	courseIdInt32, err := strconv.Atoi(courseID)
 	if err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Course ID must be an integer")
+		return nil, response.NewValidationError("course_id must be a positive 32-bit integer")
 	}
 
 	// Call the service layer to fetch the full course details
-	codeStatus, out, err := ch.courseInfo.GetFullCourseInfoById(ctx, int32(courseIdInt32))
+	out, err := ch.courseInfo.GetFullCourseInfoById(ctx, int32(courseIdInt32))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Course not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to retrieve full course info", err.Error())
+		return nil, err
 	}
 
 	// Return the full course details in the response
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Full course info retrieved successfully",
-		Data:    out,
-	}, nil
+	return out, nil
 }
 
-// GetCourseBySubjectIdAndTerm godoc
-// @Summary Tìm danh sách khóa học theo môn học và học kỳ
-// @Description Trả về danh sách các khóa học dựa trên subject_id và term
-// @Tags Course
-// @Accept json
-// @Produce json
-// @Param subject_id query string false "ID môn học"
-// @Param semester query string true "Học kỳ (term)"
-// @Success 200 {object} response.StatusResponse{data=dto.GetCourseBySubjectIdAndTermRes}
-// @Failure 400 {object} response.APIError
-// @Failure 404 {object} response.APIError
-// @Failure 500 {object} response.APIError
-// @Router /course [get]
-func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
-	// var req dto.GetCourseBySubjectIdAndTermReq
-	// if err := ctx.ShouldBindJSON(&req); err != nil {
-	// 	return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
-	// }
-	subjectID := ctx.Query("subject_id")
-	term := ctx.Query("semester")
+// // GetCourseBySubjectIdAndTerm godoc
+// // @Summary Tìm danh sách khóa học theo môn học và học kỳ
+// // @Description Trả về danh sách các khóa học dựa trên subject_id và term
+// // @Tags Course
+// // @Accept json
+// // @Produce json
+// // @Param subject_id query string false "ID môn học"
+// // @Param semester query string true "Học kỳ (term)"
+// // @Success 200 {object} response.StatusResponse{data=dto.GetCourseBySubjectIdAndTermRes}
+// // @Failure 400 {object} response.APIError
+// // @Failure 404 {object} response.APIError
+// // @Failure 500 {object} response.APIError
+// // @Router /course [get]
+// func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
+// 	// var req dto.GetCourseBySubjectIdAndTermReq
+// 	// if err := ctx.ShouldBindJSON(&req); err != nil {
+// 	// 	return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+// 	// }
+// 	subjectID := ctx.Query("subject_id")
+// 	term := ctx.Query("semester")
 
-	codeResult, out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
-	if err != nil {
-		return nil, response.NewAPIError(codeResult, "Failed to retrieve courses", err.Error())
-	}
+// 	out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	// Return the list of courses in the response
-	return response.StatusResponse{
-		Status:  codeResult,
-		Message: "Courses retrieved successfully",
-		Data:    out,
-	}, nil
-}
+// 	// Return the list of courses in the response
+// 	return out, nil
+// }
 
 // CreateCourse godoc
 // @Summary Tạo mới một khóa học
@@ -146,26 +126,22 @@ func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res inte
 // @Accept json
 // @Produce json
 // @Param payload body dto.CreateCourseReq true "Thông tin khóa học"
-// @Success 200 {object} response.StatusResponse
+// @Success 200 {object} response.StatusResponse{data=dto.CreateCourseRes}
 // @Failure 400 {object} response.APIError
 // @Failure 500 {object} response.APIError
 // @Router /course/create [post]
 func (ch *CourseHandler) CreateCourse(ctx *gin.Context) (res interface{}, err error) {
 	var req dto.CreateCourseReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+		return nil, response.NewValidationError(err.Error())
 	}
 
-	codeStatus, err := ch.courseAdmin.CreateCourse(ctx, &req)
+	out, err := ch.courseAdmin.CreateCourse(ctx, &req)
 	if err != nil {
-		return nil, response.NewAPIError(codeStatus, "Failed to create course", err.Error())
+		return nil, err
 	}
 
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Course created successfully",
-		Data:    nil,
-	}, nil
+	return out, nil
 }
 
 // UpdateCourse godoc
@@ -179,27 +155,21 @@ func (ch *CourseHandler) CreateCourse(ctx *gin.Context) (res interface{}, err er
 // @Success 200 {object} response.StatusResponse{data=dto.UpdateCourseRes}
 // @Failure 400 {object} response.APIError
 // @Failure 404 {object} response.APIError
+// @Failure 409 {object} response.APIError
 // @Failure 500 {object} response.APIError
 // @Router /course/update [post]
 func (ch *CourseHandler) UpdateCourse(ctx *gin.Context) (res interface{}, err error) {
 	var req dto.UpdateCourseReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+		return nil, response.NewValidationError(err.Error())
 	}
 
-	codeStatus, out, err := ch.courseAdmin.UpdateCourse(ctx, &req)
+	out, err := ch.courseAdmin.UpdateCourse(ctx, &req)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Course not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to update course", err.Error())
+		return nil, err
 	}
 
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Course updated successfully",
-		Data:    out,
-	}, nil
+	return out, nil
 }
 
 // DeleteCourse godoc
@@ -218,22 +188,15 @@ func (ch *CourseHandler) UpdateCourse(ctx *gin.Context) (res interface{}, err er
 func (ch *CourseHandler) DeleteCourse(ctx *gin.Context) (res interface{}, err error) {
 	var req dto.DeleteCourseReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+		return nil, response.NewValidationError(err.Error())
 	}
 
-	codeStatus, err := ch.courseAdmin.DeleteCourse(ctx, req.CourseID)
+	err = ch.courseAdmin.DeleteCourse(ctx, req.CourseID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, response.NewAPIError(http.StatusNotFound, "Course not found", err.Error())
-		}
-		return nil, response.NewAPIError(http.StatusInternalServerError, "Failed to delete course", err.Error())
+		return nil, err
 	}
 
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Course deleted successfully",
-		Data:    nil,
-	}, nil
+	return dto.MessageRes{Message: "Course deleted successfully"}, nil
 }
 
 // SearchSubjectsByCode godoc
@@ -250,19 +213,15 @@ func (ch *CourseHandler) DeleteCourse(ctx *gin.Context) (res interface{}, err er
 func (ch *CourseHandler) SearchSubjectsByCode(ctx *gin.Context) (res interface{}, err error) {
 	subjectCode := ctx.Query("subject_code")
 	if subjectCode == "" {
-		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", "Subject code is required")
+		return nil, response.NewAPIError(http.StatusBadRequest, response.ErrValidationFailed, "Invalid request data", "Subject code is required")
 	}
 
-	codeStatus, out, err := ch.courseInfo.SearchSubjectsByCode(ctx, subjectCode)
+	out, err := ch.courseInfo.SearchSubjectsByCode(ctx, subjectCode)
 	if err != nil {
-		return nil, response.NewAPIError(codeStatus, "Failed to search subjects", err.Error())
+		return nil, err
 	}
 
-	return response.StatusResponse{
-		Status:  codeStatus,
-		Message: "Subjects retrieved successfully",
-		Data:    out,
-	}, nil
+	return out, nil
 }
 
 func NewCourseHandler(

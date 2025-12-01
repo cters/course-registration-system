@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -10,6 +12,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils"
 	"go.uber.org/zap"
 )
@@ -22,16 +25,28 @@ type sClassService struct {
 }
 
 // GetClassById implements IClassService.
-func (s *sClassService) GetClassById(ctx context.Context, classID int32) (codeResult int, output *dto.GetClassRes, err error) {
+func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output *dto.GetClassRes, err error) {
 	result, err := s.classRepo.GetClassById(ctx, classID)
 	if err != nil {
-		return http.StatusInternalServerError, nil, fmt.Errorf("failed to get class by id: %w", err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewAPIError(
+				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
+				map[string]any{"class_id": classID},
+			)
+		}
+		return nil, response.NewInternalServerError(fmt.Errorf("get class by id: %w", err))
 	}
-	return http.StatusOK, result, nil
+	if result == nil {
+		return nil, response.NewAPIError(
+			http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
+			map[string]any{"class_id": classID},
+		)
+	}
+	return result, nil
 }
 
 // CreateClass implements IClassService.
-func (s *sClassService) CreateClass(ctx context.Context, in *dto.CreateClassReq) (codeResult int, output *dto.CreateClassRes, err error) {
+func (s *sClassService) CreateClass(ctx context.Context, in *dto.CreateClassReq) (output *dto.CreateClassRes, err error) {
 	// Set default values if not provided
 	language := &in.Language
 	if in.Language == "" {
@@ -65,10 +80,10 @@ func (s *sClassService) CreateClass(ctx context.Context, in *dto.CreateClassReq)
 		PracticeInstructorID: utils.ToNullString(in.PracticeInstructorID),
 	})
 	if err != nil {
-		return http.StatusInternalServerError, nil, fmt.Errorf("failed to create class: %w", err)
+		return nil, response.NewInternalServerError(fmt.Errorf("create class: %w", err))
 	}
 
-	return http.StatusCreated, &dto.CreateClassRes{
+	return &dto.CreateClassRes{
 		ClassID:              result.ClassID,
 		SemesterID:           result.SemesterID,
 		CourseID:             result.CourseID,
@@ -89,16 +104,22 @@ func (s *sClassService) CreateClass(ctx context.Context, in *dto.CreateClassReq)
 }
 
 // DeleteClass implements IClassService.
-func (s *sClassService) DeleteClass(ctx context.Context, classID int32) (codeResult int, err error) {
-	err = s.classRepo.DeleteClass(ctx, classID)
-	if err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("failed to delete class: %w", err)
+func (s *sClassService) DeleteClass(ctx context.Context, classID int32) (err error) {
+	if err := s.classRepo.DeleteClass(ctx, classID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return response.NewAPIError(
+				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
+				map[string]any{"class_id": classID},
+			)
+		}
+		return response.NewInternalServerError(fmt.Errorf("delete class: %w", err))
 	}
-	return http.StatusOK, nil
+
+	return nil
 }
 
 // UpdateClass implements IClassService.
-func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq) (codeResult int, output *dto.UpdateClassRes, err error) {
+func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq) (output *dto.UpdateClassRes, err error) {
 	// Set default values if not provided
 	language := &in.Language
 	if in.Language == "" {
@@ -133,11 +154,17 @@ func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq)
 		PracticeInstructorID: utils.ToNullString(in.PracticeInstructorID),
 	})
 	if err != nil {
-		return http.StatusInternalServerError, nil, fmt.Errorf("failed to update class: %w", err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewAPIError(
+				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
+				map[string]any{"class_id": in.ClassID},
+			)
+		}
+		return nil, response.NewInternalServerError(fmt.Errorf("update class: %w", err))
 	}
 
 	// Return success code and updated class details
-	return http.StatusOK, &dto.UpdateClassRes{
+	return &dto.UpdateClassRes{
 		ClassID:              result.ClassID,
 		SemesterID:           result.SemesterID,
 		CourseID:             result.CourseID,
@@ -157,12 +184,11 @@ func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq)
 	}, nil
 }
 
-func (s *sClassService) GetClassesByCourse(ctx context.Context, courseID int32) (codeResult int, output []*dto.GetClassRes, err error) {
+func (s *sClassService) GetClassesByCourse(ctx context.Context, courseID int32) (output []*dto.GetClassRes, err error) {
 	results, err := s.classRepo.GetClassesByCourse(ctx, courseID)
 	if err != nil {
-		return http.StatusInternalServerError, nil, fmt.Errorf("failed to get classes by course: %w", err)
+		return nil, response.NewInternalServerError(fmt.Errorf("get classes by course: %w", err))
 	}
-	fmt.Println("Results:", len(results))
 
 	classes := make([]*dto.GetClassRes, 0, len(results))
 	for _, r := range results {
@@ -185,14 +211,20 @@ func (s *sClassService) GetClassesByCourse(ctx context.Context, courseID int32) 
 			UpdatedAt:            *r.UpdatedAt,
 		})
 	}
-	return http.StatusOK, classes, nil
+	return classes, nil
 }
 
 // GetClassDetails implements IClassService.
-func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (codeResult int, output *dto.ClassDetailsRes, err error) {
+func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (output *dto.ClassDetailsRes, err error) {
 	result, err := s.classRepo.GetClassDetails(ctx, classID)
 	if err != nil {
-		return http.StatusInternalServerError, nil, fmt.Errorf("failed to get class details: %w", err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewAPIError(
+				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
+				map[string]any{"class_id": classID},
+			)
+		}
+		return nil, response.NewInternalServerError(fmt.Errorf("get class details: %w", err))
 	}
 
 	// Get instructor information from auth service
@@ -237,7 +269,7 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (cod
 		PracticeInstructorID: result.PracticeInstructorID,
 	}
 
-	return http.StatusOK, output, nil
+	return output, nil
 }
 
 func ClassServiceImpl(

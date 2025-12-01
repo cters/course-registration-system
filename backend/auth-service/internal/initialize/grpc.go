@@ -1,7 +1,6 @@
 package initialize
 
 import (
-	"database/sql"
 	"fmt"
 	"net"
 
@@ -9,6 +8,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/application/service"
 	grpcController "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/controller/grpc"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/infrastructure/persistence/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/infrastructure/persistence/sqlc"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/proto/gen/auth"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg"
 	"go.uber.org/zap"
@@ -18,12 +18,12 @@ import (
 
 func InitGRPCServer(
 	config setting.Config,
-	db *sql.DB,
+	db *DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) {
 	// Initialize instructor repository and service
-	instructorRepo := repository.NewInstructorRepository(db)
+	instructorRepo := repository.NewInstructorRepository(sqlc.New(db.WriteDB), sqlc.New(db.ReadDB))
 	instructorService := service.InstructorServiceImpl(instructorRepo)
 
 	// Create gRPC server

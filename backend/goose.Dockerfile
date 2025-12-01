@@ -6,5 +6,5 @@ COPY --from=builder /go/bin/goose /usr/local/bin/goose
 COPY auth-service/internal/auth/infrastructure/persistence/schema /migrations/auth
 COPY course-service/internal/course/infrastructure/persistence/schema /migrations/course
 COPY registration-service/internal/registration/infrastructure/persistence/schema /migrations/registration
-COPY operator-service/internal/operator/infrastructure/persistence/schema /migrations/operator
+COPY workflow-service/internal/operator/infrastructure/persistence/schema /migrations/operator
 WORKDIR /migrations

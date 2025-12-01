@@ -12,18 +12,20 @@ import (
 )
 
 type authRepository struct {
-	db *sql.DB
-	queries *sqlc.Queries
+	WriteDB *sql.DB
+	ReadDB  *sql.DB
+	writeQueries *sqlc.Queries
+	readQueries  *sqlc.Queries
 }
 
 // CreateAccountWithTx implements repository.AuthRepository.
 func (ar *authRepository) CreateAccountWithTx(ctx context.Context, account *entity.Account) (int32, error) {
-	tx, err := ar.db.BeginTx(ctx, nil)
+	tx, err := ar.WriteDB.BeginTx(ctx, nil)
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
 
-	qtx := ar.queries.WithTx(tx)
+	qtx := ar.writeQueries.WithTx(tx)
 	var UserID int32
 	defer func() {
 		if p := recover(); p != nil {
@@ -61,7 +63,7 @@ func (ar *authRepository) CreateAccountWithTx(ctx context.Context, account *enti
 }
 
 func (ar *authRepository) CheckUserExist(ctx context.Context, email string) (bool, error) {
-	count, err := ar.queries.CheckUserExist(ctx, email)
+	count, err := ar.readQueries.CheckUserExist(ctx, email)
 	if err != nil {
 		return false, fmt.Errorf("failed to check user existence: %w", err)
 	}
@@ -69,7 +71,7 @@ func (ar *authRepository) CheckUserExist(ctx context.Context, email string) (boo
 }
 
 func (ar *authRepository) GetUserByEmail(ctx context.Context, email string) (*entity.Account, error) {
-	account, err := ar.queries.GetUserByEmail(ctx, email)
+	account, err := ar.readQueries.GetUserByEmail(ctx, email)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by email: %w", err)
 	}
@@ -90,7 +92,7 @@ func (ar *authRepository) GetUserByEmail(ctx context.Context, email string) (*en
 }
 
 func (ar *authRepository) GetUserById(ctx context.Context, userID int32) (*entity.Account, error) {
-	account, err := ar.queries.GetUserById(ctx, userID)
+	account, err := ar.readQueries.GetUserById(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by id: %w", err)
 	}
@@ -108,9 +110,16 @@ func (ar *authRepository) GetUserById(ctx context.Context, userID int32) (*entit
 	}, nil
 }
 
-func NewAuthRepository(db *sql.DB) repository.AuthRepository {
+func NewAuthRepository(
+	writeDB *sql.DB,
+	readDB *sql.DB,
+	writeQueries *sqlc.Queries, 
+	readQueries *sqlc.Queries,
+) repository.AuthRepository {
 	return &authRepository{
-		queries: sqlc.New(db),
-		db: db,
+		WriteDB:      writeDB,
+		ReadDB:       readDB,
+		writeQueries: writeQueries,
+		readQueries:  readQueries,
 	}
 }

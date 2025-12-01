@@ -1,5 +1,8 @@
 -- +goose Up
 -- +goose StatementBegin
+SET TIME ZONE 'Asia/Ho_Chi_Minh';
+-- +goose StatementEnd
+-- +goose StatementBegin
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -26,7 +29,10 @@ CREATE TABLE
         course_id INT NOT NULL,
         registration_status VARCHAR(50) NOT NULL DEFAULT 'success',
         period_id INT NOT NULL REFERENCES go_registration_periods(period_id) ON DELETE CASCADE,
-        registration_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+        registration_date  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+        created_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+        updated_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+        CONSTRAINT ck_registration_status CHECK (registration_status IN ('success','pending','canceled'))
     );
 -- +goose StatementEnd
 
