@@ -65,14 +65,23 @@ export const useModelSource = (): UseModelSourceReturn => {
       console.log('Response ok:', response.ok);
 
       if (response.ok) {
-        console.log('Save successful!');
+        console.log('✅ Save successful!');
+        console.log('Response status:', response.status, response.status === 204 ? '(No Content - this is normal for successful saves)' : '');
         setLoading(false);
         return {
           success: true,
           message: 'Model source saved successfully'
         };
       } else {
-        const errorText = await response.text();
+        // Only try to read response text if there's content
+        let errorText = '';
+        if (response.status !== 204) {
+          try {
+            errorText = await response.text();
+          } catch (e) {
+            console.log('Could not read error response text:', e);
+          }
+        }
         console.log('Error response text:', errorText);
         console.log('Response headers:', response.headers);
         

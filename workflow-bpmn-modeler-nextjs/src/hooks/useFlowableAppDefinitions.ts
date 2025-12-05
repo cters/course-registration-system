@@ -5,7 +5,7 @@ import {
   AppDefinitionActionRequest,
   AppDefinitionsQuery
 } from '@/types/flowable';
-import { FLOWABLE_APP_API_BASE_URL, getFlowableAuthHeaders, handleApiError } from '@/lib/api';
+import { flowableAppApiClient, handleApiError } from '@/lib/api';
 
 interface UseFlowableAppDefinitionsReturn {
   appDefinitions: AppDefinitionResponse[];
@@ -30,26 +30,11 @@ export const useFlowableAppDefinitions = (): UseFlowableAppDefinitionsReturn => 
     setError(null);
 
     try {
-      const url = new URL(`${FLOWABLE_APP_API_BASE_URL}/app-repository/app-definitions`);
+      const data: DataResponseAppDefinitionResponse = await flowableAppApiClient.get(
+        '/app-repository/app-definitions',
+        query
+      );
       
-      if (query) {
-        Object.entries(query).forEach(([key, value]) => {
-          if (value !== undefined && value !== null) {
-            url.searchParams.append(key, String(value));
-          }
-        });
-      }
-
-      const response = await fetch(url.toString(), {
-        method: 'GET',
-        headers: getFlowableAuthHeaders(),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data: DataResponseAppDefinitionResponse = await response.json();
       setAppDefinitions(data.data);
       setTotal(data.total || data.data.length);
     } catch (err) {
@@ -66,19 +51,9 @@ export const useFlowableAppDefinitions = (): UseFlowableAppDefinitionsReturn => 
     setError(null);
 
     try {
-      const response = await fetch(`${FLOWABLE_APP_API_BASE_URL}/app-repository/app-definitions/${appDefinitionId}`, {
-        method: 'GET',
-        headers: getFlowableAuthHeaders(),
-      });
-
-      if (!response.ok) {
-        if (response.status === 404) {
-          throw new Error('App definition not found');
-        }
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data: AppDefinitionResponse = await response.json();
+      const data: AppDefinitionResponse = await flowableAppApiClient.get(
+        `/app-repository/app-definitions/${appDefinitionId}`
+      );
       return data;
     } catch (err) {
       const errorObj = handleApiError(err);

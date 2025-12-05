@@ -272,7 +272,7 @@ class CustomPaletteProvider {
         return null;
       }
 
-      const createListener = (event: unknown) => {
+      const dragStartListener = (event: unknown) => {
         const shape = this.elementFactory.createShape({ 
           type: elementConfig.type, 
           ...elementConfig.options 
@@ -280,13 +280,27 @@ class CustomPaletteProvider {
         this.create.start(event, shape);
       };
 
+      // For click, we can either start drag mode or disable it to force drag-only behavior
+      const clickListener = (event: any) => {
+        // Option 1: Start drag mode on click (restored functionality)
+        const shape = this.elementFactory.createShape({ 
+          type: elementConfig.type, 
+          ...elementConfig.options 
+        });
+        this.create.start(event, shape);
+        
+        // Option 2: Disable click and force drag-only behavior
+        // event.preventDefault?.();
+        // return false;
+      };
+
       return {
         group,
         className: this.getIconClass(elementName, elementConfig.type),
         title: this.translate(title),
         action: {
-          dragstart: createListener,
-          click: createListener
+          dragstart: dragStartListener,
+          click: clickListener
         }
       } as const;
     };

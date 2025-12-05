@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { JSX } from 'react/jsx-runtime';
 import { useRouter } from 'next/navigation';
 import { 
@@ -43,23 +43,28 @@ import {
   PlusCircleOutlined,
   MinusCircleOutlined,
   ArrowLeftOutlined,
-  ArrowRightOutlined
+  ArrowRightOutlined,
+  CloudUploadOutlined
 } from '@ant-design/icons';
 
 const { Option } = Select;
+
+// Import memoized cell components
+import InputCell from './DmnEditor/InputCell';
+import OutputCell from './DmnEditor/OutputCell';
 
 interface DmnEditorProps {
   modelName?: string;
   modelId?: string;
   modelData?: any;
   modelSource?: string;
-  workspaceId?: string;
-  appId?: string;
   onSave?: (data: any) => void;
   onExport?: (data: any) => void;
+  onDeploy?: (data: any) => void;
   saveModelSource?: (modelId: string, xmlContent: string, filename?: string) => Promise<any>;
   saveLoading?: boolean;
   saveError?: string | null;
+  deployLoading?: boolean;
 }
 
 interface DecisionRule {
@@ -106,17 +111,18 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
   modelId,
   modelData,
   modelSource,
-  workspaceId,
-  appId,
   onSave, 
   onExport,
+  onDeploy,
   saveModelSource: externalSaveModelSource,
   saveLoading: externalSaveLoading,
-  saveError: externalSaveError
+  saveError: externalSaveError,
+  deployLoading = false
 }) => {
   const router = useRouter();
   const [showSidebar, setShowSidebar] = useState(false);
   const [hitPolicy, setHitPolicy] = useState<'F' | 'U' | 'A' | 'C' | 'O' | 'R'>('F');
+  const [isDeploying, setIsDeploying] = useState(false);
   const [columnModal, setColumnModal] = useState<{
     visible: boolean;
     type: 'input' | 'output';
@@ -124,6 +130,7 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
     columnId?: string;
   }>({ visible: false, type: 'input', mode: 'new' });
   const [form] = Form.useForm();
+  const tableContainerRef = useRef<HTMLDivElement>(null);
   
   // Use external save function if provided, otherwise use internal hook
   const { saveModelSource: internalSaveModelSource, loading: internalSaveLoading, error: internalSaveError } = useModelSource();
@@ -239,6 +246,11 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
   const getInputType = (inputId: string) => {
     const input = decisionTable.inputs.find(inp => inp.id === inputId);
     return input?.type || 'string';
+  };
+
+  const getOutputType = (outputId: string) => {
+    const output = decisionTable.outputs.find(out => out.id === outputId);
+    return output?.type || 'string';
   };
 
   // Dynamic operator options based on variable type
@@ -401,7 +413,19 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
     }));
   };
 
-  const handleCellChange = (ruleId: string, type: 'input' | 'output', variableId: string, value: string, operator?: string) => {
+  // Ref to track auto-add timeout
+  const autoAddTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (autoAddTimeoutRef.current) {
+        clearTimeout(autoAddTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleCellChange = useCallback((ruleId: string, type: 'input' | 'output', variableId: string, value: string, operator?: string) => {
     setDecisionTable(prev => {
       const updatedRules = prev.rules.map(rule => 
         rule.id === ruleId 
@@ -417,31 +441,53 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
           : rule
       );
 
-      // Check if this is the last row and a condition (input) is being set
-      const isLastRow = ruleId === prev.rules[prev.rules.length - 1].id;
-      const isInputChange = type === 'input';
-      const hasValue = value.trim() !== '';
-
-      // If it's the last row, input change, and has a value, add a new row
-      if (isLastRow && isInputChange && hasValue) {
-        const newRule: DecisionRule = {
-          id: `rule${Date.now()}`,
-          inputs: prev.inputs.reduce((acc, input) => ({ ...acc, [input.id]: { value: '', operator: '==' } }), {}),
-          outputs: prev.outputs.reduce((acc, output) => ({ ...acc, [output.id]: '' }), {})
-        };
-        
-        return {
-          ...prev,
-          rules: [...updatedRules, newRule]
-        };
-      }
-
+      // Return immediately with updated rules (no auto-add yet)
       return {
         ...prev,
         rules: updatedRules
       };
     });
-  };
+
+    // Clear any existing timeout
+    if (autoAddTimeoutRef.current) {
+      clearTimeout(autoAddTimeoutRef.current);
+    }
+
+    // Debounce auto-add logic (300ms after user stops typing)
+    autoAddTimeoutRef.current = setTimeout(() => {
+      setDecisionTable(prev => {
+        const isLastRow = ruleId === prev.rules[prev.rules.length - 1].id;
+        const isInputChange = type === 'input';
+        const hasValue = value.trim() !== '';
+
+        // Check if we need to add a new row
+        if (isLastRow && isInputChange && hasValue) {
+          // Check if auto-add row doesn't already exist
+          const lastRule = prev.rules[prev.rules.length - 1];
+          const hasAnyValue = Object.values(lastRule.inputs).some(inp => 
+            inp && inp.value && inp.value.trim() !== ''
+          ) || Object.values(lastRule.outputs).some(out => 
+            out && typeof out === 'string' && out.trim() !== ''
+          );
+
+          if (hasAnyValue) {
+            const newRule: DecisionRule = {
+              id: `rule${Date.now()}`,
+              inputs: prev.inputs.reduce((acc, input) => ({ ...acc, [input.id]: { value: '', operator: '==' } }), {}),
+              outputs: prev.outputs.reduce((acc, output) => ({ ...acc, [output.id]: '' }), {})
+            };
+            
+            return {
+              ...prev,
+              rules: [...prev.rules, newRule]
+            };
+          }
+        }
+
+        return prev;
+      });
+    }, 300);
+  }, []);
 
   const handleOperatorChange = (ruleId: string, variableId: string, operator: string) => {
     setDecisionTable(prev => {
@@ -524,16 +570,25 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
 
   const handleColumnEdit = (type: 'input' | 'output', columnId: string) => {
     const column = decisionTable[type === 'input' ? 'inputs' : 'outputs'].find((col: any) => col.id === columnId);
+    
+    console.log('🔍 Column Edit Debug:');
+    console.log('Edit Type:', type);
+    console.log('Edit ColumnId:', columnId);
+    console.log('Found Column:', column);
+    
     setColumnModal({
       visible: true,
       type,
       mode: 'edit',
       columnId
     });
-    form.setFieldsValue({
-      ...column,
-      variableName: column?.name || column?.variableName
-    });
+    // Set form values after the modal is shown
+    setTimeout(() => {
+      form.setFieldsValue({
+        ...column,
+        variableName: column?.variableName || ''
+      });
+    }, 0);
   };
 
   const handleColumnAdd = (type: 'input' | 'output') => {
@@ -542,21 +597,33 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
       type,
       mode: 'new'
     });
-    form.resetFields();
+    // Reset form fields after the modal is shown
+    setTimeout(() => {
+      form.resetFields();
+    }, 0);
   };
 
   const handleColumnSave = (values: any) => {
     const { type, mode, columnId } = columnModal;
+    
+    console.log('🔍 Column Save Debug:');
+    console.log('Mode:', mode);
+    console.log('Type:', type);
+    console.log('ColumnId:', columnId);
+    console.log('Values:', values);
+    console.log('Current columns before save:', decisionTable[type === 'input' ? 'inputs' : 'outputs']);
     
     if (mode === 'new') {
       const newColumn = {
         id: `new_${Date.now()}`,
         name: values.name,
         type: values.type,
-        variableName: values.variableName || values.name,
+        variableName: values.variableName || '',
         allowedValues: values.allowedValues || [],
         customProperties: values.customProperties || {}
       };
+      
+      console.log('🆕 Creating new column:', newColumn);
       
       setDecisionTable(prev => ({
         ...prev,
@@ -570,58 +637,162 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
         }))
       }));
     } else {
-      setDecisionTable(prev => ({
-        ...prev,
-        [type === 'input' ? 'inputs' : 'outputs']: prev[type === 'input' ? 'inputs' : 'outputs'].map((col: any) => 
+      console.log('✏️ Editing existing column:', columnId);
+      console.log('✏️ New values:', values);
+      
+      setDecisionTable(prev => {
+        const updatedColumns = prev[type === 'input' ? 'inputs' : 'outputs'].map((col: any) => 
           col.id === columnId 
             ? { 
                 ...col, 
-                ...values,
-                name: values.variableName || values.name || col.name
+                ...values
               }
             : col
-        )
-      }));
+        );
+        
+        console.log('✏️ Updated columns:', updatedColumns);
+        
+        return {
+          ...prev,
+          [type === 'input' ? 'inputs' : 'outputs']: updatedColumns
+        };
+      });
     }
     
     setColumnModal({ visible: false, type: 'input', mode: 'new' });
-    form.resetFields();
+    // Reset fields after modal is closed
+    setTimeout(() => {
+      form.resetFields();
+    }, 100);
+    
+    console.log('✅ Column save completed, modal closed');
   };
 
   const handleSave = async () => {
+    console.log('🔍 DMN Save Debug Information:');
+    
     try {
       // Convert decision table to DMN XML using the parser
+      console.log('🔄 Generating DMN XML...');
       const dmnXml = generateDmn(decisionTable, modelName || 'Decision');
       
-      if (!dmnXml) {
+      if (!dmnXml || dmnXml.trim() === '') {
+        console.error('❌ DMN XML generation failed - empty result');
         message.error('Failed to generate DMN XML');
         return;
       }
       
       if (modelId) {
+        console.log('💾 Saving to server...');
         // Save to server using the model source hook
         const result = await saveModelSource(modelId, dmnXml, `${modelName}.dmn`);
         
-        if (result.success) {
+        console.log('📡 Save result:', result);
+        
+        if (result && result.success) {
+          console.log('✅ Save successful');
           message.success('Decision table saved successfully');
           onSave?.(decisionTable);
         } else {
-          message.error(result.error || 'Failed to save decision table');
+          console.error('❌ Save failed:', result?.error || 'Unknown error');
+          message.error(result?.error || 'Failed to save decision table');
         }
       } else {
+        console.log('💾 Local save only (no modelId provided)');
         // Local save only
         onSave?.(decisionTable);
         message.success('Decision table saved locally');
       }
     } catch (error) {
+      console.error('❌ Save error:', error);
       message.error('Failed to save decision table');
-      console.error('Save error:', error);
     }
   };
 
   const handleExport = () => {
     onExport?.(decisionTable);
     message.success('Decision table exported successfully');
+  };
+
+  const handleDeployDmn = async () => {
+    setIsDeploying(true);
+
+    try {
+      // Filter out the auto-add empty row (last row that's completely empty)
+      const actualRules = decisionTable.rules.filter(rule => {
+        const hasInputValue = Object.values(rule.inputs).some(val => 
+          val && typeof val === 'object' && val.value && val.value.trim() !== ''
+        );
+        const hasOutputValue = Object.values(rule.outputs).some(val => 
+          val && typeof val === 'string' && val.trim() !== ''
+        );
+        return hasInputValue || hasOutputValue;
+      });
+
+      // Check if we have at least one complete rule
+      if (actualRules.length === 0) {
+        message.warning('Cannot deploy: Please add at least one complete rule to the decision table.');
+        setIsDeploying(false);
+        return;
+      }
+      // Generate DMN XML from current decision table
+      const dmnXml = generateDmn(decisionTable, modelName || 'Decision');
+      
+      if (!dmnXml || dmnXml.trim() === '') {
+        message.error('Failed to generate DMN XML for deployment');
+        setIsDeploying(false);
+        return;
+      }
+
+      // Create a Blob from the DMN XML content
+      const dmnBlob = new Blob([dmnXml], { type: 'application/xml' });
+      const dmnFile = new File([dmnBlob], `${modelName || 'decision'}.dmn`, { type: 'application/xml' });
+
+      // Get Flowable configuration from environment
+      const FLOWABLE_BASE_URL = process.env.NEXT_PUBLIC_FLOWABLE_BASE_URL || 'http://localhost:8080';
+      const FLOWABLE_USERNAME = process.env.NEXT_PUBLIC_FLOWABLE_USERNAME || 'admin';
+      const FLOWABLE_PASSWORD = process.env.NEXT_PUBLIC_FLOWABLE_PASSWORD || 'test';
+
+      // Create Basic Auth credentials
+      const credentials = btoa(`${FLOWABLE_USERNAME}:${FLOWABLE_PASSWORD}`);
+
+      // Create FormData for multipart/form-data request
+      const formData = new FormData();
+      formData.append('file', dmnFile);
+
+      console.log('🔍 Deploy DMN Debug:');
+      console.log('URL:', `${FLOWABLE_BASE_URL}/flowable-rest/dmn-api/dmn-repository/deployments`);
+      console.log('Username:', FLOWABLE_USERNAME);
+      console.log('Auth header:', `Basic ${credentials}`);
+
+      // Deploy to Flowable REST API
+      const response = await fetch(`${FLOWABLE_BASE_URL}/flowable-rest/dmn-api/dmn-repository/deployments`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Basic ${credentials}`
+        },
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error(`Deploy DMN failed: ${response.status} ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('Deploy DMN result:', result);
+
+      // Show success notification
+      message.success('Deploy DMN successfully');
+      
+      // Call optional deploy callback
+      onDeploy?.(result);
+
+    } catch (error) {
+      console.error('Deploy DMN error:', error);
+      message.error(`Deploy DMN failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsDeploying(false);
+    }
   };
 
   const handleValidate = () => {
@@ -638,19 +809,44 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
     }
   };
 
+  // Add horizontal scroll with mouse wheel
+  useEffect(() => {
+    const container = tableContainerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      // Check if the container has horizontal scroll
+      if (e.shiftKey || container.scrollWidth > container.clientWidth * 1.5) {
+        e.preventDefault();
+        container.scrollLeft += e.deltaY;
+      }
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => container.removeEventListener('wheel', handleWheel);
+  }, [decisionTable.inputs.length, decisionTable.outputs.length]);
+
+  // Add keyboard shortcut for Ctrl+S to save
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        handleSave();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [decisionTable, modelId, modelName, saveModelSource, generateDmn, onSave]);
+
   // Navigation handlers
   const handleBreadcrumbClick = (path: string) => {
     switch (path) {
-      case 'workspaces':
-        router.push('/workspaces');
-        break;
-      case 'workspace':
-        router.push('/workspaces');
+      case 'models':
+        router.push('/');
         break;
       case 'app':
-        if (workspaceId && appId) {
-          router.push(`/workspaces/${workspaceId}/${appId}`);
-        }
+        router.push('/');
         break;
       default:
         break;
@@ -740,23 +936,16 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#8c8c8c' }}>
             <span 
               style={{ cursor: 'pointer', color: '#1890ff' }}
-              onClick={() => handleBreadcrumbClick('workspaces')}
+              onClick={() => handleBreadcrumbClick('models')}
             >
-              Workspaces
-            </span>
-            <span>/</span>
-            <span 
-              style={{ cursor: 'pointer', color: '#1890ff' }}
-              onClick={() => handleBreadcrumbClick('workspace')}
-            >
-              My workspace
+              All Models
             </span>
             <span>/</span>
             <span 
               style={{ cursor: 'pointer', color: '#1890ff' }}
               onClick={() => handleBreadcrumbClick('app')}
             >
-              bpmn2
+{modelName}
             </span>
           </div>
 
@@ -810,7 +999,7 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
       </div>
 
       {/* Main Content */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+      <div style={{ flex: 1, display: 'flex', overflow: 'auto' }}>
         {/* Central Editor Area */}
         <div style={{ flex: 1, backgroundColor: '#ffffff', position: 'relative' }}>
           {/* Toolbar */}
@@ -827,6 +1016,15 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
                 icon={<SaveOutlined />} 
                 onClick={handleSave}
                 loading={saveLoading}
+              />
+            </Tooltip>
+            <Tooltip title="Deploy DMN">
+              <Button 
+                type="text" 
+                icon={<CloudUploadOutlined />} 
+                onClick={handleDeployDmn}
+                loading={isDeploying}
+                style={{ color: '#52c41a' }}
               />
             </Tooltip>
             <Tooltip title="Undo">
@@ -875,20 +1073,38 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
 
             {/* Decision Table - Dynamic Grid */}
             <div style={{ 
-              display: 'flex', 
-              justifyContent: 'center', 
               marginTop: '20px',
-              marginBottom: '20px'
+              marginBottom: '20px',
+              width: '100%'
             }}>
-              <div style={{ 
-                border: '1px solid #d9d9d9',
-                borderRadius: '4px',
-                backgroundColor: '#ffffff',
-                overflowX: 'auto'
-              }}>
+              <div 
+                ref={tableContainerRef}
+                style={{ 
+                  border: '1px solid #d9d9d9',
+                  borderRadius: '4px',
+                  backgroundColor: '#ffffff',
+                  overflowX: 'auto',
+                  overflowY: 'hidden',
+                  width: '100%',
+                  maxWidth: '100%',
+                  scrollBehavior: 'smooth',
+                  cursor: 'grab',
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: '#d9d9d9 transparent',
+                }}
+                onMouseDown={()=>{if (tableContainerRef.current) {
+                  tableContainerRef.current.style.cursor = 'grabbing';
+                }
+                }}
+                onMouseUp={()=>{if (tableContainerRef.current) {
+                  tableContainerRef.current.style.cursor = 'grab';
+                }
+                }}
+                >
                 <table style={{ 
                   borderCollapse: 'collapse',
-                  fontSize: '14px'
+                  fontSize: '14px',
+                  width: 'max-content'
                 }}>
                   <thead>
                     <tr>
@@ -898,13 +1114,18 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
                           border: '1px solid #d9d9d9', 
                           padding: '8px',
                           backgroundColor: '#fafafa',
-                          position: 'relative'
+                          position: 'relative',
+                          minWidth: '250px',
+                          width: '250px',
+                          maxWidth: '250px'
                         }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-                              <span style={{ fontSize: '12px', color: '#8c8c8c' }}>Condition</span>
                               <span style={{ fontSize: '14px', fontWeight: '500', color: '#262626' }}>
                                 {input.name || `Input ${inputIndex + 1}`}
+                              </span>
+                              <span style={{ fontSize: '12px', color: '#8c8c8c' }}>
+                                {input.variableName || `input${inputIndex + 1}`}
                               </span>
                               <span style={{ 
                                 fontSize: '10px', 
@@ -932,13 +1153,28 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
                           border: '1px solid #d9d9d9', 
                           padding: '8px',
                           backgroundColor: '#e6f7ff',
-                          position: 'relative'
+                          position: 'relative',
+                          minWidth: '250px',
+                          width: '250px',
+                          maxWidth: '250px'
                         }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-                              <span style={{ fontSize: '12px', color: '#8c8c8c' }}>Output</span>
                               <span style={{ fontSize: '14px', fontWeight: '500', color: '#262626' }}>
                                 {output.name || `Output ${outputIndex + 1}`}
+                              </span>
+                              <span style={{ fontSize: '12px', color: '#8c8c8c' }}>
+                                {output.variableName || `output${outputIndex + 1}`}
+                              </span>
+                              <span style={{ 
+                                fontSize: '10px', 
+                                color: '#52c41a', 
+                                backgroundColor: '#f6ffed', 
+                                padding: '2px 6px', 
+                                borderRadius: '3px',
+                                marginTop: '2px'
+                              }}>
+                                {getOutputType(output.id).toUpperCase()}
                               </span>
                             </div>
                             <Dropdown 
@@ -961,101 +1197,29 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
                         }}>
                           {/* Input cells */}
                           {decisionTable.inputs.map((input, inputIndex) => (
-                            <td key={input.id} style={{ 
-                              border: '1px solid #d9d9d9', 
-                              padding: '8px',
-                              backgroundColor: isLastRow ? '#f8f9fa' : '#fafafa',
-                              height: '40px',
-                              position: 'relative'
-                            }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}>
-                                <Tooltip title={`Available operators for ${getInputType(input.id)} type`}>
-                                  <Select
-                                    value={rule.inputs[input.id]?.operator || '=='}
-                                    size="small"
-                                    style={{ width: '100px', fontSize: '12px' }}
-                                    onChange={(value) => handleOperatorChange(rule.id, input.id, value)}
-                                    styles={{
-                                      popup: {
-                                        root: {
-                                          maxHeight: '200px', 
-                                          overflowY: 'auto',
-                                          zIndex: 9999
-                                        }
-                                      }
-                                    }}
-                                    getPopupContainer={(trigger) => trigger.parentNode}
-                                  >
-                                    {getOperatorOptions(getInputType(input.id)).map(op => (
-                                      <Option key={op.value} value={op.value}>
-                                        {op.label}
-                                      </Option>
-                                    ))}
-                                  </Select>
-                                </Tooltip>
-                                <Input
-                                  value={rule.inputs[input.id]?.value || ''}
-                                  onChange={(e) => handleCellChange(rule.id, 'input', input.id, e.target.value)}
-                                  placeholder={isLastRow ? "Type to add new rule..." : "–"}
-                                  style={{ 
-                                    border: isLastRow ? '1px solid #d9d9d9' : 'none', 
-                                    backgroundColor: isLastRow ? '#ffffff' : 'transparent', 
-                                    flex: 1,
-                                    fontSize: '12px',
-                                    borderRadius: isLastRow ? '4px' : '0'
-                                  }}
-                                  size="small"
-                                />
-                                {isLastRow && inputIndex === 0 && (
-                                  <div style={{
-                                    position: 'absolute',
-                                    top: '2px',
-                                    right: '8px',
-                                    fontSize: '10px',
-                                    color: '#8c8c8c',
-                                    fontStyle: 'italic'
-                                  }}>
-                                    Auto-add
-                                  </div>
-                                )}
-                              </div>
-                            </td>
+                            <InputCell
+                              key={input.id}
+                              rule={rule}
+                              input={input}
+                              inputIndex={inputIndex}
+                              isLastRow={isLastRow}
+                              getInputType={getInputType}
+                              getOperatorOptions={getOperatorOptions}
+                              handleOperatorChange={handleOperatorChange}
+                              handleCellChange={handleCellChange}
+                            />
                           ))}
                           {/* Output cells */}
                           {decisionTable.outputs.map((output, outputIndex) => (
-                            <td key={output.id} style={{ 
-                              border: '1px solid #d9d9d9', 
-                              padding: '8px',
-                              backgroundColor: isLastRow ? '#f8f9fa' : '#ffffff',
-                              height: '40px',
-                              position: 'relative'
-                            }}>
-                              <Input
-                                value={rule.outputs[output.id] || ''}
-                                onChange={(e) => handleCellChange(rule.id, 'output', output.id, e.target.value)}
-                                placeholder={isLastRow ? "Type to add new rule..." : "–"}
-                                style={{ 
-                                  border: isLastRow ? '1px solid #d9d9d9' : 'none', 
-                                  backgroundColor: isLastRow ? '#ffffff' : 'transparent', 
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  borderRadius: isLastRow ? '4px' : '0'
-                                }}
-                                size="small"
-                              />
-                              {isLastRow && outputIndex === 0 && (
-                                <div style={{
-                                  position: 'absolute',
-                                  top: '2px',
-                                  right: '8px',
-                                  fontSize: '10px',
-                                  color: '#8c8c8c',
-                                  fontStyle: 'italic'
-                                }}>
-                                  Auto-add
-                                </div>
-                              )}
-                            </td>
+                            <OutputCell
+                              key={output.id}
+                              rule={rule}
+                              output={output}
+                              outputIndex={outputIndex}
+                              isLastRow={isLastRow}
+                              getOutputType={getOutputType}
+                              handleCellChange={handleCellChange}
+                            />
                           ))}
                         </tr>
                       );
@@ -1213,10 +1377,10 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
           <Form.Item
             name="variableName"
             label="Variable Name"
-            rules={[{ required: true, message: 'Please enter variable name' }]}
+            rules={[{ required: false }]}
           >
             <Input 
-              placeholder="Enter variable name"
+              placeholder="Enter variable name (optional)"
             />
           </Form.Item>
 

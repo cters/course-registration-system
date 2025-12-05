@@ -1,18 +1,17 @@
 'use client';
 
-import React, { use } from 'react';
+import React from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, Typography, Button } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 
 const { Title, Paragraph } = Typography;
 
-export default function CaseEditorPage({ params }: { params: Promise<{ workspaceId: string; appId: string }> }) {
-  // Unwrap the params Promise using React.use()
-  const resolvedParams = use(params);
+export default function CaseEditorPage() {
   const searchParams = useSearchParams();
   const modelId = searchParams.get('modelId') || 'case-model-1';
   const modelName = searchParams.get('modelName') || 'case1';
+  
   return (
     <div style={{ 
       height: '100vh', 
@@ -43,3 +42,4 @@ export default function CaseEditorPage({ params }: { params: Promise<{ workspace
     </div>
   );
 }
+

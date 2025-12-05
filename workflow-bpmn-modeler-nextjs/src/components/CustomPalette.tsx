@@ -224,7 +224,7 @@ const CustomPalette: React.FC<CustomPaletteProps> = ({ onElementClick, onElement
       icon.style.color = '#1890ff';
     }
     
-    // Call the parent's click handler
+    // Call the parent's click handler to restore functionality
     onElementClick(item.type, item.options);
     
     // Restore visual state after a short delay
@@ -239,26 +239,29 @@ const CustomPalette: React.FC<CustomPaletteProps> = ({ onElementClick, onElement
   };
 
   const handleDragStart = (e: React.DragEvent, item: PaletteItem) => {
+    console.log('🚀 Drag started from custom palette:', item.type, item.options);
+    
+    // Set the BPMN element data for the canvas to receive
     e.dataTransfer.setData('application/bpmn-element', JSON.stringify({
       type: item.type,
       name: item.name,
-      icon: item.icon,
       options: item.options
     }));
+    
+    // Also set as text for debugging
+    e.dataTransfer.setData('text/plain', `${item.type}:${item.name}`);
     
     // Set drag effect
     e.dataTransfer.effectAllowed = 'copy';
     
-    // Create custom drag image for lanes
-    if (item.type === 'bpmn:Lane') {
-      const dragImage = createDragImage(item);
-      e.dataTransfer.setDragImage(dragImage, 50, 25);
-    }
+    // Create custom drag image for better visual feedback
+    const dragImage = createDragImage(item);
+    e.dataTransfer.setDragImage(dragImage, 50, 25);
     
     // Call the parent's drag start handler
     onElementDragStart(item.type);
     
-    // Add visual feedback for drag start (only for actual drag operations)
+    // Add visual feedback for drag start
     const target = e.currentTarget as HTMLElement;
     target.style.opacity = '0.5';
     target.style.transform = 'scale(0.95)';
@@ -678,13 +681,12 @@ const CustomPalette: React.FC<CustomPaletteProps> = ({ onElementClick, onElement
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {paletteItems.slice(0, 11).map(item => (
               <Tooltip key={item.id} title={item.name} placement="right">
-                <Button
-                  type="text"
-                  size="small"
-                  icon={item.icon}
+                <div
                   draggable
                   onClick={(e) => handleElementClick(e, item)}
                   onDragStart={(e) => handleDragStart(e, item)}
+                  onDragEnd={handleDragEnd}
+                  onMouseDown={handleMouseDown}
                   style={{
                     width: '32px',
                     height: '32px',
@@ -692,9 +694,19 @@ const CustomPalette: React.FC<CustomPaletteProps> = ({ onElementClick, onElement
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: '#1890ff',
-                    cursor: 'grab'
+                    cursor: 'grab',
+                    borderRadius: '4px',
+                    transition: 'background-color 0.2s ease'
                   }}
-                />
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = '#f5f5f5';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  {item.icon}
+                </div>
               </Tooltip>
             ))}
           </div>

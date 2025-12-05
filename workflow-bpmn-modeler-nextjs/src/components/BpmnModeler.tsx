@@ -490,11 +490,18 @@ const BpmnModeler = React.forwardRef<any, BpmnModelerProps>(({
       
       try {
         const data = e.dataTransfer?.getData('application/bpmn-element');
-        if (!data) return;
+        console.log('🎯 Drop data received:', data);
+        
+        if (!data) {
+          console.log('❌ No drag data found');
+          return;
+        }
 
         const elementData = JSON.parse(data);
         const elementType = elementData.type;
         const options = elementData.options || undefined;
+        
+        console.log('📦 Parsed element data:', { elementType, options });
 
         // Get canvas reference first
         const canvasElement = canvasRef.current;

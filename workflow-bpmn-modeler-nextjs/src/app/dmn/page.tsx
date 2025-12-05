@@ -1,14 +1,12 @@
 'use client';
 
-import React, { useEffect, useState, use } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { message, Spin } from 'antd';
 import DmnEditor from '@/components/DmnEditor';
 import { useModelSource, useGetModel, useGetModelSource } from '@/hooks';
 
-export default function DmnEditorPage({ params }: { params: Promise<{ workspaceId: string; appId: string }> }) {
-  // Unwrap the params Promise using React.use()
-  const resolvedParams = use(params);
+export default function DmnEditorPage() {
   const searchParams = useSearchParams();
   const modelId = searchParams.get('modelId') || 'dmn-model-1';
   const modelName = searchParams.get('modelName') || 'dmn1';
@@ -106,9 +104,8 @@ export default function DmnEditorPage({ params }: { params: Promise<{ workspaceI
         saveModelSource={saveModelSource}
         saveLoading={saveLoading}
         saveError={saveError}
-        workspaceId={resolvedParams.workspaceId}
-        appId={resolvedParams.appId}
       />
     </div>
   );
 }
+
