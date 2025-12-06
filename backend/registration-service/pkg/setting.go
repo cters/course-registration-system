@@ -10,6 +10,7 @@ type Config struct {
 	DBName     string `mapstructure:"DB_NAME"`
 	DBSSL      string `mapstructure:"DB_SSL"`
 	ServerPort string `mapstructure:"SERVER_PORT"`
+	GRPCPort   string `mapstructure:"GRPC_PORT"`
 
 	JwtExpiration time.Duration `mapstructure:"JWT_EXPIRATION"`
 	SecretKey     string    `mapstructure:"SECRET_KEY"`
@@ -28,4 +29,11 @@ type Config struct {
 	LogCompress  bool   `mapstructure:"LOG_COMPRESS"`
 
 	CourseAddr string `mapstructure:"COURSE_ADDR"`
+
+	FlowableBaseURL  string `mapstructure:"FLOWABLE_BASE_URL"`
+	FlowableUsername string `mapstructure:"FLOWABLE_USERNAME"`
+	FlowablePassword string `mapstructure:"FLOWABLE_PASSWORD"`
+	FlowableDecisionKey string `mapstructure:"FLOWABLE_DECISION_KEY"`
+
+	CourseServiceURL string `mapstructure:"COURSE_SERVICE_URL"`
 }

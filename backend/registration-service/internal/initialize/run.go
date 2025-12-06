@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	grpc_server "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/grpc"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
@@ -58,7 +59,16 @@ func Run() (*gin.Engine, string) {
 	}
 	courseClient := course.NewCourseServiceClient(conn)
 
-	// 6> Initialize router
+	// 6> Initialize gRPC server
+	go grpc_server.InitializeGRPCServer(
+		config,
+		db,
+		logger,
+		redisClient,
+		courseClient,
+	)
+
+	// 7> Initialize router
 	r := InitRouter(config, db, logger, redisClient, courseClient)
 
 	return r, config.ServerPort

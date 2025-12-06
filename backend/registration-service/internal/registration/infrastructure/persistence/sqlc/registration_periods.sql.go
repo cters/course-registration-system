@@ -7,7 +7,6 @@ package sqlc
 
 import (
 	"context"
-	"database/sql"
 	"time"
 )
 
@@ -86,8 +85,8 @@ type GetRegistrationPeriodsRow struct {
 	StartDate         time.Time
 	EndDate           time.Time
 	IsActive          bool
-	CreatedAt         sql.NullTime
-	UpdatedAt         sql.NullTime
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 	SemesterCode      string
 	SemesterName      string
 }

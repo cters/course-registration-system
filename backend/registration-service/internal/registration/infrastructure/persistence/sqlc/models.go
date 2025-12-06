@@ -5,7 +5,6 @@
 package sqlc
 
 import (
-	"database/sql"
 	"time"
 )
 
@@ -18,13 +17,15 @@ type GoRegistration struct {
 	RegistrationStatus string
 	PeriodID           int32
 	RegistrationDate   time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type GoRegistrationLog struct {
 	LogID          int32
 	RegistrationID int32
 	Action         string
-	CreatedAt      sql.NullTime
+	CreatedAt      time.Time
 }
 
 type GoRegistrationPeriod struct {
@@ -35,8 +36,8 @@ type GoRegistrationPeriod struct {
 	StartDate         time.Time
 	EndDate           time.Time
 	IsActive          bool
-	CreatedAt         sql.NullTime
-	UpdatedAt         sql.NullTime
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 type GoSemester struct {
@@ -46,6 +47,6 @@ type GoSemester struct {
 	StartDate    time.Time
 	EndDate      time.Time
 	IsActive     bool
-	CreatedAt    sql.NullTime
-	UpdatedAt    sql.NullTime
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
