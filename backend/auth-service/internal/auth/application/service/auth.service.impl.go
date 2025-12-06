@@ -7,13 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 	httpDto "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/domain/entity"
 	authRepo "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/domain/valueobject"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/utils"
@@ -66,8 +66,17 @@ func (a *authService) Me(ctx context.Context, token string) (*httpDto.MeRes, err
 
 // CreateAccount implements AuthService.
 func (a *authService) CreateAccount(ctx context.Context, account *httpDto.CreateAccountReq) (*httpDto.CreateAccountRes, error) {
+	// 0. Validate domain value objects
+	emailVO, err := valueobject.NewEmail(account.Email)
+	if err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+	if err := valueobject.ValidatePassword(account.Password); err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+
 	// Check username exists
-	userFound, err := a.authRepo.CheckUserExist(ctx, account.Email)
+	userFound, err := a.authRepo.CheckUserExist(ctx, emailVO.String())
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("check email exist: %w", err))
 	}
@@ -81,9 +90,9 @@ func (a *authService) CreateAccount(ctx context.Context, account *httpDto.Create
 	}
 	hashedPassword := crypto.HashPassword(account.Password, salt)
 
-	userAccount := strings.Split(account.Email, "@")[0]
+	userAccount := valueobject.UserAccountFromEmail(emailVO)
 	newAccount := &entity.Account{
-		UserEmail:    account.Email,
+		UserEmail:    emailVO.String(),
 		UserAccount:  userAccount,
 		UserPassword: hashedPassword,
 		UserSalt:     salt,
@@ -100,7 +109,7 @@ func (a *authService) CreateAccount(ctx context.Context, account *httpDto.Create
 		UserID:      createdID, // giả định repo trả về kiểu int64/uint
 		UserAccount: userAccount,
 		Username:    account.Name,
-		UserEmail:   account.Email,
+		UserEmail:   emailVO.String(),
 		UserPhone:   account.Phone,
 	}, nil
 }

@@ -1,6 +1,6 @@
 include .env
 
-GOOSE_DBSTRING ?= "postgresql://$(strip $(DB_USER)):$(strip $(DB_PASSWORD))@$(strip $(DB_HOST)):$(strip $(DB_PORT))/$(strip $(DB_NAME))?sslmode=$(strip $(DB_SSL))"
+GOOSE_DBSTRING ?= "postgresql://$(strip $(WRITE_DB_USER)):$(strip $(WRITE_DB_PASSWORD))@$(strip $(WRITE_DB_HOST)):$(strip $(WRITE_DB_PORT))/$(strip $(WRITE_DB_NAME))?sslmode=$(strip $(WRITE_DB_SSL))"
 GOOSE_MIGRATION_DIR ?= internal/auth/infrastructure/persistence/schema 
 GOOSE_DRIVER ?= postgres
 
@@ -36,4 +36,8 @@ proto:
 	@echo "Generating gRPC code..."
 	protoc --go_out=internal/auth/proto --go-grpc_out=internal/auth/proto internal/auth/proto/*.proto
 
-.PHONY: dev build create_migration upse downse sqlgen swag proto
+test:
+	@echo "Running integration tests..."
+	go test ./tests/integration -v
+
+.PHONY: dev build create_migration upse downse sqlgen swag proto test
