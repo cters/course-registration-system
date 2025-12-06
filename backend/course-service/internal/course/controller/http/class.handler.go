@@ -68,7 +68,7 @@ func (ch *ClassHandler) GetClassesByCourse(ctx *gin.Context) (res interface{}, e
 		return nil, response.NewAPIError(http.StatusBadRequest, response.ErrValidationFailed, "Invalid request data", "Course ID must be an integer")
 	}
 
-	out, err := ch.classService.GetClassesByCourse(ctx, int32(courseIDInt32))
+	out, err := ch.classService.GetClassesByCourseID(ctx, int32(courseIDInt32))
 	if err != nil {
 		return nil, err
 	}

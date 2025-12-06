@@ -38,14 +38,8 @@ type GoCourse struct {
 	CourseUpdatedAt   sql.NullTime
 }
 
-type GoDepartment struct {
-	DepartmentID   int32
-	DepartmentName string
-	DepartmentCode string
-}
-
 type GoPeriod struct {
-	PeriodID    int32
+	PeriodID    int16
 	PeriodStart time.Time
 	PeriodEnd   time.Time
 }

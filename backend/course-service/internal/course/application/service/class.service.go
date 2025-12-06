@@ -17,7 +17,7 @@ type (
 
 		DeleteClass(ctx context.Context, classID int32) (err error)
 
-		GetClassesByCourse(ctx context.Context, courseID int32) (output []*httpDto.GetClassRes, err error)
+		GetClassesByCourseID(ctx context.Context, courseID int32) (output []*httpDto.GetClassRes, err error)
 
 		GetClassDetails(ctx context.Context, classID int32) (output *httpDto.ClassDetailsRes, err error)
 	}

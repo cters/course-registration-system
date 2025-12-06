@@ -19,7 +19,7 @@ import (
 
 type sClassService struct {
 	classRepo   repo.ClassRepository
-	authClient  *client.AuthClient
+	authClient  client.IAuthClient
 	logger      *zap.Logger
 	redisClient *redis.Client
 }
@@ -184,7 +184,7 @@ func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq)
 	}, nil
 }
 
-func (s *sClassService) GetClassesByCourse(ctx context.Context, courseID int32) (output []*dto.GetClassRes, err error) {
+func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32) (output []*dto.GetClassRes, err error) {
 	results, err := s.classRepo.GetClassesByCourse(ctx, courseID)
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("get classes by course: %w", err))
@@ -207,10 +207,11 @@ func (s *sClassService) GetClassesByCourse(ctx context.Context, courseID int32) 
 			PracticeCapacity:     r.PracticeCapacity,
 			TheoryInstructorID:   utils.FromNullString(r.TheoryInstructorID),
 			PracticeInstructorID: utils.FromNullString(r.PracticeInstructorID),
-			CreatedAt:            *r.CreatedAt,
-			UpdatedAt:            *r.UpdatedAt,
+			CreatedAt:            r.CreatedAt,
+			UpdatedAt:            r.UpdatedAt,
 		})
 	}
+
 	return classes, nil
 }
 
@@ -274,7 +275,7 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 
 func ClassServiceImpl(
 	classRepo repo.ClassRepository,
-	authClient *client.AuthClient,
+	authClient client.IAuthClient,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) IClassService {

@@ -64,3 +64,21 @@ func InitClass(
 	handler := http.NewClassHandler(classService)
 	return handler
 }
+
+
+func InitSchedule(
+	config setting.Config,
+	db *sql.DB,
+	logger *zap.Logger,
+	redisClient *redis.Client,
+) *http.ScheduleHandler {
+	scheduleRepo := repo.NewScheduleRepository(db)
+	registrationClient, err := client.NewRegistrationClient(config.RegistrationServiceURL)
+	if err != nil {
+		logger.Error("Failed to initialize registration client", zap.Error(err))
+		panic(err)
+	}
+	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient)
+	handler := http.NewScheduleHandler(scheduleService)
+	return handler
+}

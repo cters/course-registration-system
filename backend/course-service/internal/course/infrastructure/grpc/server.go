@@ -1,9 +1,12 @@
 package grpc
 
 import (
+	"context"
 	"database/sql"
 	"log"
 	"net"
+	"os/signal"
+	"syscall"
 
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
@@ -29,7 +32,8 @@ func InitializeGRPCServer(
 	courseRepo := repo.NewCourseRepository(db)
 	subjectRepo := repo.NewSubjectRepository(db)
 	classRepo := repo.NewClassRepository(db)
-	
+	// scheduleRepo := repo.NewScheduleRepository(db)
+
 	courseInfo := service.CourseInfoImpl(
 		courseRepo,
 		subjectRepo,
@@ -37,13 +41,18 @@ func InitializeGRPCServer(
 		logger,
 		redisClient,
 	)
-	
+
 	// Initialize Auth Client
 	authClient, err := client.NewAuthClient(config.AuthServiceURL)
 	if err != nil {
 		log.Fatalf("Failed to initialize auth client: %v", err)
 	}
 	defer authClient.Close()
+	registrationClient, err := client.NewRegistrationClient(config.RegistrationServiceURL)
+	if err != nil {
+		log.Fatalf("Failed to initialize registration client: %v", err)
+	}
+	defer registrationClient.Close()
 
 	classService := service.ClassServiceImpl(
 		classRepo,
@@ -51,6 +60,13 @@ func InitializeGRPCServer(
 		logger,
 		redisClient,
 	)
+
+	// scheduleService := service.ScheduleServiceImpl(
+	// 	scheduleRepo,
+	// 	registrationClient,
+	// 	logger,
+	// 	redisClient,
+	// )
 
 	grpcServer := grpc.NewServer()
 	courseServer := grpc_server.NewCourseServer(courseInfo, classService)
@@ -60,4 +76,27 @@ func InitializeGRPCServer(
 	if err := grpcServer.Serve(lis); err != nil {
 		log.Fatalf("failed to serve: %v", err)
 	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+    defer stop()
+
+    go func() {
+        log.Printf("gRPC server listening at %v", lis.Addr())
+        if err := grpcServer.Serve(lis); err != nil {
+            log.Printf("gRPC stopped: %v", err)
+        }
+    }()
+
+    // Wait for shutdown signal
+    <-ctx.Done()
+    log.Println("Shutdown signal received")
+
+    // Graceful stop
+    grpcServer.GracefulStop()
+
+    lis.Close()
+    authClient.Close()
+    registrationClient.Close()
+
+    log.Println("Server stopped gracefully")
 }

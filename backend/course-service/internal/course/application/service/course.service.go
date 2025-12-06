@@ -3,12 +3,12 @@ package service
 import (
 	"context"
 
+	appdto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service/dto"
 	httpDto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 )
 
 type (
 	ICourseAdmin interface {
-
 		CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (output *httpDto.CreateCourseRes, err error)
 
 		UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (output *httpDto.UpdateCourseRes, err error)
@@ -17,13 +17,12 @@ type (
 	}
 
 	ICourseInfo interface {
-		
-		GetCourseById(ctx context.Context, courseID int32) (out *httpDto.GetCourseByIdRes, err error)
+		GetCourseById(ctx context.Context, courseID int32) (out *appdto.Course, err error)
 
-		GetFullCourseInfoById(ctx context.Context, courseID int32) (out *httpDto.GetFullCourseInfoByIdRes, err error)
+		GetFullCourseInfoById(ctx context.Context, courseID int32) (out *appdto.FullCourseInfo, err error)
 
-		GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (out *httpDto.Courses, err error)
+		GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (out *appdto.Courses, err error)
 
-		SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*httpDto.Subject, error)
+		SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*appdto.Subject, error)
 	}
 )

@@ -1,26 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
 INSERT INTO
-    go_department (department_code, department_name)
-VALUES
-    ('ME', 'Faculty of Mechanical Engineering'),
-    ('MT', 'Faculty of Material Technology'),
-    ('EE', 'Faculty of Electrical and Electronics Engineering'),
-    ('AS', 'Faculty of Applied Science'),
-    ('CS', 'Faculty of Computer Science and Engineering'),
-    ('GP', 'Faculty of Geology and Petroleum Engineering'),
-    ('TE', 'Faculty of Transportation Engineering'),
-    ('CH', 'Faculty of Chemical Engineering'),
-    ('CE', 'Faculty of Civil Engineering'),
-    ('EN', 'Faculty of Environment and Natural Resources'),
-    ('IM', 'Faculty of Industrial Management'),
-    ('ISP', 'Office of International Study Programs'),
-    ('HRD', 'Human Resource Development and Training Center'),
-    ('IMT', 'Industrial Maintenance Training Center'),
-    ('FLC', 'Foreign Language Center');
--- +goose StatementEnd
--- +goose StatementBegin
-INSERT INTO
     go_subject (subject_id, subject_title, subject_credit)
 VALUES
     ('MT1003', 'Calculus 1', 4),
@@ -150,19 +130,19 @@ VALUES
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO
-    go_course (course_id, subject_id, semester_id, course_max_slot, course_current_slot)
+    go_course (subject_id, semester_id, course_max_slot, course_current_slot)
 VALUES
-    (1, 'MT1003', 1, 200, 0),
-    (2, 'CO1007', 1, 150, 0),
-    (3, 'SP1031', 1, 100, 0);
+    ('MT1003', 1, 200, 0),
+    ('CO1007', 1, 150, 0),
+    ('SP1031', 1, 100, 0);
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO 
-    go_room (room_id, room_name, room_building, room_capacity)
+    go_room (room_name, room_building, room_capacity)
 VALUES
-    (1, '101', 'BK.B6', 45),
-    (2, '102', 'BK.B6', 45),
-    (3, '103', 'BK.B6', 80);
+    ('101', 'BK.B6', 45),
+    ('102', 'BK.B6', 45),
+    ('103', 'BK.B6', 80);
 
 -- +goose StatementEnd
 -- +goose StatementBegin
@@ -180,20 +160,20 @@ VALUES
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO 
-    go_period (period_id, period_start, period_end)
+    go_period (period_start, period_end)
 VALUES
-    (1,  '06:00', '06:50'),
-    (2,  '07:00', '07:50'),
-    (3,  '08:00', '08:50'),
-    (4,  '09:00', '09:50'),
-    (5,  '10:00', '10:50'),
-    (6,  '11:00', '11:50'),
-    (7,  '12:30', '13:20'),
-    (8,  '13:30', '14:20'),
-    (9,  '14:30', '15:20'),
-    (10, '15:30', '16:20'),
-    (11, '16:30', '17:20'),
-    (12, '17:30', '18:20');
+    ( '06:00', '06:50'),
+    ( '07:00', '07:50'),
+    ( '08:00', '08:50'),
+    ( '09:00', '09:50'),
+    ( '10:00', '10:50'),
+    ( '11:00', '11:50'),
+    ( '12:30', '13:20'),
+    ( '13:30', '14:20'),
+    ( '14:30', '15:20'),
+    ( '15:30', '16:20'),
+    ( '16:30', '17:20'),
+    ( '17:30', '18:20');
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO
@@ -230,5 +210,5 @@ VALUES
 -- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin
-TRUNCATE go_schedule, go_class, go_course,  go_room, go_subject, go_department RESTART IDENTITY CASCADE;
+TRUNCATE go_schedule, go_class, go_course,  go_room, go_subject, go_period RESTART IDENTITY CASCADE;
 -- +goose StatementEnd
