@@ -1,5 +1,6 @@
 include .env
 
+# GOOSE_DBSTRING ?= "postgresql://$(strip $(WRITE_DB_USER)):$(strip $(WRITE_DB_PASSWORD))@$(strip $(WRITE_DB_HOST)):$(strip $(WRITE_DB_PORT))/$(strip $(WRITE_DB_NAME))?sslmode=$(strip $(WRITE_DB_SSL))"
 GOOSE_DBSTRING ?= "postgresql://$(strip $(DB_USER)):$(strip $(DB_PASSWORD))@$(strip $(DB_HOST)):$(strip $(DB_PORT))/$(strip $(DB_NAME))?sslmode=$(strip $(DB_SSL))"
 GOOSE_MIGRATION_DIR ?= internal/registration/infrastructure/persistence/schema 
 GOOSE_DRIVER ?= postgres
@@ -35,4 +36,8 @@ swag:
 	@echo "Generating Swagger documentation..."
 	swag init -g cmd/server/main.go -o cmd/swag/docs
 
-.PHONY: dev create_migration upse downse sqlgen swag
+test:
+	@echo "Running integration tests..."
+	go test ./tests/integration -v
+
+.PHONY: dev create_migration upse downse sqlgen swag test

@@ -26,6 +26,7 @@ type RegisterCourseReq struct {
 	CourseId int32  `json:"course_id" validate:"required"`
 	ClassId   int32  `json:"class_id" validate:"required"`
 	PeriodId  int32 `json:"period_id" validate:"required"`
+	RegistrationDate time.Time `json:"registration_date" validate:"required"`
 }
 
 type RegistrationRes struct {
@@ -38,10 +39,10 @@ type RegistrationRes struct {
 
 type CreateRegistrationPeriodReq struct {
 	SemesterID        int32     `json:"semester_id" validate:"required" example:"1"`
-	PeriodName        string    `json:"period_name" validate:"required" example:"Đợt đăng ký học kỳ 1"`
-	PeriodDescription string    `json:"period_description" example:"Đợt đăng ký chính thức cho sinh viên năm 3 và năm 4"`
-	StartDate         time.Time `json:"start_date" validate:"required" example:"2025-08-15T00:00:00Z"`
-	EndDate           time.Time `json:"end_date" validate:"required" example:"2025-08-30T23:59:59Z"`
+	PeriodName        string    `json:"period_name" validate:"required" example:"Đợt đăng ký học kỳ 1 - Năm học 2025-2026"`
+	PeriodDescription string    `json:"period_description" example:"Đợt đăng ký chính thức cho sinh viên năm 3 và năm 4 - Kỳ đầu tiên"`
+	StartDate         time.Time `json:"start_date" validate:"required" example:"2026-01-01T00:00:00Z"`
+	EndDate           time.Time `json:"end_date" validate:"required" example:"2026-01-07T23:59:59Z"`
 	IsActive          bool      `json:"is_active" example:"true"`
 }
 
@@ -116,6 +117,19 @@ type CreateSemesterRes struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+type SemesterRes struct {
+	SemesterID   int32     `json:"id"`
+	SemesterCode string    `json:"semester_code"`
+	SemesterName string    `json:"name"`
+	StartDate    time.Time `json:"start_date"`
+	EndDate      time.Time `json:"end_date"`
+	IsActive     bool      `json:"is_active"`
+}
+
+type SemestersRes struct {
+	Semesters []SemesterRes `json:"semesters"`
+}
+
 type RegistrationResult struct {
 	ID               int32     `json:"id"`
 	StudentID        string     `json:"student_id"`
@@ -160,13 +174,24 @@ type RegistrationHistoryItem struct {
 }
 
 type ScheduleItem struct {
-	ID        int32     `json:"id"`
-	ClassID   int32     `json:"class_id"`
+	ScheduleID        int32     `json:"schedule_id"`
+
+	ClassID   	int32     `json:"class_id"`
+	ClassGroup string `json:"class_group"`
+	
+	SubjectID        string    `json:"subject_id"`
+	SubjectTitle    string    `json:"subject_title"`
+
 	DayOfWeek int       `json:"day_of_week"` // 0-6 (Sunday-Saturday)
-	StartTime string    `json:"start_time"`  // Format: "HH:MM"
-	EndTime   string    `json:"end_time"`    // Format: "HH:MM"
-	Location  string    `json:"location"`
-	IsActive  bool      `json:"is_active"`
+	PeriodStart int 	 `json:"period_start"` // e.g., 1 for first period
+	PeriodEnd  int 	 `json:"period_end"`   // e.g., 3 for third period
+
+	RoomID   int    `json:"room_id"`
+	RoomName string    `json:"room_name"`
+	Campus  string    `json:"campus"`	
+
+	Weeks    string    `json:"weeks"` // e.g., "1-15", "1-15(odd)", "2-14(even)"
+
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -312,4 +337,22 @@ type OpenRegistrationPeriodResponse struct {
 type CloseRegistrationPeriodResponse struct {
 	PeriodID int32  `json:"period_id"`
 	IsActive bool   `json:"is_active"`
+}
+
+type EnrollmentDecisionInput struct {
+	StudentID 	 string `json:"student_id"`
+	CourseID 	 int32  `json:"course_id"`
+	ClassID 	 int32  `json:"class_id"`
+	PeriodID 	 int32  `json:"period_id"`
+	CurrentCredits int32 `json:"current_credits"`
+	MaxCredits	 int32 `json:"max_credits"`
+	StudentStatus string `json:"student_status"`
+	CurrentSchedule []TimeSlot `json:"current_schedule"`
+	ClassSchedule  []TimeSlot `json:"class_schedule"`
+	FinancialBlock bool   `json:"financial_block"`
+}
+
+type EnrollmentDecisionOutput struct {
+	Decision bool  `json:"decision"`
+	Reason   string `json:"reason"`
 }

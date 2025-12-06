@@ -5,7 +5,6 @@ export interface App {
   name: string;
   key: string;
   description?: string;
-  workspaceId: string;
   createdAt: string;
   updatedAt: string;
   createdBy?: string;
@@ -18,7 +17,6 @@ export interface AppCreateRequest {
   name: string;
   key: string;
   description?: string;
-  workspaceId: string;
   metadata?: Record<string, any>;
 }
 
@@ -30,7 +28,6 @@ export interface AppUpdateRequest {
 }
 
 export interface QueryAppsParams {
-  workspaceId?: string;
   searchText?: string;
   status?: string;
   page?: number;

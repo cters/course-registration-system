@@ -57,6 +57,12 @@ const modelTypes: ModelType[] = [
     label: 'Decision Table',
     icon: <div style={{ width: '16px', height: '16px', backgroundColor: '#722ed1', borderRadius: '2px' }}>📊</div>,
     paletteType: 'Flowable Work DMN'
+  },
+  {
+    value: 'decision-service',
+    label: 'Decision Service',
+    icon: <div style={{ width: '16px', height: '16px', backgroundColor: '#9254de', borderRadius: '2px' }}>🏛️</div>,
+    paletteType: 'Flowable Work Decision Service'
   }
 ];
 
@@ -128,6 +134,8 @@ const CreateModelModal: React.FC<CreateModelModalProps> = ({ visible, onCancel, 
             return 'form';
           case 'decision':
             return 'dmn';
+          case 'decision-service':
+            return 'decision-service';
           default:
             return 'bpmn';
         }
@@ -377,7 +385,7 @@ const CreateModelModal: React.FC<CreateModelModalProps> = ({ visible, onCancel, 
                   </p>
                   <p className="ant-upload-text">Click or drag file to this area to upload</p>
                   <p className="ant-upload-hint">
-                    Support for BPMN, CMMN, DMN, and XML files
+                    Support for BPMN, CMMN, DMN, Decision Service, and XML files
                   </p>
                 </Upload.Dragger>
               </div>
@@ -393,7 +401,7 @@ const CreateModelModal: React.FC<CreateModelModalProps> = ({ visible, onCancel, 
               key="include"
             >
               <div style={{ textAlign: 'center', padding: '40px 20px' }}>
-                <p>Include existing models from other workspaces</p>
+                <p>Include existing models from other sources</p>
                 <Button type="primary" icon={<LinkOutlined />}>
                   Browse Models
                 </Button>

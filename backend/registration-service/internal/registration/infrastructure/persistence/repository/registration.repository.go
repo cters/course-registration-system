@@ -7,82 +7,13 @@ import (
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/sqlc"
 )
 
 type registrationRepository struct {
 	db      *sql.DB
 	queries *sqlc.Queries
-}
-
-// CreateSemester implements repository.RegistrationRepository.
-func (rr *registrationRepository) CreateSemester(ctx context.Context, semester *entity.Semester) (*entity.Semester, error) {
-	params := sqlc.CreateSemesterParams{
-		SemesterCode: semester.SemesterCode,
-		SemesterName: semester.SemesterName,
-		StartDate:    semester.StartDate,
-		EndDate:      semester.EndDate,
-		IsActive:     semester.IsActive,
-	}
-
-	result, err := rr.queries.CreateSemester(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create semester: %w", err)
-	}
-	return &entity.Semester{
-		SemesterID:   result.SemesterID,
-		SemesterCode: result.SemesterCode,
-		SemesterName: result.SemesterName,
-		StartDate:    result.StartDate,
-		EndDate:      result.EndDate,
-		IsActive:     result.IsActive,
-	}, nil
-}
-
-// CreateRegistrationLog implements repository.RegistrationRepository.
-func (rr *registrationRepository) CreateRegistrationLog(ctx context.Context, log *entity.RegistrationLog) (*entity.RegistrationLog, error) {
-	params := sqlc.CreateRegistrationLogParams{
-		RegistrationID: log.RegistrationID,
-		Action:         log.Action,
-	}
-
-	result, err := rr.queries.CreateRegistrationLog(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create registration log: %w", err)
-	}
-
-	return &entity.RegistrationLog{
-		LogID:          result.LogID,
-		RegistrationID: result.RegistrationID,
-		Action:         result.Action,
-	}, nil
-}
-
-// CreateRegistrationPeriod implements repository.RegistrationRepository.
-func (rr *registrationRepository) CreateRegistrationPeriod(ctx context.Context, period *entity.RegistrationPeriods) (*entity.RegistrationPeriods, error) {
-	params := sqlc.CreateRegistrationPeriodParams{
-		SemesterID:        period.SemesterID,
-		PeriodName:        period.PeriodName,
-		PeriodDescription: period.PeriodDescription,
-		StartDate:         period.StartDate,
-		EndDate:           period.EndDate,
-		IsActive:          period.IsActive,
-	}
-
-	result, err := rr.queries.CreateRegistrationPeriod(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create registration period: %w", err)
-	}
-
-	return &entity.RegistrationPeriods{
-		PeriodID:          result.PeriodID,
-		SemesterID:        result.SemesterID,
-		PeriodName:        result.PeriodName,
-		PeriodDescription: result.PeriodDescription,
-		StartDate:         result.StartDate,
-		EndDate:           result.EndDate,
-		IsActive:          result.IsActive,
-	}, nil
 }
 
 // GetRegistrationResults implements repository.RegistrationRepository.
@@ -94,79 +25,16 @@ func (rr *registrationRepository) GetRegistrationResults(ctx context.Context, pe
 
 	var registrations []*entity.Registration
 	for _, result := range results {
+		status := valueobject.RegistrationStatus(result.RegistrationStatus)
 		registrations = append(registrations, &entity.Registration{
 			RegistrationID:     result.RegistrationID,
 			ClassID:            result.ClassID,
 			StudentID:          result.StudentID,
-			RegistrationStatus: result.RegistrationStatus,
+			RegistrationStatus: status,
 			RegistrationDate:   result.RegistrationDate,
 		})
 	}
 	return registrations, nil
-}
-
-// GetRegistrationPeriods implements repository.RegistrationRepository.
-func (rr *registrationRepository) GetRegistrationPeriods(ctx context.Context) ([]*entity.RegistrationPeriods, error) {
-	results, err := rr.queries.GetRegistrationPeriods(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get registration by ID: %w", err)
-	}
-	var registrationPeriods []*entity.RegistrationPeriods
-	for _, result := range results {
-		registrationPeriods = append(registrationPeriods, &entity.RegistrationPeriods{
-			PeriodID:          result.PeriodID,
-			SemesterID:        result.SemesterID,
-			SemesterCode:      result.SemesterCode,
-			SemesterName:      result.SemesterName,
-			PeriodName:        result.PeriodName,
-			PeriodDescription: result.PeriodDescription,
-			StartDate:         result.StartDate,
-			EndDate:           result.EndDate,
-			IsActive:          result.IsActive,
-		})
-	}
-	return registrationPeriods, nil
-}
-
-// SetRegistrationPeriodActive implements repository.RegistrationRepository.
-func (rr *registrationRepository) SetRegistrationPeriodActive(ctx context.Context, periodID int32, isActive bool) error {
-	_, err := rr.db.ExecContext(ctx,
-		"UPDATE go_registration_periods SET is_active = $1, updated_at = CURRENT_TIMESTAMP WHERE period_id = $2",
-		isActive, periodID,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to update registration period active state: %w", err)
-	}
-	return nil
-}
-
-// GetRegistrationPeriodById implements repository.RegistrationRepository.
-func (rr *registrationRepository) GetRegistrationPeriodById(ctx context.Context, periodID int32) (*entity.RegistrationPeriods, error) {
-	result, err := rr.queries.GetRegistrationPeriodById(ctx, periodID)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("registration period not found: %w", err)
-		}
-		return nil, fmt.Errorf("failed to get registration period by ID: %w", err)
-	}
-
-	return &entity.RegistrationPeriods{
-		PeriodID:          result.PeriodID,
-		SemesterID:        result.SemesterID,
-		PeriodName:        result.PeriodName,
-		PeriodDescription: result.PeriodDescription,
-		StartDate:         result.StartDate,
-		EndDate:           result.EndDate,
-		IsActive:          result.IsActive,
-	}, nil
-}
-
-func (rr *registrationRepository) DeleteRegistrationLogsByRegistrationID(ctx context.Context, registrationID int32) error {
-	err := rr.queries.DeleteRegistrationLogsByRegistrationID(ctx, registrationID)
-	if err != nil {
-		return fmt.Errorf("failed to delete registration logs by registration ID: %w", err)
-	}
-	return nil
 }
 
 func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, studentID string, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error) {
@@ -206,13 +74,14 @@ func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, 
 		return nil, fmt.Errorf("failed to create registration: %w", err)
 	}
 
+	status := valueobject.RegistrationStatus(result.RegistrationStatus)
 	reg := &entity.Registration{
 		RegistrationID:     result.RegistrationID,
 		ClassID:            result.ClassID,
 		StudentID:          result.StudentID,
 		PeriodID:           result.PeriodID,
 		GroupClass:         result.GroupClass,
-		RegistrationStatus: result.RegistrationStatus,
+		RegistrationStatus: status,
 		RegistrationDate:   result.RegistrationDate,
 	}
 
@@ -257,7 +126,7 @@ func (rr *registrationRepository) UpdateRegistrationStatusByClassIDAndStudentID(
 		RegistrationID:     result.RegistrationID,
 		StudentID:          result.StudentID,
 		ClassID:            result.ClassID,
-		RegistrationStatus: result.RegistrationStatus,
+		RegistrationStatus: valueobject.RegistrationStatus(result.RegistrationStatus),
 		RegistrationDate:   result.RegistrationDate,
 	}, nil
 }
@@ -275,7 +144,7 @@ func (rr *registrationRepository) GetRegistrationByID(ctx context.Context, regis
 		RegistrationID:     reg.RegistrationID,
 		StudentID:          reg.StudentID,
 		ClassID:            reg.ClassID,
-		RegistrationStatus: reg.RegistrationStatus,
+		RegistrationStatus: valueobject.RegistrationStatus(reg.RegistrationStatus),
 		RegistrationDate:   reg.RegistrationDate,
 	}, nil
 }
@@ -299,7 +168,7 @@ func (rr *registrationRepository) ListRegistrationsByStatus(
 			RegistrationID:     r.RegistrationID,
 			StudentID:          r.StudentID,
 			ClassID:            r.ClassID,
-			RegistrationStatus: r.RegistrationStatus,
+			RegistrationStatus: valueobject.RegistrationStatus(r.RegistrationStatus),
 			RegistrationDate:   r.RegistrationDate,
 		})
 	}
@@ -331,7 +200,7 @@ func (rr *registrationRepository) GetRegistrationsByStudentId(ctx context.Contex
 			RegistrationID:     r.RegistrationID,
 			StudentID:          r.StudentID,
 			ClassID:            r.ClassID,
-			RegistrationStatus: r.RegistrationStatus,
+			RegistrationStatus: valueobject.RegistrationStatus(r.RegistrationStatus),
 			RegistrationDate:   r.RegistrationDate,
 		})
 	}
@@ -356,7 +225,7 @@ func (rr *registrationRepository) GetRegistrationsByStudentIdAndPeriodId(ctx con
 			PeriodID:           r.PeriodID,
 			CourseID:           r.CourseID,
 			GroupClass:         r.GroupClass,
-			RegistrationStatus: r.RegistrationStatus,
+			RegistrationStatus: valueobject.RegistrationStatus(r.RegistrationStatus),
 			RegistrationDate:   r.RegistrationDate,
 		})
 	}

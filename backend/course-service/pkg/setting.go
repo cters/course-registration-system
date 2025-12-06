@@ -29,4 +29,5 @@ type Config struct {
 	SecretKey     string        `mapstructure:"SECRET_KEY"`
 	
 	AuthServiceURL string `mapstructure:"AUTH_SERVICE_URL"`
+	RegistrationServiceURL string `mapstructure:"REGISTRATION_SERVICE_URL"`
 }

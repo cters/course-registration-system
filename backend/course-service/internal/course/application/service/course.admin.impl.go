@@ -10,47 +10,44 @@ import (
 	httpDto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/valueobject"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"go.uber.org/zap"
 )
 
 type sCourseAdmin struct {
-	courseRepo repo.CourseRepository
+	courseRepo  repo.CourseRepository
 	subjectRepo repo.SubjectRepository
-	config setting.Config
-	logger *zap.Logger
+	config      setting.Config
+	logger      *zap.Logger
 	redisClient *redis.Client
 }
 
-
 func CourseAdminImpl(
 	courseRepo repo.CourseRepository,
-	subjectRepo	repo.SubjectRepository, 
+	subjectRepo repo.SubjectRepository,
 	config setting.Config,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) ICourseAdmin {
 	return &sCourseAdmin{
-		courseRepo: courseRepo,
+		courseRepo:  courseRepo,
 		subjectRepo: subjectRepo,
-		config: config,
-		logger: logger,
+		config:      config,
+		logger:      logger,
 		redisClient: redisClient,
 	}
 }
-
 
 // Helper to generate cache keys
 func courseIDKey(courseID int32) string {
 	return fmt.Sprintf("course:id:%d", courseID)
 }
 
-
 func courseSubjectTermKey(subjectID, term string) string {
 	return fmt.Sprintf("course:subject_term:%s:%s", subjectID, term)
 }
-
 
 // Helper to delete course cache
 func (s *sCourseAdmin) deleteCourseCache(ctx context.Context, course *entity.Course) {
@@ -66,21 +63,20 @@ func (s *sCourseAdmin) deleteCourseCache(ctx context.Context, course *entity.Cou
 	pipe := s.redisClient.TxPipeline()
 	pipe.Del(bgCtx, idKey)
 	pipe.Del(bgCtx, subjectKey)
-	
+
 	if _, err := pipe.Exec(bgCtx); err != nil {
 		log.Printf("Failed to delete course cache: %v", err)
 	}
 }
 
-
-func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (output *httpDto.CreateCourseRes, err error){
+func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (output *httpDto.CreateCourseRes, err error) {
 	subjectFound, err := s.subjectRepo.CheckSubjectExists(ctx, in.SubjectID)
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("check subject exists: %w", err))
 	}
 	if !subjectFound {
 		return nil, response.NewNotFoundError("subject")
-	}	
+	}
 
 	courseFound, err := s.courseRepo.CheckCourseBySubjectIdAndTerm(ctx, in.SubjectID, in.CourseSemester)
 	if err != nil {
@@ -93,13 +89,23 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 			"reason":     "course already exists for subject & term",
 		})
 	}
-	
-	created, err := s.courseRepo.CreateCourse(ctx, &entity.Course{
-		SubjectID:         in.SubjectID,
-		CourseSemester:        in.CourseSemester,
-		CourseCurrentSlot: in.CourseCurrentSlot,
-		CourseMaxSlot:     in.CourseMaxSlot,
-	})
+
+	// Domain validation with value objects
+	semesterVO, err := valueobject.NewSemester(in.CourseSemester)
+	if err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+	capacityVO, err := valueobject.NewCapacity(in.CourseMaxSlot, in.CourseCurrentSlot)
+	if err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+
+	course, err := entity.NewCourse(in.SubjectID, semesterVO, capacityVO)
+	if err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+
+	created, err := s.courseRepo.CreateCourse(ctx, course)
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("create course: %w", err))
 	}
@@ -110,17 +116,16 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 	}
 
 	return &httpDto.CreateCourseRes{
-		CourseID:         created.CourseID,
-		SubjectID:        created.SubjectID,
-		CourseSemester:   created.CourseSemester,
-		CourseMaxSlot:    created.CourseMaxSlot,
+		CourseID:          created.CourseID,
+		SubjectID:         created.SubjectID,
+		CourseSemester:    created.CourseSemester,
+		CourseMaxSlot:     created.CourseMaxSlot,
 		CourseCurrentSlot: created.CourseCurrentSlot,
 	}, nil
 }
 
-
-func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (out *httpDto.UpdateCourseRes, err error){
-	oldCourse, err := s.courseRepo.GetCourseById(ctx, in.CourseID);
+func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (out *httpDto.UpdateCourseRes, err error) {
+	oldCourse, err := s.courseRepo.GetCourseById(ctx, in.CourseID)
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("get course by id: %w", err))
 	}
@@ -128,13 +133,23 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 		return nil, response.NewNotFoundError("course")
 	}
 
-	updatedCourse ,err := s.courseRepo.UpdateCourse(ctx, &entity.Course{
-		CourseID:          in.CourseID,
-		SubjectID:         in.SubjectID,
-		CourseSemester:        in.CourseSemester,
-		CourseMaxSlot:     in.CourseMaxSlot,
-		CourseCurrentSlot: in.CourseCurrentSlot,
-	})
+	// Domain validation for updated values
+	semesterVO, err := valueobject.NewSemester(in.CourseSemester)
+	if err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+	capacityVO, err := valueobject.NewCapacity(in.CourseMaxSlot, in.CourseCurrentSlot)
+	if err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+
+	course, err := entity.NewCourse(in.SubjectID, semesterVO, capacityVO)
+	if err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+	course.CourseID = in.CourseID
+
+	updatedCourse, err := s.courseRepo.UpdateCourse(ctx, course)
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("update course: %w", err))
 	}
@@ -156,9 +171,9 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 
 		// Course data
 		courseMap := map[string]interface{}{
-			"course_id": newCourse.CourseID,
-			"subject_id": newCourse.SubjectID,
-			"course_semester":         newCourse.CourseSemester,
+			"course_id":           newCourse.CourseID,
+			"subject_id":          newCourse.SubjectID,
+			"course_semester":     newCourse.CourseSemester,
 			"course_max_slot":     newCourse.CourseMaxSlot,
 			"course_current_slot": newCourse.CourseCurrentSlot,
 		}
@@ -189,19 +204,18 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 	}(updatedCourse, oldCourse.SubjectID, oldCourse.CourseSemester)
 
 	out = &httpDto.UpdateCourseRes{
-		CourseID: updatedCourse.CourseID,
-		SubjectID: updatedCourse.SubjectID,
-		CourseSemester: updatedCourse.CourseSemester,
-		CourseMaxSlot: updatedCourse.CourseMaxSlot,
+		CourseID:          updatedCourse.CourseID,
+		SubjectID:         updatedCourse.SubjectID,
+		CourseSemester:    updatedCourse.CourseSemester,
+		CourseMaxSlot:     updatedCourse.CourseMaxSlot,
 		CourseCurrentSlot: updatedCourse.CourseCurrentSlot,
 	}
 
 	return out, nil
 }
 
-
-func (s *sCourseAdmin) DeleteCourse(ctx context.Context, courseID int32) (err error){
-	courseFound, err := s.courseRepo.GetCourseById(ctx, courseID);
+func (s *sCourseAdmin) DeleteCourse(ctx context.Context, courseID int32) (err error) {
+	courseFound, err := s.courseRepo.GetCourseById(ctx, courseID)
 	if err != nil {
 		return response.NewInternalServerError(fmt.Errorf("get course by id: %w", err))
 	}
@@ -210,7 +224,7 @@ func (s *sCourseAdmin) DeleteCourse(ctx context.Context, courseID int32) (err er
 	}
 
 	// Delete from database
-	err = s.courseRepo.DeleteCourse(ctx, courseID)	
+	err = s.courseRepo.DeleteCourse(ctx, courseID)
 	if err != nil {
 		return response.NewInternalServerError(fmt.Errorf("delete course: %w", err))
 	}

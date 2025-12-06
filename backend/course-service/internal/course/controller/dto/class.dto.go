@@ -90,8 +90,8 @@ type GetClassRes struct {
 	PracticeCapacity     *int32    `json:"practice_capacity"`      // Sức chứa lớp thực hành
 	TheoryInstructorID   *string    `json:"theory_instructor_id,omitempty" swaggertype:"integer"` // ID giảng viên lý thuyết
 	PracticeInstructorID *string    `json:"practice_instructor_id,omitempty" swaggertype:"integer"` // ID giảng viên thực hành
-	CreatedAt            time.Time `json:"created_at" swaggertype:"string" format:"date-time"`
-	UpdatedAt            time.Time `json:"updated_at" swaggertype:"string" format:"date-time"`
+	CreatedAt            *time.Time `json:"created_at" swaggertype:"string" format:"date-time"`
+	UpdatedAt            *time.Time `json:"updated_at" swaggertype:"string" format:"date-time"`
 }
 
 type DeleteClassReq struct {

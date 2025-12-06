@@ -7,7 +7,6 @@ export const mockApps: App[] = [
     name: 'BPMN Process',
     key: 'bpmn-process',
     description: 'Business process management application',
-    workspaceId: 'workspace-1',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     createdBy: 'user-1',
@@ -20,7 +19,6 @@ export const mockApps: App[] = [
     name: 'Decision Engine',
     key: 'decision-engine',
     description: 'Decision table management system',
-    workspaceId: 'workspace-1',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     createdBy: 'user-1',
@@ -33,7 +31,6 @@ export const mockApps: App[] = [
     name: 'Form Builder',
     key: 'form-builder',
     description: 'Dynamic form creation and management',
-    workspaceId: 'workspace-1',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     createdBy: 'user-1',
@@ -45,10 +42,10 @@ export const mockApps: App[] = [
 
 // Mock API functions for testing
 export const mockAppApi = {
-  getApps: async (workspaceId: string): Promise<App[]> => {
+  getApps: async (): Promise<App[]> => {
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 500));
-    return mockApps.filter(app => app.workspaceId === workspaceId);
+    return mockApps;
   },
 
   createApp: async (appData: any): Promise<App> => {

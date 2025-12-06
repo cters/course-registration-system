@@ -39,8 +39,8 @@ func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*dt
 		PracticeCapacity:     utils.NullInt32ToPtr(out.PracticeCapacity),
 		TheoryInstructorID:   utils.NullStringToPtr(out.TheoryInstructorID),
 		PracticeInstructorID: utils.NullStringToPtr(out.PracticeInstructorID),
-		CreatedAt:            *utils.NullTimeToPtr(out.CreatedAt),
-		UpdatedAt:            *utils.NullTimeToPtr(out.UpdatedAt),
+		CreatedAt:            utils.NullTimeToPtr(out.CreatedAt),
+		UpdatedAt:            utils.NullTimeToPtr(out.UpdatedAt),
 	}, nil
 }
 

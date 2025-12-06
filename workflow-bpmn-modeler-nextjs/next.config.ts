@@ -21,6 +21,20 @@ const nextConfig: NextConfig = {
   },
   // Disable strict mode for bpmn-js compatibility
   reactStrictMode: false,
+  
+  // Add proxy configuration to handle CORS
+  async rewrites() {
+    return [
+      {
+        source: '/api/flowable/:path*',
+        destination: 'http://localhost:8080/flowable-rest/:path*',
+      },
+      {
+        source: '/api/backend/:path*',
+        destination: 'http://localhost:8080/:path*',
+      },
+    ];
+  },
 };
 
 export default nextConfig;

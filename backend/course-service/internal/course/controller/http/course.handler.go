@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
+	appdto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils/auth"
@@ -50,7 +51,7 @@ func (ch *CourseHandler) GetCourseById(ctx *gin.Context) (res interface{}, err e
 	}
 
 	// Return the course details in the response
-	return out, nil
+	return mapAppCourseToHTTP(out), nil
 }
 
 // GetFullCourseInfoById godoc
@@ -85,7 +86,7 @@ func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{
 	}
 
 	// Return the full course details in the response
-	return out, nil
+	return mapAppFullCourseToHTTP(out), nil
 }
 
 // // GetCourseBySubjectIdAndTerm godoc
@@ -126,7 +127,7 @@ func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{
 // @Accept json
 // @Produce json
 // @Param payload body dto.CreateCourseReq true "Thông tin khóa học"
-// @Success 200 {object} response.StatusResponse{data=dto.CreateCourseRes}
+// @Success 201 {object} response.StatusResponse{data=dto.CreateCourseRes}
 // @Failure 400 {object} response.APIError
 // @Failure 500 {object} response.APIError
 // @Router /course/create [post]
@@ -141,7 +142,7 @@ func (ch *CourseHandler) CreateCourse(ctx *gin.Context) (res interface{}, err er
 		return nil, err
 	}
 
-	return out, nil
+	return response.NewCreatedResponse(out), nil
 }
 
 // UpdateCourse godoc
@@ -221,7 +222,8 @@ func (ch *CourseHandler) SearchSubjectsByCode(ctx *gin.Context) (res interface{}
 		return nil, err
 	}
 
-	return out, nil
+	// Map to HTTP-friendly DTO for search responses (SubjectNote as string)
+	return mapAppSubjectsToSearchRes(out), nil
 }
 
 func NewCourseHandler(
@@ -236,4 +238,64 @@ func NewCourseHandler(
 		cookieManager: cookieManager,
 		tokenManager:  tokenManager,
 	}
+}
+
+func mapAppCourseToHTTP(appCourse *appdto.Course) *dto.GetCourseByIdRes {
+	if appCourse == nil {
+		return nil
+	}
+	return &dto.GetCourseByIdRes{
+		CourseID:          appCourse.CourseID,
+		SubjectID:         appCourse.SubjectID,
+		CourseSemester:    appCourse.CourseSemester,
+		CourseMaxSlot:     appCourse.CourseMaxSlot,
+		CourseCurrentSlot: appCourse.CourseCurrentSlot,
+	}
+}
+
+func mapAppFullCourseToHTTP(appCourse *appdto.FullCourseInfo) *dto.GetFullCourseInfoByIdRes {
+	if appCourse == nil {
+		return nil
+	}
+	return &dto.GetFullCourseInfoByIdRes{
+		CourseID:          appCourse.CourseID,
+		SubjectID:         appCourse.SubjectID,
+		CourseSemester:    appCourse.CourseSemester,
+		CourseMaxSlot:     appCourse.CourseMaxSlot,
+		CourseCurrentSlot: appCourse.CourseCurrentSlot,
+		SubjectTitle:      appCourse.SubjectTitle,
+		SubjectCredit:     appCourse.SubjectCredit,
+		SubjectNote:       appCourse.SubjectNote,
+	}
+}
+
+func mapAppCoursesToHTTP(appCourses *appdto.Courses) *dto.Courses {
+	if appCourses == nil {
+		return nil
+	}
+	out := make(dto.Courses, 0, len(*appCourses))
+	for _, course := range *appCourses {
+		out = append(out, dto.Course{
+			CourseID:          course.CourseID,
+			SubjectID:         course.SubjectID,
+			CourseSemester:    course.CourseSemester,
+			CourseMaxSlot:     course.CourseMaxSlot,
+			CourseCurrentSlot: course.CourseCurrentSlot,
+		})
+	}
+	result := dto.Courses(out)
+	return &result
+}
+
+func mapAppSubjectsToSearchRes(subjects []*appdto.Subject) []*dto.SearchSubjectRes {
+	out := make([]*dto.SearchSubjectRes, 0, len(subjects))
+	for _, subject := range subjects {
+		out = append(out, &dto.SearchSubjectRes{
+			SubjectID:     subject.SubjectID,
+			SubjectTitle:  subject.SubjectTitle,
+			SubjectCredit: int16(subject.SubjectCredit),
+			SubjectNote:   subject.SubjectNote,
+		})
+	}
+	return out
 }

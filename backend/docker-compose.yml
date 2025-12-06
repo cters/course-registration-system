@@ -45,7 +45,7 @@ services:
     networks:
       - local-networks
 
-  postgres-operator:
+  postgres-workflow:
     image: postgres:18.0
     container_name: postgres_operator
     environment:

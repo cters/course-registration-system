@@ -4,7 +4,6 @@ import { AppCreateRequest } from '@/types/app';
 
 interface CreateAppModalProps {
   visible: boolean;
-  workspaceId: string;
   onCancel: () => void;
   onCreate: (values: AppCreateRequest) => Promise<boolean>;
   loading?: boolean;
@@ -12,7 +11,6 @@ interface CreateAppModalProps {
 
 const CreateAppModal: React.FC<CreateAppModalProps> = ({
   visible,
-  workspaceId,
   onCancel,
   onCreate,
   loading = false
@@ -23,8 +21,7 @@ const CreateAppModal: React.FC<CreateAppModalProps> = ({
     try {
       const values = await form.validateFields();
       const appData: AppCreateRequest = {
-        ...values,
-        workspaceId
+        ...values
       };
       const success = await onCreate(appData);
       if (success) {

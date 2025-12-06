@@ -1,6 +1,26 @@
 -- +goose Up
 -- +goose StatementBegin
 INSERT INTO
+    go_department (department_id, department_code, department_name)
+VALUES
+    (1, 'ME', 'Faculty of Mechanical Engineering'),
+    (2, 'MT', 'Faculty of Material Technology'),
+    (3, 'EE', 'Faculty of Electrical and Electronics Engineering'),
+    (4, 'AS', 'Faculty of Applied Science'),
+    (5, 'CS', 'Faculty of Computer Science and Engineering'),
+    (6, 'GP', 'Faculty of Geology and Petroleum Engineering'),
+    (7, 'TE', 'Faculty of Transportation Engineering'),
+    (8, 'CH', 'Faculty of Chemical Engineering'),
+    (9, 'CE', 'Faculty of Civil Engineering'),
+    (10, 'EN', 'Faculty of Environment and Natural Resources'),
+    (11, 'IM', 'Faculty of Industrial Management'),
+    (12, 'ISP', 'Office of International Study Programs'),
+    (13, 'HRD', 'Human Resource Development and Training Center'),
+    (14, 'IMT', 'Industrial Maintenance Training Center'),
+    (15, 'FLC', 'Foreign Language Center');
+-- +goose StatementEnd
+-- +goose StatementBegin
+INSERT INTO
     go_user (
         user_account,
         user_password,
@@ -166,6 +186,9 @@ VALUES
 -- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin
--- SELECT
---     'down SQL query';
+TRUNCATE go_operator CASCADE;
+TRUNCATE go_instructor CASCADE;
+TRUNCATE go_student CASCADE;
+TRUNCATE go_user CASCADE;
+TRUNCATE go_department CASCADE;
 -- +goose StatementEnd

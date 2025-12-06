@@ -24,7 +24,6 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
   categorys: initialCategorys = [],
   isView: initialIsView = false,
   onSave,
-  workspaceId = '1',
   appId = 'bpmn2',
   modelId = 'bpmn-model-1',
   modelName = 'bpmn1',
@@ -141,7 +140,6 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
 
   const handlePublish = async () => {
     console.log('🚀 Publish model button clicked!');
-    console.log('Workspace ID:', workspaceId);
     console.log('App ID:', appId);
     console.log('Model ID:', modelId);
     console.log('Model Name:', modelName);
@@ -171,7 +169,7 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
         file: bpmnFile,
         deploymentName: `${modelName || 'process'}-deployment`,
         deploymentKey: `${modelId || 'process'}-${Date.now()}`,
-        tenantId: workspaceId
+        tenantId: 'default'
       };
 
       console.log('📤 Deploying BPMN model...', deploymentData);
@@ -199,7 +197,7 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
       display: 'flex',
       flexDirection: 'column'
     }}>
-      {/* Header with Breadcrumbs */}
+      {/* Header */}
       <div style={{ 
         backgroundColor: '#ffffff',
         borderBottom: '1px solid #e8e8e8',
@@ -208,27 +206,17 @@ const WorkflowBpmnModeler = React.forwardRef<any, WorkflowBpmnModelerProps>(({
         alignItems: 'center',
         justifyContent: 'space-between'
       }}>
-        {/* Left: Breadcrumbs */}
+        {/* Left: Model Name */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span 
             style={{ fontSize: '14px', color: '#1890ff', cursor: 'pointer' }}
-            onClick={() => router.push('/workspaces')}
+            onClick={() => router.push('/')}
           >
-            Workspaces
+            Home
           </span>
           <span style={{ fontSize: '14px', color: '#8c8c8c' }}>→</span>
-          <span 
-            style={{ fontSize: '14px', color: '#1890ff', cursor: 'pointer' }}
-            onClick={() => router.push(`/workspaces/${workspaceId}`)}
-          >
-            My workspace
-          </span>
-          <span style={{ fontSize: '14px', color: '#8c8c8c' }}>→</span>
-          <span 
-            style={{ fontSize: '14px', color: '#1890ff', cursor: 'pointer' }}
-            onClick={() => router.push(`/workspaces/${workspaceId}/${appId}`)}
-          >
-            {appId}
+          <span style={{ fontSize: '14px', color: '#262626', fontWeight: '500' }}>
+            {modelName || 'BPMN Editor'}
           </span>
         </div>
 

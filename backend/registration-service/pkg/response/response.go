@@ -9,7 +9,7 @@ import (
 
 
 var (
-	serviceName = "course-service"
+	serviceName = "registration-service"
 	serviceVersion = "1"
 )
 
@@ -145,6 +145,8 @@ func Wrap(handler HandlerFunc) func(c *gin.Context) {
 		switch v := data.(type) {
 		case *CreatedResponse:
 			SuccessResponse(ctx, http.StatusCreated, v.Data)
+		case *AcceptedResponse:
+			SuccessResponse(ctx, http.StatusAccepted, v.Data)
 		case *PaginatedResponse:
 			// trả 200, nhưng nhét pagination vào metadata
 			md := newMetadata(ctx)
@@ -177,6 +179,11 @@ type PaginatedResponse struct {
 }
 
 
+type AcceptedResponse struct {
+	Data interface{} `json:"data"`
+}
+
+
 func NewCreatedResponse(data interface{}) *CreatedResponse {
 	return &CreatedResponse{Data: data}
 }
@@ -196,6 +203,11 @@ func NewPaginatedResponse(data interface{}, page, pageSize, total int) *Paginate
 			TotalPages: totalPages,
 		},
 	}
+}
+
+
+func NewAcceptedResponse(data interface{}) *AcceptedResponse {
+	return &AcceptedResponse{Data: data}
 }
 
 

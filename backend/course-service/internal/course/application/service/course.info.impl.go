@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
+	appdto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service/dto"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
@@ -26,7 +26,6 @@ type sCourseInfo struct {
 	singleflight singleflight.Group
 }
 
-
 // -------- cache helpers --------
 
 func (s *sCourseInfo) ttl() time.Duration {
@@ -41,16 +40,16 @@ const notFoundSentinel = "NOT_FOUND"
 // -------- methods --------
 
 // GetFullCourseInfoById implements ICourseInfo.
-func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32) (out *dto.GetFullCourseInfoByIdRes, err error) {
+func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32) (out *appdto.FullCourseInfo, err error) {
 	cacheKey := fmt.Sprintf("course:full:%d", courseID)
 
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
 		if string(cachedData) == notFoundSentinel {
-			return nil, response.NewNotFoundError("course") 
+			return nil, response.NewNotFoundError("course")
 		}
 
-		var courseRes dto.GetFullCourseInfoByIdRes
+		var courseRes appdto.FullCourseInfo
 		if err := json.Unmarshal(cachedData, &courseRes); err == nil {
 			return &courseRes, nil
 		}
@@ -73,14 +72,14 @@ func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32)
 
 		// Nếu không có kết quả, cache giá trị "NOT_FOUND"
 		if course == nil {
-			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, time.Minute).Err()	
+			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, time.Minute).Err()
 			return nil, nil // return nil để báo không tìm thấy
 		}
 		// Chuyển sang DTO
-		out := &dto.GetFullCourseInfoByIdRes{
+		out := &appdto.FullCourseInfo{
 			CourseID:          course.CourseID,
 			SubjectID:         course.SubjectID,
-			CourseSemester:        course.CourseSemester,
+			CourseSemester:    course.CourseSemester,
 			CourseMaxSlot:     course.CourseMaxSlot,
 			CourseCurrentSlot: course.CourseCurrentSlot,
 			SubjectTitle:      course.SubjectTitle,
@@ -92,7 +91,7 @@ func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32)
 		if err != nil {
 			_ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
 			s.logger.Error("Failed to marshal full course for cache", zap.Error(err))
-		} 
+		}
 		return out, nil
 	})
 	if err != nil {
@@ -105,7 +104,7 @@ func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32)
 	}
 
 	// Ép kiểu kết quả trả về
-	out, ok := result.(*dto.GetFullCourseInfoByIdRes)
+	out, ok := result.(*appdto.FullCourseInfo)
 	if !ok {
 		s.logger.Error("Invalid type assertion for GetFullCourseInfoById result")
 		return nil, response.NewInternalServerError(errors.New("type assertion failed"))
@@ -113,7 +112,7 @@ func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32)
 	return out, nil
 }
 
-func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *dto.GetCourseByIdRes, err error) {
+func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *appdto.Course, err error) {
 	cacheKey := fmt.Sprintf("course:%d", courseID)
 
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
@@ -122,7 +121,7 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *d
 			return nil, response.NewNotFoundError("course")
 		}
 
-		var courseRes dto.GetCourseByIdRes
+		var courseRes appdto.Course
 		if err := json.Unmarshal(cachedData, &courseRes); err == nil {
 			return &courseRes, nil
 		}
@@ -149,10 +148,10 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *d
 		}
 
 		// Chuyển sang DTO
-		out := &dto.GetCourseByIdRes{
+		out := &appdto.Course{
 			CourseID:          course.CourseID,
 			SubjectID:         course.SubjectID,
-			CourseSemester:        course.CourseSemester,
+			CourseSemester:    course.CourseSemester,
 			CourseMaxSlot:     course.CourseMaxSlot,
 			CourseCurrentSlot: course.CourseCurrentSlot,
 		}
@@ -177,7 +176,7 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *d
 	}
 
 	// Ép kiểu kết quả trả về
-	out, ok := result.(*dto.GetCourseByIdRes)
+	out, ok := result.(*appdto.Course)
 	if !ok {
 		s.logger.Error("Invalid type assertion for GetCourseById result")
 		return nil, response.NewInternalServerError(errors.New("type assertion failed"))
@@ -186,7 +185,7 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *d
 	return out, nil
 }
 
-func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (out *dto.Courses, err error) {
+func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (out *appdto.Courses, err error) {
 	cacheKey := fmt.Sprintf("course:subject_term:%s:%s", subjectID, term)
 
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
@@ -195,7 +194,7 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 			return nil, response.NewNotFoundError("course")
 		}
 
-		var cachedCourses dto.Courses
+		var cachedCourses appdto.Courses
 		if err := json.Unmarshal(cachedData, &cachedCourses); err == nil {
 			return &cachedCourses, nil
 		}
@@ -207,7 +206,7 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 	entityCourses, err := s.courseRepo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel,1*time.Minute).Err()
+			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, 1*time.Minute).Err()
 			return nil, response.NewNotFoundError("course")
 		}
 		s.logger.Error("Failed to get course by subject ID and term", zap.Error(err))
@@ -219,9 +218,9 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 		return nil, response.NewNotFoundError("course")
 	}
 
-	courses := make(dto.Courses, 0, len(entityCourses))
+	courses := make(appdto.Courses, 0, len(entityCourses))
 	for _, ec := range entityCourses {
-		courses = append(courses, dto.Course{
+		courses = append(courses, appdto.Course{
 			CourseID:          ec.CourseID,
 			SubjectID:         ec.SubjectID,
 			CourseSemester:    ec.CourseSemester,
@@ -236,12 +235,12 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 	if err != nil {
 		s.logger.Error("Failed to marshal course for cache", zap.Error(err))
 		_ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
-	} 
+	}
 
 	return out, nil
 }
 
-func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*dto.Subject, error) {
+func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*appdto.Subject, error) {
 	cacheKey := fmt.Sprintf("subject:search:%s", subjectCode)
 
 	// Kiểm tra cache
@@ -251,7 +250,7 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 			return nil, response.NewNotFoundError("subject")
 		}
 
-		var subjects []*dto.Subject
+		var subjects []*appdto.Subject
 		if err := json.Unmarshal(cachedData, &subjects); err == nil {
 			return subjects, nil
 		}
@@ -272,19 +271,26 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 			return nil, err
 		}
 
-		out := make([]*dto.Subject, 0, len(subjects))
+		out := make([]*appdto.Subject, 0, len(subjects))
 		for _, sje := range subjects {
-			out = append(out, &dto.Subject{
+			note := ""
+			if sje.SubjectNote.Valid && sje.SubjectNote.String != "" {
+				note = sje.SubjectNote.String
+			}
+			out = append(out, &appdto.Subject{
 				SubjectID:     sje.SubjectID,
 				SubjectTitle:  sje.SubjectTitle,
-				SubjectCredit: sje.SubjectCredit,
-				SubjectNote:   sje.SubjectNote,
+				SubjectCredit: int32(sje.SubjectCredit),
+				SubjectNote:   note,
 			})
 		}
 
 		if len(out) == 0 {
-			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, time.Minute).Err()
-			return nil, nil
+			emptyArray := []*appdto.Subject{}
+			if data, mErr := json.Marshal(emptyArray); mErr == nil {
+                _ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
+            }
+			return emptyArray, nil
 		}
 
 		if data, mErr := json.Marshal(out); mErr == nil {
@@ -297,11 +303,11 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 		return nil, response.NewInternalServerError(fmt.Errorf("search subjects: %w", err))
 	}
 
-	if result == nil {
-		return nil, response.NewNotFoundError("subject")
-	}
+	// if result == nil {
+	// 	return nil, response.NewNotFoundError("subject")
+	// }
 
-	out, ok := result.([]*dto.Subject)
+	out, ok := result.([]*appdto.Subject)
 	if !ok {
 		s.logger.Error("Invalid type assertion for search results")
 		return nil, response.NewInternalServerError(errors.New("type assertion failed"))

@@ -57,7 +57,6 @@ export interface PanelProps {
 
 export interface WorkflowBpmnModelerProps extends BpmnModelerProps {
   className?: string;
-  workspaceId?: string;
   appId?: string;
   modelId?: string;
   modelName?: string;
@@ -72,9 +71,6 @@ export interface MessageEventData {
   categorys?: Category[];
   isView?: boolean;
 }
-
-// Re-export workspace types
-export * from './workspace';
 
 // Re-export model types
 export * from './model';

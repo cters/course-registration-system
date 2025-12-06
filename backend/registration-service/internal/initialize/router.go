@@ -53,7 +53,21 @@ func InitRouter(
 		redisClient,
 		courseClient,
 	)
+	semesterHandler := InitSemester(
+		config,
+		db,
+		logger,
+		redisClient,
+	)
+	periodHandler := InitPeriod(
+		config,
+		db,
+		logger,
+		redisClient,
+	)
 	http.RegisterRegistrationRoutes(v1, regisHandler)
+	http.RegisterSemesterRoutes(v1, semesterHandler)
+	http.RegisterRegistrationPeriodRoutes(v1, periodHandler)
 
 	return r
 

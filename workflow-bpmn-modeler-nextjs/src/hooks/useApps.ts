@@ -28,14 +28,9 @@ export const useApps = (): UseAppsReturn => {
     
     try {
       // Use mock data for now
-      if (params?.workspaceId) {
-        const mockData = await mockAppApi.getApps(params.workspaceId);
-        setApps(mockData);
-        setTotal(mockData.length);
-      } else {
-        setApps([]);
-        setTotal(0);
-      }
+      const mockData = await mockAppApi.getApps();
+      setApps(mockData);
+      setTotal(mockData.length);
       
     } catch (err) {
       const errorObj = handleApiError(err);

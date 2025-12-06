@@ -51,6 +51,13 @@ func InitRouter(
 		redisClient,	
 	)
 	classHandler := InitClass(config, db, logger, redisClient)
+	scheduleHandler := InitSchedule(
+		config,
+		db,
+		logger,
+		redisClient,
+	)
+	http.RegisterScheduleRoutes(v1, scheduleHandler)
 	http.RegisterCourseRoutes(v1, courseHandler)
 	http.RegisterClassRoutes(v1, classHandler)
 

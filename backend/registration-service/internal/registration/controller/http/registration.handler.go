@@ -26,23 +26,6 @@ type RegistrationHandler struct {
 	eventBus      event.EventBus
 }
 
-// GetRegistrationPeriods godoc
-// @Summary Get registration periods
-// @Description Lấy danh sách đợt đăng ký môn học
-// @Tags registration
-// @Accept json
-// @Produce json
-// @Success 200 {object} response.StatusResponse{data=[]dto.RegistrationPeriodsRes} "List of registration periods"
-// @Failure 400 {object} response.APIError "Invalid request data"
-// @Failure 500 {object} response.APIError "Failed to get registration periods"
-// @Router /registration/periods [get]
-func (rh *RegistrationHandler) GetRegistrationPeriods(ctx *gin.Context) (res interface{}, err error) {
-	periods, err := rh.service.GetRegistrationPeriods(ctx.Request.Context())
-	if err != nil {
-		return nil, response.AsAPIError(err)
-	}
-	return periods, nil
-}
 
 // Enroll godoc
 // @Summary Enroll in a course
@@ -104,11 +87,11 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		}
 	}(req.CourseId, tokenClaims.UserID)
 
-	return dto.EnrollResponse{
+	return response.NewAcceptedResponse(dto.EnrollResponse{
 		Status:   "started",
 		ClassID: req.ClassId,
 		CourseID: req.CourseId,
-	}, nil
+	}), nil
 }
 
 // Withdraw godoc
@@ -177,10 +160,17 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 		}
 	}(classID, tokenClaims.UserID)
 
-	return dto.WithdrawResponse{
-		Status:   "started",
-		ClassID:  classID,
-	}, nil
+	// return dto.WithdrawResponse{
+	// 	Status:   "started",
+	// 	ClassID:  classID,
+	// }, nil
+
+	return response.NewAcceptedResponse(
+		dto.WithdrawResponse{
+			Status: "started",
+			ClassID: classID,
+		},
+	),nil
 }
 
 // ChangeCourse godoc
@@ -339,122 +329,6 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 	}, nil
 }
 
-// CreateRegistrationPeriod godoc
-// @Summary Create registration period
-// @Description Admin tạo đợt đăng ký mới
-// @Tags registration
-// @Accept json
-// @Produce json
-// @Param request body dto.CreateRegistrationPeriodReq true "Create registration period request"
-// @Success 201 {object} response.StatusResponse{data=dto.RegistrationPeriodsRes} "Registration period created"
-// @Failure 400 {object} response.APIError "Invalid request"
-// @Failure 401 {object} response.APIError "Unauthorized"
-// @Failure 500 {object} response.APIError "Failed to create registration period"
-// @Router /registration/period/create [post]
-func (rh *RegistrationHandler) CreateRegistrationPeriod(ctx *gin.Context) (res interface{}, err error) {
-	var req dto.CreateRegistrationPeriodReq
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewValidationError(err.Error())
-	}
-	validation, exists := ctx.Get("validation")
-	if exists {
-		if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
-			return nil, apiErr
-		}
-	}
-	
-	period, err := rh.service.CreateRegistrationPeriod(ctx.Request.Context(), &req)
-	if err != nil {
-		return nil, response.AsAPIError(err)
-	}
-
-	return response.NewCreatedResponse(period), nil
-}
-
-// OpenRegistrationPeriod godoc
-// @Summary Open a registration period
-// @Description Admin mở đợt đăng ký (đặt is_active = true)
-// @Tags registration
-// @Produce json
-// @Param periodID path int true "Period ID"
-// @Success 200 {object} response.StatusResponse{data=dto.OpenRegistrationPeriodResponse} "Registration period opened"
-// @Failure 400 {object} response.APIError "Invalid period ID"
-// @Failure 500 {object} response.APIError "Failed to open period"
-// @Router /registration/period/{periodID}/open [patch]
-func (rh *RegistrationHandler) OpenRegistrationPeriod(ctx *gin.Context) (res interface{}, err error) {
-		periodIDRaw := ctx.Param("periodID")
-		periodIDInt64, err := strconv.ParseInt(periodIDRaw, 10, 32)
-		if err != nil {
-		return nil, response.NewValidationError("periodID must be integer")
-		}
-		periodID := int32(periodIDInt64)
-
-		if err := rh.service.OpenRegistrationPeriod(ctx.Request.Context(), periodID); err != nil {
-		return nil, response.AsAPIError(err)
-		}
-
-		response := dto.OpenRegistrationPeriodResponse{
-				PeriodID: periodID,
-				IsActive: true,
-		}
-		return response, nil
-}
-
-// CloseRegistrationPeriod godoc
-// @Summary Close a registration period
-// @Description Admin đóng đợt đăng ký (đặt is_active = false)
-// @Tags registration
-// @Produce json
-// @Param periodID path int true "Period ID"
-// @Success 200 {object} response.StatusResponse{data=dto.CloseRegistrationPeriodResponse} "Registration period closed"
-// @Failure 400 {object} response.APIError "Invalid period ID"
-// @Failure 500 {object} response.APIError "Failed to close period"
-// @Router /registration/period/{periodID}/close [patch]
-func (rh *RegistrationHandler) CloseRegistrationPeriod(ctx *gin.Context) (res interface{}, err error) {
-	periodIDRaw := ctx.Param("periodID")
-	periodIDInt64, err := strconv.ParseInt(periodIDRaw, 10, 32)
-	if err != nil {
-		return nil, response.NewValidationError("periodID must be integer")
-	}
-	periodID := int32(periodIDInt64)
-
-	if err := rh.service.CloseRegistrationPeriod(ctx.Request.Context(), periodID); err != nil {
-		return nil, response.AsAPIError(err)
-	}
-
-	response := dto.CloseRegistrationPeriodResponse{
-		PeriodID: periodID,
-		IsActive: false,
-	}
-	return response, nil
-}
-
-// GetRegistrationPeriodById godoc
-// @Summary Get registration period by ID
-// @Description Lấy thông tin đợt đăng ký theo ID
-// @Tags registration
-// @Produce json
-// @Param periodID path int true "Period ID"
-// @Success 200 {object} response.StatusResponse{data=dto.RegistrationPeriodsRes} "Registration period details"
-// @Failure 400 {object} response.APIError "Invalid period ID"
-// @Failure 404 {object} response.APIError "Period not found"
-// @Failure 500 {object} response.APIError "Failed to get registration period"
-// @Router /registration/period/{periodID} [get]
-func (rh *RegistrationHandler) GetRegistrationPeriodById(ctx *gin.Context) (res interface{}, err error) {
-	periodIDRaw := ctx.Param("periodID")
-	periodIDInt64, err := strconv.ParseInt(periodIDRaw, 10, 32)
-	if err != nil {
-		return nil, response.NewValidationError("periodID must be integer")
-	}
-	periodID := int32(periodIDInt64)
-
-	period, err := rh.service.GetRegistrationPeriodById(ctx.Request.Context(), periodID)
-	if err != nil {
-		return nil, response.AsAPIError(err)
-	}
-
-	return period, nil
-}
 
 // GetStudentRegisteredClassesInPeriod godoc
 // @Summary Get student registered classes in a specific period
@@ -488,37 +362,6 @@ func (rh *RegistrationHandler) GetStudentRegisteredClassesInPeriod(ctx *gin.Cont
 	return classes, nil
 }
 
-// CreateSemester godoc
-// @Summary Create semester
-// @Description Admin tạo học kỳ mới
-// @Tags semester
-// @Accept json
-// @Produce json
-// @Param request body dto.CreateSemesterReq true "Create semester request"
-// @Success 201 {object} response.StatusResponse "Semester created"
-// @Failure 400 {object} response.APIError "Invalid request"
-// @Failure 401 {object} response.APIError "Unauthorized"
-// @Failure 500 {object} response.APIError "Failed to create semester"
-// @Router /registration/semester/create [post]
-func (rh *RegistrationHandler) CreateSemester(ctx *gin.Context) (res interface{}, err error) {
-	var req dto.CreateSemesterReq
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		return nil, response.NewValidationError(err.Error())
-	}
-	validation, exists := ctx.Get("validation")
-	if exists {
-		if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
-			return nil, apiErr
-		}
-	}
-
-	semester, err := rh.service.CreateSemester(ctx.Request.Context(), &req)
-	if err != nil {
-		return nil, err
-	}
-
-	return semester, nil
-}
 
 func NewRegistrationHandler(
 	service service.RegistrationService,
