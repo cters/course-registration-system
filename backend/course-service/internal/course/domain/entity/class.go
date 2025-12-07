@@ -1,25 +1,24 @@
 package entity
 
 import (
-	"database/sql"
 	"time"
 )
 
 type Class struct {
-	ClassID              int32          `json:"class_id"`               // Primary key
-	SemesterID           int32          `json:"semester_id"`            // Foreign key to semester
-	CourseID             int32          `json:"course_id"`              // Foreign key to course
-	ClassSemester        string         `json:"class_semester"`         // Class semester (e.g., "2023A")
-	GroupClass           string         `json:"group_class"`            // Optional group class
-	RoomID               sql.NullInt32  `json:"room_id"`                // Foreign key to room
-	Language             *string        `json:"language"`               // Language of instruction
-	TheoryLecturer       sql.NullString `json:"theory_lecturer"`        // Theory lecturer name
-	PracticeLecturer     sql.NullString `json:"practice_lecturer"`      // Practice lecturer name
-	PracticeRoomID       sql.NullInt32  `json:"practice_room_id"`       // Foreign key to practice room
-	TheoryCapacity       *int32         `json:"theory_capacity"`        // Theory class capacity
-	PracticeCapacity     *int32         `json:"practice_capacity"`      // Practice class capacity
-	TheoryInstructorID   sql.NullString `json:"theory_instructor_id"`   // Foreign key to theory instructor
-	PracticeInstructorID sql.NullString `json:"practice_instructor_id"` // Foreign key to practice instructor
-	CreatedAt            *time.Time     `json:"created_at"`             // Creation timestamp
-	UpdatedAt            *time.Time     `json:"updated_at"`             // Last update timestamp
+	ClassID              int32     `json:"class_id"`               // Primary key
+	SemesterID           int32     `json:"semester_id"`            // Foreign key to semester
+	CourseID             int32     `json:"course_id"`              // Foreign key to course
+	ClassSemester        string    `json:"class_semester"`         // Class semester (e.g., "2023A")
+	GroupClass           string    `json:"group_class"`            // Optional group class
+	RoomID               int32     `json:"room_id"`                // Foreign key to room (default: 0)
+	Language             string    `json:"language"`               // Language of instruction (default: "Vietnamese")
+	TheoryLecturer       string    `json:"theory_lecturer"`        // Theory lecturer name (default: "")
+	PracticeLecturer     string    `json:"practice_lecturer"`      // Practice lecturer name (default: "")
+	PracticeRoomID       int32     `json:"practice_room_id"`       // Foreign key to practice room (default: 0)
+	TheoryCapacity       int32     `json:"theory_capacity"`        // Theory class capacity (default: 50)
+	PracticeCapacity     int32     `json:"practice_capacity"`      // Practice class capacity (default: 30)
+	TheoryInstructorID   string    `json:"theory_instructor_id"`   // Foreign key to theory instructor (default: "")
+	PracticeInstructorID string    `json:"practice_instructor_id"` // Foreign key to practice instructor (default: "")
+	CreatedAt            time.Time `json:"created_at"`             // Creation timestamp (default: time.Now())
+	UpdatedAt            time.Time `json:"updated_at"`             // Last update timestamp (default: time.Now())
 }

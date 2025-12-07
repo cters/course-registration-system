@@ -131,15 +131,15 @@ func TestAPI_CreateClass_Success(t *testing.T) {
 		SemesterID:          1,
 		ClassSemester:       "251",
 		GroupClass:          "L04",
-		RoomID:              &roomID,
+		RoomID:              roomID,
 		Language:            language,
-		TheoryLecturer:      &theoryLecturer,
-		PracticeLecturer:    &practiceLecturer,
-		PracticeRoomID:      &practiceRoomID,
-		TheoryCapacity:      &theoryCapacity,
-		PracticeCapacity:    &practiceCapacity,
-		TheoryInstructorID:  &theoryInstructorID,
-		PracticeInstructorID: &practiceInstructorID,
+		TheoryLecturer:      theoryLecturer,
+		PracticeLecturer:    practiceLecturer,
+		PracticeRoomID:      practiceRoomID,
+		TheoryCapacity:      theoryCapacity,
+		PracticeCapacity:    practiceCapacity,
+		TheoryInstructorID:  theoryInstructorID,
+		PracticeInstructorID: practiceInstructorID,
 	}
 
 	code, respBody := doJSONRequest(t, r, "POST", "/v1/api/class/create", payload)
@@ -160,21 +160,19 @@ func TestAPI_UpdateClass_Success(t *testing.T) {
 	r, dbConn := newRouter(t)
 	defer dbConn.Close()
 
-	language := "English"
-	theoryCapacity := int32(55)
-	practiceCapacity := int32(35)
-
 	payload := dto.UpdateClassReq{
-		ClassID:         1,
-		SemesterID:      1,
-		CourseID:        1,
-		ClassSemester:   "251",
-		Language:        language,
-		TheoryCapacity:  &theoryCapacity,
-		PracticeCapacity: &practiceCapacity,
+		ClassID:       1,
+		SemesterID:    1,
+		CourseID:      1,
+		ClassSemester: "251",
+		GroupClass:    "L04",
+		Language:      "English",
 	}
 
 	code, respBody := doJSONRequest(t, r, "POST", "/v1/api/class/update", payload)
+	if code != 200 {
+		t.Logf("Update response code: %d, body: %s", code, string(respBody))
+	}
 	assert.Equal(t, 200, code)
 
 	var sr standardResponse

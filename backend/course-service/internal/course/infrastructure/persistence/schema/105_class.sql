@@ -18,9 +18,9 @@ CREATE TABLE
         practice_instructor_id VARCHAR(255),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        CONSTRAINT fk_go_class_go_course FOREIGN KEY (course_id) REFERENCES go_course (course_id) ON DELETE CASCADE,
-        CONSTRAINT fk_go_class_room FOREIGN KEY (room_id) REFERENCES go_room (room_id) ON DELETE SET NULL,
-        CONSTRAINT fk_go_class_practice_room FOREIGN KEY (practice_room_id) REFERENCES go_room (room_id) ON DELETE SET NULL
+        CONSTRAINT fk_go_class_go_course FOREIGN KEY (course_id) REFERENCES go_course (course_id) ON DELETE CASCADE
+        -- CONSTRAINT fk_go_class_room FOREIGN KEY (room_id) REFERENCES go_room (room_id) ON DELETE SET NULL,
+        -- CONSTRAINT fk_go_class_practice_room FOREIGN KEY (practice_room_id) REFERENCES go_room (room_id) ON DELETE SET NULL
     );
 
 -- +goose StatementEnd

@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/sqlc"
@@ -18,34 +18,34 @@ type classRepository struct {
 }
 
 // GetClassById implements repository.ClassRepository.
-func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*dto.GetClassRes, error) {
+func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*entity.Class, error) {
 	out, err := cr.queries.GetClassByID(ctx, classID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get class by id: %w", err)
 	}
 
-	return &dto.GetClassRes{
+	return &entity.Class{
 		ClassID:              out.ClassID,
 		SemesterID:           out.SemesterID,
 		CourseID:             out.CourseID,
 		ClassSemester:        out.ClassSemester,
 		GroupClass:           out.GroupClass,
-		RoomID:               utils.NullInt32ToPtr(out.RoomID),
-		Language:             utils.NullStringToPtr(out.Language),
-		TheoryLecturer:       utils.NullStringToPtr(out.TheoryLecturer),
-		PracticeLecturer:     utils.NullStringToPtr(out.PracticeLecturer),
-		PracticeRoomID:       utils.NullInt32ToPtr(out.PracticeRoomID),
-		TheoryCapacity:       utils.NullInt32ToPtr(out.TheoryCapacity),
-		PracticeCapacity:     utils.NullInt32ToPtr(out.PracticeCapacity),
-		TheoryInstructorID:   utils.NullStringToPtr(out.TheoryInstructorID),
-		PracticeInstructorID: utils.NullStringToPtr(out.PracticeInstructorID),
-		CreatedAt:            utils.NullTimeToPtr(out.CreatedAt),
-		UpdatedAt:            utils.NullTimeToPtr(out.UpdatedAt),
+		RoomID:               utils.NullInt32WithDefault(out.RoomID, 0),
+		Language:             utils.NullStringWithDefault(out.Language, "Vietnamese"),
+		TheoryLecturer:       utils.NullStringWithDefault(out.TheoryLecturer, ""),
+		PracticeLecturer:     utils.NullStringWithDefault(out.PracticeLecturer, ""),
+		PracticeRoomID:       utils.NullInt32WithDefault(out.PracticeRoomID, 0),
+		TheoryCapacity:       utils.NullInt32WithDefault(out.TheoryCapacity, 50),
+		PracticeCapacity:     utils.NullInt32WithDefault(out.PracticeCapacity, 30),
+		TheoryInstructorID:   utils.NullStringWithDefault(out.TheoryInstructorID, ""),
+		PracticeInstructorID: utils.NullStringWithDefault(out.PracticeInstructorID, ""),
+		CreatedAt:            utils.NullTimeWithDefault(out.CreatedAt, time.Now()),
+		UpdatedAt:            utils.NullTimeWithDefault(out.UpdatedAt, time.Now()),
 	}, nil
 }
 
 // CreateClass implements repository.ClassRepository.
-func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class) (*dto.CreateClassRes, error) {
+func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class) (*entity.Class, error) {
 	if class == nil {
 		return nil, fmt.Errorf("class cannot be nil")
 	}
@@ -55,37 +55,37 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 		CourseID:             class.CourseID,
 		ClassSemester:        class.ClassSemester,
 		GroupClass:           class.GroupClass,
-		RoomID:               class.RoomID,
-		Language:             utils.ToNullString(class.Language),
-		TheoryLecturer:       class.TheoryLecturer,
-		PracticeLecturer:     class.PracticeLecturer,
-		PracticeRoomID:       class.PracticeRoomID,
-		TheoryCapacity:       utils.ToNullInt32(class.TheoryCapacity),
-		PracticeCapacity:     utils.ToNullInt32(class.PracticeCapacity),
-		TheoryInstructorID:   class.TheoryInstructorID,
-		PracticeInstructorID: class.PracticeInstructorID,
+		RoomID:               utils.ToNullInt32(&class.RoomID),
+		Language:             utils.ToNullString(&class.Language),
+		TheoryLecturer:       utils.ToNullString(&class.TheoryLecturer),
+		PracticeLecturer:     utils.ToNullString(&class.PracticeLecturer),
+		PracticeRoomID:       utils.ToNullInt32(&class.PracticeRoomID),
+		TheoryCapacity:       utils.ToNullInt32(&class.TheoryCapacity),
+		PracticeCapacity:     utils.ToNullInt32(&class.PracticeCapacity),
+		TheoryInstructorID:   utils.ToNullString(&class.TheoryInstructorID),
+		PracticeInstructorID: utils.ToNullString(&class.PracticeInstructorID),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create course: %w", err)
 	}
 
-	return &dto.CreateClassRes{
+	return &entity.Class{
 		ClassID:              out.ClassID,
 		SemesterID:           out.SemesterID,
 		CourseID:             out.CourseID,
 		ClassSemester:        out.ClassSemester,
 		GroupClass:           out.GroupClass,
-		RoomID:               utils.NullInt32ToPtr(out.RoomID),
-		Language:             utils.NullStringToPtr(out.Language),
-		TheoryLecturer:       utils.NullStringToPtr(out.TheoryLecturer),
-		PracticeLecturer:     utils.NullStringToPtr(out.PracticeLecturer),
-		PracticeRoomID:       utils.NullInt32ToPtr(out.PracticeRoomID),
-		TheoryCapacity:       utils.NullInt32ToPtr(out.TheoryCapacity),
-		PracticeCapacity:     utils.NullInt32ToPtr(out.PracticeCapacity),
-		TheoryInstructorID:   utils.NullStringToPtr(out.TheoryInstructorID),
-		PracticeInstructorID: utils.NullStringToPtr(out.PracticeInstructorID),
-		CreatedAt:            *utils.NullTimeToPtr(out.CreatedAt),
-		UpdatedAt:            *utils.NullTimeToPtr(out.UpdatedAt),
+		RoomID:               utils.NullInt32WithDefault(out.RoomID, 0),
+		Language:             utils.NullStringWithDefault(out.Language, "Vietnamese"),
+		TheoryLecturer:       utils.NullStringWithDefault(out.TheoryLecturer, ""),
+		PracticeLecturer:     utils.NullStringWithDefault(out.PracticeLecturer, ""),
+		PracticeRoomID:       utils.NullInt32WithDefault(out.PracticeRoomID, 0),
+		TheoryCapacity:       utils.NullInt32WithDefault(out.TheoryCapacity, 50),
+		PracticeCapacity:     utils.NullInt32WithDefault(out.PracticeCapacity, 30),
+		TheoryInstructorID:   utils.NullStringWithDefault(out.TheoryInstructorID, ""),
+		PracticeInstructorID: utils.NullStringWithDefault(out.PracticeInstructorID, ""),
+		CreatedAt:            utils.NullTimeWithDefault(out.CreatedAt, time.Now()),
+		UpdatedAt:            utils.NullTimeWithDefault(out.UpdatedAt, time.Now()),
 	}, nil
 }
 
@@ -104,7 +104,6 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 		return nil, fmt.Errorf("failed to get classes by semester: %w", err)
 	}
 
-	// Preallocate slice with exact length then append so that first indices are null lmao
 	classes := make([]*entity.Class, 0, len(results))
 	for _, r := range results {
 		classes = append(classes, &entity.Class{
@@ -113,17 +112,17 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 			CourseID:             r.CourseID,
 			ClassSemester:        r.ClassSemester,
 			GroupClass:           r.GroupClass,
-			RoomID:               r.RoomID,
-			Language:             utils.NullStringToPtr(r.Language),
-			TheoryLecturer:       r.TheoryLecturer,
-			PracticeLecturer:     r.PracticeLecturer,
-			PracticeRoomID:       r.PracticeRoomID,
-			TheoryCapacity:       utils.NullInt32ToPtr(r.TheoryCapacity),
-			PracticeCapacity:     utils.NullInt32ToPtr(r.PracticeCapacity),
-			TheoryInstructorID:   r.TheoryInstructorID,
-			PracticeInstructorID: r.PracticeInstructorID,
-			CreatedAt:            utils.NullTimeToPtr(r.CreatedAt),
-			UpdatedAt:            utils.NullTimeToPtr(r.UpdatedAt),
+			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
+			Language:             utils.NullStringWithDefault(r.Language, "Vietnamese"),
+			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
+			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
+			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
+			TheoryCapacity:       utils.NullInt32WithDefault(r.TheoryCapacity, 50),
+			PracticeCapacity:     utils.NullInt32WithDefault(r.PracticeCapacity, 30),
+			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
+			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
+			CreatedAt:            utils.NullTimeWithDefault(r.CreatedAt, time.Now()),
+			UpdatedAt:            utils.NullTimeWithDefault(r.UpdatedAt, time.Now()),
 		})
 	}
 	return classes, nil
@@ -138,20 +137,22 @@ func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int3
 	classes := make([]*entity.Class, len(results))
 	for i, r := range results {
 		classes[i] = &entity.Class{
-			ClassID:       r.ClassID,
-			SemesterID:    r.SemesterID,
-			CourseID:      r.CourseID,
-			ClassSemester: r.ClassSemester,
-			GroupClass:    r.GroupClass,
-			RoomID:        r.RoomID,
-			Language:      utils.NullStringToPtr(r.Language),
-			TheoryLecturer: r.TheoryLecturer,
-			PracticeLecturer: r.PracticeLecturer,
-			PracticeRoomID: r.PracticeRoomID,
-			TheoryCapacity: utils.NullInt32ToPtr(r.TheoryCapacity),
-			PracticeCapacity: utils.NullInt32ToPtr(r.PracticeCapacity),
-			TheoryInstructorID: r.TheoryInstructorID,
-			PracticeInstructorID: r.PracticeInstructorID,
+			ClassID:              r.ClassID,
+			SemesterID:           r.SemesterID,
+			CourseID:             r.CourseID,
+			ClassSemester:        r.ClassSemester,
+			GroupClass:           r.GroupClass,
+			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
+			Language:             utils.NullStringWithDefault(r.Language, "Vietnamese"),
+			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
+			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
+			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
+			TheoryCapacity:       utils.NullInt32WithDefault(r.TheoryCapacity, 50),
+			PracticeCapacity:     utils.NullInt32WithDefault(r.PracticeCapacity, 30),
+			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
+			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
+			CreatedAt:            utils.NullTimeWithDefault(r.CreatedAt, time.Now()),
+			UpdatedAt:            utils.NullTimeWithDefault(r.UpdatedAt, time.Now()),
 		}
 	}
 	return classes, nil
@@ -167,64 +168,66 @@ func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, er
 	classes := make([]*entity.Class, 0, len(rows))
 	for _, r := range rows {
 		classes = append(classes, &entity.Class{
-			ClassID:       r.ClassID,
-			SemesterID:    r.SemesterID,
-			CourseID:      r.CourseID,
-			ClassSemester: r.ClassSemester,
-			GroupClass:    r.GroupClass,
-			Language:      utils.NullStringToPtr(r.Language),
-			TheoryLecturer: r.TheoryLecturer,
-			PracticeLecturer: r.PracticeLecturer,
-			PracticeRoomID: r.PracticeRoomID,
-			TheoryCapacity: utils.NullInt32ToPtr(r.TheoryCapacity),
-			PracticeCapacity: utils.NullInt32ToPtr(r.PracticeCapacity),
-			TheoryInstructorID: r.TheoryInstructorID,
-			PracticeInstructorID: r.PracticeInstructorID,
-			RoomID:        r.RoomID,
+			ClassID:              r.ClassID,
+			SemesterID:           r.SemesterID,
+			CourseID:             r.CourseID,
+			ClassSemester:        r.ClassSemester,
+			GroupClass:           r.GroupClass,
+			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
+			Language:             utils.NullStringWithDefault(r.Language, "Vietnamese"),
+			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
+			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
+			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
+			TheoryCapacity:       utils.NullInt32WithDefault(r.TheoryCapacity, 50),
+			PracticeCapacity:     utils.NullInt32WithDefault(r.PracticeCapacity, 30),
+			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
+			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
+			CreatedAt:            utils.NullTimeWithDefault(r.CreatedAt, time.Now()),
+			UpdatedAt:            utils.NullTimeWithDefault(r.UpdatedAt, time.Now()),
 		})
 	}
 	return classes, nil
 }
 
-// UpdateInstructor implements repository.ClassRepository.
-func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class) (*dto.UpdateClassRes, error) {
+// UpdateClass implements repository.ClassRepository.
+func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class) (*entity.Class, error) {
 	result, err := cr.queries.UpdateClass(ctx, sqlc.UpdateClassParams{
-		ClassID:       class.ClassID,
-		SemesterID:    class.SemesterID,
-		CourseID:      class.CourseID,
-		ClassSemester: class.ClassSemester,
-		GroupClass:    class.GroupClass,
-		Language:      utils.ToNullString(class.Language),
-		TheoryLecturer: class.TheoryLecturer,
-		PracticeLecturer: class.PracticeLecturer,
-		PracticeRoomID: class.PracticeRoomID,
-		TheoryCapacity: utils.ToNullInt32(class.TheoryCapacity),
-		PracticeCapacity: utils.ToNullInt32(class.PracticeCapacity),
-		TheoryInstructorID: class.TheoryInstructorID,
-		PracticeInstructorID: class.PracticeInstructorID,
-		RoomID:        class.RoomID,
+		ClassID:              class.ClassID,
+		SemesterID:           class.SemesterID,
+		CourseID:             class.CourseID,
+		ClassSemester:        class.ClassSemester,
+		GroupClass:           class.GroupClass,
+		RoomID:               utils.ToNullInt32(&class.RoomID),
+		Language:             utils.ToNullString(&class.Language),
+		TheoryLecturer:       utils.ToNullString(&class.TheoryLecturer),
+		PracticeLecturer:     utils.ToNullString(&class.PracticeLecturer),
+		PracticeRoomID:       utils.ToNullInt32(&class.PracticeRoomID),
+		TheoryCapacity:       utils.ToNullInt32(&class.TheoryCapacity),
+		PracticeCapacity:     utils.ToNullInt32(&class.PracticeCapacity),
+		TheoryInstructorID:   utils.ToNullString(&class.TheoryInstructorID),
+		PracticeInstructorID: utils.ToNullString(&class.PracticeInstructorID),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to update instructor for class %d: %w", class.ClassID, err)
 	}
 
-	return &dto.UpdateClassRes{
-		ClassID:       result.ClassID,
-		SemesterID:    result.SemesterID,
-		CourseID:      result.CourseID,
-		ClassSemester: result.ClassSemester,
-		GroupClass:    result.GroupClass,
-		Language:      utils.NullStringToPtr(result.Language),
-		TheoryLecturer: utils.NullStringToPtr(result.TheoryLecturer),
-		PracticeLecturer: utils.NullStringToPtr(result.PracticeLecturer),
-		PracticeRoomID: utils.NullInt32ToPtr(result.PracticeRoomID),
-		TheoryCapacity: utils.NullInt32ToPtr(result.TheoryCapacity),
-		PracticeCapacity: utils.NullInt32ToPtr(result.PracticeCapacity),
-		TheoryInstructorID: utils.NullStringToPtr(result.TheoryInstructorID),
-		PracticeInstructorID: utils.NullStringToPtr(result.PracticeInstructorID),
-		RoomID:        utils.NullInt32ToPtr(result.RoomID),
-		CreatedAt:     *utils.NullTimeToPtr(result.CreatedAt),
-		UpdatedAt:     *utils.NullTimeToPtr(result.UpdatedAt),
+	return &entity.Class{
+		ClassID:              result.ClassID,
+		SemesterID:           result.SemesterID,
+		CourseID:             result.CourseID,
+		ClassSemester:        result.ClassSemester,
+		GroupClass:           result.GroupClass,
+		RoomID:               utils.NullInt32WithDefault(result.RoomID, 0),
+		Language:             utils.NullStringWithDefault(result.Language, "Vietnamese"),
+		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
+		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
+		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
+		TheoryCapacity:       utils.NullInt32WithDefault(result.TheoryCapacity, 50),
+		PracticeCapacity:     utils.NullInt32WithDefault(result.PracticeCapacity, 30),
+		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
+		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
+		CreatedAt:            utils.NullTimeWithDefault(result.CreatedAt, time.Now()),
+		UpdatedAt:            utils.NullTimeWithDefault(result.UpdatedAt, time.Now()),
 	}, nil
 }
 
@@ -235,31 +238,30 @@ func NewClassRepository(db *sql.DB) repository.ClassRepository {
 	}
 }
 
-// GetClassDetails implements repository.ClassRepository.
-func (cr *classRepository) GetClassDetails(ctx context.Context, classID int32) (*dto.ClassDetailsRes, error) {
-	result, err := cr.queries.GetClassDetails(ctx, classID)
+// GetClassWithDetails implements repository.ClassRepository.
+func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int32) (*entity.Class, error) {
+	// Use GetClassByID which returns the full class entity
+	result, err := cr.queries.GetClassByID(ctx, classID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get class details: %w", err)
 	}
 
-	return &dto.ClassDetailsRes{
-		ClassId:          result.ClassID,
-		SubjectCode:      result.SubjectCode,
-		SubjectName:      result.SubjectName,
-		Language:         *utils.NullStringToPtr(result.Language),
-		GroupClass:      result.GroupClass,
-		TheoryLecturer:   utils.NullStringToPtr(result.TheoryLecturer),
-		PracticeLecturer: utils.NullStringToPtr(result.PracticeLecturer),
-		TheoryCapacity:   *utils.NullInt32ToPtr(result.TheoryCapacity),
-		PracticeCapacity: *utils.NullInt32ToPtr(result.PracticeCapacity),
-		CurrentEnrollment: int32(result.CurrentEnrollment),
-		DayOfWeek:        result.DayOfWeek,
-		TimeSlot:         result.TimeSlot,
-		Room:             result.Room,
-		Campus:           result.Campus,
-		PracticeRoom:     result.PracticeRoom,
-		StudyWeek:        result.StudyWeek,
-		TheoryInstructorID: utils.NullStringToPtr(result.TheoryInstructorID),
-		PracticeInstructorID: utils.NullStringToPtr(result.PracticeInstructorID),
+	return &entity.Class{
+		ClassID:              result.ClassID,
+		SemesterID:           result.SemesterID,
+		CourseID:             result.CourseID,
+		ClassSemester:        result.ClassSemester,
+		GroupClass:           result.GroupClass,
+		RoomID:               utils.NullInt32WithDefault(result.RoomID, 0),
+		Language:             utils.NullStringWithDefault(result.Language, "Vietnamese"),
+		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
+		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
+		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
+		TheoryCapacity:       utils.NullInt32WithDefault(result.TheoryCapacity, 50),
+		PracticeCapacity:     utils.NullInt32WithDefault(result.PracticeCapacity, 30),
+		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
+		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
+		CreatedAt:            utils.NullTimeWithDefault(result.CreatedAt, time.Now()),
+		UpdatedAt:            utils.NullTimeWithDefault(result.UpdatedAt, time.Now()),
 	}, nil
 }

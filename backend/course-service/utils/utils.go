@@ -17,6 +17,7 @@ func GenerateTokenUUID(userId int) string {
 	return strconv.Itoa(userId) + "token" + uuidString
 }
 
+// Legacy functions: Convert sql.Null to pointers (nullable output)
 func NullInt64ToPtr(n sql.NullInt64) *int64 {
     if n.Valid {
         return &n.Int64
@@ -78,4 +79,36 @@ func FromNullInt32(n sql.NullInt32) *int32 {
         return &n.Int32
     }
     return nil
+}
+
+// NullStringWithDefault converts sql.NullString to string with fallback default
+func NullStringWithDefault(n sql.NullString, defaultValue string) string {
+	if n.Valid {
+		return n.String
+	}
+	return defaultValue
+}
+
+// NullInt32WithDefault converts sql.NullInt32 to int32 with fallback default
+func NullInt32WithDefault(n sql.NullInt32, defaultValue int32) int32 {
+	if n.Valid {
+		return n.Int32
+	}
+	return defaultValue
+}
+
+// NullInt64WithDefault converts sql.NullInt64 to int64 with fallback default
+func NullInt64WithDefault(n sql.NullInt64, defaultValue int64) int64 {
+	if n.Valid {
+		return n.Int64
+	}
+	return defaultValue
+}
+
+// NullTimeWithDefault converts sql.NullTime to time.Time with fallback default
+func NullTimeWithDefault(n sql.NullTime, defaultValue time.Time) time.Time {
+	if n.Valid {
+		return n.Time
+	}
+	return defaultValue
 }

@@ -13,7 +13,6 @@ import (
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils"
 	"go.uber.org/zap"
 )
 
@@ -42,42 +41,50 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 			map[string]any{"class_id": classID},
 		)
 	}
-	return result, nil
+
+	// Convert entity to DTO for HTTP response
+	return &dto.GetClassRes{
+		ClassID:              result.ClassID,
+		SemesterID:           result.SemesterID,
+		CourseID:             result.CourseID,
+		ClassSemester:        result.ClassSemester,
+		GroupClass:           result.GroupClass,
+		RoomID:               result.RoomID,
+		Language:             result.Language,
+		TheoryLecturer:       result.TheoryLecturer,
+		PracticeLecturer:     result.PracticeLecturer,
+		PracticeRoomID:       result.PracticeRoomID,
+		TheoryCapacity:       result.TheoryCapacity,
+		PracticeCapacity:     result.PracticeCapacity,
+		TheoryInstructorID:   result.TheoryInstructorID,
+		PracticeInstructorID: result.PracticeInstructorID,
+		CreatedAt:            result.CreatedAt,
+		UpdatedAt:            result.UpdatedAt,
+	}, nil
 }
 
 // CreateClass implements IClassService.
 func (s *sClassService) CreateClass(ctx context.Context, in *dto.CreateClassReq) (output *dto.CreateClassRes, err error) {
 	// Set default values if not provided
-	language := &in.Language
+	language := in.Language
 	if in.Language == "" {
-		defaultLang := "Vietnamese"
-		language = &defaultLang
+		language = "Vietnamese"
 	}
 	
-	theoryCapacity := int32(50)
-	if in.TheoryCapacity != nil {
-		theoryCapacity = *in.TheoryCapacity
-	}
-	
-	practiceCapacity := int32(30)
-	if in.PracticeCapacity != nil {
-		practiceCapacity = *in.PracticeCapacity
-	}
-
 	result, err := s.classRepo.CreateClass(ctx, &entity.Class{
 		SemesterID:           in.SemesterID,
 		CourseID:             in.CourseID,
 		ClassSemester:        in.ClassSemester,
 		GroupClass:           in.GroupClass,
-		RoomID:               utils.ToNullInt32(in.RoomID),
+		RoomID:               in.RoomID,
 		Language:             language,
-		TheoryLecturer:       utils.ToNullString(in.TheoryLecturer),
-		PracticeLecturer:     utils.ToNullString(in.PracticeLecturer),
-		PracticeRoomID:       utils.ToNullInt32(in.PracticeRoomID),
-		TheoryCapacity:       &theoryCapacity,
-		PracticeCapacity:     &practiceCapacity,
-		TheoryInstructorID:   utils.ToNullString(in.TheoryInstructorID),
-		PracticeInstructorID: utils.ToNullString(in.PracticeInstructorID),
+		TheoryLecturer:       in.TheoryLecturer,
+		PracticeLecturer:     in.PracticeLecturer,
+		PracticeRoomID:       in.PracticeRoomID,
+		TheoryCapacity:       in.TheoryCapacity,
+		PracticeCapacity:     in.PracticeCapacity,
+		TheoryInstructorID:   in.TheoryInstructorID,
+		PracticeInstructorID: in.PracticeInstructorID,
 	})
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("create class: %w", err))
@@ -121,20 +128,49 @@ func (s *sClassService) DeleteClass(ctx context.Context, classID int32) (err err
 // UpdateClass implements IClassService.
 func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq) (output *dto.UpdateClassRes, err error) {
 	// Set default values if not provided
-	language := &in.Language
+	language := in.Language
 	if in.Language == "" {
-		defaultLang := "Vietnamese"
-		language = &defaultLang
+		language = "Vietnamese"
 	}
-	
+
+	roomID := int32(0)
+	if in.RoomID != nil {
+		roomID = *in.RoomID
+	}
+
+	theoryLecturer := ""
+	if in.TheoryLecturer != nil {
+		theoryLecturer = *in.TheoryLecturer
+	}
+
+	practiceLecturer := ""
+	if in.PracticeLecturer != nil {
+		practiceLecturer = *in.PracticeLecturer
+	}
+
+	practiceRoomID := int32(0)
+	if in.PracticeRoomID != nil {
+		practiceRoomID = *in.PracticeRoomID
+	}
+
 	theoryCapacity := int32(50)
 	if in.TheoryCapacity != nil {
 		theoryCapacity = *in.TheoryCapacity
 	}
-	
+
 	practiceCapacity := int32(30)
 	if in.PracticeCapacity != nil {
 		practiceCapacity = *in.PracticeCapacity
+	}
+
+	theoryInstructorID := ""
+	if in.TheoryInstructorID != nil {
+		theoryInstructorID = *in.TheoryInstructorID
+	}
+
+	practiceInstructorID := ""
+	if in.PracticeInstructorID != nil {
+		practiceInstructorID = *in.PracticeInstructorID
 	}
 
 	result, err := s.classRepo.UpdateClass(ctx, &entity.Class{
@@ -143,15 +179,15 @@ func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq)
 		CourseID:             in.CourseID,
 		ClassSemester:        in.ClassSemester,
 		GroupClass:           in.GroupClass,
-		RoomID:               utils.ToNullInt32(in.RoomID),
+		RoomID:               roomID,
 		Language:             language,
-		TheoryLecturer:       utils.ToNullString(in.TheoryLecturer),
-		PracticeLecturer:     utils.ToNullString(in.PracticeLecturer),
-		PracticeRoomID:       utils.ToNullInt32(in.PracticeRoomID),
-		TheoryCapacity:       &theoryCapacity,
-		PracticeCapacity:     &practiceCapacity,
-		TheoryInstructorID:   utils.ToNullString(in.TheoryInstructorID),
-		PracticeInstructorID: utils.ToNullString(in.PracticeInstructorID),
+		TheoryLecturer:       theoryLecturer,
+		PracticeLecturer:     practiceLecturer,
+		PracticeRoomID:       practiceRoomID,
+		TheoryCapacity:       theoryCapacity,
+		PracticeCapacity:     practiceCapacity,
+		TheoryInstructorID:   theoryInstructorID,
+		PracticeInstructorID: practiceInstructorID,
 	})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -198,15 +234,15 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 			CourseID:             r.CourseID,
 			ClassSemester:        r.ClassSemester,
 			GroupClass:           r.GroupClass,
-			RoomID:               utils.FromNullInt32(r.RoomID),
+			RoomID:               r.RoomID,
 			Language:             r.Language,
-			TheoryLecturer:       utils.FromNullString(r.TheoryLecturer),
-			PracticeLecturer:     utils.FromNullString(r.PracticeLecturer),
-			PracticeRoomID:       utils.FromNullInt32(r.PracticeRoomID),
+			TheoryLecturer:       r.TheoryLecturer,
+			PracticeLecturer:     r.PracticeLecturer,
+			PracticeRoomID:       r.PracticeRoomID,
 			TheoryCapacity:       r.TheoryCapacity,
 			PracticeCapacity:     r.PracticeCapacity,
-			TheoryInstructorID:   utils.FromNullString(r.TheoryInstructorID),
-			PracticeInstructorID: utils.FromNullString(r.PracticeInstructorID),
+			TheoryInstructorID:   r.TheoryInstructorID,
+			PracticeInstructorID: r.PracticeInstructorID,
 			CreatedAt:            r.CreatedAt,
 			UpdatedAt:            r.UpdatedAt,
 		})
@@ -217,7 +253,8 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 
 // GetClassDetails implements IClassService.
 func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (output *dto.ClassDetailsRes, err error) {
-	result, err := s.classRepo.GetClassDetails(ctx, classID)
+	// Repository now returns entity.Class with details
+	result, err := s.classRepo.GetClassWithDetails(ctx, classID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, response.NewAPIError(
@@ -229,43 +266,27 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 	}
 
 	// Get instructor information from auth service
-	var theoryInstructorName, practiceInstructorName string
-	
-	if result.TheoryInstructorID != nil {
-		if instructor, err := s.authClient.GetInstructorById(ctx, *result.TheoryInstructorID); err == nil {
-			theoryInstructorName = instructor.InstructorName
-		} else {
+	if result.TheoryInstructorID != "" {
+		if _, err := s.authClient.GetInstructorById(ctx, result.TheoryInstructorID); err != nil {
 			s.logger.Warn("Failed to get theory instructor info", zap.Error(err))
 		}
 	}
 	
-	if result.PracticeInstructorID != nil {
-		if instructor, err := s.authClient.GetInstructorById(ctx, *result.PracticeInstructorID); err == nil {
-			practiceInstructorName = instructor.InstructorName
-		} else {
+	if result.PracticeInstructorID != "" {
+		if _, err := s.authClient.GetInstructorById(ctx, result.PracticeInstructorID); err != nil {
 			s.logger.Warn("Failed to get practice instructor info", zap.Error(err))
 		}
 	}
 
-	// Convert repository DTO to service DTO
+	// Convert entity to DTO for HTTP response
 	output = &dto.ClassDetailsRes{
-		ClassId:              result.ClassId,
-		SubjectCode:          result.SubjectCode,
-		SubjectName:          result.SubjectName,
+		ClassId:              result.ClassID,
 		Language:             result.Language,
-		GroupClass:          result.GroupClass,
-		TheoryLecturer:       &theoryInstructorName,
-		PracticeGroup:        result.PracticeGroup,
-		PracticeLecturer:     &practiceInstructorName,
+		GroupClass:           result.GroupClass,
+		TheoryLecturer:       result.TheoryLecturer,
+		PracticeLecturer:     result.PracticeLecturer,
 		TheoryCapacity:       result.TheoryCapacity,
 		PracticeCapacity:     result.PracticeCapacity,
-		CurrentEnrollment:    result.CurrentEnrollment,
-		DayOfWeek:            result.DayOfWeek,
-		TimeSlot:             result.TimeSlot,
-		Room:                 result.Room,
-		Campus:               result.Campus,
-		PracticeRoom:         result.PracticeRoom,
-		StudyWeek:            result.StudyWeek,
 		TheoryInstructorID:   result.TheoryInstructorID,
 		PracticeInstructorID: result.PracticeInstructorID,
 	}
