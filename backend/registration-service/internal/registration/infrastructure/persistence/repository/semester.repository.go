@@ -11,13 +11,15 @@ import (
 )
 
 type semesterRepository struct {
-	db      *sql.DB
-	queries *sqlc.Queries
+	writeDB      *sql.DB
+	readDB       *sql.DB
+	writeQueries *sqlc.Queries
+	readQueries  *sqlc.Queries
 }
 
 // ListSemesters implements [repository.SemesterRepository].
 func (rr *semesterRepository) ListSemesters(ctx context.Context) ([]*entity.Semester, error) {
-	results, err := rr.queries.GetAllSemesters(ctx, sqlc.GetAllSemestersParams{
+	results, err := rr.readQueries.GetAllSemesters(ctx, sqlc.GetAllSemestersParams{
 		Limit:  100,
 		Offset: 0,
 	})
@@ -49,7 +51,7 @@ func (rr *semesterRepository) CreateSemester(ctx context.Context, semester *enti
 		IsActive:     semester.IsActive,
 	}
 
-	result, err := rr.queries.CreateSemester(ctx, params)
+	result, err := rr.writeQueries.CreateSemester(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create semester: %w", err)
 	}
@@ -65,7 +67,7 @@ func (rr *semesterRepository) CreateSemester(ctx context.Context, semester *enti
 
 // GetSemesterById implements [repository.SemesterRepository].
 func (rr *semesterRepository) GetSemesterById(ctx context.Context, semesterID int32) (*entity.Semester, error) {
-	result, err := rr.queries.GetSemesterById(ctx, semesterID)
+	result, err := rr.readQueries.GetSemesterById(ctx, semesterID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("semester not found: %w", err)
@@ -83,9 +85,11 @@ func (rr *semesterRepository) GetSemesterById(ctx context.Context, semesterID in
 	}, nil
 }
 
-func NewSemesterRepository(db *sql.DB) repository.SemesterRepository {
+func NewSemesterRepository(writeDB, readDB *sql.DB) repository.SemesterRepository {
 	return &semesterRepository{
-		queries: sqlc.New(db),
-		db:      db,
+		writeDB:      writeDB,
+		readDB:       readDB,
+		writeQueries: sqlc.New(writeDB),
+		readQueries:  sqlc.New(readDB),
 	}
 }

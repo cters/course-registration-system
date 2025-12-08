@@ -1,8 +1,6 @@
 package initialize
 
 import (
-	"database/sql"
-
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
@@ -19,7 +17,7 @@ import (
 
 func InitRegistration(
 	config setting.Config,
-	db *sql.DB,
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 	courseClient course.CourseServiceClient,
@@ -29,9 +27,9 @@ func InitRegistration(
 		SecretKey:       config.SecretKey,
 		TokenExpiration: config.JwtExpiration,
 	})
-	regisRepo := repository.NewRegistrationRepository(db)
-	logRepo := repository.NewLogRepository(db)
-	periodRepo := repository.NewRegistrationPeriodRepository(db)
+	regisRepo := repository.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
+	logRepo := repository.NewLogRepository(dbClients.WriteDB, dbClients.ReadDB)
+	periodRepo := repository.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)
 	
 	// Khởi tạo domain services cho validation
 	scheduleDetector := domainService.NewScheduleConflictDetector()
@@ -60,7 +58,7 @@ func InitRegistration(
 
 func InitSemester(
 	config setting.Config,
-	db *sql.DB,
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *http.SemesterHandler {
@@ -69,7 +67,7 @@ func InitSemester(
 		SecretKey:       config.SecretKey,
 		TokenExpiration: config.JwtExpiration,
 	})
-	semesterRepo := repository.NewSemesterRepository(db)
+	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
 	service := service.NewSemesterService(
 		semesterRepo,
 		config,
@@ -83,7 +81,7 @@ func InitSemester(
 
 func InitPeriod(
 	config setting.Config,
-	db *sql.DB,
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *http.RegistrationPeriodHandler {
@@ -92,8 +90,8 @@ func InitPeriod(
 		SecretKey:       config.SecretKey,
 		TokenExpiration: config.JwtExpiration,
 	})
-	periodRepo := repository.NewRegistrationPeriodRepository(db)
-	semesterRepo := repository.NewSemesterRepository(db)
+	periodRepo := repository.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)
+	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
 	service := service.NewRegistrationPeriodService(
 		periodRepo,
 		semesterRepo,

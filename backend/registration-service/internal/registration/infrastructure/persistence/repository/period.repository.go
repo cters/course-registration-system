@@ -11,8 +11,10 @@ import (
 )
 
 type registrationPeriodRepository struct {
-	db      *sql.DB
-	queries *sqlc.Queries
+	writeDB      *sql.DB
+	readDB       *sql.DB
+	writeQueries *sqlc.Queries
+	readQueries  *sqlc.Queries
 }
 
 // CreateRegistrationPeriod implements [repository.RegistrationPeriodRepository].
@@ -26,7 +28,7 @@ func (r *registrationPeriodRepository) CreateRegistrationPeriod(ctx context.Cont
 		IsActive:          period.IsActive,
 	}
 
-	result, err := r.queries.CreateRegistrationPeriod(ctx, params)
+	result, err := r.writeQueries.CreateRegistrationPeriod(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create registration period: %w", err)
 	}
@@ -44,7 +46,7 @@ func (r *registrationPeriodRepository) CreateRegistrationPeriod(ctx context.Cont
 
 // GetRegistrationPeriodById implements [repository.RegistrationPeriodRepository].
 func (r *registrationPeriodRepository) GetRegistrationPeriodById(ctx context.Context, periodID int32) (*entity.RegistrationPeriods, error) {
-	result, err := r.queries.GetRegistrationPeriodById(ctx, periodID)
+	result, err := r.readQueries.GetRegistrationPeriodById(ctx, periodID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("registration period not found: %w", err)
@@ -65,7 +67,7 @@ func (r *registrationPeriodRepository) GetRegistrationPeriodById(ctx context.Con
 
 // GetRegistrationPeriods implements [repository.RegistrationPeriodRepository].
 func (r *registrationPeriodRepository) GetRegistrationPeriods(ctx context.Context) ([]*entity.RegistrationPeriods, error) {
-	results, err := r.queries.GetRegistrationPeriods(ctx)
+	results, err := r.readQueries.GetRegistrationPeriods(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get registration by ID: %w", err)
 	}
@@ -88,7 +90,7 @@ func (r *registrationPeriodRepository) GetRegistrationPeriods(ctx context.Contex
 
 // SetRegistrationPeriodActive implements [repository.RegistrationPeriodRepository].
 func (r *registrationPeriodRepository) SetRegistrationPeriodActive(ctx context.Context, periodID int32, isActive bool) error {
-	_, err := r.db.ExecContext(ctx,
+	_, err := r.writeDB.ExecContext(ctx,
 		"UPDATE go_registration_periods SET is_active = $1, updated_at = CURRENT_TIMESTAMP WHERE period_id = $2",
 		isActive, periodID,
 	)
@@ -98,9 +100,11 @@ func (r *registrationPeriodRepository) SetRegistrationPeriodActive(ctx context.C
 	return nil
 }
 
-func NewRegistrationPeriodRepository(db *sql.DB) repository.RegistrationPeriodRepository {
+func NewRegistrationPeriodRepository(writeDB, readDB *sql.DB) repository.RegistrationPeriodRepository {
 	return &registrationPeriodRepository{
-		queries: sqlc.New(db),
-		db:      db,
+		writeDB:      writeDB,
+		readDB:       readDB,
+		writeQueries: sqlc.New(writeDB),
+		readQueries:  sqlc.New(readDB),
 	}
 }

@@ -11,8 +11,10 @@ import (
 )
 
 type logRepository struct {
-	db      *sql.DB
-	queries *sqlc.Queries
+	writeDB      *sql.DB
+	readDB       *sql.DB
+	writeQueries *sqlc.Queries
+	readQueries  *sqlc.Queries
 }
 
 // CreateRegistrationLog implements [repository.LogRepository].
@@ -22,7 +24,7 @@ func (l *logRepository) CreateRegistrationLog(ctx context.Context, log *entity.R
 		Action:         log.Action,
 	}
 
-	result, err := l.queries.CreateRegistrationLog(ctx, params)
+	result, err := l.writeQueries.CreateRegistrationLog(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create registration log: %w", err)
 	}
@@ -36,16 +38,18 @@ func (l *logRepository) CreateRegistrationLog(ctx context.Context, log *entity.R
 
 // DeleteRegistrationLogsByRegistrationID implements [repository.LogRepository].
 func (l *logRepository) DeleteRegistrationLogsByRegistrationID(ctx context.Context, registrationID int32) error {
-	err := l.queries.DeleteRegistrationLogsByRegistrationID(ctx, registrationID)
+	err := l.writeQueries.DeleteRegistrationLogsByRegistrationID(ctx, registrationID)
 	if err != nil {
 		return fmt.Errorf("failed to delete registration logs by registration ID: %w", err)
 	}
 	return nil
 }
 
-func NewLogRepository(db *sql.DB) repository.LogRepository {
+func NewLogRepository(writeDB, readDB *sql.DB) repository.LogRepository {
 	return &logRepository{
-		queries: sqlc.New(db),
-		db:      db,
+		writeDB:      writeDB,
+		readDB:       readDB,
+		writeQueries: sqlc.New(writeDB),
+		readQueries:  sqlc.New(readDB),
 	}
 }

@@ -1,7 +1,6 @@
 package grpc
 
 import (
-	"database/sql"
 	"log"
 	"net"
 
@@ -19,7 +18,7 @@ import (
 
 func InitializeGRPCServer(
 	config setting.Config,
-	db *sql.DB,
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 	courseClient course.CourseServiceClient,
@@ -29,9 +28,9 @@ func InitializeGRPCServer(
 		log.Fatalf("failed to listen: %v", err)
 	}
 
-	registrationRepo := repo.NewRegistrationRepository(db)
-	logRepo := repo.NewLogRepository(db)
-	periodRepo := repo.NewRegistrationPeriodRepository(db)	
+	registrationRepo := repo.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
+	logRepo := repo.NewLogRepository(dbClients.WriteDB, dbClients.ReadDB)
+	periodRepo := repo.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)	
 
 	// Create domain services for validation
 	scheduleDetector := domainsvc.NewScheduleConflictDetector()

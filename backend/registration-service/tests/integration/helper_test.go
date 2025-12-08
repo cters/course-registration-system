@@ -42,11 +42,11 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	require.NoError(t, err)
 	require.NoError(t, dbConn.Ping())
 
-	// Create repositories
-	semesterRepo := reginfra.NewSemesterRepository(dbConn)
-	periodRepo := reginfra.NewRegistrationPeriodRepository(dbConn)
-	registrationRepo := reginfra.NewRegistrationRepository(dbConn)
-	logRepo := reginfra.NewLogRepository(dbConn)
+	// Create repositories (use same connection for both write and read in tests)
+	semesterRepo := reginfra.NewSemesterRepository(dbConn, dbConn)
+	periodRepo := reginfra.NewRegistrationPeriodRepository(dbConn, dbConn)
+	registrationRepo := reginfra.NewRegistrationRepository(dbConn, dbConn)
+	logRepo := reginfra.NewLogRepository(dbConn, dbConn)
 
 	mredis, err := miniredis.Run()
 	require.NoError(t, err)
