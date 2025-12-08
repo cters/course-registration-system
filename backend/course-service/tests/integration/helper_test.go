@@ -41,10 +41,10 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	// queries := coursesqlc.New(dbConn)
 
 	// Create repository and services
-	courseRepo := courseinfra.NewCourseRepository(dbConn)
-	classRepo := courseinfra.NewClassRepository(dbConn)
-	scheduleRepo := courseinfra.NewScheduleRepository(dbConn)
-	subjectRepo := courseinfra.NewSubjectRepository(dbConn)
+	courseRepo := courseinfra.NewCourseRepository(dbConn, dbConn)
+	classRepo := courseinfra.NewClassRepository(dbConn, dbConn)
+	scheduleRepo := courseinfra.NewScheduleRepository(dbConn, dbConn)
+	subjectRepo := courseinfra.NewSubjectRepository(dbConn, dbConn)
 
 	mredis, err := miniredis.Run()
 	require.NoError(t, err)

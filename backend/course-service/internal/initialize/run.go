@@ -45,7 +45,7 @@ func Run() (*gin.Engine, string) {
 	}
 
 	// 4> Initialize database connection
-	db, err := InitDB(config, logger)
+	dbClients, err := InitDB(config, logger)
 	if err != nil {
 		log.Fatalf("Could not initialize database: %v", err)
 	}
@@ -53,12 +53,12 @@ func Run() (*gin.Engine, string) {
 	// 5> Initialize gRPC server
 	go grpc_server.InitializeGRPCServer(
 		config,
-		db,
+		dbClients,
 		logger,
 		redisClient,
 	)
 	
 	// 7> Initialize router
-	r := InitRouter(config, db, logger, redisClient)
+	r := InitRouter(config, dbClients, logger, redisClient)
 	return r, config.ServerPort
 }

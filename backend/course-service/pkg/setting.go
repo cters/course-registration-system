@@ -1,14 +1,29 @@
 package setting
 
-import "time"
+import (
+	"database/sql"
+	"time"
+)
+
+type DatabaseClients struct {
+	WriteDB *sql.DB
+	ReadDB  *sql.DB
+}
 
 type Config struct {
 	DBUser     string `mapstructure:"DB_USER"`
 	DBPass     string `mapstructure:"DB_PASSWORD"`
 	DBHost     string `mapstructure:"DB_HOST"`
+	DBReadHost string `mapstructure:"DB_READ_HOST"`
 	DBPort     string `mapstructure:"DB_PORT"`
 	DBName     string `mapstructure:"DB_NAME"`
 	DBSSL      string `mapstructure:"DB_SSL"`
+	
+	DBWriteMaxIdleConns int `mapstructure:"DB_WRITE_MAX_IDLE_CONNS"`
+	DBWriteMaxOpenConns int `mapstructure:"DB_WRITE_MAX_OPEN_CONNS"`
+	DBReadMaxIdleConns  int `mapstructure:"DB_READ_MAX_IDLE_CONNS"`
+	DBReadMaxOpenConns  int `mapstructure:"DB_READ_MAX_OPEN_CONNS"`
+	
 	ServerPort string `mapstructure:"SERVER_PORT"`
 	GRPCPort   string `mapstructure:"GRPC_PORT"`
 

@@ -1,8 +1,6 @@
 package initialize
 
 import (
-	"database/sql"
-
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
@@ -16,7 +14,7 @@ import (
 // initializes service, repository, and handler for course
 func InitCourse(
 	config setting.Config,
-	db *sql.DB, 
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *http.CourseHandler {
@@ -25,8 +23,8 @@ func InitCourse(
 		SecretKey:        config.SecretKey,
 		TokenExpiration:  config.JwtExpiration,
 	})
-	courseRepo := repo.NewCourseRepository(db)
-	subjectRepo := repo.NewSubjectRepository(db)
+	courseRepo := repo.NewCourseRepository(dbClients.WriteDB, dbClients.ReadDB)
+	subjectRepo := repo.NewSubjectRepository(dbClients.WriteDB, dbClients.ReadDB)
 	courseAdmin := service.CourseAdminImpl(
 		courseRepo, 
 		subjectRepo,
@@ -47,11 +45,11 @@ func InitCourse(
 
 func InitClass(
 	config setting.Config,
-	db *sql.DB,
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *http.ClassHandler {
-	classRepo := repo.NewClassRepository(db)
+	classRepo := repo.NewClassRepository(dbClients.WriteDB, dbClients.ReadDB)
 	
 	// Initialize Auth Client	
 	authClient, err := client.NewAuthClient(config.AuthServiceURL)
@@ -68,11 +66,11 @@ func InitClass(
 
 func InitSchedule(
 	config setting.Config,
-	db *sql.DB,
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *http.ScheduleHandler {
-	scheduleRepo := repo.NewScheduleRepository(db)
+	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
 	registrationClient, err := client.NewRegistrationClient(config.RegistrationServiceURL)
 	if err != nil {
 		logger.Error("Failed to initialize registration client", zap.Error(err))

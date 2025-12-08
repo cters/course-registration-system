@@ -12,13 +12,15 @@ import (
 )
 
 type courseRepository struct {
-	db      *sql.DB
-	queries *sqlc.Queries
+	writeDB      *sql.DB
+	readDB       *sql.DB
+	writeQueries *sqlc.Queries
+	readQueries  *sqlc.Queries
 }
 
 // GetFullCourseInfoById implements repository.CourseRepository.
 func (cr *courseRepository) GetFullCourseInfoById(ctx context.Context, courseId int32) (*entity.FullCourseInfo, error) {
-	result, err := cr.queries.GetFullCourseInfoById(ctx, courseId)
+	result, err := cr.readQueries.GetFullCourseInfoById(ctx, courseId)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get full course info: %w", err)
 	}
@@ -46,7 +48,7 @@ func (cr *courseRepository) CheckCourseBySubjectIdAndTerm(ctx context.Context, s
 		return false, fmt.Errorf("invalid semester format: %w", err)
 	}
 	
-	count, err := cr.queries.CheckCourseBySubjectIdAndTerm(ctx, sqlc.CheckCourseBySubjectIdAndTermParams{
+	count, err := cr.readQueries.CheckCourseBySubjectIdAndTerm(ctx, sqlc.CheckCourseBySubjectIdAndTermParams{
 		SubjectID:   subjectID,
 		SemesterID:  int32(semesterID),
 	})
@@ -67,7 +69,7 @@ func (cr *courseRepository) CreateCourse(ctx context.Context, course *entity.Cou
 		return nil, fmt.Errorf("invalid semester format: %w", err)
 	}
 
-	result, err := cr.queries.AddCourse(ctx, sqlc.AddCourseParams{
+	result, err := cr.writeQueries.AddCourse(ctx, sqlc.AddCourseParams{
 		SubjectID:         course.SubjectID,
 		SemesterID:        int32(semesterID),
 		CourseCurrentSlot: course.CourseCurrentSlot,
@@ -97,7 +99,7 @@ func (cr *courseRepository) UpdateCourse(ctx context.Context, course *entity.Cou
 		return &entity.Course{}, fmt.Errorf("invalid semester format: %w", err)
 	}
 
-	result, err := cr.queries.UpdateCourseById(ctx, sqlc.UpdateCourseByIdParams{
+	result, err := cr.writeQueries.UpdateCourseById(ctx, sqlc.UpdateCourseByIdParams{
 		CourseID:          course.CourseID,
 		SubjectID:         course.SubjectID,
 		SemesterID:        int32(semesterID),
@@ -118,7 +120,7 @@ func (cr *courseRepository) UpdateCourse(ctx context.Context, course *entity.Cou
 }
 
 func (cr *courseRepository) GetCourseById(ctx context.Context, courseId int32) (*entity.Course, error) {
-	row, err := cr.queries.GetCourseById(ctx, courseId)
+	row, err := cr.readQueries.GetCourseById(ctx, courseId)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get course: %w", err)
 	}
@@ -139,7 +141,7 @@ func (cr *courseRepository) GetCourseBySubjectIdAndTerm(ctx context.Context, sub
 		return nil, fmt.Errorf("invalid semester format: %w", err)
 	}
 
-	rows, err := cr.queries.GetCourseBySubjectIdAndTerm(ctx, sqlc.GetCourseBySubjectIdAndTermParams{
+	rows, err := cr.readQueries.GetCourseBySubjectIdAndTerm(ctx, sqlc.GetCourseBySubjectIdAndTermParams{
 		Column1:   subjectId,
 		SemesterID: int32(semesterID),
 	})
@@ -163,16 +165,18 @@ func (cr *courseRepository) GetCourseBySubjectIdAndTerm(ctx context.Context, sub
 }
 
 func (cr *courseRepository) DeleteCourse(ctx context.Context, courseId int32) error {
-	_, err := cr.queries.DeleteCourseById(ctx, courseId)
+	_, err := cr.writeQueries.DeleteCourseById(ctx, courseId)
 	if err != nil {
 		return fmt.Errorf("failed to delete course: %w", err)
 	}
 	return nil
 }
 
-func NewCourseRepository(db *sql.DB) repository.CourseRepository {
+func NewCourseRepository(writeDB *sql.DB, readDB *sql.DB) repository.CourseRepository {
 	return &courseRepository{
-		queries: sqlc.New(db),
-		db:      db,
+		writeDB:      writeDB,
+		readDB:       readDB,
+		writeQueries: sqlc.New(writeDB),
+		readQueries:  sqlc.New(readDB),
 	}
 }

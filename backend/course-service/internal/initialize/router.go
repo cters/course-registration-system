@@ -1,8 +1,6 @@
 package initialize
 
 import (
-	"database/sql"
-
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
@@ -13,7 +11,7 @@ import (
 
 func InitRouter(
 	config setting.Config,
-	db *sql.DB, 
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *gin.Engine {
@@ -46,14 +44,14 @@ func InitRouter(
 	// === DI các handler
 	courseHandler := InitCourse(
 		config,
-		db, 
+		dbClients,
 		logger,
 		redisClient,	
 	)
-	classHandler := InitClass(config, db, logger, redisClient)
+	classHandler := InitClass(config, dbClients, logger, redisClient)
 	scheduleHandler := InitSchedule(
 		config,
-		db,
+		dbClients,
 		logger,
 		redisClient,
 	)

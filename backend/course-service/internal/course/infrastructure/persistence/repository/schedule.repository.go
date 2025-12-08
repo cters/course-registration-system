@@ -11,12 +11,14 @@ import (
 )
 
 type scheduleRepository struct {
-	db *sql.DB
-	queries *sqlc.Queries
+	writeDB      *sql.DB
+	readDB       *sql.DB
+	writeQueries *sqlc.Queries
+	readQueries  *sqlc.Queries
 }
 
 func (sr *scheduleRepository) GetSchedulesByClassIDs(ctx context.Context, classIDs []int32) (*[]entity.Schedule, error) {
-	schedules, err := sr.queries.GetScheduleByClassIDs(ctx, classIDs)
+	schedules, err := sr.readQueries.GetScheduleByClassIDs(ctx, classIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -43,9 +45,11 @@ func (sr *scheduleRepository) GetSchedulesByClassIDs(ctx context.Context, classI
 	return &scheduleEntities, nil 
 }
 
-func NewScheduleRepository(db *sql.DB) repository.ScheduleRepository {
+func NewScheduleRepository(writeDB *sql.DB, readDB *sql.DB) repository.ScheduleRepository {
 	return &scheduleRepository{
-		queries: sqlc.New(db),
-		db:      db,
+		writeQueries: sqlc.New(writeDB),
+		readQueries:  sqlc.New(readDB),
+		writeDB:      writeDB,
+		readDB:       readDB,
 	}
 }

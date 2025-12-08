@@ -13,13 +13,15 @@ import (
 )
 
 type classRepository struct {
-	db      *sql.DB
-	queries *sqlc.Queries
+	writeDB      *sql.DB
+	readDB       *sql.DB
+	writeQueries *sqlc.Queries
+	readQueries  *sqlc.Queries
 }
 
 // GetClassById implements repository.ClassRepository.
 func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*entity.Class, error) {
-	out, err := cr.queries.GetClassByID(ctx, classID)
+	out, err := cr.readQueries.GetClassByID(ctx, classID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get class by id: %w", err)
 	}
@@ -50,7 +52,7 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 		return nil, fmt.Errorf("class cannot be nil")
 	}
 
-	out, err := cr.queries.CreateClass(ctx, sqlc.CreateClassParams{
+	out, err := cr.writeQueries.CreateClass(ctx, sqlc.CreateClassParams{
 		SemesterID:           class.SemesterID,
 		CourseID:             class.CourseID,
 		ClassSemester:        class.ClassSemester,
@@ -91,7 +93,7 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 
 // DeleteClass implements repository.ClassRepository.
 func (cr *classRepository) DeleteClass(ctx context.Context, classID int32) error {
-	if err := cr.queries.DeleteClass(ctx, classID); err != nil {
+	if err := cr.writeQueries.DeleteClass(ctx, classID); err != nil {
 		return fmt.Errorf("failed to delete class: %w", err)
 	}
 	return nil
@@ -99,7 +101,7 @@ func (cr *classRepository) DeleteClass(ctx context.Context, classID int32) error
 
 // GetClassesBySemester implements repository.ClassRepository.
 func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID int32) ([]*entity.Class, error) {
-	results, err := cr.queries.GetClassesBySemester(ctx, semesterID)
+	results, err := cr.readQueries.GetClassesBySemester(ctx, semesterID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get classes by semester: %w", err)
 	}
@@ -129,7 +131,7 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 }
 
 func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int32) ([]*entity.Class, error) {
-	results, err := cr.queries.GetClassesByCourse(ctx, courseID)
+	results, err := cr.readQueries.GetClassesByCourse(ctx, courseID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get classes by semester: %w", err)
 	}
@@ -160,7 +162,7 @@ func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int3
 
 // ListClasses implements repository.ClassRepository.
 func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, error) {
-	rows, err := cr.queries.ListClasses(ctx)
+	rows, err := cr.readQueries.ListClasses(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list classes: %w", err)
 	}
@@ -191,7 +193,7 @@ func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, er
 
 // UpdateClass implements repository.ClassRepository.
 func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class) (*entity.Class, error) {
-	result, err := cr.queries.UpdateClass(ctx, sqlc.UpdateClassParams{
+	result, err := cr.writeQueries.UpdateClass(ctx, sqlc.UpdateClassParams{
 		ClassID:              class.ClassID,
 		SemesterID:           class.SemesterID,
 		CourseID:             class.CourseID,
@@ -231,17 +233,19 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 	}, nil
 }
 
-func NewClassRepository(db *sql.DB) repository.ClassRepository {
+func NewClassRepository(writeDB *sql.DB, readDB *sql.DB) repository.ClassRepository {
 	return &classRepository{
-		queries: sqlc.New(db),
-		db:      db,
+		writeDB:      writeDB,
+		readDB:       readDB,
+		writeQueries: sqlc.New(writeDB),
+		readQueries:  sqlc.New(readDB),
 	}
 }
 
 // GetClassWithDetails implements repository.ClassRepository.
 func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int32) (*entity.Class, error) {
 	// Use GetClassByID which returns the full class entity
-	result, err := cr.queries.GetClassByID(ctx, classID)
+	result, err := cr.readQueries.GetClassByID(ctx, classID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get class details: %w", err)
 	}

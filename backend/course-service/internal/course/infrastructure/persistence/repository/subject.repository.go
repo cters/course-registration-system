@@ -10,12 +10,14 @@ import (
 )
 
 type subjectRepository struct {
-	db      *sql.DB
-	queries *sqlc.Queries
+	writeDB      *sql.DB
+	readDB       *sql.DB
+	writeQueries *sqlc.Queries
+	readQueries  *sqlc.Queries
 }
 
 func (sr *subjectRepository) SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*entity.Subject, error) {
-	subjects, err := sr.queries.SearchSubjectsByCode(ctx, subjectCode)
+	subjects, err := sr.readQueries.SearchSubjectsByCode(ctx, subjectCode)
 	if err != nil {
 		return nil, err
 	}
@@ -33,15 +35,17 @@ func (sr *subjectRepository) SearchSubjectsByCode(ctx context.Context, subjectCo
 	return result, nil
 }
 
-func NewSubjectRepository(db *sql.DB) repository.SubjectRepository {
+func NewSubjectRepository(writeDB *sql.DB, readDB *sql.DB) repository.SubjectRepository {
 	return &subjectRepository{
-		queries: sqlc.New(db),
-		db:      db,
+		writeQueries: sqlc.New(writeDB),
+		readQueries:  sqlc.New(readDB),
+		writeDB:      writeDB,
+		readDB:       readDB,
 	}
 }
 
 func (sr *subjectRepository) CheckSubjectExists(ctx context.Context, subjectID string) (bool, error) {
-	count, err := sr.queries.CheckSubjectExist(ctx, subjectID)
+	count, err := sr.readQueries.CheckSubjectExist(ctx, subjectID)
 	if count == 0 || err != nil {
 		return false, err
 	}
