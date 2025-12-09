@@ -46,12 +46,20 @@ func (ar *authRepository) CreateAccountWithTx(ctx context.Context, account *enti
 	}()
 
 	params := sqlc.AddUserParams{
-		UserEmail:    account.UserEmail,
-		UserAccount: account.UserAccount,
-		UserPassword: account.UserPassword,
-		UserSalt:   account.UserSalt,
-		UserName: account.UserName,
-		UserPhone:    account.UserPhone,
+		UserEmail:        account.UserEmail,
+		UserAccount:      account.UserAccount,
+		UserPassword:     account.UserPassword,
+		UserSalt:         account.UserSalt,
+		UserName:         account.UserName,
+		UserPhone:        account.UserPhone,
+		UserGender:       account.UserGender,
+		UserAddress:      account.UserAddress,
+		UserStatus:       account.UserStatus,
+		UserIdentityCard: account.UserIdentityCard,
+		UserNationality:  account.UserNationality,
+		UserEthnicity:    account.UserEthnicity,
+		UserReligion:     account.UserReligion,
+		UserIsForeign:    account.UserIsForeign,
 	}
 
 	UserID, err = qtx.AddUser(ctx, params)
@@ -81,13 +89,21 @@ func (ar *authRepository) GetUserByEmail(ctx context.Context, email string) (*en
 	}
 
 	return &entity.Account{
-		UserID:       account.UserID,
-		UserEmail:    account.UserEmail,
-		UserAccount:  account.UserAccount,
-		UserPassword: account.UserPassword,
-		UserSalt:     account.UserSalt,
-		UserName:     account.UserName,
-		UserPhone:    account.UserPhone,
+		UserID:           account.UserID,
+		UserEmail:        account.UserEmail,
+		UserAccount:      account.UserAccount,
+		UserPassword:     account.UserPassword,
+		UserSalt:         account.UserSalt,
+		UserName:         account.UserName,
+		UserPhone:        account.UserPhone,
+		UserGender:       account.UserGender,
+		UserAddress:      account.UserAddress,
+		UserStatus:       account.UserStatus,
+		UserIdentityCard: account.UserIdentityCard,
+		UserNationality:  account.UserNationality,
+		UserEthnicity:    account.UserEthnicity,
+		UserReligion:     account.UserReligion,
+		UserIsForeign:    account.UserIsForeign,
 	}, nil
 }
 
@@ -102,11 +118,19 @@ func (ar *authRepository) GetUserById(ctx context.Context, userID int32) (*entit
 	}
 
 	return &entity.Account{
-		UserID:       account.UserID,
-		UserEmail:    account.UserEmail,
-		UserAccount:  account.UserAccount,
-		UserName:     account.UserName,
-		UserPhone:    account.UserPhone,
+		UserID:           account.UserID,
+		UserEmail:        account.UserEmail,
+		UserAccount:      account.UserAccount,
+		UserName:         account.UserName,
+		UserPhone:        account.UserPhone,
+		UserGender:       account.UserGender,
+		UserAddress:      account.UserAddress,
+		UserStatus:       account.UserStatus,
+		UserIdentityCard: account.UserIdentityCard,
+		UserNationality:  account.UserNationality,
+		UserEthnicity:    account.UserEthnicity,
+		UserReligion:     account.UserReligion,
+		UserIsForeign:    account.UserIsForeign,
 	}, nil
 }
 

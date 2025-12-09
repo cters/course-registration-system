@@ -19,12 +19,20 @@ func TestAPI_Register_Success(t *testing.T) {
 	defer dbConn.Close()
 
 	email := fmt.Sprintf("itest_%d@hcmut.edu.vn", time.Now().UnixNano())
+	identityCard := fmt.Sprintf("%012d", time.Now().UnixNano()%1000000000000)
 	payload := httpdto.CreateAccountReq{
-		Email:    email,
-		Password: "password123",
-		Phone:    "0123456789",
-		Role:     "student",
-		Name:     "Integration User",
+		Email:        email,
+		Password:     "password123",
+		Phone:        "0123456789",
+		Role:         "student",
+		Name:         "Integration User",
+		IdentityCard: identityCard,
+		Gender:       1,
+		Address:      "123 Main Street, District 1, HCMC",
+		Nationality:  "Vietnamese",
+		Ethnicity:    "Kinh",
+		Religion:     "Buddhist",
+		IsForeign:    false,
 	}
 
 	code, respBody := doJSONRequest(t, r, "POST", "/v1/api/auth/register", payload)

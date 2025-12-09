@@ -14,19 +14,29 @@ import (
 
 const addUser = `-- name: AddUser :one
 INSERT INTO go_user (
-    user_account, user_email, user_phone, user_salt, user_name, user_password, user_created_at, user_updated_at
+    user_account, user_email, user_phone, user_salt, user_name, user_password,
+    user_gender, user_address, user_status, user_identity_card, user_nationality,
+    user_ethnicity, user_religion, user_is_foreign, user_created_at, user_updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, NOW(), NOW()
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), NOW()
 ) RETURNING user_id
 `
 
 type AddUserParams struct {
-	UserAccount  string
-	UserEmail    string
-	UserPhone    string
-	UserSalt     string
-	UserName     string
-	UserPassword string
+	UserAccount      string
+	UserEmail        string
+	UserPhone        string
+	UserSalt         string
+	UserName         string
+	UserPassword     string
+	UserGender       int16
+	UserAddress      string
+	UserStatus       string
+	UserIdentityCard string
+	UserNationality  string
+	UserEthnicity    string
+	UserReligion     string
+	UserIsForeign    bool
 }
 
 func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) (int32, error) {
@@ -37,6 +47,14 @@ func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) (int32, error)
 		arg.UserSalt,
 		arg.UserName,
 		arg.UserPassword,
+		arg.UserGender,
+		arg.UserAddress,
+		arg.UserStatus,
+		arg.UserIdentityCard,
+		arg.UserNationality,
+		arg.UserEthnicity,
+		arg.UserReligion,
+		arg.UserIsForeign,
 	)
 	var user_id int32
 	err := row.Scan(&user_id)
@@ -106,7 +124,7 @@ type GetInstructorByIdRow struct {
 	InstructorDepartmentID int16
 	InstructorHireDate     time.Time
 	InstructorTitle        string
-	UserID                 int64
+	UserID                 int32
 	InstructorName         string
 	InstructorEmail        string
 }
@@ -145,7 +163,7 @@ type GetInstructorsByIdsRow struct {
 	InstructorDepartmentID int16
 	InstructorHireDate     time.Time
 	InstructorTitle        string
-	UserID                 int64
+	UserID                 int32
 	InstructorName         string
 	InstructorEmail        string
 }
@@ -182,17 +200,25 @@ func (q *Queries) GetInstructorsByIds(ctx context.Context, dollar_1 []string) ([
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT user_id, user_password, user_account, user_email, user_name, user_salt, user_phone FROM go_user WHERE user_email = $1 LIMIT 1
+SELECT user_id, user_password, user_account, user_email, user_name, user_salt, user_phone, user_gender, user_address, user_status, user_identity_card, user_nationality, user_ethnicity, user_religion, user_is_foreign FROM go_user WHERE user_email = $1 LIMIT 1
 `
 
 type GetUserByEmailRow struct {
-	UserID       int32
-	UserPassword string
-	UserAccount  string
-	UserEmail    string
-	UserName     string
-	UserSalt     string
-	UserPhone    string
+	UserID           int32
+	UserPassword     string
+	UserAccount      string
+	UserEmail        string
+	UserName         string
+	UserSalt         string
+	UserPhone        string
+	UserGender       int16
+	UserAddress      string
+	UserStatus       string
+	UserIdentityCard string
+	UserNationality  string
+	UserEthnicity    string
+	UserReligion     string
+	UserIsForeign    bool
 }
 
 func (q *Queries) GetUserByEmail(ctx context.Context, userEmail string) (GetUserByEmailRow, error) {
@@ -206,20 +232,36 @@ func (q *Queries) GetUserByEmail(ctx context.Context, userEmail string) (GetUser
 		&i.UserName,
 		&i.UserSalt,
 		&i.UserPhone,
+		&i.UserGender,
+		&i.UserAddress,
+		&i.UserStatus,
+		&i.UserIdentityCard,
+		&i.UserNationality,
+		&i.UserEthnicity,
+		&i.UserReligion,
+		&i.UserIsForeign,
 	)
 	return i, err
 }
 
 const getUserById = `-- name: GetUserById :one
-SELECT user_id, user_account, user_email, user_name, user_phone FROM go_user WHERE user_id = $1 LIMIT 1
+SELECT user_id, user_account, user_email, user_name, user_phone, user_gender, user_address, user_status, user_identity_card, user_nationality, user_ethnicity, user_religion, user_is_foreign FROM go_user WHERE user_id = $1 LIMIT 1
 `
 
 type GetUserByIdRow struct {
-	UserID      int32
-	UserAccount string
-	UserEmail   string
-	UserName    string
-	UserPhone   string
+	UserID           int32
+	UserAccount      string
+	UserEmail        string
+	UserName         string
+	UserPhone        string
+	UserGender       int16
+	UserAddress      string
+	UserStatus       string
+	UserIdentityCard string
+	UserNationality  string
+	UserEthnicity    string
+	UserReligion     string
+	UserIsForeign    bool
 }
 
 func (q *Queries) GetUserById(ctx context.Context, userID int32) (GetUserByIdRow, error) {
@@ -231,6 +273,14 @@ func (q *Queries) GetUserById(ctx context.Context, userID int32) (GetUserByIdRow
 		&i.UserEmail,
 		&i.UserName,
 		&i.UserPhone,
+		&i.UserGender,
+		&i.UserAddress,
+		&i.UserStatus,
+		&i.UserIdentityCard,
+		&i.UserNationality,
+		&i.UserEthnicity,
+		&i.UserReligion,
+		&i.UserIsForeign,
 	)
 	return i, err
 }

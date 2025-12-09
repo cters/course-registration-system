@@ -16,7 +16,7 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 	var maxIdle, maxOpen int
 
 	if isWrite {
-		host = cfg.DBHost
+		host = cfg.WriteDBHost
 		maxIdle = cfg.DBWriteMaxIdleConns
 		if maxIdle == 0 {
 			maxIdle = 10
@@ -26,10 +26,10 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 			maxOpen = 50
 		}
 	} else {
-		host = cfg.DBReadHost
+		host = cfg.ReadDBHost
 		if host == "" {
 			// Fallback to write host if read host not configured
-			host = cfg.DBHost
+			host = cfg.WriteDBHost
 		}
 		maxIdle = cfg.DBReadMaxIdleConns
 		if maxIdle == 0 {
@@ -42,7 +42,7 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 	}
 
 	dsn := fmt.Sprintf("postgres://%s:%s@%s:%v/%s?sslmode=%s",
-		cfg.DBUser, cfg.DBPass, host, cfg.DBPort, cfg.DBName, cfg.DBSSL)
+		cfg.WriteDBUser, cfg.WriteDBPass, host, cfg.WriteDBPort, cfg.WriteDBName, cfg.WriteDBSSL)
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {

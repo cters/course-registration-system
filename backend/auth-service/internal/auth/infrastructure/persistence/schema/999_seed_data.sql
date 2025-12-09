@@ -27,7 +27,15 @@ INSERT INTO
         user_email,
         user_name,
         user_phone,
-        user_salt
+        user_salt,
+        user_gender,
+        user_address,
+        user_status,
+        user_identity_card,
+        user_nationality,
+        user_ethnicity,
+        user_religion,
+        user_is_foreign
     )
 VALUES
     (
@@ -36,7 +44,15 @@ VALUES
         'student1@hcmut.edu.vn',
         'Nguyen Van Student1',
         '0000000001',
-        '34c7c9a65171805513a47c0eb72ac19c'
+        '34c7c9a65171805513a47c0eb72ac19c',
+        1,
+        '123 Nguyen Hue, District 1, Ho Chi Minh City',
+        'active',
+        '001234567890',
+        'Vietnamese',
+        'Kinh',
+        'Buddhist',
+        FALSE
     ),
     (
         'student2',
@@ -44,7 +60,15 @@ VALUES
         'student2@hcmut.edu.vn',
         'Nguyen Van Student2',
         '0000000002',
-        '089129870e16ef98dd5d6cba558d54d5'
+        '089129870e16ef98dd5d6cba558d54d5',
+        1,
+        '456 Le Loi, District 1, Ho Chi Minh City',
+        'active',
+        '001234567891',
+        'Vietnamese',
+        'Kinh',
+        'None',
+        FALSE
     ),
     (
         'student3',
@@ -52,7 +76,15 @@ VALUES
         'student3@hcmut.edu.vn',
         'Nguyen Van Student3',
         '0000000003',
-        '92ce712f5df1f1be60b06b70eac073a3'
+        '92ce712f5df1f1be60b06b70eac073a3',
+        0,
+        '789 Dong Khoi, District 1, Ho Chi Minh City',
+        'active',
+        '001234567892',
+        'Vietnamese',
+        'Kinh',
+        'Catholic',
+        FALSE
     ),
     (
         'student4',
@@ -60,7 +92,15 @@ VALUES
         'student4@hcmut.edu.vn',
         'Nguyen Van Student4',
         '0000000004',
-        '800bf18f6f987ba5ca74ce386d7e286c'
+        '800bf18f6f987ba5ca74ce386d7e286c',
+        1,
+        '321 Tran Hung Dao, District 1, Ho Chi Minh City',
+        'active',
+        '001234567893',
+        'Vietnamese',
+        'Tay',
+        'None',
+        FALSE
     ),
     (
         'student5',
@@ -68,7 +108,15 @@ VALUES
         'student5@hcmut.edu.vn',
         'Nguyen Van Student5',
         '0000000005',
-        '222bab2b17b8d8f24df71bf09ab83177'
+        '222bab2b17b8d8f24df71bf09ab83177',
+        0,
+        '654 Nguyen Trai, District 1, Ho Chi Minh City',
+        'active',
+        '001234567894',
+        'Vietnamese',
+        'Kinh',
+        'Buddhist',
+        FALSE
     ),
     (
         'instructor1',
@@ -76,7 +124,15 @@ VALUES
         'instructor1@hcmut.edu.vn',
         'Nguyen Van Instructor1',
         '0000000011',
-        '5a8186b1170d41b027127638c64b0a73'
+        '5a8186b1170d41b027127638c64b0a73',
+        1,
+        '111 Vo Van Tan, District 3, Ho Chi Minh City',
+        'active',
+        '001234567901',
+        'Vietnamese',
+        'Kinh',
+        'None',
+        FALSE
     ),
     (
         'instructor2',
@@ -84,7 +140,15 @@ VALUES
         'instructor2@hcmut.edu.vn',
         'Nguyen Van Instructor2',
         '0000000012',
-        '8db7bd46efc331b13ede255e6bea2db6'
+        '8db7bd46efc331b13ede255e6bea2db6',
+        1,
+        '222 Dinh Bo Linh, District 3, Ho Chi Minh City',
+        'active',
+        '001234567902',
+        'Vietnamese',
+        'Kinh',
+        'Buddhist',
+        FALSE
     ),
     (
         'instructor3',
@@ -92,7 +156,15 @@ VALUES
         'instructor3@hcmut.edu.vn',
         'Nguyen Van Instructor3',
         '0000000013',
-        '55df1fcb49089f35474b3d1876560e07'
+        '55df1fcb49089f35474b3d1876560e07',
+        1,
+        '333 Cong Quynh, District 1, Ho Chi Minh City',
+        'active',
+        '001234567903',
+        'Vietnamese',
+        'Kinh',
+        'Catholic',
+        FALSE
     ),
     (
         'instructor4',
@@ -100,7 +172,15 @@ VALUES
         'instructor4@hcmut.edu.vn',
         'Nguyen Van Instructor4',
         '0000000014',
-        'f6d09bb810ba8d947af85b2e523ed4e1'
+        'f6d09bb810ba8d947af85b2e523ed4e1',
+        1,
+        '444 Hai Ba Trung, District 1, Ho Chi Minh City',
+        'active',
+        '001234567904',
+        'Vietnamese',
+        'Kinh',
+        'None',
+        FALSE
     ),
     (
         'instructor5',
@@ -108,7 +188,15 @@ VALUES
         'instructor5@hcmut.edu.vn',
         'Nguyen Van Instructor5',
         '0000000015',
-        '9c4678cdef2db92910091d1286115e0c'
+        '9c4678cdef2db92910091d1286115e0c',
+        0,
+        '555 Pasteur, District 1, Ho Chi Minh City',
+        'active',
+        '001234567905',
+        'Vietnamese',
+        'Kinh',
+        'Buddhist',
+        FALSE
     ),
     (
         'operator1',
@@ -116,7 +204,15 @@ VALUES
         'operator1@hcmut.edu.vn',
         'Nguyen Van Operator1',
         '0000000111',
-        '7a49a4354144c23e2977ee0e47fb62bf'
+        '7a49a4354144c23e2977ee0e47fb62bf',
+        1,
+        '666 Nguyen Hue, District 1, Ho Chi Minh City',
+        'active',
+        '001234567906',
+        'Vietnamese',
+        'Kinh',
+        'None',
+        FALSE
     ),
     (
         'operator2',
@@ -124,7 +220,15 @@ VALUES
         'operator2@hcmut.edu.vn',
         'Nguyen Van Operator2',
         '0000000112',
-        '3e3160b1fa6a4da19172d7e6e963a756'
+        '3e3160b1fa6a4da19172d7e6e963a756',
+        1,
+        '777 Le Loi, District 1, Ho Chi Minh City',
+        'active',
+        '001234567907',
+        'Vietnamese',
+        'Kinh',
+        'Buddhist',
+        FALSE
     ),
     (
         'admin',
@@ -132,7 +236,15 @@ VALUES
         'admin@hcmut.edu.vn',
         'Nguyen Van Admin',
         '1111111111',
-        '92cc5e67212a4e3690657b140e29ad19'
+        '92cc5e67212a4e3690657b140e29ad19',
+        1,
+        '888 Dong Khoi, District 1, Ho Chi Minh City',
+        'active',
+        '001234567908',
+        'Vietnamese',
+        'Kinh',
+        'None',
+        FALSE
     );
 
 -- +goose StatementEnd
@@ -140,18 +252,34 @@ VALUES
 INSERT INTO
     go_student (
         student_id,
-        student_credit,
         student_enrollment_year,
+        student_type,
+        student_program,
+        student_admission_date,
+        student_graduation_date,
+        student_status,
+        student_credit,
         student_gpa,
+        student_training_level,
+        student_english_level,
+        student_english_certificate_score,
+        student_english_certificate_expiry,
+        student_it_certificate,
+        student_military_education,
+        student_physical_education,
+        student_warning_count,
+        student_max_credit_per_semester,
+        student_min_credit_per_semester,
+        student_priority_group,
         student_department_id,
         user_id
     )
 VALUES
-    (2212001, 81, 2022, 2.1, 5, 1),
-    (2212002, 82, 2022, 2.2, 5, 2),
-    (2212003, 83, 2022, 2.3, 5, 3),
-    (2212004, 84, 2022, 2.4, 5, 4),
-    (2212005, 85, 2022, 2.5, 5, 5);
+    ('2212001', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 81, 2.1, 'NAM_3', 'DAT_NAM_3', 7.5, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 1),
+    ('2212002', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 82, 2.2, 'NAM_3', 'DAT_NAM_3', 7.0, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 2),
+    ('2212003', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 83, 2.3, 'NAM_3', 'DAT_NAM_2', 6.5, '2024-12-09', TRUE, FALSE, TRUE, 0, 21, 11, 'B', 5, 3),
+    ('2212004', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 84, 2.4, 'NAM_3', 'DAT_NAM_3', 8.0, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 4),
+    ('2212005', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 85, 2.5, 'NAM_3', 'DAT_NAM_3', 7.5, '2025-12-09', TRUE, TRUE, FALSE, 0, 21, 11, 'A', 5, 5);
 
 -- +goose StatementEnd
 -- +goose StatementBegin

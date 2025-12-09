@@ -9,19 +9,25 @@ import (
 	"time"
 )
 
+type GoDepartment struct {
+	DepartmentID   int32
+	DepartmentName string
+	DepartmentCode string
+}
+
 type GoInstructor struct {
 	InstructorID           string
 	InstructorDepartmentID int16
 	InstructorHireDate     time.Time
 	InstructorTitle        string
-	UserID                 int64
+	UserID                 int32
 }
 
 type GoOperator struct {
 	OperatorID       string
 	OperatorHireDate time.Time
 	OperatorUnitName string
-	UserID           int64
+	UserID           int32
 }
 
 type GoPermission struct {
@@ -46,24 +52,48 @@ type GoRolePermission struct {
 }
 
 type GoStudent struct {
-	StudentID             string
-	StudentCredit         int16
-	StudentEnrollmentYear int16
-	StudentGpa            string
-	StudentDepartmentID   int16
-	UserID                int64
+	StudentID                       string
+	StudentEnrollmentYear           int16
+	StudentType                     string
+	StudentProgram                  string
+	StudentAdmissionDate            time.Time
+	StudentGraduationDate           sql.NullTime
+	StudentStatus                   string
+	StudentCredit                   int16
+	StudentGpa                      string
+	StudentTrainingLevel            string
+	StudentEnglishLevel             string
+	StudentEnglishCertificateScore  sql.NullString
+	StudentEnglishCertificateExpiry sql.NullTime
+	StudentItCertificate            bool
+	StudentMilitaryEducation        bool
+	StudentPhysicalEducation        bool
+	StudentWarningCount             int16
+	StudentMaxCreditPerSemester     int16
+	StudentMinCreditPerSemester     int16
+	StudentPriorityGroup            sql.NullString
+	StudentDepartmentID             int16
+	UserID                          int32
 }
 
 type GoUser struct {
-	UserID        int32
-	UserAccount   string
-	UserPassword  string
-	UserEmail     string
-	UserName      string
-	UserPhone     string
-	UserSalt      string
-	UserCreatedAt sql.NullTime
-	UserUpdatedAt sql.NullTime
+	UserID           int32
+	UserAccount      string
+	UserPassword     string
+	UserEmail        string
+	UserName         string
+	UserPhone        string
+	UserSalt         string
+	UserGender       int16
+	UserAddress      string
+	UserStatus       string
+	UserIdentityCard string
+	UserNationality  string
+	UserEthnicity    string
+	UserReligion     string
+	UserIsForeign    bool
+	UserCreatedAt    sql.NullTime
+	UserUpdatedAt    sql.NullTime
 }
 
 type GoUserRole struct {

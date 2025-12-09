@@ -91,13 +91,36 @@ func (a *authService) CreateAccount(ctx context.Context, account *httpDto.Create
 	hashedPassword := crypto.HashPassword(account.Password, salt)
 
 	userAccount := valueobject.UserAccountFromEmail(emailVO)
+
+	// Set default values for new fields
+	nationality := account.Nationality
+	if nationality == "" {
+		nationality = "Vietnamese"
+	}
+	ethnicity := account.Ethnicity
+	if ethnicity == "" {
+		ethnicity = "Kinh"
+	}
+	religion := account.Religion
+	if religion == "" {
+		religion = "None"
+	}
+
 	newAccount := &entity.Account{
-		UserEmail:    emailVO.String(),
-		UserAccount:  userAccount,
-		UserPassword: hashedPassword,
-		UserSalt:     salt,
-		UserName:     account.Name,
-		UserPhone:    account.Phone,
+		UserEmail:        emailVO.String(),
+		UserAccount:      userAccount,
+		UserPassword:     hashedPassword,
+		UserSalt:         salt,
+		UserName:         account.Name,
+		UserPhone:        account.Phone,
+		UserGender:       account.Gender,
+		UserAddress:      account.Address,
+		UserStatus:       "active",
+		UserIdentityCard: account.IdentityCard,
+		UserNationality:  nationality,
+		UserEthnicity:    ethnicity,
+		UserReligion:     religion,
+		UserIsForeign:    account.IsForeign,
 	}
 
 	createdID, err := a.authRepo.CreateAccountWithTx(ctx, newAccount)

@@ -11,13 +11,24 @@ type DatabaseClients struct {
 }
 
 type Config struct {
-	DBUser     string `mapstructure:"DB_USER"`
-	DBPass     string `mapstructure:"DB_PASSWORD"`
-	DBHost     string `mapstructure:"DB_HOST"`
-	DBPort     string `mapstructure:"DB_PORT"`
-	DBName     string `mapstructure:"DB_NAME"`
-	DBSSL      string `mapstructure:"DB_SSL"`
-	DBReadHost string `mapstructure:"DB_READ_HOST"`
+	WriteDBUser     string `mapstructure:"WRITE_DB_USER"`
+	WriteDBPass     string `mapstructure:"WRITE_DB_PASSWORD"`
+	WriteDBHost     string `mapstructure:"WRITE_DB_HOST"`
+	WriteDBPort     string `mapstructure:"WRITE_DB_PORT"`
+	WriteDBName     string `mapstructure:"WRITE_DB_NAME"`
+	WriteDBSSL      string `mapstructure:"WRITE_DB_SSL"`
+	DBWriteMaxIdleConns int `mapstructure:"DB_WRITE_MAX_IDLE_CONNS"`
+	DBWriteMaxOpenConns int `mapstructure:"DB_WRITE_MAX_OPEN_CONNS"`
+
+	ReadDBUser     string `mapstructure:"READ_DB_USER"`
+	ReadDBPass     string `mapstructure:"READ_DB_PASSWORD"`
+	ReadDBHost     string `mapstructure:"READ_DB_HOST"`
+	ReadDBPort     string `mapstructure:"READ_DB_PORT"`
+	ReadDBName     string `mapstructure:"READ_DB_NAME"`
+	ReadDBSSL      string `mapstructure:"READ_DB_SSL"`
+	DBReadMaxIdleConns int `mapstructure:"DB_READ_MAX_IDLE_CONNS"`
+	DBReadMaxOpenConns int `mapstructure:"DB_READ_MAX_OPEN_CONNS"`
+
 	ServerPort string `mapstructure:"SERVER_PORT"`
 	GRPCPort   string `mapstructure:"GRPC_PORT"`
 
@@ -29,11 +40,6 @@ type Config struct {
 	RedisPassword string `mapstructure:"REDIS_PASSWORD"`
 	RedisDB       int    `mapstructure:"REDIS_DB"`
 	RedisExpire   int    `mapstructure:"REDIS_EXPIRE_MINUTES"`
-
-	DBWriteMaxIdleConns int    `mapstructure:"DB_WRITE_MAX_IDLE_CONNS"`
-	DBWriteMaxOpenConns int    `mapstructure:"DB_WRITE_MAX_OPEN_CONNS"`
-	DBReadMaxIdleConns  int    `mapstructure:"DB_READ_MAX_IDLE_CONNS"`
-	DBReadMaxOpenConns  int    `mapstructure:"DB_READ_MAX_OPEN_CONNS"`
 
 	LogLevel     string `mapstructure:"LOG_LEVEL"`
 	LogFile      string `mapstructure:"LOG_FILE"`

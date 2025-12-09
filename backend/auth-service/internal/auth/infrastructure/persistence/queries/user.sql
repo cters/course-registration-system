@@ -1,14 +1,16 @@
 -- name: GetUserByEmail :one
-SELECT user_id, user_password, user_account, user_email, user_name, user_salt, user_phone FROM go_user WHERE user_email = $1 LIMIT 1;
+SELECT user_id, user_password, user_account, user_email, user_name, user_salt, user_phone, user_gender, user_address, user_status, user_identity_card, user_nationality, user_ethnicity, user_religion, user_is_foreign FROM go_user WHERE user_email = $1 LIMIT 1;
 
 -- name: GetUserById :one
-SELECT user_id, user_account, user_email, user_name, user_phone FROM go_user WHERE user_id = $1 LIMIT 1;
+SELECT user_id, user_account, user_email, user_name, user_phone, user_gender, user_address, user_status, user_identity_card, user_nationality, user_ethnicity, user_religion, user_is_foreign FROM go_user WHERE user_id = $1 LIMIT 1;
 
 -- name: AddUser :one
 INSERT INTO go_user (
-    user_account, user_email, user_phone, user_salt, user_name, user_password, user_created_at, user_updated_at
+    user_account, user_email, user_phone, user_salt, user_name, user_password,
+    user_gender, user_address, user_status, user_identity_card, user_nationality,
+    user_ethnicity, user_religion, user_is_foreign, user_created_at, user_updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, NOW(), NOW()
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), NOW()
 ) RETURNING user_id;
 
 -- name: CheckUserExist :one

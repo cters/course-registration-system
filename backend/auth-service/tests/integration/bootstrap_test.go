@@ -78,13 +78,7 @@ func RunGooseCmd(cmd string) error {
 // will reset DB to a clean seeded state as needed to preserve isolation.
 func TestMain(m *testing.M) {
 	// read DSN from env (set in CI/docker-compose.test.yml). Provide defaults for local dev.
-	host := getEnv("TEST_DB_HOST", "localhost")
-	port := getEnv("TEST_DB_PORT", "5436")
-	user := getEnv("TEST_DB_USER", "test_user")
-	pass := getEnv("TEST_DB_PASSWORD", "test_pass")
-	name := getEnv("TEST_DB_NAME", "test_db")
-	ssl := getEnv("TEST_DB_SSLMODE", "disable")
-	dsn = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s", user, pass, host, port, name, ssl)
+	dsn = "postgres://auth_user:auth_pass@127.0.0.1:5432/auth_db?sslmode=disable"
 
 	// ensure migrations can run; run a reset to create the schema + seed once
 	if err := RunGooseCmd("reset"); err != nil {
@@ -107,11 +101,4 @@ func TestMain(m *testing.M) {
 
 	_ = db.Close()
 	os.Exit(code)
-}
-
-func getEnv(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return def
 }

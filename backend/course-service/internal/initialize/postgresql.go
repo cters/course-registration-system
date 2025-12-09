@@ -14,16 +14,16 @@ import (
 func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.DB, error) {
 	var host string
 	if isWrite {
-		host = cfg.DBHost
+		host = cfg.WriteDBHost
 	} else {
-		host = cfg.DBReadHost
+		host = cfg.ReadDBHost
 		if host == "" {
-			host = cfg.DBHost
+			host = cfg.WriteDBHost
 		}
 	}
 
 	dsn := fmt.Sprintf("postgres://%s:%s@%s:%v/%s?sslmode=%s",
-		cfg.DBUser, cfg.DBPass, host, cfg.DBPort, cfg.DBName, cfg.DBSSL)
+		cfg.WriteDBUser, cfg.WriteDBPass, host, cfg.WriteDBPort, cfg.WriteDBName, cfg.WriteDBSSL)
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
