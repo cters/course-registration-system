@@ -11,13 +11,14 @@ const subjectKeywords = new SharedArray('subjectKeywords', function () {
   return JSON.parse(open('../data/courseRegistration/subjectKeywords.json'));
 });
 
-const AUTH_BASE_URL = __ENV.AUTH_BASE_URL;
-const COURSE_BASE_URL = __ENV.COURSE_BASE_URL;
-const REGISTRATION_BASE_URL = __ENV.REGISTRATION_BASE_URL;
+const BASE_URL = __ENV.BASE_URL;
+
+const AUTH_BASE_URL = BASE_URL;
+const COURSE_BASE_URL = BASE_URL;
+const REGISTRATION_BASE_URL = BASE_URL;
 
 export let options = {
-  vus: 50,
-  iterations: 10000,
+  iterations: 25000,
 };
 
 export default function () {

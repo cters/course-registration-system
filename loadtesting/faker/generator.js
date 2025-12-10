@@ -67,14 +67,14 @@ class CourseGenerator extends Generator {
     this.courseFields = [
       'course_id',
       'subject_id',
-      'course_semester',
+      'semester_id',
       'course_max_slot',
       'course_current_slot',
     ];
     this.courseJsonFields = [
       'course_id',
       'subject_id',
-      'course_semester',
+      'semester_id',
       'course_max_slot',
       'course_current_slot',
     ];
@@ -84,7 +84,7 @@ class CourseGenerator extends Generator {
     return {
       course_id: index,
       subject_id,
-      course_semester: '101',
+      semester_id: '1',
       course_max_slot: 1000,
       course_current_slot: 0,
     };
@@ -115,7 +115,6 @@ class ClassGenerator extends Generator {
       'course_id',
       'class_semester',
       'group_class',
-      'instructor_id',
       'room_id',
     ];
     this.classJsonFields = [
@@ -128,11 +127,10 @@ class ClassGenerator extends Generator {
 
   randomClass(course_id, group_class) {
     return {
-      semester_id: '101',
+      semester_id: '1',
       course_id,
-      class_semester: '251',
+      class_semester: '20251',
       group_class,
-      instructor_id: null,
       room_id: null,
     };
   }
@@ -164,6 +162,8 @@ class UserGenerator extends Generator {
       "user_name",
       "user_phone",
       "user_salt",
+      "user_gender",
+      "user_identity_card",
     ];
     this.userJsonFields = [
       "user_id",
@@ -181,10 +181,12 @@ class UserGenerator extends Generator {
     const user_name = `${lastName} ${firstName}`;
     const user_account = `${faker.internet.username({ firstName, lastName })}.${index}`;
     const user_email = `${user_account}@hcmut.edu.vn`;
-    const user_phone = `${faker.phone.number({style: 'national'})}${index}`;
+    const user_phone = `0${faker.string.numeric(8)}${index%10}`;
 
     const user_password = '35be8821d78848c2009b7fd75cdb74538a450902f5824f75ca49492c0e02f098';
     const user_salt = '34c7c9a65171805513a47c0eb72ac19c';
+    const user_gender = sex === 'female' ? 1 : 0;
+    const user_identity_card = faker.string.numeric(12);
 
     return {
       user_id,
@@ -194,6 +196,8 @@ class UserGenerator extends Generator {
       user_name,
       user_phone,
       user_salt,
+      user_gender,
+      user_identity_card,
     };
   }
 
@@ -221,6 +225,7 @@ class StudentGenerator extends UserGenerator {
       'student_id',
       'student_credit',
       'student_enrollment_year',
+      'student_admission_date',
       'student_gpa',
       'student_department_id',
       'user_id',
@@ -236,6 +241,10 @@ class StudentGenerator extends UserGenerator {
 
   randomStudent(index, user_id) {
     const enrollmentYear = faker.helpers.arrayElement(this.enrollmentYears);
+    const admissionDate = faker.date.between({
+      from: new Date(`${enrollmentYear}-01-01`),
+      to: new Date(`${enrollmentYear}-12-31`)
+    }).toISOString().split('T')[0];
     const currentYear = new Date().getFullYear();
     const yearsInSchool = Math.max(1, currentYear - enrollmentYear);
     
@@ -243,6 +252,7 @@ class StudentGenerator extends UserGenerator {
       student_id: (enrollmentYear * 100000) + index,
       student_credit: faker.number.int({ min: 0, max: yearsInSchool * 20 }),
       student_enrollment_year: enrollmentYear,
+      student_admission_date: admissionDate,
       student_gpa: parseFloat(faker.number.float({ min: 1.0, max: 4.0, fractionDigits: 2 })),
       student_department_id: faker.helpers.arrayElement(this.departments),
       user_id,
@@ -273,7 +283,7 @@ class StudentGenerator extends UserGenerator {
 if (process.argv[1] && path.basename(process.argv[1]) === path.basename(import.meta?.url || process.argv[1])) {
   (async () => {
     const sg = new StudentGenerator({ cwd: process.cwd() });
-    await sg.generate(10000);
+    await sg.generate(25000);
     const cg = new CourseGenerator({ cwd: process.cwd() });
     const courses = await cg.generate();
     const clg = new ClassGenerator({ cwd: process.cwd() });

@@ -1,0 +1,1 @@
+k6 run test/courseRegistration.js -e BASE_URL=$BASE_URL -u 500
