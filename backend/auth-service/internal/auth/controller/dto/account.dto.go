@@ -30,8 +30,8 @@ type MessageRes struct {
 
 // UserLoginReq yêu cầu đăng nhập người dùng
 type UserLoginReq struct {
-	Email    string `json:"email" example:"user@example.com" validate:"required,email"`
-	Password string `json:"password" example:"StrongP@ss1" validate:"required,min=6,max=50"`
+	Email    string `json:"email" example:"student1@hcmut.edu.vn" validate:"required,email"`
+	Password string `json:"password" example:"student1" validate:"required,min=6,max=50"`
 }
 
 // UserLoginRes phản hồi khi đăng nhập thành công

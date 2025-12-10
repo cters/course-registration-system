@@ -296,6 +296,35 @@ func (q *Queries) GetRegistrationsByStudentIdAndPeriodId(ctx context.Context, ar
 	return items, nil
 }
 
+const getSuccessfulRegistrationsClassIdsByStudentId = `-- name: GetSuccessfulRegistrationsClassIdsByStudentId :many
+SELECT class_id
+FROM go_registration
+WHERE student_id = $1 AND registration_status = 'success'
+`
+
+func (q *Queries) GetSuccessfulRegistrationsClassIdsByStudentId(ctx context.Context, studentID string) ([]int32, error) {
+	rows, err := q.db.QueryContext(ctx, getSuccessfulRegistrationsClassIdsByStudentId, studentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var class_id int32
+		if err := rows.Scan(&class_id); err != nil {
+			return nil, err
+		}
+		items = append(items, class_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRegistrationsByStatus = `-- name: ListRegistrationsByStatus :many
 SELECT
   registration_id,

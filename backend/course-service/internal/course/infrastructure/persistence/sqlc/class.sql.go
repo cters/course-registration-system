@@ -13,7 +13,7 @@ import (
 const createClass = `-- name: CreateClass :one
 INSERT INTO go_class (semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at
+RETURNING class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at
 `
 
 type CreateClassParams struct {
@@ -64,6 +64,7 @@ func (q *Queries) CreateClass(ctx context.Context, arg CreateClassParams) (GoCla
 		&i.PracticeCapacity,
 		&i.TheoryInstructorID,
 		&i.PracticeInstructorID,
+		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -81,7 +82,7 @@ func (q *Queries) DeleteClass(ctx context.Context, classID int32) error {
 }
 
 const getClassByID = `-- name: GetClassByID :one
-SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at FROM go_class WHERE class_id = $1
+SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at FROM go_class WHERE class_id = $1
 `
 
 func (q *Queries) GetClassByID(ctx context.Context, classID int32) (GoClass, error) {
@@ -102,6 +103,7 @@ func (q *Queries) GetClassByID(ctx context.Context, classID int32) (GoClass, err
 		&i.PracticeCapacity,
 		&i.TheoryInstructorID,
 		&i.PracticeInstructorID,
+		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -127,7 +129,8 @@ SELECT
     COALESCE(gr_practice.room_name, 'TBD') as practice_room,
     COALESCE(gs_schedule.weeks, 'All weeks') as study_week,
     gc.theory_instructor_id,
-    gc.practice_instructor_id
+    gc.practice_instructor_id,
+    gc.version
 FROM go_class gc
 JOIN go_course gco ON gc.course_id = gco.course_id
 JOIN go_subject gs ON gco.subject_id = gs.subject_id
@@ -156,6 +159,7 @@ type GetClassDetailsRow struct {
 	StudyWeek            string
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
+	Version              int32
 }
 
 func (q *Queries) GetClassDetails(ctx context.Context, classID int32) (GetClassDetailsRow, error) {
@@ -180,12 +184,13 @@ func (q *Queries) GetClassDetails(ctx context.Context, classID int32) (GetClassD
 		&i.StudyWeek,
 		&i.TheoryInstructorID,
 		&i.PracticeInstructorID,
+		&i.Version,
 	)
 	return i, err
 }
 
 const getClassesByCourse = `-- name: GetClassesByCourse :many
-SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at
+SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at
 FROM go_class
 WHERE course_id = $1
 `
@@ -214,6 +219,7 @@ func (q *Queries) GetClassesByCourse(ctx context.Context, courseID int32) ([]GoC
 			&i.PracticeCapacity,
 			&i.TheoryInstructorID,
 			&i.PracticeInstructorID,
+			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -231,7 +237,7 @@ func (q *Queries) GetClassesByCourse(ctx context.Context, courseID int32) ([]GoC
 }
 
 const getClassesBySemester = `-- name: GetClassesBySemester :many
-SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at
+SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at
 FROM go_class
 WHERE semester_id = $1
 `
@@ -260,6 +266,7 @@ func (q *Queries) GetClassesBySemester(ctx context.Context, semesterID int32) ([
 			&i.PracticeCapacity,
 			&i.TheoryInstructorID,
 			&i.PracticeInstructorID,
+			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -277,7 +284,7 @@ func (q *Queries) GetClassesBySemester(ctx context.Context, semesterID int32) ([
 }
 
 const listClasses = `-- name: ListClasses :many
-SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at FROM go_class
+SELECT class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at FROM go_class
 `
 
 func (q *Queries) ListClasses(ctx context.Context) ([]GoClass, error) {
@@ -304,6 +311,7 @@ func (q *Queries) ListClasses(ctx context.Context) ([]GoClass, error) {
 			&i.PracticeCapacity,
 			&i.TheoryInstructorID,
 			&i.PracticeInstructorID,
+			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -338,7 +346,7 @@ SET
     practice_instructor_id = $14,
     updated_at = CURRENT_TIMESTAMP
 WHERE class_id = $1
-RETURNING class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, created_at, updated_at
+RETURNING class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at
 `
 
 type UpdateClassParams struct {
@@ -391,6 +399,46 @@ func (q *Queries) UpdateClass(ctx context.Context, arg UpdateClassParams) (GoCla
 		&i.PracticeCapacity,
 		&i.TheoryInstructorID,
 		&i.PracticeInstructorID,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateClassCapacity = `-- name: UpdateClassCapacity :one
+UPDATE go_class
+SET 
+    practice_capacity = $2,
+    updated_at = CURRENT_TIMESTAMP
+WHERE class_id = $1
+RETURNING class_id, semester_id, course_id, class_semester, group_class, room_id, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at
+`
+
+type UpdateClassCapacityParams struct {
+	ClassID          int32
+	PracticeCapacity sql.NullInt32
+}
+
+func (q *Queries) UpdateClassCapacity(ctx context.Context, arg UpdateClassCapacityParams) (GoClass, error) {
+	row := q.db.QueryRowContext(ctx, updateClassCapacity, arg.ClassID, arg.PracticeCapacity)
+	var i GoClass
+	err := row.Scan(
+		&i.ClassID,
+		&i.SemesterID,
+		&i.CourseID,
+		&i.ClassSemester,
+		&i.GroupClass,
+		&i.RoomID,
+		&i.Language,
+		&i.TheoryLecturer,
+		&i.PracticeLecturer,
+		&i.PracticeRoomID,
+		&i.TheoryCapacity,
+		&i.PracticeCapacity,
+		&i.TheoryInstructorID,
+		&i.PracticeInstructorID,
+		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

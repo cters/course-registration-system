@@ -34,4 +34,6 @@ type RegistrationRepository interface {
 
 	// Get Semester By ID
 	GetSemesterById(ctx context.Context, semesterID int32) (*entity.Semester, error)
+
+	GetSuccessfulRegistrationsClassIdsByStudentId(ctx context.Context, studentID string) ([]int32, error)
 }

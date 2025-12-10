@@ -19,6 +19,7 @@ type Class struct {
 	PracticeCapacity     int32     `json:"practice_capacity"`      // Practice class capacity (default: 30)
 	TheoryInstructorID   string    `json:"theory_instructor_id"`   // Foreign key to theory instructor (default: "")
 	PracticeInstructorID string    `json:"practice_instructor_id"` // Foreign key to practice instructor (default: "")
+	Version              int32     `json:"version"`                // Version for optimistic locking (default: 0)
 	CreatedAt            time.Time `json:"created_at"`             // Creation timestamp (default: time.Now())
 	UpdatedAt            time.Time `json:"updated_at"`             // Last update timestamp (default: time.Now())
 }

@@ -5,52 +5,58 @@ package course;
 option go_package = "gen/course";
 
 service CourseService {
-    rpc GetFullCourseInfoById(GetCourseByIdRequest) returns (GetCourseByIdResponse);
-    rpc GetClassDetails(GetClassDetailsRequest) returns (GetClassDetailsResponse);
+  rpc GetFullCourseInfoById(GetCourseByIdRequest)
+      returns (GetCourseByIdResponse);
+  rpc GetClassDetails(GetClassDetailsRequest) returns (GetClassDetailsResponse);
+  rpc ValidateClassAvailabilityAndGetVersion(
+      ValidateClassAvailabilityAndGetVersionRequest)
+      returns (ValidateClassAvailabilityAndGetVersionResponse);
 }
 
-message GetCourseByIdRequest {
-    string id = 1;
+message ValidateClassAvailabilityAndGetVersionRequest {
+  int32 NewClassID = 1;
+  repeated int32 RegisteredClassIDs = 2;
 }
 
-message GetCourseByIdResponse {
-    Course course = 1;
+message ValidateClassAvailabilityAndGetVersionResponse {
+  bool IsAvailable = 1;
+  int32 Version = 2;
 }
 
-message GetClassDetailsRequest {
-    int32 ClassId = 1;
-}
+message GetCourseByIdRequest { string id = 1; }
 
-message GetClassDetailsResponse {
-    Class Class = 1;
-}
+message GetCourseByIdResponse { Course course = 1; }
+
+message GetClassDetailsRequest { int32 ClassId = 1; }
+
+message GetClassDetailsResponse { Class Class = 1; }
 
 message Course {
-    int32 CourseID = 1;
-    string SubjectID = 2;
-    string CourseSemester = 3;
-    int32 CourseMaxSlot = 4;
-    int32 CourseCurrentSlot = 5;
-    string SubjectTitle = 6;
-    int32 SubjectCredit = 7;
-    string SubjectNote = 8;
+  int32 CourseID = 1;
+  string SubjectID = 2;
+  string CourseSemester = 3;
+  int32 CourseMaxSlot = 4;
+  int32 CourseCurrentSlot = 5;
+  string SubjectTitle = 6;
+  int32 SubjectCredit = 7;
+  string SubjectNote = 8;
 }
 
 message Class {
-    int32 ClassId = 1;
-    string SubjectCode = 2;
-    string SubjectName = 3;
-    string Language = 4;
-    string GroupClass = 5;
-    string TheoryLecturer = 6;
-    string PracticeLecturer = 8;
-    int32 TheoryCapacity = 9;
-    int32 PracticeCapacity = 10;
-    int32 CurrentEnrollment = 11;
-    string DayOfWeek = 12;
-    string TimeSlot = 13;
-    string Room = 14;
-    string Campus = 15;
-    string PracticeRoom = 16;
-    string StudyWeek = 17;
+  int32 ClassId = 1;
+  string SubjectCode = 2;
+  string SubjectName = 3;
+  string Language = 4;
+  string GroupClass = 5;
+  string TheoryLecturer = 6;
+  string PracticeLecturer = 8;
+  int32 TheoryCapacity = 9;
+  int32 PracticeCapacity = 10;
+  int32 CurrentEnrollment = 11;
+  string DayOfWeek = 12;
+  string TimeSlot = 13;
+  string Room = 14;
+  string Campus = 15;
+  string PracticeRoom = 16;
+  string StudyWeek = 17;
 }

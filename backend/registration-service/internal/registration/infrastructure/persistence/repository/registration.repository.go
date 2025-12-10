@@ -234,6 +234,15 @@ func (rr *registrationRepository) GetRegistrationsByStudentIdAndPeriodId(ctx con
 	return out, nil
 }
 
+func (rr *registrationRepository) GetSuccessfulRegistrationsClassIdsByStudentId(ctx context.Context, studentID string) ([]int32, error) {
+	rows, err := rr.readQueries.GetSuccessfulRegistrationsClassIdsByStudentId(ctx, studentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get successful registrations class IDs by student ID: %w", err)
+	}
+
+	return rows, nil
+}
+
 func (rr *registrationRepository) GetSemesterById(ctx context.Context, semesterID int32) (*entity.Semester, error) {
 	result, err := rr.readQueries.GetSemesterById(ctx, semesterID)
 	if err != nil {

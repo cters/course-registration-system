@@ -6,7 +6,6 @@ import (
 	httpDto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 )
 
-
 type (
 	IClassService interface {
 		GetClassById(ctx context.Context, classID int32) (output *httpDto.GetClassRes, err error)
@@ -20,5 +19,7 @@ type (
 		GetClassesByCourseID(ctx context.Context, courseID int32) (output []*httpDto.GetClassRes, err error)
 
 		GetClassDetails(ctx context.Context, classID int32) (output *httpDto.ClassDetailsRes, err error)
+
+		ValidateClassAvailabilityAndGetVersion(ctx context.Context, newClassID int32, registeredClassIDs []int32) (isAvailable bool, version int32, err error)
 	}
 )

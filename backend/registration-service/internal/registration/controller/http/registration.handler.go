@@ -26,7 +26,6 @@ type RegistrationHandler struct {
 	eventBus      event.EventBus
 }
 
-
 // Enroll godoc
 // @Summary Enroll in a course
 // @Description Đăng ký môn học (xử lý async, trả về Accepted)
@@ -89,7 +88,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 
 	return response.NewAcceptedResponse(dto.EnrollResponse{
 		Status:   "started",
-		ClassID: req.ClassId,
+		ClassID:  req.ClassId,
 		CourseID: req.CourseId,
 	}), nil
 }
@@ -132,7 +131,7 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 	statusCode, err := rh.service.CheckUserRegisteredCourse(ctx.Request.Context(), classID, req.StudentID)
 	if err == nil {
 		return nil, response.NewAPIError(http.StatusNotFound, response.ErrResourceNotFound, "user not registered for this class",
-		map[string]any{"class_id": classID, "student_id": req.StudentID})	
+			map[string]any{"class_id": classID, "student_id": req.StudentID})
 	} else if statusCode != http.StatusConflict {
 		return nil, response.NewAPIError(statusCode, response.ErrInternalServer, "check registration failed", err.Error())
 	}
@@ -150,7 +149,7 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 			ev.RegistrationStatus = "WITHDRAW_FAILED"
 			ev.Error = err.Error()
 			// fmt.Printf("Failed to withdraw class: %v\n", err)
-		} 
+		}
 		ch := rh.eventBus.GetChannel(userID)
 		select {
 		case ch <- ev:
@@ -167,10 +166,10 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 
 	return response.NewAcceptedResponse(
 		dto.WithdrawResponse{
-			Status: "started",
+			Status:  "started",
 			ClassID: classID,
 		},
-	),nil
+	), nil
 }
 
 // ChangeCourse godoc
@@ -216,7 +215,7 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 			return
 		case event := <-ch:
 			data, _ := json.Marshal(event)
-			_,_ = fmt.Fprintf(w, "event: registration\ndata: %s\n\n", data)
+			_, _ = fmt.Fprintf(w, "event: registration\ndata: %s\n\n", data)
 			flusher.Flush()
 		}
 	}
@@ -324,11 +323,10 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 
 	return map[string]any{
 		"status":        "started",
-		"class_id":     classID,
+		"class_id":      classID,
 		"new_course_id": req.NewCourseID,
 	}, nil
 }
-
 
 // GetStudentRegisteredClassesInPeriod godoc
 // @Summary Get student registered classes in a specific period
@@ -361,7 +359,6 @@ func (rh *RegistrationHandler) GetStudentRegisteredClassesInPeriod(ctx *gin.Cont
 
 	return classes, nil
 }
-
 
 func NewRegistrationHandler(
 	service service.RegistrationService,

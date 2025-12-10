@@ -24,8 +24,17 @@ type GoClass struct {
 	PracticeCapacity     sql.NullInt32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
+	Version              int32
 	CreatedAt            sql.NullTime
 	UpdatedAt            sql.NullTime
+}
+
+type GoClassSchedule struct {
+	ClassScheduleID int32
+	ScheduleID      int32
+	ClassID         int32
+	WeekNo          int32
+	Date            sql.NullTime
 }
 
 type GoCourse struct {

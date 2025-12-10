@@ -64,6 +64,11 @@ SELECT
 FROM go_registration
 WHERE student_id = $1;
 
+-- name: GetSuccessfulRegistrationsClassIdsByStudentId :many
+SELECT class_id
+FROM go_registration
+WHERE student_id = $1 AND registration_status = 'success';
+
 -- name: GetRegistrationByPeriodId :many
 SELECT
   registration_id,

@@ -4,6 +4,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
+	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/repository"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
@@ -20,20 +21,20 @@ func InitCourse(
 ) *http.CourseHandler {
 	cookieManager := auth.NewCookieManager(config.JwtExpiration)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{
-		SecretKey:        config.SecretKey,
-		TokenExpiration:  config.JwtExpiration,
+		SecretKey:       config.SecretKey,
+		TokenExpiration: config.JwtExpiration,
 	})
 	courseRepo := repo.NewCourseRepository(dbClients.WriteDB, dbClients.ReadDB)
 	subjectRepo := repo.NewSubjectRepository(dbClients.WriteDB, dbClients.ReadDB)
 	courseAdmin := service.CourseAdminImpl(
-		courseRepo, 
+		courseRepo,
 		subjectRepo,
 		config,
 		logger,
-		redisClient,	
+		redisClient,
 	)
 	courseInfo := service.CourseInfoImpl(
-		courseRepo, 
+		courseRepo,
 		subjectRepo,
 		config,
 		logger,
@@ -50,19 +51,20 @@ func InitClass(
 	redisClient *redis.Client,
 ) *http.ClassHandler {
 	classRepo := repo.NewClassRepository(dbClients.WriteDB, dbClients.ReadDB)
-	
-	// Initialize Auth Client	
+
+	// Initialize Auth Client
 	authClient, err := client.NewAuthClient(config.AuthServiceURL)
 	if err != nil {
 		logger.Error("Failed to initialize auth client", zap.Error(err))
 		panic(err)
 	}
 	defer authClient.Close()
-	classService := service.ClassServiceImpl(classRepo, authClient, logger, redisClient)
+	classDomainService := domainService.NewClassDomainService()
+	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
+	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, authClient, logger, redisClient)
 	handler := http.NewClassHandler(classService)
 	return handler
 }
-
 
 func InitSchedule(
 	config setting.Config,

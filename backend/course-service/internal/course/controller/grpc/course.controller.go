@@ -13,7 +13,7 @@ import (
 )
 
 type CourseServer struct {
-	courseInfo course_service.ICourseInfo
+	courseInfo   course_service.ICourseInfo
 	classService course_service.IClassService
 	course.UnimplementedCourseServiceServer
 }
@@ -36,12 +36,12 @@ func (s *CourseServer) GetFullCourseInfoById(ctx context.Context, req *course.Ge
 		Course: &course.Course{
 			CourseID:          out.CourseID,
 			SubjectID:         out.SubjectID,
-			CourseSemester:        out.CourseSemester,
+			CourseSemester:    out.CourseSemester,
 			CourseMaxSlot:     int32(out.CourseMaxSlot),
 			CourseCurrentSlot: int32(out.CourseCurrentSlot),
-			SubjectTitle: 	out.SubjectTitle,
-			SubjectCredit:   out.SubjectCredit,
-			SubjectNote: 	out.SubjectNote,
+			SubjectTitle:      out.SubjectTitle,
+			SubjectCredit:     out.SubjectCredit,
+			SubjectNote:       out.SubjectNote,
 		},
 	}
 
@@ -59,26 +59,38 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 
 	resp = &course.GetClassDetailsResponse{
 		Class: &course.Class{
-			ClassId:          out.ClassId,
-			SubjectCode:      out.SubjectCode,
-			SubjectName:      out.SubjectName,
-			Language:         out.Language,
-			GroupClass:      out.GroupClass,
-			TheoryLecturer:   out.TheoryLecturer,
-			PracticeLecturer: out.PracticeLecturer,
-			TheoryCapacity:   out.TheoryCapacity,
-			PracticeCapacity: out.PracticeCapacity,
+			ClassId:           out.ClassId,
+			SubjectCode:       out.SubjectCode,
+			SubjectName:       out.SubjectName,
+			Language:          out.Language,
+			GroupClass:        out.GroupClass,
+			TheoryLecturer:    out.TheoryLecturer,
+			PracticeLecturer:  out.PracticeLecturer,
+			TheoryCapacity:    out.TheoryCapacity,
+			PracticeCapacity:  out.PracticeCapacity,
 			CurrentEnrollment: int32(out.CurrentEnrollment),
-			DayOfWeek:        out.DayOfWeek,
-			TimeSlot:         out.TimeSlot,
-			Room:             out.Room,
-			Campus:           out.Campus,
-			PracticeRoom:     out.PracticeRoom,
-			StudyWeek:        out.StudyWeek,
+			DayOfWeek:         out.DayOfWeek,
+			TimeSlot:          out.TimeSlot,
+			Room:              out.Room,
+			Campus:            out.Campus,
+			PracticeRoom:      out.PracticeRoom,
+			StudyWeek:         out.StudyWeek,
 		},
 	}
 
 	return resp, nil
+}
+
+func (s *CourseServer) ValidateClassAvailabilityAndGetVersion(ctx context.Context, req *course.ValidateClassAvailabilityAndGetVersionRequest) (res *course.ValidateClassAvailabilityAndGetVersionResponse, err error) {
+	isAvailable, version, err := s.classService.ValidateClassAvailabilityAndGetVersion(ctx, req.NewClassID, req.RegisteredClassIDs)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to validate class availability: %v", err)
+	}
+
+	return &course.ValidateClassAvailabilityAndGetVersionResponse{
+		IsAvailable: isAvailable,
+		Version:     version,
+	}, err
 }
 
 func NewCourseServer(
@@ -86,7 +98,7 @@ func NewCourseServer(
 	classService course_service.IClassService,
 ) *CourseServer {
 	return &CourseServer{
-		courseInfo: courseInfo,
+		courseInfo:   courseInfo,
 		classService: classService,
 	}
 }

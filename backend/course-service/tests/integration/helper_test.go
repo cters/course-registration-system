@@ -16,6 +16,7 @@ import (
 
 	courseappsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	httphandler "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
+	coursedomainsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/service"
 	courseinfra "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/middleware"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
@@ -45,6 +46,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	classRepo := courseinfra.NewClassRepository(dbConn, dbConn)
 	scheduleRepo := courseinfra.NewScheduleRepository(dbConn, dbConn)
 	subjectRepo := courseinfra.NewSubjectRepository(dbConn, dbConn)
+	classDomainSvc := coursedomainsvc.NewClassDomainService()
 
 	mredis, err := miniredis.Run()
 	require.NoError(t, err)
@@ -66,7 +68,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	// Create application services
 	courseInfoService := courseappsvc.CourseInfoImpl(courseRepo, subjectRepo, cfg, logger, redisClient)
 	courseAdminService := courseappsvc.CourseAdminImpl(courseRepo, subjectRepo, cfg, logger, redisClient)
-	classService := courseappsvc.ClassServiceImpl(classRepo, mockAuthClient, logger, redisClient)
+	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, mockAuthClient, logger, redisClient)
 	scheduleService := courseappsvc.ScheduleServiceImpl(scheduleRepo, mockRegistrationClient, logger, redisClient)
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)

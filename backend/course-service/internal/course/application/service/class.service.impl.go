@@ -11,16 +11,19 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
+	service "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"go.uber.org/zap"
 )
 
 type sClassService struct {
-	classRepo   repo.ClassRepository
-	authClient  client.IAuthClient
-	logger      *zap.Logger
-	redisClient *redis.Client
+	classRepo          repo.ClassRepository
+	classDomainService service.IClassDomainService
+	scheduleRepo       repo.ScheduleRepository
+	authClient         client.IAuthClient
+	logger             *zap.Logger
+	redisClient        *redis.Client
 }
 
 // GetClassById implements IClassService.
@@ -70,7 +73,7 @@ func (s *sClassService) CreateClass(ctx context.Context, in *dto.CreateClassReq)
 	if in.Language == "" {
 		language = "Vietnamese"
 	}
-	
+
 	result, err := s.classRepo.CreateClass(ctx, &entity.Class{
 		SemesterID:           in.SemesterID,
 		CourseID:             in.CourseID,
@@ -271,7 +274,7 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 			s.logger.Warn("Failed to get theory instructor info", zap.Error(err))
 		}
 	}
-	
+
 	if result.PracticeInstructorID != "" {
 		if _, err := s.authClient.GetInstructorById(ctx, result.PracticeInstructorID); err != nil {
 			s.logger.Warn("Failed to get practice instructor info", zap.Error(err))
@@ -294,16 +297,51 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 	return output, nil
 }
 
+func (s *sClassService) ValidateClassAvailabilityAndGetVersion(ctx context.Context, newClassID int32, registeredClassIDs []int32) (isAvailable bool, version int32, err error) {
+	newClass, err := s.classRepo.GetClassById(ctx, newClassID)
+	if err != nil {
+		return false, -1, err
+	}
+	if newClass == nil {
+		return false, -1, response.NewNotFoundError("Class not found")
+	}
+
+	if !s.classDomainService.ValidateClassHasAvailableSlot(*newClass) {
+		return false, -1, response.NewValidationError("Class is full")
+	}
+
+	newClassSchedules, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{newClassID})
+	if err != nil {
+		return false, -1, response.NewNotFoundError("Failed to get new class schedule: " + err.Error())
+	}
+
+	registeredClassSchedules, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, registeredClassIDs)
+	if err != nil {
+		return false, -1, response.NewNotFoundError("Failed to get registered class schedules: " + err.Error())
+	}
+
+	if !s.classDomainService.ValidateNoScheduleConflict((*newClassSchedules)[0], *registeredClassSchedules) {
+		return false, -1, response.NewValidationError("Schedule conflict detected")
+	}
+
+	// Return version number (stubbed as -1 for now)
+	return true, newClass.Version, nil
+}
+
 func ClassServiceImpl(
 	classRepo repo.ClassRepository,
+	classDomainService service.IClassDomainService,
+	scheduleRepo repo.ScheduleRepository,
 	authClient client.IAuthClient,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) IClassService {
 	return &sClassService{
-		classRepo:   classRepo,
-		authClient:  authClient,
-		logger:      logger,
-		redisClient: redisClient,
+		classRepo:          classRepo,
+		classDomainService: classDomainService,
+		scheduleRepo:       scheduleRepo,
+		authClient:         authClient,
+		logger:             logger,
+		redisClient:        redisClient,
 	}
 }

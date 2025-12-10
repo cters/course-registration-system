@@ -10,6 +10,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	grpc_server "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/grpc"
+	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/proto/gen/course"
@@ -31,6 +32,8 @@ func InitializeGRPCServer(
 	courseRepo := repository.NewCourseRepository(dbClients.WriteDB, dbClients.ReadDB)
 	subjectRepo := repository.NewSubjectRepository(dbClients.WriteDB, dbClients.ReadDB)
 	classRepo := repository.NewClassRepository(dbClients.WriteDB, dbClients.ReadDB)
+	scheduleRepo := repository.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
+	classDomainService := domainService.NewClassDomainService()
 	// scheduleRepo := repository.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
 
 	courseInfo := service.CourseInfoImpl(
@@ -55,6 +58,8 @@ func InitializeGRPCServer(
 
 	classService := service.ClassServiceImpl(
 		classRepo,
+		classDomainService,
+		scheduleRepo,
 		authClient,
 		logger,
 		redisClient,
@@ -77,25 +82,25 @@ func InitializeGRPCServer(
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-    defer stop()
+	defer stop()
 
-    go func() {
-        log.Printf("gRPC server listening at %v", lis.Addr())
-        if err := grpcServer.Serve(lis); err != nil {
-            log.Printf("gRPC stopped: %v", err)
-        }
-    }()
+	go func() {
+		log.Printf("gRPC server listening at %v", lis.Addr())
+		if err := grpcServer.Serve(lis); err != nil {
+			log.Printf("gRPC stopped: %v", err)
+		}
+	}()
 
-    // Wait for shutdown signal
-    <-ctx.Done()
-    log.Println("Shutdown signal received")
+	// Wait for shutdown signal
+	<-ctx.Done()
+	log.Println("Shutdown signal received")
 
-    // Graceful stop
-    grpcServer.GracefulStop()
+	// Graceful stop
+	grpcServer.GracefulStop()
 
-    lis.Close()
-    authClient.Close()
-    registrationClient.Close()
+	lis.Close()
+	authClient.Close()
+	registrationClient.Close()
 
-    log.Println("Server stopped gracefully")
+	log.Println("Server stopped gracefully")
 }

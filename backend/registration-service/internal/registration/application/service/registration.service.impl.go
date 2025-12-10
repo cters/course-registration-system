@@ -20,15 +20,15 @@ import (
 )
 
 type registrationService struct {
-	regisRepo        repository.RegistrationRepository
-	logRepo          repository.LogRepository
-	periodRepo       repository.RegistrationPeriodRepository
-	config           setting.Config
-	logger           *zap.Logger
-	redisClient      *redis.Client
-	courseClient     course.CourseServiceClient
+	regisRepo         repository.RegistrationRepository
+	logRepo           repository.LogRepository
+	periodRepo        repository.RegistrationPeriodRepository
+	config            setting.Config
+	logger            *zap.Logger
+	redisClient       *redis.Client
+	courseClient      course.CourseServiceClient
 	validationService service.RegistrationValidationService
-	dmnService infraService.RegistrationDMNService	
+	dmnService        infraService.RegistrationDMNService
 }
 
 // AdjustRegistration implements RegistrationService.
@@ -141,7 +141,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 
 	if regisReq.RegistrationDate.IsZero() {
 		regisReq.RegistrationDate = time.Now()
-	}	
+	}
 
 	// ────────────────────────────────────────────────────────────────────────
 	// PHASE 2: BASIC VALIDATIONS (Fast, no external calls)
@@ -155,18 +155,33 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// PHASE 3: GET EXTERNAL DATA (gRPC calls)
 	// ────────────────────────────────────────────────────────────────────────
 	classInfo, subjectID, subjectTitle, err := r.getClassInfo(ctx, regisReq)
+	// _, subjectID, subjectTitle, err := r.getClassInfo(ctx, regisReq)
 	if err != nil {
-		return err
-	}	
-
-	// Kiểm tra lớp học còn trống không
-	if err := r.validationService.ValidateClassHasAvailableSlot(ctx, classInfo); err != nil {
 		return err
 	}
 
-	// Kiểm tra xung đột lịch học
-	if err := r.validationService.ValidateNoScheduleConflict(ctx, regisReq.StudentId, regisReq.PeriodId, classInfo); err != nil {
-		return err
+	registeredClassIDs, err := r.regisRepo.GetSuccessfulRegistrationsClassIdsByStudentId(ctx, regisReq.StudentId)
+	if err != nil {
+		return response.NewNotFoundError("failed to get student registrations")
+	}
+
+	res, err := r.courseClient.ValidateClassAvailabilityAndGetVersion(ctx,
+		&course.ValidateClassAvailabilityAndGetVersionRequest{
+			NewClassID:         regisReq.ClassId,
+			RegisteredClassIDs: registeredClassIDs,
+		})
+
+	if err != nil {
+		r.logger.Error("ValidateClassAvailabilityAndGetVersion failed",
+			zap.String("student_id", regisReq.StudentId),
+			zap.Int32("class_id", regisReq.ClassId),
+			zap.Error(err),
+		)
+		return response.NewConflictError(fmt.Errorf("validate class availability: %w", err))
+	}
+
+	if !res.IsAvailable {
+		return response.NewConflictError("class is not available for registration")
 	}
 
 	// ────────────────────────────────────────────────────────────────────────
@@ -184,22 +199,22 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 		CurrentEnrollment: int32(classInfo.CurrentEnrollment),
 
 		// TODO: Get from student service or DB
-		StudentGPA:            3.5,     // Fetch from student-service
-		CurrentCredits:        45,      // Calculate from registrations
-		DisciplinaryWarnings:  0,       // Fetch from student record
-		AccumulatedCredits:    90,      // Fetch from student record
+		StudentGPA:           3.5, // Fetch from student-service
+		CurrentCredits:       45,  // Calculate from registrations
+		DisciplinaryWarnings: 0,   // Fetch from student record
+		AccumulatedCredits:   90,  // Fetch from student record
 
 		// TODO: Get from course service
-		CourseCredits:     3,   // From course info
-		MaxCreditsAllowed: 24,  // From academic rules
-		MinCreditsNeeded:  12,  // From academic rules
+		CourseCredits:     3,  // From course info
+		MaxCreditsAllowed: 24, // From academic rules
+		MinCreditsNeeded:  12, // From academic rules
 
 		// TODO: Calculate schedule
 		ClassSchedule:       classInfo.DayOfWeek + " " + classInfo.TimeSlot,
 		RegisteredSchedules: []string{}, // Get from GetStudentRegisteredClassesInPeriod
 
 		// TODO: Get from student account service
-		TotalDebt:     0.0,   // Student balance
+		TotalDebt:     0.0,    // Student balance
 		DebtThreshold: 1000.0, // Academic policy
 	}
 
@@ -235,11 +250,11 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// PHASE 5: PERSISTENCE (Only if all validations pass)
 	// ────────────────────────────────────────────────────────────────────────
 	result, err := r.regisRepo.CreateRegistrationWithTx(
-		ctx, 
-		regisReq.StudentId, 
-		regisReq.ClassId, 
-		regisReq.PeriodId, 
-		regisReq.CourseId, 
+		ctx,
+		regisReq.StudentId,
+		regisReq.ClassId,
+		regisReq.PeriodId,
+		regisReq.CourseId,
 		regisReq.GroupClass,
 	)
 	if err != nil {
@@ -465,13 +480,13 @@ func NewRegistrationService(
 	validationService service.RegistrationValidationService,
 ) RegistrationService {
 	return &registrationService{
-		regisRepo:        regisRepo,
-		logRepo:          logRepo,
-		periodRepo:       periodRepo,
-		config:           config,
-		logger:           logger,
-		redisClient:      redisClient,
-		courseClient:     courseClient,
+		regisRepo:         regisRepo,
+		logRepo:           logRepo,
+		periodRepo:        periodRepo,
+		config:            config,
+		logger:            logger,
+		redisClient:       redisClient,
+		courseClient:      courseClient,
 		validationService: validationService,
 	}
 }
