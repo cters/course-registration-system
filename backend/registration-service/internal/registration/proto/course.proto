@@ -16,6 +16,7 @@ service CourseService {
 message ValidateClassAvailabilityAndGetVersionRequest {
   int32 NewClassID = 1;
   repeated int32 RegisteredClassIDs = 2;
+  bool HasSchedules = 3;
 }
 
 message ValidateClassAvailabilityAndGetVersionResponse {
@@ -59,4 +60,5 @@ message Class {
   string Campus = 15;
   string PracticeRoom = 16;
   string StudyWeek = 17;
+  int32 Version = 18;
 }

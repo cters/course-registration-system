@@ -25,6 +25,7 @@ type ValidateClassAvailabilityAndGetVersionRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	NewClassID         int32                  `protobuf:"varint,1,opt,name=NewClassID,proto3" json:"NewClassID,omitempty"`
 	RegisteredClassIDs []int32                `protobuf:"varint,2,rep,packed,name=RegisteredClassIDs,proto3" json:"RegisteredClassIDs,omitempty"`
+	HasSchedules       bool                   `protobuf:"varint,3,opt,name=HasSchedules,proto3" json:"HasSchedules,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -71,6 +72,13 @@ func (x *ValidateClassAvailabilityAndGetVersionRequest) GetRegisteredClassIDs() 
 		return x.RegisteredClassIDs
 	}
 	return nil
+}
+
+func (x *ValidateClassAvailabilityAndGetVersionRequest) GetHasSchedules() bool {
+	if x != nil {
+		return x.HasSchedules
+	}
+	return false
 }
 
 type ValidateClassAvailabilityAndGetVersionResponse struct {
@@ -577,12 +585,13 @@ var File_internal_course_proto_course_proto protoreflect.FileDescriptor
 
 const file_internal_course_proto_course_proto_rawDesc = "" +
 	"\n" +
-	"\"internal/course/proto/course.proto\x12\x06course\"\x7f\n" +
+	"\"internal/course/proto/course.proto\x12\x06course\"\xa3\x01\n" +
 	"-ValidateClassAvailabilityAndGetVersionRequest\x12\x1e\n" +
 	"\n" +
 	"NewClassID\x18\x01 \x01(\x05R\n" +
 	"NewClassID\x12.\n" +
-	"\x12RegisteredClassIDs\x18\x02 \x03(\x05R\x12RegisteredClassIDs\"l\n" +
+	"\x12RegisteredClassIDs\x18\x02 \x03(\x05R\x12RegisteredClassIDs\x12\"\n" +
+	"\fHasSchedules\x18\x03 \x01(\bR\fHasSchedules\"l\n" +
 	".ValidateClassAvailabilityAndGetVersionResponse\x12 \n" +
 	"\vIsAvailable\x18\x01 \x01(\bR\vIsAvailable\x12\x18\n" +
 	"\aVersion\x18\x02 \x01(\x05R\aVersion\"&\n" +

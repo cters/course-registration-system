@@ -25,6 +25,7 @@ type ValidateClassAvailabilityAndGetVersionRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	NewClassID         int32                  `protobuf:"varint,1,opt,name=NewClassID,proto3" json:"NewClassID,omitempty"`
 	RegisteredClassIDs []int32                `protobuf:"varint,2,rep,packed,name=RegisteredClassIDs,proto3" json:"RegisteredClassIDs,omitempty"`
+	HasSchedules       bool                   `protobuf:"varint,3,opt,name=HasSchedules,proto3" json:"HasSchedules,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -71,6 +72,13 @@ func (x *ValidateClassAvailabilityAndGetVersionRequest) GetRegisteredClassIDs() 
 		return x.RegisteredClassIDs
 	}
 	return nil
+}
+
+func (x *ValidateClassAvailabilityAndGetVersionRequest) GetHasSchedules() bool {
+	if x != nil {
+		return x.HasSchedules
+	}
+	return false
 }
 
 type ValidateClassAvailabilityAndGetVersionResponse struct {
@@ -419,6 +427,7 @@ type Class struct {
 	Campus            string                 `protobuf:"bytes,15,opt,name=Campus,proto3" json:"Campus,omitempty"`
 	PracticeRoom      string                 `protobuf:"bytes,16,opt,name=PracticeRoom,proto3" json:"PracticeRoom,omitempty"`
 	StudyWeek         string                 `protobuf:"bytes,17,opt,name=StudyWeek,proto3" json:"StudyWeek,omitempty"`
+	Version           int32                  `protobuf:"varint,18,opt,name=Version,proto3" json:"Version,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -565,16 +574,24 @@ func (x *Class) GetStudyWeek() string {
 	return ""
 }
 
+func (x *Class) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
 var File_internal_registration_proto_course_proto protoreflect.FileDescriptor
 
 const file_internal_registration_proto_course_proto_rawDesc = "" +
 	"\n" +
-	"(internal/registration/proto/course.proto\x12\x06course\"\x7f\n" +
+	"(internal/registration/proto/course.proto\x12\x06course\"\xa3\x01\n" +
 	"-ValidateClassAvailabilityAndGetVersionRequest\x12\x1e\n" +
 	"\n" +
 	"NewClassID\x18\x01 \x01(\x05R\n" +
 	"NewClassID\x12.\n" +
-	"\x12RegisteredClassIDs\x18\x02 \x03(\x05R\x12RegisteredClassIDs\"l\n" +
+	"\x12RegisteredClassIDs\x18\x02 \x03(\x05R\x12RegisteredClassIDs\x12\"\n" +
+	"\fHasSchedules\x18\x03 \x01(\bR\fHasSchedules\"l\n" +
 	".ValidateClassAvailabilityAndGetVersionResponse\x12 \n" +
 	"\vIsAvailable\x18\x01 \x01(\bR\vIsAvailable\x12\x18\n" +
 	"\aVersion\x18\x02 \x01(\x05R\aVersion\"&\n" +
@@ -594,7 +611,7 @@ const file_internal_registration_proto_course_proto_rawDesc = "" +
 	"\x11CourseCurrentSlot\x18\x05 \x01(\x05R\x11CourseCurrentSlot\x12\"\n" +
 	"\fSubjectTitle\x18\x06 \x01(\tR\fSubjectTitle\x12$\n" +
 	"\rSubjectCredit\x18\a \x01(\x05R\rSubjectCredit\x12 \n" +
-	"\vSubjectNote\x18\b \x01(\tR\vSubjectNote\"\x9f\x04\n" +
+	"\vSubjectNote\x18\b \x01(\tR\vSubjectNote\"\xb9\x04\n" +
 	"\x05Class\x12\x18\n" +
 	"\aClassId\x18\x01 \x01(\x05R\aClassId\x12 \n" +
 	"\vSubjectCode\x18\x02 \x01(\tR\vSubjectCode\x12 \n" +
@@ -614,7 +631,8 @@ const file_internal_registration_proto_course_proto_rawDesc = "" +
 	"\x04Room\x18\x0e \x01(\tR\x04Room\x12\x16\n" +
 	"\x06Campus\x18\x0f \x01(\tR\x06Campus\x12\"\n" +
 	"\fPracticeRoom\x18\x10 \x01(\tR\fPracticeRoom\x12\x1c\n" +
-	"\tStudyWeek\x18\x11 \x01(\tR\tStudyWeek2\xd3\x02\n" +
+	"\tStudyWeek\x18\x11 \x01(\tR\tStudyWeek\x12\x18\n" +
+	"\aVersion\x18\x12 \x01(\x05R\aVersion2\xd3\x02\n" +
 	"\rCourseService\x12T\n" +
 	"\x15GetFullCourseInfoById\x12\x1c.course.GetCourseByIdRequest\x1a\x1d.course.GetCourseByIdResponse\x12R\n" +
 	"\x0fGetClassDetails\x12\x1e.course.GetClassDetailsRequest\x1a\x1f.course.GetClassDetailsResponse\x12\x97\x01\n" +

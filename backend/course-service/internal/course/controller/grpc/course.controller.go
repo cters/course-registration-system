@@ -82,7 +82,7 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 }
 
 func (s *CourseServer) ValidateClassAvailabilityAndGetVersion(ctx context.Context, req *course.ValidateClassAvailabilityAndGetVersionRequest) (res *course.ValidateClassAvailabilityAndGetVersionResponse, err error) {
-	isAvailable, version, err := s.classService.ValidateClassAvailabilityAndGetVersion(ctx, req.NewClassID, req.RegisteredClassIDs)
+	isAvailable, version, err := s.classService.ValidateClassAvailabilityAndGetVersion(ctx, req.NewClassID, req.RegisteredClassIDs, req.HasSchedules)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to validate class availability: %v", err)
 	}

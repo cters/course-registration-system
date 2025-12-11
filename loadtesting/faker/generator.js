@@ -149,6 +149,25 @@ class ClassGenerator extends Generator {
   }
 }
 
+// class ScheduleGenerator extends Generator {
+//   constructor(options = {}) {
+//     super(options.cwd);
+//     this.scheduleOutJson = options.scheduleOutJson || 'data/schedules.json';
+//     this.scheduleOutCsv = options.scheduleOutCsv || 'data/schedules.csv';
+//     this.scheduleFields = [
+//       'schedule_id',
+//       'class_id',
+//       'subject_id',
+//       'class_group',
+//       'day_of_week',
+//       'period_start',
+//       'period_end',
+//       'room_id',
+//       'campus',
+//     ]
+//   }
+// }
+
 class UserGenerator extends Generator {
   constructor(options = {}) {
     super(options.cwd);

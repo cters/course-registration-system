@@ -297,7 +297,7 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 	return output, nil
 }
 
-func (s *sClassService) ValidateClassAvailabilityAndGetVersion(ctx context.Context, newClassID int32, registeredClassIDs []int32) (isAvailable bool, version int32, err error) {
+func (s *sClassService) ValidateClassAvailabilityAndGetVersion(ctx context.Context, newClassID int32, registeredClassIDs []int32, hasSchedules bool) (isAvailable bool, version int32, err error) {
 	newClass, err := s.classRepo.GetClassById(ctx, newClassID)
 	if err != nil {
 		return false, -1, err
@@ -310,21 +310,22 @@ func (s *sClassService) ValidateClassAvailabilityAndGetVersion(ctx context.Conte
 		return false, -1, response.NewValidationError("Class is full")
 	}
 
-	newClassSchedules, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{newClassID})
-	if err != nil {
-		return false, -1, response.NewNotFoundError("Failed to get new class schedule: " + err.Error())
+	if hasSchedules {
+		newClassSchedules, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{newClassID})
+		if err != nil {
+			return false, -1, response.NewNotFoundError("Failed to get new class schedule: " + err.Error())
+		}
+
+		registeredClassSchedules, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, registeredClassIDs)
+		if err != nil {
+			return false, -1, response.NewNotFoundError("Failed to get registered class schedules: " + err.Error())
+		}
+
+		if !s.classDomainService.ValidateNoScheduleConflict((*newClassSchedules)[0], *registeredClassSchedules) {
+			return false, -1, response.NewValidationError("Schedule conflict detected")
+		}
 	}
 
-	registeredClassSchedules, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, registeredClassIDs)
-	if err != nil {
-		return false, -1, response.NewNotFoundError("Failed to get registered class schedules: " + err.Error())
-	}
-
-	if !s.classDomainService.ValidateNoScheduleConflict((*newClassSchedules)[0], *registeredClassSchedules) {
-		return false, -1, response.NewValidationError("Schedule conflict detected")
-	}
-
-	// Return version number (stubbed as -1 for now)
 	return true, newClass.Version, nil
 }
 

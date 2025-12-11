@@ -147,19 +147,13 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// PHASE 2: BASIC VALIDATIONS (Fast, no external calls)
 	// ────────────────────────────────────────────────────────────────────────
 
-	if err := r.validationService.ValidateRegistrationDateInPeriod(ctx, regisReq.PeriodId); err != nil {
+	if err := r.validationService.ValidateRegistrationDateInPeriod(ctx, regisReq.PeriodId, regisReq.RegistrationDate); err != nil {
 		return err
 	}
 
 	// ────────────────────────────────────────────────────────────────────────
 	// PHASE 3: GET EXTERNAL DATA (gRPC calls)
 	// ────────────────────────────────────────────────────────────────────────
-	classInfo, subjectID, subjectTitle, err := r.getClassInfo(ctx, regisReq)
-	// _, subjectID, subjectTitle, err := r.getClassInfo(ctx, regisReq)
-	if err != nil {
-		return err
-	}
-
 	registeredClassIDs, err := r.regisRepo.GetSuccessfulRegistrationsClassIdsByStudentId(ctx, regisReq.StudentId)
 	if err != nil {
 		return response.NewNotFoundError("failed to get student registrations")
@@ -169,6 +163,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 		&course.ValidateClassAvailabilityAndGetVersionRequest{
 			NewClassID:         regisReq.ClassId,
 			RegisteredClassIDs: registeredClassIDs,
+			HasSchedules:       regisReq.HasSchedules,
 		})
 
 	if err != nil {
@@ -187,64 +182,69 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// ────────────────────────────────────────────────────────────────────────
 	// PHASE 4: ADVANCED BUSINESS RULES (DMN evaluation)
 	// ────────────────────────────────────────────────────────────────────────
+	// classInfo, subjectID, subjectTitle, err := r.getClassInfo(ctx, regisReq)
+	// _, subjectID, subjectTitle, err := r.getClassInfo(ctx, regisReq)
+	// if err != nil {
+	// 	return err
+	// }
 
-	// Build DMN input with data collected so far
-	dmnInput := &infraService.EnrollmentDecisionInput{
-		StudentID:         regisReq.StudentId,
-		CourseID:          regisReq.CourseId,
-		ClassID:           regisReq.ClassId,
-		PeriodID:          regisReq.PeriodId,
-		CurrentTime:       regisReq.RegistrationDate,
-		MaxCapacity:       classInfo.TheoryCapacity,
-		CurrentEnrollment: int32(classInfo.CurrentEnrollment),
+	// // Build DMN input with data collected so far
+	// dmnInput := &infraService.EnrollmentDecisionInput{
+	// 	StudentID:         regisReq.StudentId,
+	// 	CourseID:          regisReq.CourseId,
+	// 	ClassID:           regisReq.ClassId,
+	// 	PeriodID:          regisReq.PeriodId,
+	// 	CurrentTime:       regisReq.RegistrationDate,
+	// 	MaxCapacity:       classInfo.TheoryCapacity,
+	// 	CurrentEnrollment: int32(classInfo.CurrentEnrollment),
 
-		// TODO: Get from student service or DB
-		StudentGPA:           3.5, // Fetch from student-service
-		CurrentCredits:       45,  // Calculate from registrations
-		DisciplinaryWarnings: 0,   // Fetch from student record
-		AccumulatedCredits:   90,  // Fetch from student record
+	// 	// TODO: Get from student service or DB
+	// 	StudentGPA:           3.5, // Fetch from student-service
+	// 	CurrentCredits:       45,  // Calculate from registrations
+	// 	DisciplinaryWarnings: 0,   // Fetch from student record
+	// 	AccumulatedCredits:   90,  // Fetch from student record
 
-		// TODO: Get from course service
-		CourseCredits:     3,  // From course info
-		MaxCreditsAllowed: 24, // From academic rules
-		MinCreditsNeeded:  12, // From academic rules
+	// 	// TODO: Get from course service
+	// 	CourseCredits:     3,  // From course info
+	// 	MaxCreditsAllowed: 24, // From academic rules
+	// 	MinCreditsNeeded:  12, // From academic rules
 
-		// TODO: Calculate schedule
-		ClassSchedule:       classInfo.DayOfWeek + " " + classInfo.TimeSlot,
-		RegisteredSchedules: []string{}, // Get from GetStudentRegisteredClassesInPeriod
+	// 	// TODO: Calculate schedule
+	// 	ClassSchedule:       classInfo.DayOfWeek + " " + classInfo.TimeSlot,
+	// 	RegisteredSchedules: []string{}, // Get from GetStudentRegisteredClassesInPeriod
 
-		// TODO: Get from student account service
-		TotalDebt:     0.0,    // Student balance
-		DebtThreshold: 1000.0, // Academic policy
-	}
+	// 	// TODO: Get from student account service
+	// 	TotalDebt:     0.0,    // Student balance
+	// 	DebtThreshold: 1000.0, // Academic policy
+	// }
 
-	dmnResult, err := r.dmnService.EvaluateEnrollment(ctx, dmnInput)
-	if err != nil {
-		r.logger.Error("DMN evaluation failed",
-			zap.String("student_id", regisReq.StudentId),
-			zap.Error(err),
-		)
-		return err
-	}
+	// dmnResult, err := r.dmnService.EvaluateEnrollment(ctx, dmnInput)
+	// if err != nil {
+	// 	r.logger.Error("DMN evaluation failed",
+	// 		zap.String("student_id", regisReq.StudentId),
+	// 		zap.Error(err),
+	// 	)
+	// 	return err
+	// }
 
-	// Check DMN decision
-	if !dmnResult.Approved {
-		r.logger.Warn("Enrollment rejected by DMN rules",
-			zap.String("student_id", regisReq.StudentId),
-			zap.String("reason", dmnResult.Reason),
-			zap.String("rule_name", dmnResult.RuleName),
-		)
-		return response.NewConflictError(map[string]any{
-			"code":      "DMN_REJECTED",
-			"reason":    dmnResult.Reason,
-			"rule_name": dmnResult.RuleName,
-		})
-	}
+	// // Check DMN decision
+	// if !dmnResult.Approved {
+	// 	r.logger.Warn("Enrollment rejected by DMN rules",
+	// 		zap.String("student_id", regisReq.StudentId),
+	// 		zap.String("reason", dmnResult.Reason),
+	// 		zap.String("rule_name", dmnResult.RuleName),
+	// 	)
+	// 	return response.NewConflictError(map[string]any{
+	// 		"code":      "DMN_REJECTED",
+	// 		"reason":    dmnResult.Reason,
+	// 		"rule_name": dmnResult.RuleName,
+	// 	})
+	// }
 
-	r.logger.Info("Enrollment approved by DMN",
-		zap.String("student_id", regisReq.StudentId),
-		zap.String("rule_name", dmnResult.RuleName),
-	)
+	// r.logger.Info("Enrollment approved by DMN",
+	// 	zap.String("student_id", regisReq.StudentId),
+	// 	zap.String("rule_name", dmnResult.RuleName),
+	// )
 
 	// ────────────────────────────────────────────────────────────────────────
 	// PHASE 5: PERSISTENCE (Only if all validations pass)
@@ -265,9 +265,10 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// PHASE 6: LOGGING
 	// ────────────────────────────────────────────────────────────────────────
 	action := "Enroll class"
-	if subjectID != "" || subjectTitle != "" {
-		action = fmt.Sprintf("Enroll %s - %s - Group %s", subjectID, subjectTitle, regisReq.GroupClass)
-	}
+	// if subjectID != "" || subjectTitle != "" {
+	// 	action = fmt.Sprintf("Enroll %s - %s - Group %s", subjectID, subjectTitle, regisReq.GroupClass)
+	// }
+	action = fmt.Sprintf("Enroll class ID %d - Group %s", regisReq.ClassId, regisReq.GroupClass)
 	if _, e := r.logRepo.CreateRegistrationLog(ctx, &entity.RegistrationLog{
 		RegistrationID: result.RegistrationID,
 		Action:         action,

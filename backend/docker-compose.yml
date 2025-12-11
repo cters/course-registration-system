@@ -85,7 +85,7 @@ services:
       - ./data/redis_sentinel_data:/data
     environment:
       - REDIS_MASTER_NAME=mymaster
-      - REDIS_MASTER_HOST=redis
+      - REDIS_MASTER_HOST=127.0.0.1
       - REDIS_MASTER_PORT_NUMBER=6379
       - REDIS_SENTINEL_QUORUM=1
       - REDIS_MASTER_PASSWORD=redis_pass
