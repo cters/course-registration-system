@@ -16,6 +16,8 @@ WITH inserted_semesters AS (
 ),
 period_data AS (
   VALUES
+    ('20251', 'Đợt đăng ký cuối HK1-2025', 'Đợt đăng ký kéo dài 2 tuần cho sinh viên còn thiếu môn hoặc điều chỉnh lịch học', 
+    TIMESTAMPTZ '2025-12-09 00:00:00+07', TIMESTAMPTZ '2025-12-22 23:59:59+07', true),
     ('20251','Đợt đăng ký chính HK1-2025','Đợt đăng ký chính thức cho sinh viên năm 3 và năm 4',
       TIMESTAMPTZ '2025-08-15 00:00:00+07', TIMESTAMPTZ '2025-08-30 23:59:59+07', false),
     ('20251','Đợt đăng ký bổ sung HK1-2025','Đợt đăng ký bổ sung cho sinh viên chưa đăng ký đủ môn',
@@ -23,7 +25,7 @@ period_data AS (
     ('20252','Đợt đăng ký chính HK2-2025','Đợt đăng ký chính thức cho học kỳ 2',
       TIMESTAMPTZ '2025-12-15 00:00:00+07', TIMESTAMPTZ '2025-12-30 23:59:59+07', false),
     ('20251','Đợt đăng ký test','Đợt đăng ký để test chức năng open/close',
-      TIMESTAMPTZ '2025-07-01 00:00:00+07', TIMESTAMPTZ '2025-07-31 23:59:59+07', true)
+      TIMESTAMPTZ '2025-07-01 00:00:00+07', TIMESTAMPTZ '2025-07-31 23:59:59+07', false)
 )
 INSERT INTO go_registration_periods (semester_id, period_name, period_description, start_date, end_date, is_active)
 SELECT s.semester_id, p.period_name, p.period_description, p.start_ts, p.end_ts, p.is_active
@@ -41,47 +43,38 @@ ON CONFLICT DO NOTHING;
 -- Registrations (TIMESTAMPTZ, join để lấy period_id)
 WITH registration_data AS (
   VALUES
+  -- =========================
+  -- PERIOD 1 — Main 20251
+  -- =========================
+
+  -- Student 2212001 đăng ký 2 lớp hợp lệ
   ('L01','2212001', 1, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 10:30:00+07'),
-  ('L02','2212002', 2, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 11:15:00+07'),
+  ('L02','2212001', 4, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 11:30:00+07'),
+
+  -- Student 2212002 đăng ký lớp của course 2
+  ('L01','2212002', 2, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 10:45:00+07'),
+  ('L02','2212002', 5, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 11:50:00+07'),
+
+  -- Student 2212003 đăng ký course 3
   ('L01','2212003', 3, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 09:00:00+07'),
-  ('L03','2212004', 4, 1, 'canceled','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 14:20:00+07'),
+  ('L02','2212003', 6, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 09:40:00+07'),
 
-  -- Student 2212001 nhiều lớp (period 1)
-  ('L02','2212001', 2, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 11:30:00+07'),
-  ('L03','2212001', 3, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 12:00:00+07'),
-  ('L01','2212001', 4, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 08:30:00+07'),
+  -- Student 2212004 đăng ký course 1 (hủy sau đó)
+  ('L03','2212004', 7, 1, 'canceled','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 14:20:00+07'),
 
-  -- Student 2212002 nhiều lớp (period 1)
-  ('L01','2212002', 1, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 10:45:00+07'),
-  ('L03','2212002', 3, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 12:15:00+07'),
-  ('L02','2212002', 4, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 09:15:00+07'),
+  -- =========================
+  -- PERIOD 2 — Supplement 20251
+  -- =========================
 
-  -- Student 2212003 nhiều lớp (period 1)
-  ('L02','2212003', 2, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 09:30:00+07'),
-  ('L03','2212003', 4, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 10:00:00+07'),
+  -- Student 2212005
+  ('L01','2212005', 1, 1, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 08:45:00+07'),
+  ('L02','2212005', 4, 1, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 09:30:00+07'),
 
-  -- Period 2
-  ('L01','2212005', 5, 2, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 08:45:00+07'),
-  ('L02','2212001', 6, 3, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 10:30:00+07'),
+  -- Student 2212001 bổ sung 1 lớp course 2
+  ('L03','2212001', 8, 2, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 11:00:00+07'),
 
-  -- Student 2212005 nhiều lớp (period 2)
-  ('L02','2212005', 6, 3, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 09:00:00+07'),
-  ('L03','2212005', 1, 1, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 09:30:00+07'),
-  ('L01','2212005', 2, 2, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-03 08:00:00+07'),
-
-  -- Student 2212001 nhiều lớp (period 2)
-  ('L01','2212001', 5, 2, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 08:30:00+07'),
-  ('L03','2212001', 1, 1, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 11:00:00+07'),
-
-  -- Bổ sung cho period 1
-  ('L01','2212002', 1, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-18 09:00:00+07'),
-  ('L02','2212002', 2, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-18 09:30:00+07'),
-  ('L03','2212002', 3, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-18 10:00:00+07'),
-  ('L01','2212002', 4, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-18 10:30:00+07'),
-
-  ('L02','2212003', 2, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-19 08:00:00+07'),
-  ('L03','2212003', 3, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-19 08:30:00+07'),
-  ('L01','2212003', 4, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-19 09:00:00+07')
+  -- Student 2212002 bổ sung 1 lớp của course 3 (L02)
+  ('L02','2212002', 6, 3, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 09:15:00+07')
 ),
 period_ids AS (
   SELECT p.period_id, p.period_name, s.semester_code
