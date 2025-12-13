@@ -24,7 +24,7 @@ func TestAPI_Enroll_Success(t *testing.T) {
 	r, dbConn := newRouter(t)
 	defer dbConn.Close()
 
-	payload := dto.RegisterCourseReq{
+	payload := dto.RegisterClassReq{
 		StudentId:  "2212006", // Student not in seed data
 		CourseId:   1,
 		ClassId:    1,
@@ -51,7 +51,7 @@ func TestAPI_Enroll_AlreadyRegistered(t *testing.T) {
 	defer dbConn.Close()
 
 	// Student 2212001 is already registered for class 1 in seed data
-	payload := dto.RegisterCourseReq{
+	payload := dto.RegisterClassReq{
 		StudentId: "2212001",
 		CourseId:  1,
 		ClassId:   1,
@@ -93,7 +93,7 @@ func TestAPI_Enroll_Unauthorized(t *testing.T) {
 	r, dbConn := newRouter(t)
 	defer dbConn.Close()
 
-	payload := dto.RegisterCourseReq{
+	payload := dto.RegisterClassReq{
 		StudentId: "2212006",
 		CourseId:  1,
 		ClassId:   1,

@@ -9,7 +9,7 @@ import (
 type RegistrationRepository interface {
 	CreateRegistrationWithTx(ctx context.Context, studentID string, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error)
 
-	CheckUserRegisteredCourse(ctx context.Context, studentID string, classId int32) (bool, error)
+	CheckUserRegisteredClass(ctx context.Context, studentID string, classId int32) (bool, error)
 
 	UpdateRegistrationStatus(ctx context.Context, registrationID int32, status string) error
 

@@ -27,19 +27,19 @@ func (q *Queries) ChangeCourse(ctx context.Context, arg ChangeCourseParams) erro
 	return err
 }
 
-const checkUserRegisteredCourse = `-- name: CheckUserRegisteredCourse :one
+const checkUserRegisteredClass = `-- name: CheckUserRegisteredClass :one
 SELECT COUNT(*) 
 FROM go_registration 
 WHERE student_id = $1 AND class_id = $2 AND registration_status = 'success'
 `
 
-type CheckUserRegisteredCourseParams struct {
+type CheckUserRegisteredClassParams struct {
 	StudentID string
 	ClassID   int32
 }
 
-func (q *Queries) CheckUserRegisteredCourse(ctx context.Context, arg CheckUserRegisteredCourseParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, checkUserRegisteredCourse, arg.StudentID, arg.ClassID)
+func (q *Queries) CheckUserRegisteredClass(ctx context.Context, arg CheckUserRegisteredClassParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, checkUserRegisteredClass, arg.StudentID, arg.ClassID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

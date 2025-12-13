@@ -32,7 +32,7 @@ type RegistrationHandler struct {
 // @Tags registration
 // @Accept json
 // @Produce json
-// @Param request body dto.RegisterCourseReq true "Course registration request"
+// @Param request body dto.RegisterClassReq true "Course registration request"
 // @Success 202 {object} response.StatusResponse{data=dto.EnrollResponse} "Course enrolled in background"
 // @Failure 400 {object} response.APIError "Invalid request data"
 // @Failure 401 {object} response.APIError "Unauthorized"
@@ -48,7 +48,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		return nil, response.NewUnauthorizedError("invalid token")
 	}
 
-	var req dto.RegisterCourseReq
+	var req dto.RegisterClassReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
@@ -59,7 +59,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		}
 	}
 
-	code, err := rh.service.CheckUserRegisteredCourse(ctx.Request.Context(), req.CourseId, req.StudentId)
+	code, err := rh.service.CheckUserRegisteredClass(ctx.Request.Context(), req.ClassId, req.StudentId)
 	if err != nil {
 		return nil, response.NewAPIError(code, response.ErrConflict, "already registered", err.Error())
 	}
@@ -128,7 +128,7 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 		return nil, response.NewValidationError(err.Error())
 	}
 
-	statusCode, err := rh.service.CheckUserRegisteredCourse(ctx.Request.Context(), classID, req.StudentID)
+	statusCode, err := rh.service.CheckUserRegisteredClass(ctx.Request.Context(), classID, req.StudentID)
 	if err == nil {
 		return nil, response.NewAPIError(http.StatusNotFound, response.ErrResourceNotFound, "user not registered for this class",
 			map[string]any{"class_id": classID, "student_id": req.StudentID})
@@ -172,20 +172,14 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 	), nil
 }
 
-// ChangeCourse godoc
-// @Summary Change registered course
-// @Description Đổi môn học đã đăng ký
+// StreamStatus godoc
+// @Summary Stream registration status updates
+// @Description SSE stream gửi thông báo khi có thay đổi trạng thái đăng ký
 // @Tags registration
-// @Accept json
-// @Produce json
-// @Param courseID path int true "Current Course ID"
-// @Param request body dto.ChangeCourseReq true "Change course request"
-// @Success 202 {object} response.StatusResponse "Change course in background"
-// @Failure 400 {object} response.APIError "Invalid request data"
-// @Failure 401 {object} response.APIError "Unauthorized"
-// @Failure 404 {object} response.APIError "Course not found"
-// @Failure 500 {object} response.APIError "Failed to change course"
-// @Router /registration/{courseID} [patch]
+// @Produce text/event-stream
+// @Success 200 {string} string "stream of registration events"
+// @Failure 401 {string} string "Unauthorized"
+// @Router /registration/events [get]
 func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
@@ -256,14 +250,20 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	// }
 }
 
-// StreamStatus godoc
-// @Summary Stream registration status updates
-// @Description SSE stream gửi thông báo khi có thay đổi trạng thái đăng ký
+// ChangeCourse godoc
+// @Summary Change registered course
+// @Description Đổi môn học đã đăng ký
 // @Tags registration
-// @Produce text/event-stream
-// @Success 200 {string} string "stream of registration events"
-// @Failure 401 {string} string "Unauthorized"
-// @Router /registration/events [get]
+// @Accept json
+// @Produce json
+// @Param courseID path int true "Current Course ID"
+// @Param request body dto.ChangeClassReq true "Change course request"
+// @Success 202 {object} response.StatusResponse "Change course in background"
+// @Failure 400 {object} response.APIError "Invalid request data"
+// @Failure 401 {object} response.APIError "Unauthorized"
+// @Failure 404 {object} response.APIError "Course not found"
+// @Failure 500 {object} response.APIError "Failed to change course"
+// @Router /registration/{courseID} [patch]
 func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, err error) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
@@ -277,11 +277,11 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 	classIDRaw := ctx.Param("classID")
 	classIDInt32, err := strconv.ParseInt(classIDRaw, 10, 32)
 	if err != nil {
-		return nil, response.NewValidationError("courseID must be integer")
+		return nil, response.NewValidationError("classID must be integer")
 	}
 	classID := int32(classIDInt32)
 
-	var req dto.ChangeCourseReq
+	var req dto.ChangeClassReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
@@ -292,7 +292,7 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 		}
 	}
 
-	err = rh.service.CheckCanChangeCourse(ctx.Request.Context(), classID, req.StudentID, &req)
+	err = rh.service.CheckCanChangeClass(ctx.Request.Context(), classID, req.StudentID, &req)
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +305,7 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 			CourseID:           classID,
 			RegistrationStatus: "CHANGED",
 		}
-		err := rh.service.ChangeCourse(btx, classID, req.StudentID, &req)
+		err := rh.service.ChangeClass(btx, classID, req.StudentID, &req)
 		if err != nil {
 			ev.RegistrationStatus = "CHANGE_FAILED"
 			ev.Error = err.Error()
@@ -324,7 +324,7 @@ func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, 
 	return map[string]any{
 		"status":        "started",
 		"class_id":      classID,
-		"new_course_id": req.NewCourseID,
+		"new_class_id": req.NewClassID,
 	}, nil
 }
 

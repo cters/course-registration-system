@@ -90,12 +90,12 @@ func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, 
 	return reg, nil
 }
 
-func (rr *registrationRepository) CheckUserRegisteredCourse(ctx context.Context, studentID string, classID int32) (bool, error) {
-	params := sqlc.CheckUserRegisteredCourseParams{
+func (rr *registrationRepository) CheckUserRegisteredClass(ctx context.Context, studentID string, classID int32) (bool, error) {
+	params := sqlc.CheckUserRegisteredClassParams{
 		StudentID: studentID,
 		ClassID:   classID,
 	}
-	count, err := rr.readQueries.CheckUserRegisteredCourse(ctx, params)
+	count, err := rr.readQueries.CheckUserRegisteredClass(ctx, params)
 	if err != nil {
 		return false, fmt.Errorf("failed to check user registered course: %w", err)
 	}

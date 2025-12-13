@@ -8,19 +8,19 @@ import (
 
 type RegistrationService interface {
 	// Kiểm tra sinh viên đã đăng ký môn học chưa
-	CheckUserRegisteredCourse(ctx context.Context, classId int32, studentId string) (int, error)
+	CheckUserRegisteredClass(ctx context.Context, classId int32, studentId string) (int, error)
 
 	// Đăng ký môn học với thông tin yêu cầu
-	Enroll(ctx context.Context, regisReq *dto.RegisterCourseReq) (error)
+	Enroll(ctx context.Context, regisReq *dto.RegisterClassReq) (error)
 
 	// Hủy đăng ký môn học
 	Withdraw(ctx context.Context, courseId int32, studentId string) (error)
 
 	// Thay đổi thông tin đăng ký môn học
-	ChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) (error)
+	ChangeClass(ctx context.Context, classID int32, studentId string, changeReq *dto.ChangeClassReq) (error)
 
 	// Kiểm tra khả năng thay đổi môn học
-	CheckCanChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) (error)
+	CheckCanChangeClass(ctx context.Context, classID int32, studentId string, changeReq *dto.ChangeClassReq) (error)
 
 	// Lấy danh sách kết quả đăng ký theo sinh viên
 	GetRegistrationsByStudentId(ctx context.Context, studentID string) ([]*dto.RegistrationRes, error)

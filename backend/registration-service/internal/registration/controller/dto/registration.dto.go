@@ -20,13 +20,13 @@ type DayOfWeek int
 // Requests
 // =========================
 
-type RegisterCourseReq struct {
+type RegisterClassReq struct {
 	GroupClass       string    `json:"group_class" `
 	StudentId        string    `json:"student_id" validate:"required"`
 	CourseId         int32     `json:"course_id" validate:"required"`
 	ClassId          int32     `json:"class_id" validate:"required"`
 	PeriodId         int32     `json:"period_id" validate:"required"`
-	RegistrationDate time.Time `json:"registration_date" validate:"required"`
+	RegistrationDate time.Time `json:"registration_date"`
 	HasSchedules     bool      `json:"has_schedules"  example:"true"`
 }
 
@@ -59,9 +59,9 @@ type RegistrationPeriodsRes struct {
 	IsActive          bool      `json:"is_active"`
 }
 
-type ChangeCourseReq struct {
+type ChangeClassReq struct {
 	StudentID   string `json:"student_id" validate:"required"`
-	NewCourseID int32  `json:"new_course_id" validate:"required"`
+	NewClassID int32  `json:"new_class_id" validate:"required"`
 }
 
 type RegistrationScheduleRes struct {

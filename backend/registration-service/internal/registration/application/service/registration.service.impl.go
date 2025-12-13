@@ -78,8 +78,8 @@ func (r *registrationService) GetRegistrationResults(ctx context.Context, period
 	return out, nil
 }
 
-func (r *registrationService) CheckUserRegisteredCourse(ctx context.Context, classId int32, studentId string) (int, error) {
-	regisFound, err := r.regisRepo.CheckUserRegisteredCourse(ctx, studentId, classId)
+func (r *registrationService) CheckUserRegisteredClass(ctx context.Context, classId int32, studentId string) (int, error) {
+	regisFound, err := r.regisRepo.CheckUserRegisteredClass(ctx, studentId, classId)
 	if err != nil {
 		return http.StatusInternalServerError, response.NewInternalServerError(fmt.Errorf("check registration: %w", err))
 	}
@@ -95,7 +95,7 @@ func (r *registrationService) CheckUserRegisteredCourse(ctx context.Context, cla
 
 func (r *registrationService) getClassInfo(
 	ctx context.Context,
-	regisReq *dto.RegisterCourseReq,
+	regisReq *dto.RegisterClassReq,
 ) (*course.Class, string, string, error) {
 	if r.courseClient == nil {
 		return nil, "", "", response.NewInternalServerError(
@@ -131,7 +131,7 @@ func (r *registrationService) getClassInfo(
 	return respClass.Class, subjectID, subjectTitle, nil
 }
 
-func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.RegisterCourseReq) error {
+func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.RegisterClassReq) error {
 	// ────────────────────────────────────────────────────────────────────────
 	// PHASE 1: INPUT VALIDATION
 	// ────────────────────────────────────────────────────────────────────────
@@ -303,34 +303,34 @@ func (r *registrationService) Withdraw(ctx context.Context, classID int32, stude
 	return nil
 }
 
-func (r *registrationService) ChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) error {
-	if courseID == 0 || studentId == "" || changeReq == nil {
+func (r *registrationService) ChangeClass(ctx context.Context, classID int32, studentId string, changeReq *dto.ChangeClassReq) error {
+	if classID == 0 || studentId == "" || changeReq == nil {
 		return response.NewValidationError("course_id, student_id and payload are required")
 	}
 
-	if err := r.CheckCanChangeCourse(ctx, courseID, studentId, changeReq); err != nil {
+	if err := r.CheckCanChangeClass(ctx, classID, studentId, changeReq); err != nil {
 		return err
 	}
 
-	if err := r.regisRepo.ChangeCourse(ctx, courseID, studentId, changeReq.NewCourseID); err != nil {
+	if err := r.regisRepo.ChangeCourse(ctx, classID, studentId, changeReq.NewClassID); err != nil {
 		return response.NewInternalServerError(fmt.Errorf("change course: %w", err))
 	}
 
 	return nil
 }
 
-func (r *registrationService) CheckCanChangeCourse(ctx context.Context, courseID int32, studentId string, changeReq *dto.ChangeCourseReq) error {
-	if courseID == 0 || studentId == "" || changeReq == nil {
+func (r *registrationService) CheckCanChangeClass(ctx context.Context, classID int32, studentId string, changeReq *dto.ChangeClassReq) error {
+	if classID == 0 || studentId == "" || changeReq == nil {
 		return response.NewValidationError("course_id, student_id and payload are required")
 	}
-	if changeReq.NewCourseID == 0 {
+	if changeReq.NewClassID == 0 {
 		return response.NewValidationError(map[string]string{"new_course_id": "required"})
 	}
-	if changeReq.NewCourseID == courseID {
+	if changeReq.NewClassID == classID {
 		return response.NewConflictError("new course must be different from current course")
 	}
 
-	regisFound, err := r.regisRepo.CheckUserRegisteredCourse(ctx, studentId, courseID)
+	regisFound, err := r.regisRepo.CheckUserRegisteredClass(ctx, studentId, classID)
 	if err != nil {
 		return response.NewInternalServerError(fmt.Errorf("check current course registration: %w", err))
 	}
@@ -338,7 +338,7 @@ func (r *registrationService) CheckCanChangeCourse(ctx context.Context, courseID
 		return response.NewNotFoundError("current course not registered")
 	}
 
-	regisFound, err = r.regisRepo.CheckUserRegisteredCourse(ctx, studentId, changeReq.NewCourseID)
+	regisFound, err = r.regisRepo.CheckUserRegisteredClass(ctx, studentId, changeReq.NewClassID)
 	if err != nil {
 		return response.NewInternalServerError(fmt.Errorf("check new course registration: %w", err))
 	}
