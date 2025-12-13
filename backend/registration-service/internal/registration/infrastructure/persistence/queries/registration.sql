@@ -1,4 +1,4 @@
--- name: CheckUserRegisteredCourse :one
+-- name: CheckUserRegisteredClass :one
 SELECT COUNT(*) 
 FROM go_registration 
 WHERE student_id = $1 AND class_id = $2 AND registration_status = 'success';
