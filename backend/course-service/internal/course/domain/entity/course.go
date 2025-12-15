@@ -16,14 +16,17 @@ type Course struct {
 
 // FullCourseInfo là read-model tổng hợp; giữ nguyên để tránh phá vỡ các chỗ đang dùng.
 type FullCourseInfo struct {
-	CourseID          int32
-	SubjectID         string
-	CourseSemester    string
-	CourseMaxSlot     int32
-	CourseCurrentSlot int32
-	SubjectTitle      string
-	SubjectCredit     int32
-	SubjectNote       string
+	CourseID                              int32
+	SubjectID                             string
+	CourseSemester                        string
+	CourseMaxSlot                         int32
+	CourseCurrentSlot                     int32
+	SubjectTitle                          string
+	SubjectCredit                         int32
+	SubjectGraduationType                 string
+	SubjectRequiredAccumulatedCreditRatio float64
+	SubjectForeignLanguageRequired        bool
+	SubjectNote                           string
 }
 
 // NewCourse gom các rule tạo Course ở domain layer.

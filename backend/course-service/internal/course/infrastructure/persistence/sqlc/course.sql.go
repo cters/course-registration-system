@@ -161,6 +161,9 @@ SELECT
     s.subject_id,
     s.subject_title,
     s.subject_credit,
+    s.subject_graduation_type,
+    s.subject_required_accumulated_credit_ratio,
+    s.subject_foreign_language_required,
     s.subject_note
 FROM go_course c
 JOIN go_subject s ON c.subject_id = s.subject_id
@@ -168,14 +171,17 @@ WHERE c.course_id = $1
 `
 
 type GetFullCourseInfoByIdRow struct {
-	CourseID          int32
-	SemesterID        int32
-	CourseMaxSlot     int16
-	CourseCurrentSlot int16
-	SubjectID         string
-	SubjectTitle      string
-	SubjectCredit     int16
-	SubjectNote       sql.NullString
+	CourseID                              int32
+	SemesterID                            int32
+	CourseMaxSlot                         int16
+	CourseCurrentSlot                     int16
+	SubjectID                             string
+	SubjectTitle                          string
+	SubjectCredit                         int16
+	SubjectGraduationType                 sql.NullString
+	SubjectRequiredAccumulatedCreditRatio string
+	SubjectForeignLanguageRequired        bool
+	SubjectNote                           sql.NullString
 }
 
 func (q *Queries) GetFullCourseInfoById(ctx context.Context, courseID int32) (GetFullCourseInfoByIdRow, error) {
@@ -189,6 +195,9 @@ func (q *Queries) GetFullCourseInfoById(ctx context.Context, courseID int32) (Ge
 		&i.SubjectID,
 		&i.SubjectTitle,
 		&i.SubjectCredit,
+		&i.SubjectGraduationType,
+		&i.SubjectRequiredAccumulatedCreditRatio,
+		&i.SubjectForeignLanguageRequired,
 		&i.SubjectNote,
 	)
 	return i, err

@@ -61,8 +61,9 @@ type GoStudent struct {
 	StudentStatus                   string
 	StudentCredit                   int16
 	StudentGpa                      string
-	StudentTrainingLevel            string
-	StudentEnglishLevel             string
+	StudentAcademicLevel            int16
+	StudentEnglishLevel             int16
+	StudentCommunityServiceHours    int16
 	StudentEnglishCertificateScore  sql.NullString
 	StudentEnglishCertificateExpiry sql.NullTime
 	StudentItCertificate            bool

@@ -10,6 +10,9 @@ SELECT
     s.subject_id,
     s.subject_title,
     s.subject_credit,
+    s.subject_graduation_type,
+    s.subject_required_accumulated_credit_ratio,
+    s.subject_foreign_language_required,
     s.subject_note
 FROM go_course c
 JOIN go_subject s ON c.subject_id = s.subject_id

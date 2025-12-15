@@ -273,23 +273,23 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 
 		out := make([]*appdto.Subject, 0, len(subjects))
 		for _, sje := range subjects {
-			note := ""
-			if sje.SubjectNote.Valid && sje.SubjectNote.String != "" {
-				note = sje.SubjectNote.String
-			}
+			// note := ""
+			// if sje.SubjectNote.Valid && sje.SubjectNote.String != "" {
+			// 	note = sje.SubjectNote.String
+			// }
 			out = append(out, &appdto.Subject{
 				SubjectID:     sje.SubjectID,
 				SubjectTitle:  sje.SubjectTitle,
 				SubjectCredit: int32(sje.SubjectCredit),
-				SubjectNote:   note,
+				SubjectNote:   sje.SubjectNote,
 			})
 		}
 
 		if len(out) == 0 {
 			emptyArray := []*appdto.Subject{}
 			if data, mErr := json.Marshal(emptyArray); mErr == nil {
-                _ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
-            }
+				_ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
+			}
 			return emptyArray, nil
 		}
 

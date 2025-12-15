@@ -24,11 +24,21 @@ func (sr *subjectRepository) SearchSubjectsByCode(ctx context.Context, subjectCo
 
 	var result []*entity.Subject
 	for _, s := range subjects {
+		var notes, gtype string
+		if s.SubjectNote.Valid {
+			notes = s.SubjectNote.String
+		}
+		if s.SubjectGraduationType.Valid {
+			gtype = s.SubjectGraduationType.String
+		}
 		result = append(result, &entity.Subject{
-			SubjectID:      s.SubjectID,
-			SubjectTitle: 	s.SubjectTitle,
-			SubjectNote:   	s.SubjectNote,
-			SubjectCredit:	s.SubjectCredit,
+			SubjectID:                             s.SubjectID,
+			SubjectTitle:                          s.SubjectTitle,
+			SubjectCredit:                         s.SubjectCredit,
+			SubjectGraduationType:                 gtype,
+			SubjectRequiredAccumulatedCreditRatio: 0.0,
+			SubjectForeignLanguageRequired:        s.SubjectForeignLanguageRequired,
+			SubjectNote:                           notes,
 		})
 	}
 

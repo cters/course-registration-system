@@ -21,14 +21,17 @@ type Course struct {
 type Courses []Course
 
 type FullCourseInfo struct {
-	CourseID          int32
-	SubjectID         string
-	CourseSemester    string
-	CourseMaxSlot     int32
-	CourseCurrentSlot int32
-	SubjectTitle      string
-	SubjectCredit     int32
-	SubjectNote       string
+	CourseID                              int32
+	SubjectID                             string
+	CourseSemester                        string
+	CourseMaxSlot                         int32
+	CourseCurrentSlot                     int32
+	SubjectTitle                          string
+	SubjectCredit                         int32
+	SubjectGraduationType                 string
+	SubjectRequiredAccumulatedCreditRatio float64
+	SubjectForeignLanguageRequired        bool
+	SubjectNote                           string
 }
 
 type Subject struct {
