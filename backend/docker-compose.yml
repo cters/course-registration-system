@@ -45,20 +45,6 @@ services:
     networks:
       - local-networks
 
-  postgres-workflow:
-    image: postgres:18.0
-    container_name: postgres_operator
-    environment:
-      POSTGRES_USER: operator_user
-      POSTGRES_PASSWORD: operator_pass
-      POSTGRES_DB: operator_db
-    ports:
-      - "5435:5432"
-    volumes:
-      - ./data/postgres_operator:/var/lib/postgresql/18/docker
-    networks:
-      - local-networks
-
   redis:
     image: bitnamisecure/redis:latest
     container_name: redis
@@ -97,5 +83,52 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    networks:
+      - local-networks
+
+  flowable-rest:
+    image: flowable/flowable-rest:7.2.0
+    container_name: flowable_rest
+    ports:
+      - "8080:8080"
+    environment:
+      - SERVER_PORT=8080
+      # - SPRING_DATASOURCE_DRIVER-CLASS-NAME=org.postgresql.Driver
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-flowable:5432/flowable_db
+      - SPRING_DATASOURCE_USERNAME=flowable_user
+      - SPRING_DATASOURCE_PASSWORD=flowable_pass
+      - FLOWABLE_COMMON_APP_IDM-ADMIN_USER=admin
+      - FLOWABLE_COMMON_APP_IDM-ADMIN_PASSWORD=test
+      - FLOWABLE_REST_APP_CORS_ENABLED=true
+      - FLOWABLE_REST_APP_CORS_ALLOW-CREDENTIALS=true
+      - FLOWABLE_REST_APP_CORS_ALLOWED-ORIGINS=http://localhost:3000
+      - FLOWABLE_REST_APP_CORS_ALLOWED-HEADERS="*"
+      - FLOWABLE_REST_APP_CORS_ALLOWED-METHODS="GET,POST,PUT,PATCH,DELETE,OPTIONS"
+      - FLOWABLE_REST_APP_CORS_EXPOSED-HEADERS="Location"
+    entrypoint:
+      [
+        "./wait-for-something.sh",
+        "postgres-flowable",
+        "5432",
+        "PostgreSQL",
+        "/flowable-entrypoint.sh",
+      ]
+    depends_on:
+      postgres-flowable:
+        condition: service_started
+    networks:
+      - local-networks
+
+  postgres-flowable:
+    image: postgres:18.0
+    container_name: postgres_flowable
+    environment:
+      POSTGRES_USER: flowable_user
+      POSTGRES_PASSWORD: flowable_pass
+      POSTGRES_DB: flowable_db
+    ports:
+      - "5435:5432"
+    volumes:
+      - ./data/postgres_flowable:/var/lib/postgresql/18/docker
     networks:
       - local-networks
