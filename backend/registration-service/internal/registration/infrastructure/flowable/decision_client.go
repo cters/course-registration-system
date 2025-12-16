@@ -33,7 +33,7 @@ type RegistrationDecisionInput struct {
 	CurrentTime      time.Time
 	PeriodStartDate  time.Time
 	PeriodEndDate    time.Time
-
+	
 	// Student status
 	StudentType            string // "chính_quy", "liên_thông", "cao_học"
 	StudentStatus          string // "đang_học", "đình_chỉ", etc.

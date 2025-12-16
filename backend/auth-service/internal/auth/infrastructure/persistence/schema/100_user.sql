@@ -48,7 +48,7 @@ CREATE TABLE
     IF NOT EXISTS go_student (
         student_id VARCHAR(255) PRIMARY KEY,
         student_enrollment_year SMALLINT NOT NULL,
-        student_type VARCHAR(50) NOT NULL DEFAULT 'CHINH_QUY',
+        student_type VARCHAR(50) NOT NULL DEFAULT 'CHINH_QUY', -- CQ, B2, VLVH, DTTXa, THCQ, THBS, THCC, THDT, TSCQ, TSDT
         student_program VARCHAR(100) NOT NULL DEFAULT 'DAI_TRA',
         student_admission_date DATE NOT NULL,
         student_graduation_date DATE,
