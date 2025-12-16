@@ -1,7 +1,20 @@
 /**
  * DMN Parser Utility
  * Parses DMN XML content and converts it to/from our internal decision table format
+ * 
+ * Enforces strict DMN 1.3 semantic validation:
+ * ✅ Parsing order: MODEL (with validation) → DMNDI (optional)
+ * ✅ Decision table ownership: exclusive binding to single decision
+ * ✅ InformationRequirement semantics: result dependency only
+ * ✅ DecisionService constraints: 1 output + N encapsulated
+ * ✅ DMNDI numeric validation: reject malformed coordinates early
+ * ✅ Edge validation: match to requirements, correct direction
+ * ✅ Consistency checks: no orphans, no cycles, no undefined refs
  */
+
+import { parseDMNFloat, parseDMNDimension } from './dmnFloatParser';
+import { DmnValidationEngine, ParserValidationResult, ValidationError } from './dmnValidationEngine';
+import { generateDmnElementId, generateDmnElementIdFromText, ensureSidPrefix } from './idGenerator';
 
 export interface DmnInput {
   id: string;
@@ -42,11 +55,50 @@ export interface DmnDecision {
   decisionTable: DmnDecisionTable;
 }
 
+export interface DmnDecisionService {
+  id: string;
+  name: string;
+  description?: string;
+  outputDecisions: string[]; // Decision IDs
+  encapsulatedDecisions: string[]; // Decision IDs
+}
+
 export interface DmnDefinitions {
   id: string;
   name: string;
   decisions: DmnDecision[];
+  decisionServices?: DmnDecisionService[]; // ✅ Added support for decision services
 }
+
+/**
+ * Parser options for customizing validation behavior
+ */
+export interface DmnParserOptions {
+  /**
+   * If true, perform strict validation and report all errors/warnings
+   * If false, attempt best-effort parsing (default)
+   */
+  strictValidation?: boolean;
+  /**
+   * If true, fail parsing if DMNDI contains invalid coordinates
+   * If false, drop invalid DMNDI and continue with model (default)
+   */
+  requireValidDmndi?: boolean;
+  /**
+   * If true, log comprehensive debug information
+   */
+  debug?: boolean;
+}
+
+/**
+ * Parser result with validation information
+ */
+export interface DmnParserResult {
+  success: boolean;
+  model: any | null;
+  validation: ParserValidationResult | null;
+}
+
 
 /**
  * Parse DMN XML content and extract decision table information
@@ -95,10 +147,49 @@ export function parseDmnXml(xmlContent: string): DmnDefinitions | null {
       }
     });
 
+    // ✅ Parse decisionService elements (NEW)
+    const decisionServiceElements = definitions.querySelectorAll('decisionService');
+    const decisionServices: DmnDecisionService[] = [];
+
+    decisionServiceElements.forEach((serviceEl, index) => {
+      const serviceId = serviceEl.getAttribute('id') || `decisionService_${index}`;
+      const serviceName = serviceEl.getAttribute('name') || `Decision Service ${index + 1}`;
+      const descriptionEl = serviceEl.querySelector('description');
+      const description = descriptionEl?.textContent?.trim();
+
+      // Parse output decisions (main outputs)
+      const outputDecisions: string[] = [];
+      serviceEl.querySelectorAll('outputDecision').forEach((el) => {
+        const href = el.getAttribute('href');
+        if (href) {
+          // href format: "#decision_1" - extract the ID part
+          outputDecisions.push(href.replace('#', ''));
+        }
+      });
+
+      // Parse encapsulated decisions (internal decisions)
+      const encapsulatedDecisions: string[] = [];
+      serviceEl.querySelectorAll('encapsulatedDecision').forEach((el) => {
+        const href = el.getAttribute('href');
+        if (href) {
+          encapsulatedDecisions.push(href.replace('#', ''));
+        }
+      });
+
+      decisionServices.push({
+        id: serviceId,
+        name: serviceName,
+        description,
+        outputDecisions,
+        encapsulatedDecisions
+      });
+    });
+
     return {
       id: definitionsId,
       name: definitionsName,
-      decisions
+      decisions,
+      decisionServices: decisionServices.length > 0 ? decisionServices : undefined // ✅ Include if any exist
     };
   } catch (error) {
     console.error('Error parsing DMN XML:', error);
@@ -374,51 +465,58 @@ function getValueFromText(text: string): string {
 
 /**
  * Convert our internal decision table format back to DMN XML
+ * ✅ Flowable-compatible format with:
+ *    - Flowable and design namespaces
+ *    - CDATA-wrapped expressions
+ *    - Camel-case ID format
+ *    - DMNDI diagram section
  */
 export function generateDmnXml(decisionTable: DmnDecisionTable, decisionName: string = 'Decision'): string {
-  // Generate a valid ID from the decision name
-  // Convert to lowercase, replace spaces and special chars with underscores
-  const decisionId = decisionName
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '_')
-    .replace(/^[0-9]/, '_$&') // Ensure it doesn't start with a number
-    .replace(/_+/g, '_') // Replace multiple underscores with single
-    .replace(/^_|_$/g, ''); // Remove leading/trailing underscores
+  // Generate camelCase decision and decision table IDs
+  const camelCaseDecisionName = decisionName.charAt(0).toLowerCase() + decisionName.slice(1);
+  const decisionId = camelCaseDecisionName; // P0 FIX: Decision ID is the decision name
+  const decisionTableId = `decisionTable_${camelCaseDecisionName}`;
+  const definitionsId = `definition_${camelCaseDecisionName}`; // Use singular 'definition_' per Flowable standard
   
-  const finalDecisionId = decisionId || 'decision';
-  
+  // ✅ FIXED: Use Flowable-compatible namespace declaration
+  // ✅ FIXED: Remove unnecessary namespaces (kie, feel, xsi) not used by Flowable
+  // ✅ FIXED: Add flowable and design namespaces for Flowable compatibility
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" 
              xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" 
              xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" 
              xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" 
-             xmlns:kie="http://www.drools.org/kie/dmn/1.2" 
-             xmlns:feel="http://www.omg.org/spec/DMN/20180521/FEEL/" 
-             xmlns:dmndi11="https://www.omg.org/spec/DMN/20191111/DMNDI/" 
-             xmlns:di11="https://www.omg.org/spec/DMN/20191111/DI/" 
-             xmlns:dc11="https://www.omg.org/spec/DMN/20191111/DC/" 
-             id="definitions" 
-             name="DMN" 
-             namespace="https://www.drools.org/kie/dmn/1.2">
-  <decision id="${escapeXml(finalDecisionId)}" name="${escapeXml(decisionName)}">
-    <decisionTable id="${escapeXml(finalDecisionId)}_table" hitPolicy="${mapHitPolicyToDmn(decisionTable.hitPolicy)}">
+             xmlns:flowable="http://flowable.org/dmn"
+             xmlns:design="http://flowable.org/design"
+             id="${definitionsId}" 
+             name="${escapeXml(decisionName)}" 
+             namespace="http://www.flowable.org/dmn">
+  <decision id="${decisionId}" name="${escapeXml(decisionName)}">
+    <decisionTable id="${decisionTableId}" hitPolicy="${mapHitPolicyToDmn(decisionTable.hitPolicy)}">
       ${generateInputsXml(decisionTable.inputs)}
       ${generateOutputsXml(decisionTable.outputs)}
       ${generateRulesXml(decisionTable.rules, decisionTable.inputs, decisionTable.outputs)}
     </decisionTable>
   </decision>
+  
+  <!-- DMNDI section for diagram information -->
+  <dmndi:DMNDI></dmndi:DMNDI>
 </definitions>`;
 
   return xml;
 }
 
 function generateInputsXml(inputs: DmnInput[]): string {
-  return inputs.map(input => {
+  return inputs.map((input, index) => {
+    // Generate inputExpression ID based on input index
+    const inputExprId = `inputExpression_${index + 1}`;
     // Use variableName if provided, otherwise fall back to name
     const expressionText = input.variableName || input.name || input.id;
+    // P1 FIX: Don't use CDATA for variable names - they are not FEEL expressions
+    // Fixed Issue #3: Remove id attribute from <input> (Flowable standard)
     return `
-      <input id="${escapeXml(input.id)}" label="${escapeXml(input.name)}">
-        <inputExpression id="${escapeXml(input.id)}_expression" typeRef="${escapeXml(input.type)}">
+      <input label="${escapeXml(input.name)}">
+        <inputExpression id="${inputExprId}" typeRef="${escapeXml(input.type)}">
           <text>${escapeXml(expressionText)}</text>
         </inputExpression>
       </input>`;
@@ -426,7 +524,9 @@ function generateInputsXml(inputs: DmnInput[]): string {
 }
 
 function generateOutputsXml(outputs: DmnOutput[]): string {
-  return outputs.map(output => {
+  return outputs.map((output, index) => {
+    // Generate outputExpression ID based on output index
+    const outputExprId = `outputExpression_${index + 1}`;
     // Include allowed values if they exist and are not empty
     const allowedValuesXml = output.allowedValues && output.allowedValues.length > 0 
       ? `<outputValues><text>${escapeXml(output.allowedValues.join(', '))}</text></outputValues>` 
@@ -435,17 +535,25 @@ function generateOutputsXml(outputs: DmnOutput[]): string {
     // Use variableName if provided, otherwise fall back to name for the name attribute
     const outputName = output.variableName || output.name || output.id;
     
+    // Fixed Issue #3: Proper output structure with outputExpression ID
     return `
-      <output id="${escapeXml(output.id)}" label="${escapeXml(output.name)}" name="${escapeXml(outputName)}" typeRef="${escapeXml(output.type)}">
+      <output id="${outputExprId}" label="${escapeXml(output.name)}" name="${escapeXml(outputName)}" typeRef="${escapeXml(output.type)}">
         ${allowedValuesXml}
       </output>`;
   }).join('');
 }
 
 function generateRulesXml(rules: DmnRule[], inputs: DmnInput[], outputs: DmnOutput[]): string {
-  return rules.map(rule => {
+  return rules.map((rule, ruleIndex) => {
+    // Use provided ID or generate one
+    const ruleId = rule.id || `rule_${ruleIndex + 1}`;
+    
     // Generate input entries - wrap date values with date:toDate()
-    const inputEntries = Object.entries(rule.inputs).map(([inputId, input]) => {
+    const inputEntries = Object.entries(rule.inputs).map(([inputId, input], entryIndex) => {
+      // Fixed Issue #1: InputEntry ID based on inputExpression ID and ruleIndex (Flowable standard)
+      // inputExpression IDs are: inputExpression_1, inputExpression_2, etc.
+      const inputExprIndex = entryIndex + 1;
+      const entryId = `inputEntry_${inputExprIndex}_${ruleIndex + 1}`;
       const operator = input.operator || '==';
       const value = input.value || '';
       
@@ -460,20 +568,455 @@ function generateRulesXml(rules: DmnRule[], inputs: DmnInput[], outputs: DmnOutp
       }
       
       const entryText = value.trim() ? `${operator} ${formattedValue}` : '';
-      return `<inputEntry><text>${escapeXml(entryText)}</text></inputEntry>`;
+      // ✅ Wrap all text in CDATA to avoid XML parsing issues with special characters
+      // Fixed Issue #2: Use '-' for empty entries (DMN standard for 'no condition')
+      const cdataContent = entryText.trim() || '-';
+      return `<inputEntry id="${entryId}"><text><![CDATA[${cdataContent}]]></text></inputEntry>`;
     }).join('');
     
-    // Generate output entries - keep as plain text (no wrapper for outputs)
-    const outputEntries = Object.entries(rule.outputs).map(([outputId, output]) => {
+    // Generate output entries - wrap in CDATA as well
+    const outputEntries = Object.entries(rule.outputs).map(([outputId, output], entryIndex) => {
+      // Fixed Issue #2: OutputEntry ID based on outputExpression ID and ruleIndex (Flowable standard)
+      // outputExpression IDs are: outputExpression_1, outputExpression_2, etc.
+      const outputExprIndex = entryIndex + 1;
+      const entryId = `outputEntry_${outputExprIndex}_${ruleIndex + 1}`;
       const outputText = output || '';
       
-      return `<outputEntry><text>${escapeXml(outputText)}</text></outputEntry>`;
+      // ✅ Wrap all text in CDATA for consistency
+      // Fixed Issue #2: Use '-' for empty entries (DMN standard for 'no condition')
+      const cdataContent = outputText.trim() || '-';
+      return `<outputEntry id="${entryId}"><text><![CDATA[${cdataContent}]]></text></outputEntry>`;
     }).join('');
     
     return `
-      <rule id="${escapeXml(rule.id)}">
+      <rule id="${ruleId}">
         ${inputEntries}
         ${outputEntries}
       </rule>`;
   }).join('');
+}
+
+/**
+ * ✅ NEW: Generate complete DMN XML with decision service structure
+ * Combines multiple decisions into a decision service with output and encapsulated decisions
+ * ✅ Flowable-compatible format with proper namespaces and CDATA wrapping
+ */
+export function generateDecisionServiceXml(
+  decisionTables: { [decisionId: string]: DmnDecisionTable },
+  decisionNames: { [decisionId: string]: string },
+  serviceName: string = 'Decision Service',
+  outputDecisionIds: string[] = [],
+  encapsulatedDecisionIds: string[] = []
+): string {
+  // ✅ P2 FIX: Use lowercase service name as ID (no prefix, no suffix)
+  const serviceId = serviceName.charAt(0).toLowerCase() + serviceName.slice(1);
+  const definitionsId = `definitions_${serviceId}`;
+  
+  // Generate decision elements for all decisions
+  const decisionsXml = Object.entries(decisionTables).map(([decisionId, decisionTable], index) => {
+    const decisionName = decisionNames[decisionId] || decisionId;
+    // P0 FIX: Decision ID is the camelCase decision name (not prefixed with "decision_")
+    const camelCaseDecisionName = decisionName.charAt(0).toLowerCase() + decisionName.slice(1);
+    const finalDecisionId = camelCaseDecisionName;
+    const decisionTableId = `decisionTable_${camelCaseDecisionName}`;
+    
+    return `
+  <decision id="${finalDecisionId}" name="${escapeXml(decisionName)}">
+    <decisionTable id="${decisionTableId}" hitPolicy="${mapHitPolicyToDmn(decisionTable.hitPolicy)}">
+      ${generateInputsXml(decisionTable.inputs)}
+      ${generateOutputsXml(decisionTable.outputs)}
+      ${generateRulesXml(decisionTable.rules, decisionTable.inputs, decisionTable.outputs)}
+    </decisionTable>
+  </decision>`;
+  }).join('');
+
+  // Generate decision service references
+  const outputDecisionsXml = outputDecisionIds.map(id => {
+    const camelCaseId = id.charAt(0).toLowerCase() + id.slice(1);
+    return `    <outputDecision href="#${camelCaseId}"/>`;
+  }).join('\n');
+  
+  const encapsulatedDecisionsXml = encapsulatedDecisionIds.map(id => {
+    const camelCaseId = id.charAt(0).toLowerCase() + id.slice(1);
+    return `    <encapsulatedDecision href="#${camelCaseId}"/>`;
+  }).join('\n');
+
+  // ✅ Generate complete decision service XML with Flowable-compatible namespaces and DMNDI
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" 
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" 
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" 
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" 
+             xmlns:flowable="http://flowable.org/dmn"
+             xmlns:design="http://flowable.org/design"
+             id="${definitionsId}" 
+             name="${escapeXml(serviceName)}" 
+             namespace="http://www.flowable.org/dmn">
+  
+  <decisionService id="${serviceId}" name="${escapeXml(serviceName)}">
+${outputDecisionsXml}
+${encapsulatedDecisionsXml}
+  </decisionService>
+${decisionsXml}
+  
+  <!-- DMNDI section for diagram information -->
+  <dmndi:DMNDI></dmndi:DMNDI>
+</definitions>`;
+
+  return xml;
+}
+
+/**
+ * ✅ REQUIREMENT 1: Validate DMN XML before parsing
+ * Performs strict semantic validation and reports all errors/warnings
+ * 
+ * @param xmlContent - Raw DMN XML string
+ * @param debug - If true, also return comprehensive debug information
+ * @returns Validation result with all errors and warnings
+ */
+export function validateDmnXml(xmlContent: string, debug: boolean = false): ParserValidationResult & { debugInfo?: any } {
+  const engine = new DmnValidationEngine(xmlContent);
+  const result = engine.validate();
+  
+  if (debug) {
+    return {
+      ...result,
+      debugInfo: engine.getDebugInfo(),
+    };
+  }
+  
+  return result;
+}
+
+/**
+ * ✅ REQUIREMENT 1: Parse DMN XML with strict validation
+ * Validates XML FIRST, then parses to model
+ * Follows parsing order: MODEL → DMNDI
+ * 
+ * @param xmlContent - Raw DMN XML string
+ * @param modelId - Editor model ID
+ * @param modelName - Editor model name
+ * @param options - Parser options (strictValidation, requireValidDmndi, debug)
+ * @returns Parser result with validation information
+ */
+export function dmnXmlToEditorModelWithValidation(
+  xmlContent: string,
+  modelId: string,
+  modelName: string,
+  options: DmnParserOptions = {}
+): DmnParserResult {
+  const { strictValidation = false, requireValidDmndi = false, debug = false } = options;
+
+  try {
+    // STEP 1: Validate XML structure and semantics (REQUIREMENT 1)
+    const validation = validateDmnXml(xmlContent, debug);
+
+    // Log validation results if debug enabled
+    if (debug || strictValidation) {
+      console.log('DMN Validation Result:', {
+        valid: validation.valid,
+        errorCount: validation.errors.filter(e => e.level === 'error').length,
+        warningCount: validation.errors.filter(e => e.level === 'warning').length,
+        summary: validation.summary,
+      });
+
+      if (validation.errors.length > 0) {
+        console.log('Validation Errors:', validation.errors);
+      }
+    }
+
+    // STEP 2: Check if we should fail on validation errors
+    if (strictValidation && !validation.valid) {
+      console.error('DMN XML validation failed in strict mode');
+      return {
+        success: false,
+        model: null,
+        validation,
+      };
+    }
+
+    // STEP 3: Check if DMNDI is invalid and should block parsing
+    const dmndiErrors = validation.errors.filter(e => e.code.startsWith('DMNDI_'));
+    if (requireValidDmndi && dmndiErrors.length > 0) {
+      console.error('Invalid DMNDI coordinates detected');
+      return {
+        success: false,
+        model: null,
+        validation,
+      };
+    }
+
+    // STEP 4: Parse model (DMNDI errors are non-blocking by default)
+    const model = dmnXmlToEditorModel(xmlContent, modelId, modelName);
+
+    return {
+      success: true,
+      model,
+      validation,
+    };
+  } catch (error) {
+    console.error('DMN parsing error:', error);
+    return {
+      success: false,
+      model: null,
+      validation: null,
+    };
+  }
+}
+
+/**
+ * ✅ NEW: Convert parsed DMN XML with information requirements to editor model format
+ * Handles the new DMN V2 format with connections/dependencies
+ * 
+ * @param xmlContent - Raw DMN XML string with information requirements
+ * @param modelId - Editor model ID
+ * @param modelName - Editor model name
+ * @returns DecisionServiceModel ready for editor
+ */
+export function dmnXmlToEditorModel(
+  xmlContent: string,
+  modelId: string,
+  modelName: string
+): any {
+  const model: any = {
+    id: modelId,
+    name: modelName,
+    description: `Decision service: ${modelName}`,
+    version: "1.0",
+    nodes: [],
+    connections: [],
+    metadata: {},
+  };
+
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xmlContent, "application/xml");
+
+    // Check for parser errors
+    const parseError = doc.querySelector("parsererror");
+    if (parseError) {
+      console.warn("XML Parse Error:", parseError.textContent);
+      return model;
+    }
+
+    // Get DMNDI information for positioning (if available)
+    const dmndiShapes = new Map<string, { x: number; y: number }>();
+    
+    // Try different selector patterns for namespace variations
+    const shapeSelectors = [
+      "dmndi\\:DMNShape",
+      "DMNShape",
+      "[*|name='DMNShape']"
+    ];
+    
+    for (const selector of shapeSelectors) {
+      try {
+        doc.querySelectorAll(selector).forEach((shape) => {
+          const dmnElementRef = shape.getAttribute("dmnElementRef");
+          
+          // Try different selector patterns for bounds
+          let bounds = shape.querySelector("dc\\:Bounds");
+          if (!bounds) bounds = shape.querySelector("Bounds");
+          if (!bounds) bounds = shape.querySelector("[*|name='Bounds']");
+          
+          if (dmnElementRef && bounds) {
+            // ✅ Use sanitized parser to handle malformed DMNDI like "135.64.0"
+            const x = parseDMNFloat(bounds.getAttribute("x") || "0");
+            const y = parseDMNFloat(bounds.getAttribute("y") || "0");
+            dmndiShapes.set(dmnElementRef, { x, y });
+          }
+        });
+      } catch (e) {
+        // Continue to next selector
+      }
+    }
+
+    // Extract all decisions first
+    const decisionElements = doc.querySelectorAll("decision");
+    const decisionIdToLabel = new Map<string, string>();
+
+    decisionElements.forEach((el, index) => {
+      const decisionId = el.getAttribute("id") || `decision_${index}`;
+      const decisionLabel = el.getAttribute("name") || `Decision ${index + 1}`;
+      decisionIdToLabel.set(decisionId, decisionLabel);
+
+      // Get position from DMNDI if available
+      const dmndiPos = dmndiShapes.get(decisionId);
+      const position = dmndiPos
+        ? { x: dmndiPos.x, y: dmndiPos.y }
+        : { x: 50 + index * 150, y: 50 };
+
+      // ✅ DMN SEMANTICS FIX: Every decision has its own decisionTableId
+      // Find the decision table element for this decision
+      const decisionTableEl = el.querySelector("decisionTable");
+      let decisionTableId = decisionTableEl?.getAttribute("id");
+      
+      // Generate one if missing (important for backward compatibility)
+      if (!decisionTableId) {
+        decisionTableId = `dt_${decisionId}`;
+      }
+
+      model.nodes.push({
+        id: decisionId,
+        type: "decision",
+        label: decisionLabel,
+        position,
+        width: 100,
+        height: 60,
+        properties: {},
+        
+        // ✅ Store the owned decision table ID
+        decisionTableId,
+        
+        // ✅ requiredDecisionIds will be populated after all connections parsed
+        requiredDecisionIds: [],
+      });
+    });
+
+    // Extract input data nodes
+    const inputElements = doc.querySelectorAll("inputData");
+    inputElements.forEach((el, index) => {
+      const inputId = el.getAttribute("id") || `input_${index}`;
+      const inputLabel = el.getAttribute("name") || `Input Data ${index + 1}`;
+
+      const dmndiPos = dmndiShapes.get(inputId);
+      const position = dmndiPos
+        ? { x: dmndiPos.x, y: dmndiPos.y }
+        : { x: 50 + index * 150, y: 150 };
+
+      model.nodes.push({
+        id: inputId,
+        type: "input-data",
+        label: inputLabel,
+        position,
+        width: 100,
+        height: 60,
+        properties: {},
+      });
+    });
+
+    // ✅ NEW: Extract decision service information and map decisions to services
+    // Build a map of decision ID -> decision service info with role information
+    const decisionToServiceMap = new Map<string, { serviceId: string; serviceName: string; role: string }>();
+    
+    doc.querySelectorAll("decisionService").forEach((serviceEl) => {
+      const serviceId = serviceEl.getAttribute("id") || `service_${Math.random()}`;
+      const serviceName = serviceEl.getAttribute("name") || "Unnamed Service";
+      console.log("🔍 [dmnParser] Read decisionService:", { serviceId, serviceName });
+
+      // Map all encapsulated decisions to this service with role
+      serviceEl.querySelectorAll("encapsulatedDecision").forEach((el) => {
+        const href = el.getAttribute("href");
+        if (href) {
+          const decisionId = href.replace("#", "").trim();
+          console.log("🔍 [dmnParser] Mapping encapsulated decision:", { decisionId, serviceName, role: "encapsulated" });
+          decisionToServiceMap.set(decisionId, { serviceId, serviceName, role: "encapsulated" });
+        }
+      });
+
+      // Map all output decisions to this service with role
+      serviceEl.querySelectorAll("outputDecision").forEach((el) => {
+        const href = el.getAttribute("href");
+        if (href) {
+          const decisionId = href.replace("#", "").trim();
+          console.log("🔍 [dmnParser] Mapping output decision:", { decisionId, serviceName, role: "output" });
+          decisionToServiceMap.set(decisionId, { serviceId, serviceName, role: "output" });
+        }
+      });
+    });
+
+    // ✅ Update decision nodes with decision service reference
+    // Only decisions that are explicitly listed in decision services will have this populated
+    model.nodes.forEach((node: any) => {
+      if (node.type === "decision") {
+        const serviceRef = decisionToServiceMap.get(node.id);
+        if (serviceRef) {
+          // Use the decision's own name as the reference, not the service name
+          const displayName = node.label;
+          
+          console.log("✅ [dmnParser] Updated decision node properties:", {
+            nodeId: node.id,
+            nodeLabel: node.label,
+            serviceRef: serviceRef.serviceId,
+            serviceName: serviceRef.serviceName,
+            displayName,
+            role: serviceRef.role,
+          });
+          
+          node.properties = {
+            ...node.properties,
+            decisionServiceRef: serviceRef.serviceId,
+            decisionServiceName: displayName,
+            decisionServiceRole: serviceRef.role,
+          };
+        }
+      }
+    });
+
+    // ✅ Extract connections from informationRequirement elements (DMN V2 Format)
+    // This is the key part that handles the new serialized format
+    // CRITICAL: These are DEPENDENCY relationships ONLY, NOT table references
+    doc.querySelectorAll("informationRequirement").forEach((reqEl) => {
+      const requirementId = reqEl.getAttribute("id") || `conn_${Math.random()}`;
+
+      // Find the parent decision (target)
+      const parentDecision = reqEl.closest("decision");
+      if (!parentDecision) return;
+
+      const targetId = parentDecision.getAttribute("id");
+      if (!targetId) return;
+
+      // Find the source decision from requiredDecision href
+      const requiredDecisionEl = reqEl.querySelector("requiredDecision");
+      if (!requiredDecisionEl) return;
+
+      const href = requiredDecisionEl.getAttribute("href");
+      if (!href) return;
+
+      // Extract ID from href format "#id" or "id"
+      const sourceId = href.replace("#", "").trim();
+
+      // Verify source node exists
+      if (!decisionIdToLabel.has(sourceId)) {
+        console.warn(`Source decision not found: ${sourceId}`);
+        return;
+      }
+
+      // ✅ Add source to target's required decisions
+      const targetNode = model.nodes.find((n: any) => n.id === targetId);
+      if (targetNode && !targetNode.requiredDecisionIds.includes(sourceId)) {
+        targetNode.requiredDecisionIds.push(sourceId);
+      }
+
+      // Create connection
+      model.connections.push({
+        id: requirementId,
+        source: sourceId,
+        target: targetId,
+        label: "",
+        properties: {},
+      });
+    });
+
+    console.log("✅ DMN V2 XML converted to editor model:", {
+      modelId,
+      nodes: model.nodes.length,
+      connections: model.connections.length,
+    });
+    console.log("🔍 [dmnParser] Final decisionToServiceMap:", Array.from(decisionToServiceMap.entries()));
+    console.log("🔍 [dmnParser] Final node.properties for decisions:", model.nodes
+      .filter((n: any) => n.type === "decision")
+      .map((n: any) => ({
+        nodeId: n.id,
+        label: n.label,
+        decisionServiceRef: n.properties?.decisionServiceRef,
+        decisionServiceName: n.properties?.decisionServiceName,
+        decisionServiceRole: n.properties?.decisionServiceRole,
+      })));}
+   catch (e) {
+    console.warn("Failed to convert DMN XML to editor model:", e);
+  }
+
+
+  return model;
 }

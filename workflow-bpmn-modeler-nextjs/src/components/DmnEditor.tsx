@@ -21,7 +21,7 @@ import {
   Col,
   Divider
 } from 'antd';
-import { useModelSource, useDmnParser } from '@/hooks';
+import { useModelSource, useDmnParser, useDmnDeployment } from '@/hooks';
 import {
   SaveOutlined,
   UndoOutlined,
@@ -142,6 +142,9 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
 
   // Use DMN parser hook
   const { parseDmn, generateDmn, loading: parseLoading, error: parseError } = useDmnParser();
+
+  // Use DMN deployment hook
+  const { deploy } = useDmnDeployment();
 
   // Load model source into decision table when modelSource is provided
   useEffect(() => {
@@ -735,6 +738,7 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
         setIsDeploying(false);
         return;
       }
+
       // Generate DMN XML from current decision table
       const dmnXml = generateDmn(decisionTable, modelName || 'Decision');
       
@@ -744,49 +748,16 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
         return;
       }
 
-      // Create a Blob from the DMN XML content
-      const dmnBlob = new Blob([dmnXml], { type: 'application/xml' });
-      const dmnFile = new File([dmnBlob], `${modelName || 'decision'}.dmn`, { type: 'application/xml' });
+      // Deploy to Flowable
+      const result = await deploy(modelName || 'decision', dmnXml);
 
-      // Get Flowable configuration from environment
-      const FLOWABLE_BASE_URL = process.env.NEXT_PUBLIC_FLOWABLE_BASE_URL || 'http://localhost:8080';
-      const FLOWABLE_USERNAME = process.env.NEXT_PUBLIC_FLOWABLE_USERNAME || 'admin';
-      const FLOWABLE_PASSWORD = process.env.NEXT_PUBLIC_FLOWABLE_PASSWORD || 'test';
-
-      // Create Basic Auth credentials
-      const credentials = btoa(`${FLOWABLE_USERNAME}:${FLOWABLE_PASSWORD}`);
-
-      // Create FormData for multipart/form-data request
-      const formData = new FormData();
-      formData.append('file', dmnFile);
-
-      console.log('🔍 Deploy DMN Debug:');
-      console.log('URL:', `${FLOWABLE_BASE_URL}/flowable-rest/dmn-api/dmn-repository/deployments`);
-      console.log('Username:', FLOWABLE_USERNAME);
-      console.log('Auth header:', `Basic ${credentials}`);
-
-      // Deploy to Flowable REST API
-      const response = await fetch(`${FLOWABLE_BASE_URL}/flowable-rest/dmn-api/dmn-repository/deployments`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Basic ${credentials}`
-        },
-        body: formData
-      });
-
-      if (!response.ok) {
-        throw new Error(`Deploy DMN failed: ${response.status} ${response.statusText}`);
+      if (result.success) {
+        message.success('Deploy DMN successfully');
+        console.log('Deploy DMN result:', result);
+        onDeploy?.(result);
+      } else {
+        message.error(`Deploy DMN failed: ${result.error}`);
       }
-
-      const result = await response.json();
-      console.log('Deploy DMN result:', result);
-
-      // Show success notification
-      message.success('Deploy DMN successfully');
-      
-      // Call optional deploy callback
-      onDeploy?.(result);
-
     } catch (error) {
       console.error('Deploy DMN error:', error);
       message.error(`Deploy DMN failed: ${error instanceof Error ? error.message : 'Unknown error'}`);

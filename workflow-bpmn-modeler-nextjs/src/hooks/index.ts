@@ -5,6 +5,7 @@ export { useModelSource } from './useModelSource';
 export { useGetModel } from './useGetModel';
 export { useGetModelSource } from './useGetModelSource';
 export { useDmnParser } from './useDmnParser';
+export { useNavigationGuard } from './useNavigationGuard';
 
 // Flowable API hooks
 export { useFlowableAppDefinitions } from './useFlowableAppDefinitions';
@@ -13,3 +14,7 @@ export { useAppDeployment } from './useAppDeployment';
 export { useFlowableAppVariables } from './useFlowableAppVariables';
 export { useFlowablePageDefinitions } from './useFlowablePageDefinitions';
 export { useDeployment } from './useDeployment';
+
+// Decision Service deployment hooks
+export { useDeployDecisionService } from './useDeployDecisionService';
+export { useDmnDeployment } from './useDmnDeployment';

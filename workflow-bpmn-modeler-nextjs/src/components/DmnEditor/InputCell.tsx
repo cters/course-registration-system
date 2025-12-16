@@ -66,13 +66,22 @@ const InputCell: React.FC<InputCellProps> = React.memo(({
             styles={{
               popup: {
                 root: {
-                  maxHeight: '200px', 
+                  maxHeight: '300px', 
                   overflowY: 'auto',
                   zIndex: 9999
                 }
               }
             }}
-            getPopupContainer={(trigger) => trigger.parentNode as HTMLElement}
+            getPopupContainer={() => document.body}
+            placement="bottomLeft"
+            dropdownAlign={{
+              points: ['tl', 'bl'],
+              offset: [0, 4],
+              overflow: {
+                adjustX: true,
+                adjustY: true
+              }
+            }}
           >
             {getOperatorOptions(inputType).map(op => (
               <Option key={op.value} value={op.value}>
@@ -122,14 +131,6 @@ const InputCell: React.FC<InputCellProps> = React.memo(({
               }
             }}
             placement="bottomLeft"
-            dropdownAlign={{
-              points: ['tl', 'bl'],
-              offset: [0, 4],
-              overflow: {
-                adjustX: true,
-                adjustY: false
-              }
-            }}
           />
         ) : input.allowedValues && input.allowedValues.length > 0 ? (
           <Select

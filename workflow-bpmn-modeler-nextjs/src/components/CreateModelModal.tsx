@@ -59,7 +59,7 @@ const modelTypes: ModelType[] = [
     paletteType: 'Flowable Work DMN'
   },
   {
-    value: 'decision-service',
+    value: 'decisionService',
     label: 'Decision Service',
     icon: <div style={{ width: '16px', height: '16px', backgroundColor: '#9254de', borderRadius: '2px' }}>🏛️</div>,
     paletteType: 'Flowable Work Decision Service'
@@ -134,8 +134,8 @@ const CreateModelModal: React.FC<CreateModelModalProps> = ({ visible, onCancel, 
             return 'form';
           case 'decision':
             return 'dmn';
-          case 'decision-service':
-            return 'decision-service';
+          case 'decisionService':
+            return 'decisionService';
           default:
             return 'bpmn';
         }
