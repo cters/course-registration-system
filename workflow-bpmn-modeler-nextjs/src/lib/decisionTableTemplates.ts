@@ -10,11 +10,13 @@ export interface DecisionTableConfig {
     id: string;
     name: string;
     typeRef: string;
+    variableName?: string;  // ✅ Added: Technical variable name
   }>;
   outputs: Array<{
     id: string;
     name: string;
     typeRef: string;
+    variableName?: string;  // ✅ Added: Technical variable name
   }>;
   rules: Array<{
     id: string;

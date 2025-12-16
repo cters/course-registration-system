@@ -60,6 +60,7 @@ export class EditorManager {
   private stencilSet: StencilSet | null = null;
   private hasUnsavedChanges = false;
   private isDirty = false;
+  private lastGeneratedXml: string = ""; // Store last generated XML to avoid re-serialization
 
   private getModelSourceFn?: (modelId: string) => Promise<string>;
 
@@ -516,7 +517,13 @@ export class EditorManager {
    * Uses only local templates and properties - no API calls
    */
   exportAsXML(): string {
-    // Generate DMN 1.3 XML compatible with Flowable DMN Modeler
+    // ✅ CRITICAL: Return cached XML from save() to avoid double-serialization
+    // If save() was just called, lastGeneratedXml will have the XML with real decision tables
+    // Only fall back to sync generation if save() hasn't been called yet
+    if (this.lastGeneratedXml) {
+      return this.lastGeneratedXml;
+    }
+    // Fallback: Generate DMN 1.3 XML compatible with Flowable DMN Modeler
     return generateDmnXmlV2(this.model);
   }
 
@@ -619,12 +626,29 @@ export class EditorManager {
         (node) => node.properties?.decisionServiceRef
       );
 
+      console.log("\n" + "=".repeat(80));
+      console.log("🔍 EditorManager.save() - External References Check");
+      console.log("=".repeat(80));
+      console.log(`hasExternalReferences: ${hasExternalReferences ? "✅ YES" : "❌ NO"}`);
+      console.log(`getModelSourceFn available: ${this.getModelSourceFn ? "✅ YES" : "❌ NO"}`);
+      
+      if (hasExternalReferences) {
+        console.log("\nNodes with decisionServiceRef:");
+        this.model.nodes.forEach(node => {
+          if (node.properties?.decisionServiceRef) {
+            console.log(`  - "${node.label}": ${node.properties.decisionServiceRef}`);
+          }
+        });
+      }
+      console.log("-".repeat(80) + "\n");
+
       // Generate DMN 1.3 XML with current data
       // Use async export if external references exist and fetch function available
       // Otherwise fall back to sync export
       let dmnXml: string;
       if (hasExternalReferences && this.getModelSourceFn) {
         try {
+          console.log("📥 Using async export (fetching real decision tables from API)...\n");
           dmnXml = await this.exportAsXMLAsync(this.getModelSourceFn);
         } catch (asyncError) {
           // Fall back to sync export if async fails
@@ -635,6 +659,7 @@ export class EditorManager {
           dmnXml = generateDmnXmlV2(this.model);
         }
       } else {
+        console.log(`📝 Using sync export (${hasExternalReferences && !this.getModelSourceFn ? "getModelSourceFn not available" : "no external references"})...\n`);
         dmnXml = generateDmnXmlV2(this.model);
       }
 
@@ -642,6 +667,10 @@ export class EditorManager {
       this.originalModel = JSON.parse(JSON.stringify(this.model));
       this.hasUnsavedChanges = false;
       this.isDirty = false;
+
+      // ✅ CRITICAL: Store generated XML to prevent double-serialization
+      // exportAsXML() will return this cached XML instead of regenerating
+      this.lastGeneratedXml = dmnXml;
 
       // Emit save event with XML content
       eventBus.emit("MODEL_SAVED", {

@@ -163,6 +163,44 @@ export const DecisionServiceEditorClient: React.FC<
 
   const handleSave = async () => {
     if (editor) {
+      // Debug: Log current state of decisionServiceRef in all nodes
+      const currentModel = editor.getModel();
+      
+      // Print header
+      console.log("\n" + "=".repeat(80));
+      console.log("💾 SAVE OPERATION - DECISION SERVICE REF CHECK");
+      console.log("=".repeat(80));
+      
+      console.log(`\n📊 Total nodes: ${currentModel.nodes.length}\n`);
+      
+      // Check each node
+      let hasExternalReferences = false;
+      currentModel.nodes.forEach((node, idx) => {
+        const hasRef = !!node.properties?.decisionServiceRef;
+        if (hasRef) hasExternalReferences = true;
+        
+        const status = hasRef ? "✅ SET" : "❌ NOT SET";
+        const refValue = node.properties?.decisionServiceRef || "-";
+        
+        console.log(`Node ${idx}: ${node.type.toUpperCase()}`);
+        console.log(`  Label: "${node.label}"`);
+        console.log(`  ID: ${node.id}`);
+        console.log(`  decisionServiceRef: ${status} → ${refValue}`);
+        
+        if (hasRef) {
+          console.log(`  decisionServiceName: ${node.properties?.decisionServiceName || "-"}`);
+          console.log(`  decisionServiceRole: ${node.properties?.decisionServiceRole || "-"}`);
+        }
+        console.log("");
+      });
+      
+      console.log("-".repeat(80));
+      console.log(`\n📈 Summary:`);
+      console.log(`  - Total decision nodes: ${currentModel.nodes.filter(n => n.type === "decision").length}`);
+      console.log(`  - Nodes with decisionServiceRef: ${currentModel.nodes.filter(n => n.properties?.decisionServiceRef).length}`);
+      console.log(`  - Will use async export: ${hasExternalReferences ? "✅ YES" : "❌ NO"}`);
+      console.log("\n" + "=".repeat(80) + "\n");
+
       const result = await editor.save();
       if (result.success) {
         const savedModel = editor.getModel();

@@ -201,10 +201,33 @@ export default function DecisionServiceEditor({
         return;
       }
 
+      // ✅ NEW: Build a map of decision ID -> role (from decisionService elements)
+      const decisionRoleMap = new Map<string, string>();
+      
+      xmlDoc.querySelectorAll('decisionService').forEach((serviceEl: Element) => {
+        // Map encapsulated decisions
+        serviceEl.querySelectorAll('encapsulatedDecision').forEach((el: Element) => {
+          const href = el.getAttribute('href');
+          if (href) {
+            const decisionId = href.replace('#', '').trim();
+            decisionRoleMap.set(decisionId, 'encapsulated');
+          }
+        });
+        
+        // Map output decisions
+        serviceEl.querySelectorAll('outputDecision').forEach((el: Element) => {
+          const href = el.getAttribute('href');
+          if (href) {
+            const decisionId = href.replace('#', '').trim();
+            decisionRoleMap.set(decisionId, 'output');
+          }
+        });
+      });
+
       // Extract decision nodes from DMN XML
       const decisions = xmlDoc.querySelectorAll('decision');
       const extractedNodes: any[] = [];
-      let yOffset = 50;
+      const yOffset = 50;
 
       decisions.forEach((decision: Element, index: number) => {
         const id = decision.getAttribute('id') || `decision-${index}`;
@@ -258,6 +281,9 @@ export default function DecisionServiceEditor({
           }
         }
 
+        // ✅ NEW: Get role from decisionService mapping
+        const role = decisionRoleMap.get(id) || null;
+
         extractedNodes.push({
           id,
           label: name,
@@ -265,6 +291,7 @@ export default function DecisionServiceEditor({
           position,
           description,
           tableRef,
+          role,  // ✅ Include role info
         });
       });
 
@@ -1479,7 +1506,15 @@ ${decisionElements}
                     }
                   }}
                 >
-                  {node.label}
+                  {/* Node label and role */}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+                    <div>{node.label}</div>
+                    {node.role && (
+                      <div style={{ fontSize: `${10 / canvasZoom}px`, opacity: 0.7, fontWeight: 'normal', fontStyle: 'italic' }}>
+                        ({node.role})
+                      </div>
+                    )}
+                  </div>
                   
                   {/* Node actions when selected - Left side (Copy, Cut, Delete) */}
                   {selectedNode === node.id && (

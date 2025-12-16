@@ -396,7 +396,11 @@ function getVariableName(element: Element): string | undefined {
   
   // Fall back to text content (this is where we store variable name during generation)
   const text = inputExpression?.querySelector('text')?.textContent?.trim();
-  if (text && text !== element.getAttribute('label')) {
+  const label = element.getAttribute('label');
+  
+  // ✅ FIX: If text is different from label, use text as variable name (technical name)
+  // If text equals label, it means XML from old system - return undefined to trigger generation
+  if (text && text !== label) {
     return text;
   }
   
@@ -544,7 +548,25 @@ function generateOutputsXml(outputs: DmnOutput[]): string {
 }
 
 function generateRulesXml(rules: DmnRule[], inputs: DmnInput[], outputs: DmnOutput[]): string {
-  return rules.map((rule, ruleIndex) => {
+  // ✅ FIX: Skip the last empty row (used only for adding new rows in editor)
+  let rulesToGenerate = rules;
+  if (rules.length > 0) {
+    const lastRule = rules[rules.length - 1];
+    // Check if last rule is empty (all inputs and outputs are empty or "-")
+    const isLastRuleEmpty = 
+      Object.values(lastRule.inputs || {}).every(input => 
+        !input.value || input.value.trim() === '-' || input.value.trim() === ''
+      ) &&
+      Object.values(lastRule.outputs || {}).every(output => 
+        !output || output.trim() === '-' || output.trim() === ''
+      );
+    
+    if (isLastRuleEmpty) {
+      rulesToGenerate = rules.slice(0, -1);
+    }
+  }
+  
+  return rulesToGenerate.map((rule, ruleIndex) => {
     // Use provided ID or generate one
     const ruleId = rule.id || `rule_${ruleIndex + 1}`;
     
@@ -567,10 +589,22 @@ function generateRulesXml(rules: DmnRule[], inputs: DmnInput[], outputs: DmnOutp
         formattedValue = `date:toDate("${value}")`;
       }
       
-      const entryText = value.trim() ? `${operator} ${formattedValue}` : '';
+      // ✅ FIX: Keep "-" as is (means any value / no condition)
+      // For both string and boolean types, empty values should be "-"
+      let entryText = '';
+      if (value.trim() === '-') {
+        // Dash means empty/any value - keep as dash
+        entryText = '-';
+      } else if (value.trim()) {
+        // Non-empty value - use "operator value" format
+        entryText = `${operator} ${formattedValue}`;
+      } else {
+        // Empty value - also use dash (for boolean and other types)
+        entryText = '-';
+      }
+      
       // ✅ Wrap all text in CDATA to avoid XML parsing issues with special characters
-      // Fixed Issue #2: Use '-' for empty entries (DMN standard for 'no condition')
-      const cdataContent = entryText.trim() || '-';
+      const cdataContent = entryText;
       return `<inputEntry id="${entryId}"><text><![CDATA[${cdataContent}]]></text></inputEntry>`;
     }).join('');
     
@@ -580,11 +614,16 @@ function generateRulesXml(rules: DmnRule[], inputs: DmnInput[], outputs: DmnOutp
       // outputExpression IDs are: outputExpression_1, outputExpression_2, etc.
       const outputExprIndex = entryIndex + 1;
       const entryId = `outputEntry_${outputExprIndex}_${ruleIndex + 1}`;
-      const outputText = output || '';
+      
+      // ✅ FIX: Keep dash for output entries as well
+      let outputText = output || '';
+      if (outputText.trim() === '-') {
+        // Dash means empty - keep as dash
+        outputText = '-';
+      }
       
       // ✅ Wrap all text in CDATA for consistency
-      // Fixed Issue #2: Use '-' for empty entries (DMN standard for 'no condition')
-      const cdataContent = outputText.trim() || '-';
+      const cdataContent = outputText.trim();
       return `<outputEntry id="${entryId}"><text><![CDATA[${cdataContent}]]></text></outputEntry>`;
     }).join('');
     
@@ -856,6 +895,23 @@ export function dmnXmlToEditorModel(
         decisionTableId = `dt_${decisionId}`;
       }
 
+      // ✅ FIX: Extract modelRef and modelName from description element
+      // Description stores JSON metadata that was saved by the serializer
+      // This is a valid DMN element and survives XML validation
+      let modelRefExtension = "";
+      let modelNameExtension = "";
+      
+      const descriptionEl = el.querySelector("description");
+      if (descriptionEl && descriptionEl.textContent) {
+        try {
+          const metadata = JSON.parse(descriptionEl.textContent);
+          modelRefExtension = metadata.modelRef || "";
+          modelNameExtension = metadata.modelName || "";
+        } catch (e) {
+          // Description is not JSON, ignore it
+        }
+      }
+
       model.nodes.push({
         id: decisionId,
         type: "decision",
@@ -863,7 +919,12 @@ export function dmnXmlToEditorModel(
         position,
         width: 100,
         height: 60,
-        properties: {},
+        properties: {
+          // ✅ Restore the model reference from description metadata
+          decisionServiceRef: modelRefExtension,
+          // ✅ Restore the Decision Table name for Decision Service generation
+          decisionServiceName: modelNameExtension,
+        },
         
         // ✅ Store the owned decision table ID
         decisionTableId,
@@ -897,20 +958,39 @@ export function dmnXmlToEditorModel(
 
     // ✅ NEW: Extract decision service information and map decisions to services
     // Build a map of decision ID -> decision service info with role information
-    const decisionToServiceMap = new Map<string, { serviceId: string; serviceName: string; role: string }>();
+    const decisionToServiceMap = new Map<string, { serviceId: string; serviceName: string; role: string; referencedModelId: string }>();
+    
+    // ✅ Debug: Check if decisionService elements exist
+    const decisionServices = doc.querySelectorAll("decisionService");
+    console.log(`\n${"=".repeat(80)}`);
+    console.log(`🔍 [dmnParser] Found ${decisionServices.length} decisionService elements in XML`);
+    console.log(`${"=".repeat(80)}`);
+    
+    // Log all decision IDs that exist in the model
+    console.log("\n📋 All Decision IDs in model.nodes:");
+    model.nodes.forEach((node: any) => {
+      if (node.type === "decision") {
+        console.log(`  - "${node.id}" (label: "${node.label}")`);
+      }
+    });
+    console.log("");
     
     doc.querySelectorAll("decisionService").forEach((serviceEl) => {
       const serviceId = serviceEl.getAttribute("id") || `service_${Math.random()}`;
       const serviceName = serviceEl.getAttribute("name") || "Unnamed Service";
-      console.log("🔍 [dmnParser] Read decisionService:", { serviceId, serviceName });
+      console.log(`🔍 [dmnParser] Read decisionService: id="${serviceId}", name="${serviceName}"`);
 
       // Map all encapsulated decisions to this service with role
       serviceEl.querySelectorAll("encapsulatedDecision").forEach((el) => {
         const href = el.getAttribute("href");
         if (href) {
-          const decisionId = href.replace("#", "").trim();
-          console.log("🔍 [dmnParser] Mapping encapsulated decision:", { decisionId, serviceName, role: "encapsulated" });
-          decisionToServiceMap.set(decisionId, { serviceId, serviceName, role: "encapsulated" });
+          // Parse href format: [modelId#]decisionId or modelId:deploymentId#decisionId
+          const match = href.match(/^(?:([^:#]+)(?::([^#]+))?#)?(.+)$/);
+          const referencedModelId = match?.[1] || "";
+          const decisionId = match?.[3] || href.replace("#", "").trim();
+          
+          console.log(`  📌 encapsulatedDecision href="${href}" → decisionId="${decisionId}"`);
+          decisionToServiceMap.set(decisionId, { serviceId, serviceName, role: "encapsulated", referencedModelId });
         }
       });
 
@@ -918,40 +998,69 @@ export function dmnXmlToEditorModel(
       serviceEl.querySelectorAll("outputDecision").forEach((el) => {
         const href = el.getAttribute("href");
         if (href) {
-          const decisionId = href.replace("#", "").trim();
-          console.log("🔍 [dmnParser] Mapping output decision:", { decisionId, serviceName, role: "output" });
-          decisionToServiceMap.set(decisionId, { serviceId, serviceName, role: "output" });
+          // Parse href format: [modelId#]decisionId or modelId:deploymentId#decisionId
+          const match = href.match(/^(?:([^:#]+)(?::([^#]+))?#)?(.+)$/);
+          const referencedModelId = match?.[1] || "";
+          const decisionId = match?.[3] || href.replace("#", "").trim();
+          
+          console.log(`  📌 outputDecision href="${href}" → decisionId="${decisionId}"`);
+          decisionToServiceMap.set(decisionId, { serviceId, serviceName, role: "output", referencedModelId });
         }
       });
     });
+    
+    console.log(`\n📊 Decision to Service Map (${decisionToServiceMap.size} entries):`);
+    decisionToServiceMap.forEach((value, key) => {
+      console.log(`  "${key}" → role="${value.role}", serviceName="${value.serviceName}"`);
+    });
+    console.log(`${"=".repeat(80)}\n`);
 
     // ✅ Update decision nodes with decision service reference
     // Only decisions that are explicitly listed in decision services will have this populated
+    console.log(`\n📋 Updating ${model.nodes.filter((n: any) => n.type === "decision").length} decision nodes with service info...`);
     model.nodes.forEach((node: any) => {
       if (node.type === "decision") {
+        // ✅ FIX: Preserve the modelRef attribute value (from custom attribute on <decision> element)
+        // This survives save/reload cycle
+        const modelRefFromAttribute = node.properties?.decisionServiceRef || "";
+        
         const serviceRef = decisionToServiceMap.get(node.id);
+        
+        // ✅ Always set role: prefer service role, fallback to "standalone" if not in service
+        let roleToUse = "standalone"; // Default for decisions not in any service
+        let modelIdToUse = modelRefFromAttribute;
+        
         if (serviceRef) {
           // Use the decision's own name as the reference, not the service name
           const displayName = node.label;
           
-          console.log("✅ [dmnParser] Updated decision node properties:", {
-            nodeId: node.id,
-            nodeLabel: node.label,
-            serviceRef: serviceRef.serviceId,
-            serviceName: serviceRef.serviceName,
-            displayName,
-            role: serviceRef.role,
-          });
+          // ✅ FIX: Prefer modelRef from decision attribute (new persistent format)
+          // Fall back to parsed referencedModelId from href only if no attribute exists
+          modelIdToUse = modelRefFromAttribute || serviceRef.referencedModelId || "";
+          roleToUse = serviceRef.role; // "output" or "encapsulated"
+          
+          console.log(`✅ Found in service! "${node.id}" (label="${node.label}"):`);
+          console.log(`   role="${serviceRef.role}", serviceName="${serviceRef.serviceName}"`);
           
           node.properties = {
             ...node.properties,
-            decisionServiceRef: serviceRef.serviceId,
+            decisionServiceRef: modelIdToUse,  // ✅ From attribute or href, empty if neither
             decisionServiceName: displayName,
             decisionServiceRole: serviceRef.role,
+          };
+        } else {
+          // Decision is not in any service - still populate role as "standalone"
+          console.log(`⚠️  NOT in service (standalone): "${node.id}" (label="${node.label}")`);
+          
+          node.properties = {
+            ...node.properties,
+            decisionServiceRef: modelIdToUse,
+            decisionServiceRole: "standalone",
           };
         }
       }
     });
+    console.log(`${"=".repeat(80)}\n`);
 
     // ✅ Extract connections from informationRequirement elements (DMN V2 Format)
     // This is the key part that handles the new serialized format

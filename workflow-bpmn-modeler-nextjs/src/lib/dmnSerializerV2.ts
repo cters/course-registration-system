@@ -14,9 +14,9 @@
 
 import { DecisionServiceModel } from "./editorManager";
 import { Node, Connection } from "./canvasEditor";
-import { getDecisionTableTemplate, DecisionTableConfig, DECISION_SERVICE_TEMPLATES } from "./decisionTableTemplates";
 import { parseDMNFloat } from "../utils/dmnFloatParser";
 import { generateDmnElementId, generateDmnElementIdFromText, ensureSidPrefix } from "../utils/idGenerator";
+import { DecisionTableConfig } from "./decisionTableTemplates";
 
 /**
  * Validation result for Decision Service semantics
@@ -58,23 +58,45 @@ export async function generateDmnXmlV2Async(
   // Pre-process: Fetch all referenced DMN decision tables
   const decisionTableCache: Map<string, DecisionTableConfig> = new Map();
   
+  console.log("\n" + "=".repeat(80));
+  console.log("📥 generateDmnXmlV2Async - Fetching Decision Tables from API");
+  console.log("=".repeat(80));
+  
   for (const node of model.nodes) {
     if (node.type === "decision" && node.properties?.decisionServiceRef) {
       try {
         const referencedModelId = node.properties.decisionServiceRef;
+        console.log(`\n📌 Fetching DMN for node: "${node.label}"`);
+        console.log(`   Model ID being sent to API: "${referencedModelId}"`);
+        console.log(`   Node ID: ${node.id}`);
+        
         const dmnXml = await getModelSourceFn(referencedModelId);
+        
+        console.log(`   ✅ Fetched successfully, XML length: ${dmnXml.length} chars`);
         
         // Parse the DMN XML to extract decision table
         const decisionTable = extractDecisionTableFromDmn(dmnXml, node.label);
         if (decisionTable) {
+          console.log(`   ✅ Decision table extracted: inputs=${decisionTable.inputs.length}, outputs=${decisionTable.outputs.length}, rules=${decisionTable.rules.length}`);
           decisionTableCache.set(node.id, decisionTable);
+        } else {
+          console.warn(`   ⚠️ Failed to extract decision table from DMN`);
         }
       } catch (error) {
-        console.warn(`⚠️ Failed to fetch DMN for node "${node.label}":`, error);
-        // Continue with fallback to template
+        console.error(`❌ Failed to fetch DMN for node "${node.label}":`, error);
+        console.error(`   Error message: ${error instanceof Error ? error.message : String(error)}`);
+        // Continue with fallback
       }
     }
   }
+  
+  console.log("\n" + "=".repeat(80));
+  console.log(`📊 Summary: Cached ${decisionTableCache.size} decision tables`);
+  console.log("Cache keys stored:");
+  for (const [key, value] of decisionTableCache) {
+    console.log(`   - "${key}": ${value.inputs.length} inputs, ${value.outputs.length} outputs, ${value.rules.length} rules`);
+  }
+  console.log("=".repeat(80) + "\n");
   
   // Create serializer with cached real data
   const serializer = new DmnSerializerV2(model, decisionTableCache);
@@ -88,6 +110,9 @@ export async function generateDmnXmlV2Async(
  */
 function extractDecisionTableFromDmn(dmnXml: string, decisionName: string): DecisionTableConfig | null {
   try {
+    console.log(`\n🔍 Extracting decision table from DMN for "${decisionName}"`);
+    console.log(`   XML length: ${dmnXml.length} chars`);
+    
     // Use a simple regex-based XML parser for server-side compatibility
     // Extract decision element
     const decisionMatch = dmnXml.match(/<decision[^>]*>[\s\S]*?<\/decision>/i);
@@ -96,6 +121,7 @@ function extractDecisionTableFromDmn(dmnXml: string, decisionName: string): Deci
       return null;
     }
     
+    console.log(`   ✅ Found decision element`);
     const decisionElement = decisionMatch[0];
     
     // Extract decision ID and name attributes
@@ -104,6 +130,8 @@ function extractDecisionTableFromDmn(dmnXml: string, decisionName: string): Deci
     const decisionNameMatch = decisionElement.match(/name\s*=\s*"([^"]*)"/i);
     const decisionNameAttr = decisionNameMatch?.[1];
     
+    console.log(`   Decision ID: ${decisionIdAttr}, Name: ${decisionNameAttr}`);
+    
     // Extract decision table element
     const decisionTableMatch = decisionElement.match(/<decisionTable[^>]*>[\s\S]*?<\/decisionTable>/i);
     if (!decisionTableMatch) {
@@ -111,6 +139,7 @@ function extractDecisionTableFromDmn(dmnXml: string, decisionName: string): Deci
       return null;
     }
     
+    console.log(`   ✅ Found decisionTable element`);
     const decisionTableElement = decisionTableMatch[0];
     
     // Extract hitPolicy
@@ -118,33 +147,65 @@ function extractDecisionTableFromDmn(dmnXml: string, decisionName: string): Deci
     const hitPolicy = hitPolicyMatch?.[1] || "FIRST";
     
     // Parse inputs
-    const inputs: Array<{id: string; name: string; typeRef: string}> = [];
-    const inputRegex = /<input[^>]*label\s*=\s*"([^"]*)"\s*>[\s\S]*?<inputExpression[^>]*typeRef\s*=\s*"([^"]*)"/gi;
+    const inputs: Array<{id: string; name: string; typeRef: string; variableName?: string}> = [];
+    const inputRegex = /<input[^>]*label\s*=\s*"([^"]*)"\s*>[\s\S]*?<inputExpression[^>]*typeRef\s*=\s*"([^"]*)"\s*>[\s\S]*?<text>([\s\S]*?)<\/text>/gi;
     let inputMatch;
     let inputIndex = 1;
     while ((inputMatch = inputRegex.exec(decisionTableElement)) !== null) {
+      const label = inputMatch[1] || `input_${inputIndex}`;
+      const typeRef = inputMatch[2] || "string";
+      let variableName = inputMatch[3]?.trim();
+      
+      // ✅ FIX: Extract variableName from <text>, but ensure it's valid technical name
+      // If <text> contains spaces or special chars, it's not a valid variable name
+      if (variableName && !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(variableName)) {
+        // Invalid technical name, generate one
+        variableName = `input_${inputIndex}`;
+      }
+      
       inputs.push({
         id: `input_${inputIndex}`,
-        name: inputMatch[1] || `input_${inputIndex}`,
-        typeRef: inputMatch[2] || "string"
+        name: label,
+        typeRef,
+        variableName: variableName || `input_${inputIndex}`
       });
       inputIndex++;
     }
     
+    console.log(`   Inputs: ${inputs.length}`);
+    inputs.forEach((inp, idx) => {
+      console.log(`     [${idx}] ${inp.name} (${inp.typeRef}) -> variableName: ${inp.variableName}`);
+    });
+    
     // Parse outputs
-    const outputs: Array<{id: string; name: string; typeRef: string}> = [];
+    const outputs: Array<{id: string; name: string; typeRef: string; variableName?: string}> = [];
     const outputRegex = /<output[^>]*(?:name\s*=\s*"([^"]*)"|label\s*=\s*"([^"]*)")[\s\S]*?typeRef\s*=\s*"([^"]*)"/gi;
     let outputMatch;
     let outputIndex = 1;
     while ((outputMatch = outputRegex.exec(decisionTableElement)) !== null) {
-      const name = outputMatch[1] || outputMatch[2] || `output_${outputIndex}`;
+      const nameAttr = outputMatch[1]; // name attribute (technical name)
+      const label = outputMatch[2];     // label attribute (display name)
+      const typeRef = outputMatch[3] || "string";
+      
+      // ✅ FIX: Use name attribute as variableName if available, else generate
+      let variableName = nameAttr;
+      if (variableName && !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(variableName)) {
+        variableName = `output_${outputIndex}`;
+      }
+      
       outputs.push({
         id: `output_${outputIndex}`,
-        name,
-        typeRef: outputMatch[3] || "string"
+        name: label || nameAttr || `output_${outputIndex}`,
+        typeRef,
+        variableName: variableName || `output_${outputIndex}`
       });
       outputIndex++;
     }
+    
+    console.log(`   Outputs: ${outputs.length}`);
+    outputs.forEach((out, idx) => {
+      console.log(`     [${idx}] ${out.name} (${out.typeRef}) -> variableName: ${out.variableName}`);
+    });
     
     // Parse rules - extract text content from input/output entries
     const rules: Array<{id: string; inputEntries: string[]; outputEntries: string[]; description?: string}> = [];
@@ -222,6 +283,10 @@ class DmnSerializerV2 {
     this.model = model;
     if (cachedDecisionTables) {
       this.cachedDecisionTables = cachedDecisionTables;
+      console.log(`\n📦 [DmnSerializerV2 Constructor] Received ${cachedDecisionTables.size} cached decision tables`);
+      for (const [key, value] of cachedDecisionTables) {
+        console.log(`   - Cache key "${key}": ${value.inputs.length} inputs, ${value.outputs.length} outputs, ${value.rules.length} rules`);
+      }
     }
     this.initializeIdMap();
     this.buildInformationRequirements();
@@ -624,6 +689,17 @@ class DmnSerializerV2 {
 
     lines.push(`  <decision id="${decisionId}" name="${this.escapeXml(node.label)}">`);
 
+    // ✅ FIX: Store metadata in description as JSON
+    // Description is a valid DMN element and will be preserved by Flowable
+    // We encode model reference and name as JSON in the description
+    if (node.properties?.decisionServiceRef || node.properties?.decisionServiceName) {
+      const metadata = {
+        modelRef: node.properties?.decisionServiceRef || "",
+        modelName: node.properties?.decisionServiceName || "",
+      };
+      lines.push(`    <description>${this.escapeXml(JSON.stringify(metadata))}</description>`);
+    }
+
     // Add information requirements for this decision's incoming connections
     // Order matches the editor connection order
     const incomingInfoReqs = this.informationRequirements.filter(
@@ -647,6 +723,110 @@ class DmnSerializerV2 {
   }
 
   /**
+   * Smart auto-quote for string values in DMN expressions
+   * Only quotes the VALUE part, not the entire expression
+   * 
+   * Examples:
+   * - "GOOD" → "GOOD" (already quoted)
+   * - GOOD → "GOOD" (add quotes)
+   * - == GOOD → == "GOOD" (quote only value)
+   * - == "GOOD" → == "GOOD" (already correct)
+   * - - → - (don't quote dash)
+   * - >= 100 → >= 100 (don't quote numbers)
+   */
+  private autoQuoteStringValue(value: string, isStringType: boolean): string {
+    // Don't quote non-string types
+    if (!isStringType) {
+      return value;
+    }
+
+    // Don't quote empty or dash (any/not applicable)
+    if (!value || value === "-") {
+      return value;
+    }
+
+    // Check if it already has quotes
+    if (value.startsWith('"') && value.endsWith('"')) {
+      return value; // Already quoted
+    }
+
+    // Check for comparison operators at start
+    const operatorMatch = value.match(/^(==|!=|<=|>=|<|>|in\s+|not\s+in\s+)\s*(.+)$/i);
+    if (operatorMatch) {
+      const operator = operatorMatch[1];
+      const operand = operatorMatch[2];
+
+      // Don't quote if operand is already quoted
+      if (operand.startsWith('"') && operand.endsWith('"')) {
+        return value; // Already correct
+      }
+
+      // Don't quote if operand looks like a number or expression
+      if (/^[0-9\-\+\.\s()]+$/.test(operand)) {
+        return value; // Numeric expression, don't quote
+      }
+
+      // Quote the operand
+      return `${operator} "${operand}"`;
+    }
+
+    // No operator, just a value - check if it needs quoting
+    if (/^[0-9\-\+\.]+$/.test(value)) {
+      return value; // Numeric value
+    }
+
+    if (value === "true" || value === "false") {
+      return value; // Boolean value
+    }
+
+    // String value without operator - quote it
+    return `"${value}"`;
+  }
+
+  /**
+   * Quote output values (for OUTPUT entries in decision tables)
+   * Output entries should NOT contain comparison operators
+   * Only quote the value itself if it's a string
+   * 
+   * Examples (for OUTPUT entries):
+   * - RESULT1 → "RESULT1" (add quotes for string type)
+   * - 100 → 100 (no quotes for numbers)
+   * - "RESULT" → "RESULT" (already quoted)
+   * - true → true (no quotes for booleans)
+   * 
+   * CRITICAL: This is different from autoQuoteStringValue which handles operators
+   */
+  private quoteOutputValue(value: string, isStringType: boolean): string {
+    // Don't quote non-string types
+    if (!isStringType) {
+      return value;
+    }
+
+    // Don't quote empty or dash (any/not applicable)
+    if (!value || value === "-") {
+      return value;
+    }
+
+    // Check if it already has quotes
+    if (value.startsWith('"') && value.endsWith('"')) {
+      return value; // Already quoted
+    }
+
+    // Don't quote if it looks like a number
+    if (/^[0-9\-\+\.]+$/.test(value)) {
+      return value; // Numeric value
+    }
+
+    // Don't quote booleans
+    if (value === "true" || value === "false") {
+      return value; // Boolean value
+    }
+
+    // String value - quote it (but NO operators like ==, !=, etc.)
+    return `"${value}"`;
+  }
+
+  /**
    * Generate <decisionTable> element
    * ✅ FIX: Use actual decision table data with priority:
    * 1. Cached DMN from API (node.properties.decisionServiceRef)
@@ -659,23 +839,24 @@ class DmnSerializerV2 {
     const nodeLabel = node.label.replace(/\s+/g, "");
 
     // ✅ HIGHEST PRIORITY: Check for cached DMN data from API
+    console.log(`\n[generateDecisionTable] Looking up node.id: "${node.id}", node.label: "${node.label}"`);
+    console.log(`   Available cache keys: [${Array.from(this.cachedDecisionTables.keys()).join(", ")}]`);
+    
     if (this.cachedDecisionTables.has(node.id)) {
       const cachedTable = this.cachedDecisionTables.get(node.id)!;
+      console.log(`✅ [generateDecisionTable] "${node.label}": Using CACHED DMN table`);
+      console.log(`   Inputs: ${cachedTable.inputs.length}, Outputs: ${cachedTable.outputs.length}, Rules: ${cachedTable.rules.length}`);
       return this.generateRealDecisionTable(node, cachedTable);
     }
 
     // ✅ SECOND PRIORITY: Check for actual decision table data in properties
     if (node.properties?.decisionTable) {
+      console.log(`✅ [generateDecisionTable] "${node.label}": Using CUSTOM table from properties`);
       return this.generateRealDecisionTable(node, node.properties.decisionTable);
     }
 
-    // ✅ THIRD PRIORITY: Try template matching
-    const template = getDecisionTableTemplate(nodeLabel);
-    if (template) {
-      return this.generateTemplateBasedDecisionTable(node);
-    }
-
-    // ✅ FALLBACK: Use pattern analysis
+    // ✅ FALLBACK: Use default decision table (template matching removed)
+    console.log(`⚠️ [generateDecisionTable] "${node.label}": Using DEFAULT fallback table`);
     return this.generateDefaultDecisionTable(node);
   }
 
@@ -698,9 +879,11 @@ class DmnSerializerV2 {
       const input = inputs[i];
       const inputExprId = this.generateUniqueElementId(`${nodeLabel}_inputExpression_${i}`);
 
+      // ✅ FIX: Use 'name' (display label) for label attribute
       const inputLabel = this.escapeXml(input.label || input.name || `Input ${i + 1}`);
       const inputTypeRef = input.typeRef || "string";
-      const inputExpr = input.expression || input.variable || input.name || "";
+      // ✅ FIX: Use 'variableName' (technical name) for inputExpression text
+      const inputExpr = input.variableName || input.expression || input.variable || input.name || "";
 
       lines.push(`      <input label="${inputLabel}">`);
       lines.push(
@@ -717,34 +900,70 @@ class DmnSerializerV2 {
       const output = outputs[i];
       const outputId = this.generateUniqueElementId(`${nodeLabel}_output_${i}`);
 
+      // ✅ FIX: Use 'name' (display label) for label, 'variableName' (technical name) for name attribute
       lines.push(
-        `      <output id="${outputId}" label="${this.escapeXml(output.label || output.name)}" name="${this.escapeXml(output.name || output.label)}" typeRef="${output.typeRef || "string"}"></output>`
+        `      <output id="${outputId}" label="${this.escapeXml(output.label || output.name)}" name="${this.escapeXml(output.variableName || output.name)}" typeRef="${output.typeRef || "string"}"></output>`
       );
     }
 
     // Generate rules from actual configuration
     const rules = tableConfig.rules || [];
-    for (let ruleIdx = 0; ruleIdx < rules.length; ruleIdx++) {
-      const rule = rules[ruleIdx];
+    
+    // ✅ FIX: Skip the last empty row (used only for adding new rows in editor)
+    let rulesToGenerate = rules;
+    if (rules.length > 0) {
+      const lastRule = rules[rules.length - 1];
+      const isLastRuleEmpty = !lastRule.inputEntries?.some((e: string) => e && e !== "-") &&
+                               !lastRule.outputEntries?.some((e: string) => e && e !== "-");
+      if (isLastRuleEmpty) {
+        rulesToGenerate = rules.slice(0, -1);
+      }
+    }
+    
+    for (let ruleIdx = 0; ruleIdx < rulesToGenerate.length; ruleIdx++) {
+      const rule = rulesToGenerate[ruleIdx];
       const ruleId = this.generateUniqueElementId(`${nodeLabel}_rule_${ruleIdx}`);
       lines.push(`      <rule id="${ruleId}">`);
 
-      // Input entries - preserve user-entered expressions
+      // Input entries - preserve user-entered expressions with smart auto-quoting for strings
       const inputEntries = rule.inputEntries || [];
       for (let inputIdx = 0; inputIdx < inputs.length; inputIdx++) {
-        const inputEntry = inputEntries[inputIdx] || "-";
+        let inputEntry = inputEntries[inputIdx] || "";
+        const inputType = (inputs[inputIdx]?.typeRef || "string").toLowerCase();
         const entryId = this.generateUniqueElementId(`${nodeLabel}_rule${ruleIdx}_input${inputIdx}`);
+
+        // ✅ FIX: Keep "-" as is (means any value / no condition), also use "-" for empty values
+        if (inputEntry && inputEntry !== "-") {
+          // ✅ FIX: Smart auto-quote - only quotes values, not operators
+          const isStringType = inputType === "string";
+          inputEntry = this.autoQuoteStringValue(inputEntry, isStringType);
+        } else if (!inputEntry) {
+          // Empty values also become "-" (works for boolean and all other types)
+          inputEntry = "-";
+        }
 
         lines.push(`        <inputEntry id="${entryId}">`);
         lines.push(`          <text><![CDATA[${inputEntry}]]></text>`);
         lines.push(`        </inputEntry>`);
       }
 
-      // Output entries - preserve user-entered values
+      // Output entries - preserve user-entered values with smart auto-quoting for strings
       const outputEntries = rule.outputEntries || [];
       for (let outputIdx = 0; outputIdx < outputs.length; outputIdx++) {
-        const outputEntry = outputEntries[outputIdx] || "";
+        let outputEntry = outputEntries[outputIdx] || "";
+        const outputType = (outputs[outputIdx]?.typeRef || "string").toLowerCase();
         const entryId = this.generateUniqueElementId(`${nodeLabel}_rule${ruleIdx}_output${outputIdx}`);
+
+        // ✅ FIX: Keep "-" as is for output entries, also use "-" for empty values
+        if (outputEntry && outputEntry !== "-") {
+          // ✅ CRITICAL: For output entries, only quote the value, NO operators
+          // Output entries should be simple values like "Result 1", not "== Result 1"
+          const isStringType = outputType === "string";
+          outputEntry = this.quoteOutputValue(outputEntry, isStringType);
+        } else if (!outputEntry) {
+          // Empty values also become "-" (works for boolean and all other types)
+          outputEntry = "-";
+        }
 
         lines.push(`        <outputEntry id="${entryId}">`);
         lines.push(`          <text><![CDATA[${outputEntry}]]></text>`);
@@ -763,96 +982,6 @@ class DmnSerializerV2 {
    * Generate decision table from template configuration
    * Used only when user hasn't created custom table and template exists
    */
-  /**
-   * Generate decision table from template configuration
-   * Used only when user hasn't created custom table and template exists
-   */
-  private generateTemplateBasedDecisionTable(node: Node): string[] {
-    const lines: string[] = [];
-    const nodeLabel = node.label.replace(/\s+/g, "");
-    const template = getDecisionTableTemplate(nodeLabel);
-
-    if (!template) {
-      return this.generateDefaultDecisionTable(node);
-    }
-
-    // ✅ P2 FIX: Use proper UUID pattern for decisionTable ID
-    // Format: decisionTable_<uuid> instead of sid-<name>_decisionTable
-    const decisionTableId = `decisionTable_${this.generateUniqueElementId("dt").replace(/^sid-/, '')}`;
-    const hitPolicy = template.hitPolicy || "FIRST";
-
-    lines.push(`    <decisionTable id="${decisionTableId}" hitPolicy="${hitPolicy}">`);
-
-    // Get semantic input expressions based on dependencies
-    const semanticInputExpressions = this.getSemanticInputExpressions(node.id);
-    const inputCount = Math.max(template.inputs.length, semanticInputExpressions.length);
-
-    // Input columns - order matters, use semantic expressions if available
-    for (let i = 0; i < inputCount; i++) {
-      const input = template.inputs[i];
-      const semanticExpr = semanticInputExpressions[i] || (input ? input.name : "input");
-      const inputExprId = this.generateUniqueElementId(`${nodeLabel}_inputExpression_${i}`);
-
-      const inputLabel = input ? this.escapeXml(input.name) : semanticExpr;
-      const inputTypeRef = input ? input.typeRef : "string";
-      // ✅ Use real variable name from template input, fallback to semantic expression, then generic "input"
-      const inputVariable = input ? input.name : (semanticExpr || "input");
-
-      // ✅ P3 FIX: Remove ID from input element (not needed, only keep inputExpression ID)
-      lines.push(`      <input label="${inputLabel}">`);
-      lines.push(
-        `        <inputExpression id="${inputExprId}" typeRef="${inputTypeRef}">`
-      );
-      // ✅ P1 FIX: Use real variable name from template instead of placeholder "input"
-      lines.push(`          <text>${this.escapeXml(inputVariable)}</text>`);
-      lines.push(`        </inputExpression>`);
-      lines.push(`      </input>`);
-    }
-
-    // Output columns - order matters
-    for (let i = 0; i < template.outputs.length; i++) {
-      const output = template.outputs[i];
-      const outputId = this.generateUniqueElementId(`${nodeLabel}_output_${i}`);
-
-      lines.push(
-        `      <output id="${outputId}" label="${this.escapeXml(output.name)}" name="${this.escapeXml(output.name)}" typeRef="${output.typeRef}"></output>`
-      );
-    }
-
-    // Rules - preserve exact order
-    for (let ruleIdx = 0; ruleIdx < template.rules.length; ruleIdx++) {
-      const rule = template.rules[ruleIdx];
-      const ruleId = this.generateUniqueElementId(`${nodeLabel}_rule_${ruleIdx}`);
-      lines.push(`      <rule id="${ruleId}">`);
-
-      // Input entries - one per input column, order matters
-      for (let inputIdx = 0; inputIdx < Math.max(rule.inputEntries.length, semanticInputExpressions.length); inputIdx++) {
-        const inputEntry = rule.inputEntries[inputIdx] || "-";
-        const entryId = this.generateUniqueElementId(`${nodeLabel}_rule${ruleIdx}_input${inputIdx}`);
-
-        lines.push(`        <inputEntry id="${entryId}">`);
-        lines.push(`          <text><![CDATA[${inputEntry}]]></text>`);
-        lines.push(`        </inputEntry>`);
-      }
-
-      // Output entries - one per output column, order matters
-      for (let outputIdx = 0; outputIdx < rule.outputEntries.length; outputIdx++) {
-        const outputEntry = rule.outputEntries[outputIdx];
-        const entryId = this.generateUniqueElementId(`${nodeLabel}_rule${ruleIdx}_output${outputIdx}`);
-
-        lines.push(`        <outputEntry id="${entryId}">`);
-        lines.push(`          <text><![CDATA[${outputEntry}]]></text>`);
-        lines.push(`        </outputEntry>`);
-      }
-
-      lines.push(`      </rule>`);
-    }
-
-    lines.push(`    </decisionTable>`);
-
-    return lines;
-  }
-
   /**
    * Generate fallback decision table for unknown decisions
    * Creates intelligent default tables based on decision naming patterns
@@ -920,15 +1049,30 @@ class DmnSerializerV2 {
     }
 
     // Generate rules based on inferred purpose
-    for (let ruleIdx = 0; ruleIdx < rules.length; ruleIdx++) {
-      const rule = rules[ruleIdx];
+    let rulesToGenerate = rules;
+    if (rules.length > 0) {
+      const lastRule = rules[rules.length - 1];
+      const isLastRuleEmpty = !lastRule.inputEntries?.some((e: string) => e && e !== "-") &&
+                               !lastRule.outputEntries?.some((e: string) => e && e !== "-");
+      if (isLastRuleEmpty) {
+        rulesToGenerate = rules.slice(0, -1);
+      }
+    }
+    
+    for (let ruleIdx = 0; ruleIdx < rulesToGenerate.length; ruleIdx++) {
+      const rule = rulesToGenerate[ruleIdx];
       const ruleId = this.generateUniqueElementId(`${nodeLabel}_rule_${ruleIdx}`);
       lines.push(`      <rule id="${ruleId}">`);
 
       // Input entries
       for (let inputIdx = 0; inputIdx < rule.inputEntries.length; inputIdx++) {
-        const inputEntry = rule.inputEntries[inputIdx];
+        let inputEntry = rule.inputEntries[inputIdx];
         const entryId = this.generateUniqueElementId(`${nodeLabel}_rule${ruleIdx}_input${inputIdx}`);
+
+        // ✅ FIX: Keep "-" as is (means any value), also use "-" for empty values
+        if (!inputEntry) {
+          inputEntry = "-";
+        }
 
         lines.push(`        <inputEntry id="${entryId}">`);
         lines.push(`          <text><![CDATA[${inputEntry}]]></text>`);
@@ -937,8 +1081,19 @@ class DmnSerializerV2 {
 
       // Output entries
       for (let outputIdx = 0; outputIdx < rule.outputEntries.length; outputIdx++) {
-        const outputEntry = rule.outputEntries[outputIdx];
+        let outputEntry = rule.outputEntries[outputIdx];
+        const outputType = (outputs[outputIdx]?.typeRef || "string").toLowerCase();
         const entryId = this.generateUniqueElementId(`${nodeLabel}_rule${ruleIdx}_output${outputIdx}`);
+
+        // ✅ FIX: Keep "-" as is for output entries, also use "-" for empty values
+        if (outputEntry && outputEntry !== "-") {
+          // ✅ CRITICAL: For output entries, only quote the value, NO operators
+          const isStringType = outputType === "string";
+          outputEntry = this.quoteOutputValue(outputEntry, isStringType);
+        } else if (!outputEntry) {
+          // Empty values also become "-" (works for boolean and all other types)
+          outputEntry = "-";
+        }
 
         lines.push(`        <outputEntry id="${entryId}">`);
         lines.push(`          <text><![CDATA[${outputEntry}]]></text>`);
@@ -994,15 +1149,15 @@ class DmnSerializerV2 {
         rules: [
           {
             inputEntries: ["true", "-"],
-            outputEntries: ["Passed"],
+            outputEntries: ["true"],
           },
           {
             inputEntries: ["false", "-"],
-            outputEntries: ["Failed"],
+            outputEntries: ["false"],
           },
           {
             inputEntries: ["-", "> 100"],
-            outputEntries: ["Exceeds Limit"],
+            outputEntries: ["true"],
           },
         ],
       };
@@ -1036,16 +1191,16 @@ class DmnSerializerV2 {
         ],
         rules: [
           {
-            inputEntries: ["true", "High"],
-            outputEntries: ["Approved"],
+            inputEntries: ["true", "== \"High\""],
+            outputEntries: ["== \"Approved\""],
           },
           {
-            inputEntries: ["true", "Medium"],
-            outputEntries: ["Conditional Approval"],
+            inputEntries: ["true", "== \"Medium\""],
+            outputEntries: ["== \"Conditional Approval\""],
           },
           {
             inputEntries: ["false", "-"],
-            outputEntries: ["Rejected"],
+            outputEntries: ["== \"Rejected\""],
           },
         ],
       };
@@ -1118,16 +1273,16 @@ class DmnSerializerV2 {
         ],
         rules: [
           {
-            inputEntries: ['"Category A"', "> 80"],
-            outputEntries: ["Selected"],
+            inputEntries: ["== \"Category A\"", "> 80"],
+            outputEntries: ["== \"Selected\""],
           },
           {
-            inputEntries: ['"Category B"', "> 90"],
-            outputEntries: ["Selected"],
+            inputEntries: ["== \"Category B\"", "> 90"],
+            outputEntries: ["== \"Selected\""],
           },
           {
             inputEntries: ["-", "<= 80"],
-            outputEntries: ["Not Selected"],
+            outputEntries: ["== \"Not Selected\""],
           },
         ],
       };
@@ -1156,12 +1311,12 @@ class DmnSerializerV2 {
       ],
       rules: [
         {
-          inputEntries: ['"Value1"', "> 0"],
-          outputEntries: ["Result 1"],
+          inputEntries: ["== \"Value1\"", "> 0"],
+          outputEntries: ["== \"Result 1\""],
         },
         {
-          inputEntries: ['"Value2"', "-"],
-          outputEntries: ["Result 2"],
+          inputEntries: ["== \"Value2\"", "-"],
+          outputEntries: ["== \"Result 2\""],
         },
       ],
     };
@@ -1172,7 +1327,8 @@ class DmnSerializerV2 {
    * CRITICAL: Follows proper DMN semantics:
    * - outputDecision = final aggregated decision (has incoming requirements, no outgoing)
    * - encapsulatedDecision = all supporting decisions (NOT including output)
-   * - Service name reflects business purpose, not input decision names
+   * - Service name = Decision Table name (from decisionServiceName property of output decision)
+   * - Service ID = lowercase output decision name
    */
   private generateDecisionService(): string[] {
     const lines: string[] = [];
@@ -1188,24 +1344,32 @@ class DmnSerializerV2 {
     }
 
     const outputLabel = outputDecision.label.replace(/\s+/g, "");
-    const outputDecisionId = this.getDecisionId(outputLabel);
 
     // ✅ P2 FIX: Use proper Flowable-compatible Decision Service ID
     // Format: lowercase decision name (not prefixed with "decision_", no "_decisionService" suffix)
     const serviceId = outputLabel.toLowerCase();
-    const serviceName = outputLabel; // Use clean name without "Service" suffix
+    
+    // ✅ CRITICAL: Use Decision Table name (from decisionServiceName property)
+    // This is the name of the Decision Table that the output decision references
+    // Falls back to output decision label if not set
+    const serviceName = outputDecision.properties?.decisionServiceName || outputLabel;
 
     lines.push(`  <decisionService id="${serviceId}" name="${serviceName}">`);
 
-    // CRITICAL: Output decision must reference the final decision
-    lines.push(`    <outputDecision href="#${outputDecisionId}"></outputDecision>`);
+    // ✅ CRITICAL: Use actual node.id instead of recalculating with getDecisionId
+    // This ensures hrefs match the decision element IDs exactly
+    // Format: #decisionId (not modelId#decisionId)
+    // Model ID is only used for external Decision Table references, NOT for internal service structure
+    if (outputDecision.id) {
+      lines.push(`    <outputDecision href="#${outputDecision.id}"></outputDecision>`);
+    }
 
-    // CRITICAL: Add ONLY encapsulated decisions (not the output)
+    // ✅ Add ONLY encapsulated decisions (not the output)
     // These are the supporting decisions that feed into the output decision
     for (const decision of encapsulatedDecisions) {
-      const decLabel = decision.label.replace(/\s+/g, "");
-      const decId = this.getDecisionId(decLabel);
-      lines.push(`    <encapsulatedDecision href="#${decId}"></encapsulatedDecision>`);
+      if (decision.id) {
+        lines.push(`    <encapsulatedDecision href="#${decision.id}"></encapsulatedDecision>`);
+      }
     }
 
     lines.push(`  </decisionService>`);

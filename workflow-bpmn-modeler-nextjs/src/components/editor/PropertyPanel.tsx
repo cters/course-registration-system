@@ -38,6 +38,32 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
       setSelectedNode(node);
 
       if (node) {
+        // Log when node is selected
+        const modelId = node.properties?.decisionServiceRef;
+        const displayModelId = modelId || '""';
+        const modelName = node.properties?.decisionServiceName || '(none)';
+        const modelRole = node.properties?.decisionServiceRole || '(none)';
+        
+        console.log("\n" + "=".repeat(80));
+        console.log("🖱️ NODE SELECTED");
+        console.log("=".repeat(80));
+        console.log(`Node Label: "${node.label}"`);
+        console.log(`Node ID: ${node.id}`);
+        console.log(`Node Type: ${node.type}`);
+        console.log(`Node Properties:`, node.properties);
+        console.log(`Model ID (decisionServiceRef): ${displayModelId}`);
+        console.log(`Model Name (decisionServiceName): ${modelName}`);
+        console.log(`Model Role (decisionServiceRole): ${modelRole}`);
+        
+        if (modelId) {
+          console.log(`\n📌 This node references model: "${modelId}"`);
+          console.log(`   Will fetch DMN from: /repository/models/${modelId}/source`);
+        } else {
+          console.log(`\n⚠️ This node has NO model reference`);
+          console.log(`   Click "Browse" to select a decision table model`);
+        }
+        console.log("=".repeat(80) + "\n");
+        
         form.setFieldsValue({
           id: node.id,
           type: node.type,
@@ -45,6 +71,11 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
           x: node.position.x,
           y: node.position.y,
           properties: node.properties || {},
+          // ✅ CRITICAL: Explicitly set decisionServiceName for nested form field
+          ["properties"]: {
+            ...(node.properties || {}),
+            decisionServiceName: node.properties?.decisionServiceName || "",
+          },
         });
       } else {
         form.resetFields();
@@ -87,6 +118,19 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
         return category === 'dmn' || category === 'decision';
       });
 
+      console.log("\n" + "=".repeat(80));
+      console.log("📦 Available DMN Models Loaded");
+      console.log("=".repeat(80));
+      dmnModels.forEach(model => {
+        console.log(`\nModel:`);
+        console.log(`  ID: "${model.id}"`);
+        console.log(`  Name: "${model.name}"`);
+        console.log(`  Category: "${model.category}"`);
+        console.log(`  Key: "${model.key}"`);
+        console.log(`  Full Model:`, model);
+      });
+      console.log("\n" + "=".repeat(80) + "\n");
+
       // Map to available services
       const services = dmnModels.map(model => ({
         id: model.id || '',
@@ -105,6 +149,14 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
     if (editor && selectedNode) {
       const service = availableServices.find((s) => s.id === serviceId);
       if (service) {
+        console.log("\n" + "=".repeat(80));
+        console.log("🔗 Setting decisionServiceRef");
+        console.log("=".repeat(80));
+        console.log(`Node: "${selectedNode.label}" (${selectedNode.id})`);
+        console.log(`Service ID: "${serviceId}"`);
+        console.log(`Service Name: "${service.name}"`);
+        console.log("=".repeat(80) + "\n");
+        
         // Update node properties in editor
         editor.updateNodeProperty(
           selectedNode.id,
@@ -157,6 +209,34 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
     <div className="p-4 bg-gray-50 h-full border-l border-gray-200 overflow-y-auto">
       <h3 className="text-lg font-semibold mb-4">Properties</h3>
 
+      {/* Debug Info: Show current decisionServiceRef status */}
+      {selectedNode && selectedNode.type === "decision" && (
+        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded text-xs">
+          <div className="font-semibold text-blue-900 mb-2">🖱️ Node Model Reference Info</div>
+          <div className="text-blue-700 font-mono space-y-1">
+            <div>
+              <span className="font-bold">Model ID:</span> {selectedNode.properties?.decisionServiceRef ? `"${selectedNode.properties.decisionServiceRef}"` : '""'}
+            </div>
+            <div>
+              <span className="font-bold">Model Name:</span> {selectedNode.properties?.decisionServiceName || "(none)"}
+            </div>
+            <div>
+              <span className="font-bold">Role:</span> {selectedNode.properties?.decisionServiceRole || "(none)"}
+            </div>
+            {selectedNode.properties?.decisionServiceRef && (
+              <div className="mt-2 pt-2 border-t border-blue-200 text-blue-600">
+                ✅ Will fetch: /repository/models/{selectedNode.properties.decisionServiceRef}/source
+              </div>
+            )}
+            {!selectedNode.properties?.decisionServiceRef && (
+              <div className="mt-2 pt-2 border-t border-blue-200 text-orange-600">
+                ⚠️ No model reference - Click "Browse" to select one
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <Form
         form={form}
         layout="vertical"
@@ -195,7 +275,7 @@ export const PropertyPanel: React.FC<PropertyPanelProps> = ({
             >
               <Input
                 placeholder="Select a decision service"
-                readOnly
+                disabled
                 addonAfter={
                   <Button
                     type="text"

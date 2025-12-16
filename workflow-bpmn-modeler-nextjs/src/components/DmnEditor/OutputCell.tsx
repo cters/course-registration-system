@@ -64,12 +64,13 @@ const OutputCell: React.FC<OutputCellProps> = React.memo(({
           }}
           getPopupContainer={(trigger) => trigger.parentNode as HTMLElement}
         >
+          <Option value="-">– (not applicable)</Option>
           <Option value="true">true</Option>
           <Option value="false">false</Option>
         </Select>
       ) : outputType.toLowerCase() === 'date' ? (
         <DatePicker
-          value={outputValue ? dayjs(outputValue, 'YYYY-MM-DD') : null}
+          value={outputValue && outputValue !== '-' ? dayjs(outputValue, 'YYYY-MM-DD') : null}
           onChange={(date) => handleCellChange(rule.id, 'output', output.id, date ? date.format('YYYY-MM-DD') : '')}
           placeholder={isLastRow ? "Select date..." : "–"}
           size="small"
@@ -114,6 +115,7 @@ const OutputCell: React.FC<OutputCellProps> = React.memo(({
           }}
           getPopupContainer={(trigger) => trigger.parentNode as HTMLElement}
         >
+          <Option value="-">– (not applicable)</Option>
           {output.allowedValues.map(val => (
             <Option key={val} value={val}>
               {val}
@@ -123,8 +125,15 @@ const OutputCell: React.FC<OutputCellProps> = React.memo(({
       ) : (
         <Input
           value={outputValue}
-          onChange={(e) => handleCellChange(rule.id, 'output', output.id, e.target.value)}
-          placeholder={isLastRow ? "Type to add new rule..." : "–"}
+          onChange={(e) => {
+            let value = e.target.value;
+            // ✅ Auto-quote string values (if type is string and value is not empty/dash/quoted)
+            if (outputType.toLowerCase() === 'string' && value && value !== '-' && !value.startsWith('"') && !value.endsWith('"')) {
+              value = `"${value}"`;
+            }
+            handleCellChange(rule.id, 'output', output.id, value);
+          }}
+          placeholder={isLastRow ? "Type to add new rule... (use '-' for not applicable)" : "–"}
           style={{ 
             border: isLastRow ? '1px solid #d9d9d9' : 'none', 
             backgroundColor: isLastRow ? '#ffffff' : 'transparent', 
