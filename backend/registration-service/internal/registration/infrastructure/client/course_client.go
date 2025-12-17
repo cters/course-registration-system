@@ -36,6 +36,10 @@ func (cc *CourseClient) GetClassDetails(ctx context.Context, req *course.GetClas
 	panic("implement me")
 }
 
+func (cc *CourseClient) GetSchedulesByClassIDs(ctx context.Context, req *course.GetSchedulesByClassIDsRequest, opts ...grpc.CallOption) (*course.GetSchedulesByClassIDsResponse, error) {
+	return cc.client.GetSchedulesByClassIDs(ctx, req, opts...)
+}
+
 func (cc *CourseClient) Close() error {
 	return cc.conn.Close()
 }

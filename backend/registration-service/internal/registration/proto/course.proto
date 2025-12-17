@@ -8,6 +8,8 @@ service CourseService {
   rpc GetFullCourseInfoById(GetCourseByIdRequest)
       returns (GetCourseByIdResponse);
   rpc GetClassDetails(GetClassDetailsRequest) returns (GetClassDetailsResponse);
+  rpc GetSchedulesByClassIDs(GetSchedulesByClassIDsRequest)
+      returns (GetSchedulesByClassIDsResponse);
   rpc ValidateClassAvailabilityAndGetVersion(
       ValidateClassAvailabilityAndGetVersionRequest)
       returns (ValidateClassAvailabilityAndGetVersionResponse);
@@ -67,4 +69,25 @@ message Class {
   string PracticeRoom = 16;
   string StudyWeek = 17;
   int32 Version = 18;
+}
+
+message GetSchedulesByClassIDsRequest {
+  repeated int32 ClassIDs = 1;
+}
+
+message Schedule {
+  int32 ScheduleID = 1;
+  int32 ClassID = 2;
+  int32 DayOfWeek = 3;
+  int32 PeriodStart = 4;
+  int32 PeriodEnd = 5;
+  int32 RoomID = 6;
+  string RoomName = 7;
+  string RoomBuilding = 8;
+  string Campus = 9;
+  string Weeks = 10;
+}
+
+message GetSchedulesByClassIDsResponse {
+  repeated Schedule Schedules = 1;
 }

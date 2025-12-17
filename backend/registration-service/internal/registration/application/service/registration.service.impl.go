@@ -403,6 +403,47 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 		return nil, response.NewNotFoundError("registration period")
 	}
 
+	// Extract class IDs to fetch schedules
+	classIDs := make([]int32, 0, len(registrations))
+	for _, reg := range registrations {
+		classIDs = append(classIDs, reg.ClassID)
+	}
+
+	// Get schedules for all classes
+	var schedulesByClassID map[int32][]dto.ScheduleInfo
+	if len(classIDs) > 0 && r.courseClient != nil {
+		qctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
+		schedResp, err := r.courseClient.GetSchedulesByClassIDs(qctx, &course.GetSchedulesByClassIDsRequest{
+			ClassIDs: classIDs,
+		})
+		cancel()
+
+		if err != nil {
+			r.logger.Warn("course.GetSchedulesByClassIDs failed", zap.Error(err))
+			schedulesByClassID = make(map[int32][]dto.ScheduleInfo)
+		} else if schedResp != nil {
+			// Group schedules by class ID
+			schedulesByClassID = make(map[int32][]dto.ScheduleInfo)
+			for _, sched := range schedResp.Schedules {
+				schedulesByClassID[sched.ClassID] = append(schedulesByClassID[sched.ClassID], dto.ScheduleInfo{
+					ScheduleID:   sched.ScheduleID,
+					DayOfWeek:    int16(sched.DayOfWeek),
+					PeriodStart:  int16(sched.PeriodStart),
+					PeriodEnd:    int16(sched.PeriodEnd),
+					RoomID:       sched.RoomID,
+					RoomName:     sched.RoomName,
+					RoomBuilding: sched.RoomBuilding,
+					Campus:       sched.Campus,
+					Weeks:        sched.Weeks,
+				})
+			}
+		} else {
+			schedulesByClassID = make(map[int32][]dto.ScheduleInfo)
+		}
+	} else {
+		schedulesByClassID = make(map[int32][]dto.ScheduleInfo)
+	}
+
 	out := make([]*dto.DetailedClassInfo, 0, len(registrations))
 
 	for _, reg := range registrations {
@@ -423,6 +464,7 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 			StartDate:         period_detail.StartDate,
 			EndDate:           period_detail.EndDate,
 			IsActive:          period_detail.IsActive,
+			Schedules:         schedulesByClassID[reg.ClassID],
 		}
 
 		// Enrich: gọi gRPC với timeout ngắn; thất bại thì giữ dữ liệu base
