@@ -21,6 +21,7 @@ type sClassService struct {
 	classRepo          repo.ClassRepository
 	classDomainService service.IClassDomainService
 	scheduleRepo       repo.ScheduleRepository
+	scheduleService    IScheduleService
 	authClient         client.IAuthClient
 	logger             *zap.Logger
 	redisClient        *redis.Client
@@ -229,6 +230,32 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 		return nil, response.NewInternalServerError(fmt.Errorf("get classes by course: %w", err))
 	}
 
+	// Extract class IDs to fetch schedules
+	classIDs := make([]int32, 0, len(results))
+	for _, r := range results {
+		classIDs = append(classIDs, r.ClassID)
+	}
+
+	// Get schedules for all classes
+	var schedulesByClassID map[int32][]dto.GetScheduleRes
+	if len(classIDs) > 0 {
+		schedulesRes, err := s.scheduleService.GetSchedulesByClassIDs(ctx, classIDs)
+		if err != nil {
+			s.logger.Warn("Failed to get schedules for classes", zap.Error(err))
+			schedulesByClassID = make(map[int32][]dto.GetScheduleRes)
+		} else if schedulesRes != nil {
+			// Group schedules by class ID
+			schedulesByClassID = make(map[int32][]dto.GetScheduleRes)
+			for _, sched := range schedulesRes.Schedules {
+				schedulesByClassID[sched.ClassID] = append(schedulesByClassID[sched.ClassID], sched)
+			}
+		} else {
+			schedulesByClassID = make(map[int32][]dto.GetScheduleRes)
+		}
+	} else {
+		schedulesByClassID = make(map[int32][]dto.GetScheduleRes)
+	}
+
 	classes := make([]*dto.GetClassRes, 0, len(results))
 	for _, r := range results {
 		classes = append(classes, &dto.GetClassRes{
@@ -248,6 +275,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 			PracticeInstructorID: r.PracticeInstructorID,
 			CreatedAt:            r.CreatedAt,
 			UpdatedAt:            r.UpdatedAt,
+			Schedules:            schedulesByClassID[r.ClassID],
 		})
 	}
 
@@ -347,6 +375,7 @@ func ClassServiceImpl(
 	classRepo repo.ClassRepository,
 	classDomainService service.IClassDomainService,
 	scheduleRepo repo.ScheduleRepository,
+	scheduleService IScheduleService,
 	authClient client.IAuthClient,
 	logger *zap.Logger,
 	redisClient *redis.Client,
@@ -355,6 +384,7 @@ func ClassServiceImpl(
 		classRepo:          classRepo,
 		classDomainService: classDomainService,
 		scheduleRepo:       scheduleRepo,
+		scheduleService:    scheduleService,
 		authClient:         authClient,
 		logger:             logger,
 		redisClient:        redisClient,

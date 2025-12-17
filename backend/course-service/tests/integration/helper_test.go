@@ -68,8 +68,8 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	// Create application services
 	courseInfoService := courseappsvc.CourseInfoImpl(courseRepo, subjectRepo, cfg, logger, redisClient)
 	courseAdminService := courseappsvc.CourseAdminImpl(courseRepo, subjectRepo, cfg, logger, redisClient)
-	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, mockAuthClient, logger, redisClient)
 	scheduleService := courseappsvc.ScheduleServiceImpl(scheduleRepo, mockRegistrationClient, logger, redisClient)
+	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, scheduleService, mockAuthClient, logger, redisClient)
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{SecretKey: "test-secret", TokenExpiration: 15 * time.Minute})

@@ -61,7 +61,16 @@ func InitClass(
 	defer authClient.Close()
 	classDomainService := domainService.NewClassDomainService()
 	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
-	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, authClient, logger, redisClient)
+	
+	// Initialize Schedule Service
+	registrationClient, err := client.NewRegistrationClient(config.RegistrationServiceURL)
+	if err != nil {
+		logger.Error("Failed to initialize registration client", zap.Error(err))
+		panic(err)
+	}
+	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient)
+	
+	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, scheduleService, authClient, logger, redisClient)
 	handler := http.NewClassHandler(classService)
 	return handler
 }

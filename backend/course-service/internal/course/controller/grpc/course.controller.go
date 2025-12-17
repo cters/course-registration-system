@@ -13,8 +13,9 @@ import (
 )
 
 type CourseServer struct {
-	courseInfo   course_service.ICourseInfo
-	classService course_service.IClassService
+	courseInfo    course_service.ICourseInfo
+	classService  course_service.IClassService
+	scheduleService course_service.IScheduleService
 	course.UnimplementedCourseServiceServer
 }
 
@@ -102,12 +103,41 @@ func (s *CourseServer) UpdateClassAddOneEnrollment(ctx context.Context, req *cou
 	return &course.UpdateClassAddOneEnrollmentResponse{}, nil
 }
 
+func (s *CourseServer) GetSchedulesByClassIDs(ctx context.Context, req *course.GetSchedulesByClassIDsRequest) (resp *course.GetSchedulesByClassIDsResponse, err error) {
+	out, err := s.scheduleService.GetSchedulesByClassIDs(ctx, req.ClassIDs)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to retrieve schedules: %v", err)
+	}
+
+	schedules := make([]*course.Schedule, 0, len(out.Schedules))
+	for _, sched := range out.Schedules {
+		schedules = append(schedules, &course.Schedule{
+			ScheduleID:   sched.ScheduleID,
+			ClassID:      sched.ClassID,
+			DayOfWeek:    int32(sched.DayOfWeek),
+			PeriodStart:  int32(sched.PeriodStart),
+			PeriodEnd:    int32(sched.PeriodEnd),
+			RoomID:       sched.RoomID,
+			RoomName:     sched.RoomName,
+			RoomBuilding: sched.RoomBuilding,
+			Campus:       sched.Campus,
+			Weeks:        sched.Weeks,
+		})
+	}
+
+	return &course.GetSchedulesByClassIDsResponse{
+		Schedules: schedules,
+	}, nil
+}
+
 func NewCourseServer(
 	courseInfo course_service.ICourseInfo,
 	classService course_service.IClassService,
+	scheduleService course_service.IScheduleService,
 ) *CourseServer {
 	return &CourseServer{
-		courseInfo:   courseInfo,
-		classService: classService,
+		courseInfo:      courseInfo,
+		classService:    classService,
+		scheduleService: scheduleService,
 	}
 }

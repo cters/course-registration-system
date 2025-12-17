@@ -56,10 +56,18 @@ func InitializeGRPCServer(
 	}
 	defer registrationClient.Close()
 
+	scheduleService := service.ScheduleServiceImpl(
+		scheduleRepo,
+		registrationClient,
+		logger,
+		redisClient,
+	)
+
 	classService := service.ClassServiceImpl(
 		classRepo,
 		classDomainService,
 		scheduleRepo,
+		scheduleService,
 		authClient,
 		logger,
 		redisClient,
@@ -73,7 +81,7 @@ func InitializeGRPCServer(
 	// )
 
 	grpcServer := grpc.NewServer()
-	courseServer := grpc_server.NewCourseServer(courseInfo, classService)
+	courseServer := grpc_server.NewCourseServer(courseInfo, classService, scheduleService)
 
 	course.RegisterCourseServiceServer(grpcServer, courseServer)
 	log.Printf("gRPC server listening at %v", lis.Addr())
