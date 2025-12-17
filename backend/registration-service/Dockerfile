@@ -17,6 +17,7 @@ COPY --from=builder /app/main /app/main
 
 # Expose the port the app runs on
 EXPOSE 9093
+EXPOSE 50053
 
 # Command to run the executable
 ENTRYPOINT ["/app/main"]
