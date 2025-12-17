@@ -116,7 +116,7 @@ func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res inte
 	}
 
 	// Return the list of courses in the response
-	return out, nil
+	return mapAppCoursesToHTTP(out), nil
 }
 
 // CreateCourse godoc
