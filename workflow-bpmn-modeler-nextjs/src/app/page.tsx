@@ -15,12 +15,14 @@ import {
   NodeIndexOutlined,
   TableOutlined,
   FormOutlined,
-  FileTextOutlined
+  FileTextOutlined,
+  ImportOutlined
 } from '@ant-design/icons';
 import { Input, Button, Table, Avatar, Space, Row, Col, Dropdown, Tag, Form, Upload, message, Modal } from 'antd';
 import { useModels, useModel } from '@/hooks';
 import { ModelRequest, QueryModelsParams } from '@/types';
 import CreateModelModal from '@/components/CreateModelModal';
+import { ImportDmnModal } from '@/components/modals/ImportDmnModal';
 
 const { Search } = Input;
 
@@ -30,6 +32,7 @@ export default function HomePage() {
   const [filterValue, setFilterValue] = useState('');
   const [activeTab, setActiveTab] = useState('main-models');
   const [isCreateModalVisible, setIsCreateModalVisible] = useState<boolean>(false);
+  const [isImportModalVisible, setIsImportModalVisible] = useState<boolean>(false);
   const [editingModel, setEditingModel] = useState<string | null>(null);
   const [deleteModalVisible, setDeleteModalVisible] = useState<boolean>(false);
   const [modelToDelete, setModelToDelete] = useState<string | null>(null);
@@ -84,6 +87,16 @@ export default function HomePage() {
 
   const handleCreateModel = () => {
     setIsCreateModalVisible(true);
+  };
+
+  const handleImportModel = () => {
+    setIsImportModalVisible(true);
+  };
+
+  const handleImportSuccess = (modelId: string, modelName: string) => {
+    // Refetch models and navigate to DMN editor
+    refetch();
+    router.push(`/dmn?modelId=${modelId}&modelName=${encodeURIComponent(modelName)}`);
   };
 
   const handleCreateModelSubmit = async (values: ModelRequest) => {
@@ -513,6 +526,20 @@ export default function HomePage() {
                 Search
           </Button>
             </div>
+            <Button 
+              type="default"
+              icon={<ImportOutlined />}
+              onClick={handleImportModel}
+              style={{
+                borderRadius: '20px',
+                height: '32px',
+                paddingLeft: '16px',
+                paddingRight: '16px'
+              }}
+              title="Import DMN model"
+            >
+              Import
+            </Button>
           <Button 
             type="primary" 
               icon={<PlusOutlined />}
@@ -593,6 +620,16 @@ export default function HomePage() {
           refetch();
         }}
         tenantId="default"
+      />
+
+      {/* Import DMN Modal */}
+      <ImportDmnModal
+        visible={isImportModalVisible}
+        onCancel={() => setIsImportModalVisible(false)}
+        onSuccess={handleImportSuccess}
+        onBeforeClose={() => {
+          setIsImportModalVisible(false);
+        }}
       />
 
       {/* Delete Confirmation Modal */}

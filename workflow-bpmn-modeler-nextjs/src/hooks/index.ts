@@ -18,3 +18,6 @@ export { useDeployment } from './useDeployment';
 // Decision Service deployment hooks
 export { useDeployDecisionService } from './useDeployDecisionService';
 export { useDmnDeployment } from './useDmnDeployment';
+
+// DMN Import hook
+export { useImportDmn } from './useImportDmn';
