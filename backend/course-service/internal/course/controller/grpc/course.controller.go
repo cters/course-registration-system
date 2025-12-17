@@ -93,6 +93,15 @@ func (s *CourseServer) ValidateClassAvailabilityAndGetVersion(ctx context.Contex
 	}, err
 }
 
+func (s *CourseServer) UpdateClassAddOneEnrollment(ctx context.Context, req *course.UpdateClassAddOneEnrollmentRequest) (res *course.UpdateClassAddOneEnrollmentResponse, err error) {
+	err = s.classService.UpdateClassAddOneEnrollment(ctx, req.ClassID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to update class enrollment: %v", err)
+	}
+
+	return &course.UpdateClassAddOneEnrollmentResponse{}, nil
+}
+
 func NewCourseServer(
 	courseInfo course_service.ICourseInfo,
 	classService course_service.IClassService,

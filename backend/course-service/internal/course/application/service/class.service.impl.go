@@ -329,6 +329,20 @@ func (s *sClassService) ValidateClassAvailabilityAndGetVersion(ctx context.Conte
 	return true, newClass.Version, nil
 }
 
+func (s *sClassService) UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (err error) {
+	_, err = s.classRepo.UpdateClassAddOneEnrollment(ctx, classID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return response.NewAPIError(
+				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
+				map[string]any{"class_id": classID},
+			)
+		}
+		return response.NewInternalServerError(fmt.Errorf("update class add one enrollment: %w", err))
+	}
+	return nil
+}
+
 func ClassServiceImpl(
 	classRepo repo.ClassRepository,
 	classDomainService service.IClassDomainService,

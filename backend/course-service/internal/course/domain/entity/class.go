@@ -12,6 +12,7 @@ type Class struct {
 	GroupClass           string    `json:"group_class"`            // Optional group class
 	RoomID               int32     `json:"room_id"`                // Foreign key to room (default: 0)
 	Language             string    `json:"language"`               // Language of instruction (default: "Vietnamese")
+	ClassEnrollment      int32     `json:"class_enrollment"`       // Current enrollment count (default: 0)
 	TheoryLecturer       string    `json:"theory_lecturer"`        // Theory lecturer name (default: "")
 	PracticeLecturer     string    `json:"practice_lecturer"`      // Practice lecturer name (default: "")
 	PracticeRoomID       int32     `json:"practice_room_id"`       // Foreign key to practice room (default: 0)

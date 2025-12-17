@@ -249,6 +249,14 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// ────────────────────────────────────────────────────────────────────────
 	// PHASE 5: PERSISTENCE (Only if all validations pass)
 	// ────────────────────────────────────────────────────────────────────────
+	_, err = r.courseClient.UpdateClassAddOneEnrollment(ctx, &course.UpdateClassAddOneEnrollmentRequest{
+		ClassID: regisReq.ClassId,
+	})
+	if err != nil {
+		// Class is likely full
+		return response.NewConflictError(fmt.Errorf("update class enrollment: %w", err))
+	}
+
 	result, err := r.regisRepo.CreateRegistrationWithTx(
 		ctx,
 		regisReq.StudentId,

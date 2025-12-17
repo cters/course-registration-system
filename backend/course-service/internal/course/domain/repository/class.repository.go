@@ -35,6 +35,8 @@ type ClassRepository interface {
 	// For registration service, returns complete class information
 	GetClassWithDetails(ctx context.Context, classID int32) (*entity.Class, error)
 
+	UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (*entity.Class, error)
+
 	// Uncommented methods - implement as needed
 	// GetClassesByRoom(ctx context.Context, roomID int32) ([]*entity.Class, error)
 	// CountClassesBySemester(ctx context.Context) ([]*entity.SemesterClassCount, error)

@@ -21,5 +21,7 @@ type (
 		GetClassDetails(ctx context.Context, classID int32) (output *httpDto.ClassDetailsRes, err error)
 
 		ValidateClassAvailabilityAndGetVersion(ctx context.Context, newClassID int32, registeredClassIDs []int32, hasSchedules bool) (isAvailable bool, version int32, err error)
+
+		UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (err error)
 	}
 )

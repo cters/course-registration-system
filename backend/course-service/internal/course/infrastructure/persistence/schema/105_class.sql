@@ -8,6 +8,7 @@ CREATE TABLE
         class_semester VARCHAR(5) NOT NULL,
         group_class VARCHAR(10) NOT NULL,
         room_id INTEGER,
+        class_enrollment INTEGER NOT NULL DEFAULT 0,
         language VARCHAR(20) DEFAULT 'Vietnamese',
         theory_lecturer VARCHAR(100),
         practice_lecturer VARCHAR(100),

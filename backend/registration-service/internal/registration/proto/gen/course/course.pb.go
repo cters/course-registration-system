@@ -21,6 +21,86 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type UpdateClassAddOneEnrollmentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClassID       int32                  `protobuf:"varint,1,opt,name=ClassID,proto3" json:"ClassID,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateClassAddOneEnrollmentRequest) Reset() {
+	*x = UpdateClassAddOneEnrollmentRequest{}
+	mi := &file_internal_registration_proto_course_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateClassAddOneEnrollmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateClassAddOneEnrollmentRequest) ProtoMessage() {}
+
+func (x *UpdateClassAddOneEnrollmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_registration_proto_course_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateClassAddOneEnrollmentRequest.ProtoReflect.Descriptor instead.
+func (*UpdateClassAddOneEnrollmentRequest) Descriptor() ([]byte, []int) {
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *UpdateClassAddOneEnrollmentRequest) GetClassID() int32 {
+	if x != nil {
+		return x.ClassID
+	}
+	return 0
+}
+
+type UpdateClassAddOneEnrollmentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateClassAddOneEnrollmentResponse) Reset() {
+	*x = UpdateClassAddOneEnrollmentResponse{}
+	mi := &file_internal_registration_proto_course_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateClassAddOneEnrollmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateClassAddOneEnrollmentResponse) ProtoMessage() {}
+
+func (x *UpdateClassAddOneEnrollmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_registration_proto_course_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateClassAddOneEnrollmentResponse.ProtoReflect.Descriptor instead.
+func (*UpdateClassAddOneEnrollmentResponse) Descriptor() ([]byte, []int) {
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{1}
+}
+
 type ValidateClassAvailabilityAndGetVersionRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	NewClassID         int32                  `protobuf:"varint,1,opt,name=NewClassID,proto3" json:"NewClassID,omitempty"`
@@ -32,7 +112,7 @@ type ValidateClassAvailabilityAndGetVersionRequest struct {
 
 func (x *ValidateClassAvailabilityAndGetVersionRequest) Reset() {
 	*x = ValidateClassAvailabilityAndGetVersionRequest{}
-	mi := &file_internal_registration_proto_course_proto_msgTypes[0]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +124,7 @@ func (x *ValidateClassAvailabilityAndGetVersionRequest) String() string {
 func (*ValidateClassAvailabilityAndGetVersionRequest) ProtoMessage() {}
 
 func (x *ValidateClassAvailabilityAndGetVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_registration_proto_course_proto_msgTypes[0]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +137,7 @@ func (x *ValidateClassAvailabilityAndGetVersionRequest) ProtoReflect() protorefl
 
 // Deprecated: Use ValidateClassAvailabilityAndGetVersionRequest.ProtoReflect.Descriptor instead.
 func (*ValidateClassAvailabilityAndGetVersionRequest) Descriptor() ([]byte, []int) {
-	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{0}
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ValidateClassAvailabilityAndGetVersionRequest) GetNewClassID() int32 {
@@ -91,7 +171,7 @@ type ValidateClassAvailabilityAndGetVersionResponse struct {
 
 func (x *ValidateClassAvailabilityAndGetVersionResponse) Reset() {
 	*x = ValidateClassAvailabilityAndGetVersionResponse{}
-	mi := &file_internal_registration_proto_course_proto_msgTypes[1]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -103,7 +183,7 @@ func (x *ValidateClassAvailabilityAndGetVersionResponse) String() string {
 func (*ValidateClassAvailabilityAndGetVersionResponse) ProtoMessage() {}
 
 func (x *ValidateClassAvailabilityAndGetVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_registration_proto_course_proto_msgTypes[1]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -116,7 +196,7 @@ func (x *ValidateClassAvailabilityAndGetVersionResponse) ProtoReflect() protoref
 
 // Deprecated: Use ValidateClassAvailabilityAndGetVersionResponse.ProtoReflect.Descriptor instead.
 func (*ValidateClassAvailabilityAndGetVersionResponse) Descriptor() ([]byte, []int) {
-	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{1}
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ValidateClassAvailabilityAndGetVersionResponse) GetIsAvailable() bool {
@@ -142,7 +222,7 @@ type GetCourseByIdRequest struct {
 
 func (x *GetCourseByIdRequest) Reset() {
 	*x = GetCourseByIdRequest{}
-	mi := &file_internal_registration_proto_course_proto_msgTypes[2]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -154,7 +234,7 @@ func (x *GetCourseByIdRequest) String() string {
 func (*GetCourseByIdRequest) ProtoMessage() {}
 
 func (x *GetCourseByIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_registration_proto_course_proto_msgTypes[2]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -167,7 +247,7 @@ func (x *GetCourseByIdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCourseByIdRequest.ProtoReflect.Descriptor instead.
 func (*GetCourseByIdRequest) Descriptor() ([]byte, []int) {
-	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{2}
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetCourseByIdRequest) GetId() string {
@@ -186,7 +266,7 @@ type GetCourseByIdResponse struct {
 
 func (x *GetCourseByIdResponse) Reset() {
 	*x = GetCourseByIdResponse{}
-	mi := &file_internal_registration_proto_course_proto_msgTypes[3]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -198,7 +278,7 @@ func (x *GetCourseByIdResponse) String() string {
 func (*GetCourseByIdResponse) ProtoMessage() {}
 
 func (x *GetCourseByIdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_registration_proto_course_proto_msgTypes[3]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -211,7 +291,7 @@ func (x *GetCourseByIdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCourseByIdResponse.ProtoReflect.Descriptor instead.
 func (*GetCourseByIdResponse) Descriptor() ([]byte, []int) {
-	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{3}
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetCourseByIdResponse) GetCourse() *Course {
@@ -230,7 +310,7 @@ type GetClassDetailsRequest struct {
 
 func (x *GetClassDetailsRequest) Reset() {
 	*x = GetClassDetailsRequest{}
-	mi := &file_internal_registration_proto_course_proto_msgTypes[4]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -242,7 +322,7 @@ func (x *GetClassDetailsRequest) String() string {
 func (*GetClassDetailsRequest) ProtoMessage() {}
 
 func (x *GetClassDetailsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_registration_proto_course_proto_msgTypes[4]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -255,7 +335,7 @@ func (x *GetClassDetailsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClassDetailsRequest.ProtoReflect.Descriptor instead.
 func (*GetClassDetailsRequest) Descriptor() ([]byte, []int) {
-	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{4}
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetClassDetailsRequest) GetClassId() int32 {
@@ -274,7 +354,7 @@ type GetClassDetailsResponse struct {
 
 func (x *GetClassDetailsResponse) Reset() {
 	*x = GetClassDetailsResponse{}
-	mi := &file_internal_registration_proto_course_proto_msgTypes[5]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -286,7 +366,7 @@ func (x *GetClassDetailsResponse) String() string {
 func (*GetClassDetailsResponse) ProtoMessage() {}
 
 func (x *GetClassDetailsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_registration_proto_course_proto_msgTypes[5]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -299,7 +379,7 @@ func (x *GetClassDetailsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClassDetailsResponse.ProtoReflect.Descriptor instead.
 func (*GetClassDetailsResponse) Descriptor() ([]byte, []int) {
-	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{5}
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetClassDetailsResponse) GetClass() *Class {
@@ -325,7 +405,7 @@ type Course struct {
 
 func (x *Course) Reset() {
 	*x = Course{}
-	mi := &file_internal_registration_proto_course_proto_msgTypes[6]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -337,7 +417,7 @@ func (x *Course) String() string {
 func (*Course) ProtoMessage() {}
 
 func (x *Course) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_registration_proto_course_proto_msgTypes[6]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -350,7 +430,7 @@ func (x *Course) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Course.ProtoReflect.Descriptor instead.
 func (*Course) Descriptor() ([]byte, []int) {
-	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{6}
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Course) GetCourseID() int32 {
@@ -434,7 +514,7 @@ type Class struct {
 
 func (x *Class) Reset() {
 	*x = Class{}
-	mi := &file_internal_registration_proto_course_proto_msgTypes[7]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -446,7 +526,7 @@ func (x *Class) String() string {
 func (*Class) ProtoMessage() {}
 
 func (x *Class) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_registration_proto_course_proto_msgTypes[7]
+	mi := &file_internal_registration_proto_course_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -459,7 +539,7 @@ func (x *Class) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Class.ProtoReflect.Descriptor instead.
 func (*Class) Descriptor() ([]byte, []int) {
-	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{7}
+	return file_internal_registration_proto_course_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Class) GetClassId() int32 {
@@ -585,7 +665,10 @@ var File_internal_registration_proto_course_proto protoreflect.FileDescriptor
 
 const file_internal_registration_proto_course_proto_rawDesc = "" +
 	"\n" +
-	"(internal/registration/proto/course.proto\x12\x06course\"\xa3\x01\n" +
+	"(internal/registration/proto/course.proto\x12\x06course\">\n" +
+	"\"UpdateClassAddOneEnrollmentRequest\x12\x18\n" +
+	"\aClassID\x18\x01 \x01(\x05R\aClassID\"%\n" +
+	"#UpdateClassAddOneEnrollmentResponse\"\xa3\x01\n" +
 	"-ValidateClassAvailabilityAndGetVersionRequest\x12\x1e\n" +
 	"\n" +
 	"NewClassID\x18\x01 \x01(\x05R\n" +
@@ -632,11 +715,12 @@ const file_internal_registration_proto_course_proto_rawDesc = "" +
 	"\x06Campus\x18\x0f \x01(\tR\x06Campus\x12\"\n" +
 	"\fPracticeRoom\x18\x10 \x01(\tR\fPracticeRoom\x12\x1c\n" +
 	"\tStudyWeek\x18\x11 \x01(\tR\tStudyWeek\x12\x18\n" +
-	"\aVersion\x18\x12 \x01(\x05R\aVersion2\xd3\x02\n" +
+	"\aVersion\x18\x12 \x01(\x05R\aVersion2\xcb\x03\n" +
 	"\rCourseService\x12T\n" +
 	"\x15GetFullCourseInfoById\x12\x1c.course.GetCourseByIdRequest\x1a\x1d.course.GetCourseByIdResponse\x12R\n" +
 	"\x0fGetClassDetails\x12\x1e.course.GetClassDetailsRequest\x1a\x1f.course.GetClassDetailsResponse\x12\x97\x01\n" +
-	"&ValidateClassAvailabilityAndGetVersion\x125.course.ValidateClassAvailabilityAndGetVersionRequest\x1a6.course.ValidateClassAvailabilityAndGetVersionResponseB\fZ\n" +
+	"&ValidateClassAvailabilityAndGetVersion\x125.course.ValidateClassAvailabilityAndGetVersionRequest\x1a6.course.ValidateClassAvailabilityAndGetVersionResponse\x12v\n" +
+	"\x1bUpdateClassAddOneEnrollment\x12*.course.UpdateClassAddOneEnrollmentRequest\x1a+.course.UpdateClassAddOneEnrollmentResponseB\fZ\n" +
 	"gen/courseb\x06proto3"
 
 var (
@@ -651,28 +735,32 @@ func file_internal_registration_proto_course_proto_rawDescGZIP() []byte {
 	return file_internal_registration_proto_course_proto_rawDescData
 }
 
-var file_internal_registration_proto_course_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_internal_registration_proto_course_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_internal_registration_proto_course_proto_goTypes = []any{
-	(*ValidateClassAvailabilityAndGetVersionRequest)(nil),  // 0: course.ValidateClassAvailabilityAndGetVersionRequest
-	(*ValidateClassAvailabilityAndGetVersionResponse)(nil), // 1: course.ValidateClassAvailabilityAndGetVersionResponse
-	(*GetCourseByIdRequest)(nil),                           // 2: course.GetCourseByIdRequest
-	(*GetCourseByIdResponse)(nil),                          // 3: course.GetCourseByIdResponse
-	(*GetClassDetailsRequest)(nil),                         // 4: course.GetClassDetailsRequest
-	(*GetClassDetailsResponse)(nil),                        // 5: course.GetClassDetailsResponse
-	(*Course)(nil),                                         // 6: course.Course
-	(*Class)(nil),                                          // 7: course.Class
+	(*UpdateClassAddOneEnrollmentRequest)(nil),             // 0: course.UpdateClassAddOneEnrollmentRequest
+	(*UpdateClassAddOneEnrollmentResponse)(nil),            // 1: course.UpdateClassAddOneEnrollmentResponse
+	(*ValidateClassAvailabilityAndGetVersionRequest)(nil),  // 2: course.ValidateClassAvailabilityAndGetVersionRequest
+	(*ValidateClassAvailabilityAndGetVersionResponse)(nil), // 3: course.ValidateClassAvailabilityAndGetVersionResponse
+	(*GetCourseByIdRequest)(nil),                           // 4: course.GetCourseByIdRequest
+	(*GetCourseByIdResponse)(nil),                          // 5: course.GetCourseByIdResponse
+	(*GetClassDetailsRequest)(nil),                         // 6: course.GetClassDetailsRequest
+	(*GetClassDetailsResponse)(nil),                        // 7: course.GetClassDetailsResponse
+	(*Course)(nil),                                         // 8: course.Course
+	(*Class)(nil),                                          // 9: course.Class
 }
 var file_internal_registration_proto_course_proto_depIdxs = []int32{
-	6, // 0: course.GetCourseByIdResponse.course:type_name -> course.Course
-	7, // 1: course.GetClassDetailsResponse.Class:type_name -> course.Class
-	2, // 2: course.CourseService.GetFullCourseInfoById:input_type -> course.GetCourseByIdRequest
-	4, // 3: course.CourseService.GetClassDetails:input_type -> course.GetClassDetailsRequest
-	0, // 4: course.CourseService.ValidateClassAvailabilityAndGetVersion:input_type -> course.ValidateClassAvailabilityAndGetVersionRequest
-	3, // 5: course.CourseService.GetFullCourseInfoById:output_type -> course.GetCourseByIdResponse
-	5, // 6: course.CourseService.GetClassDetails:output_type -> course.GetClassDetailsResponse
-	1, // 7: course.CourseService.ValidateClassAvailabilityAndGetVersion:output_type -> course.ValidateClassAvailabilityAndGetVersionResponse
-	5, // [5:8] is the sub-list for method output_type
-	2, // [2:5] is the sub-list for method input_type
+	8, // 0: course.GetCourseByIdResponse.course:type_name -> course.Course
+	9, // 1: course.GetClassDetailsResponse.Class:type_name -> course.Class
+	4, // 2: course.CourseService.GetFullCourseInfoById:input_type -> course.GetCourseByIdRequest
+	6, // 3: course.CourseService.GetClassDetails:input_type -> course.GetClassDetailsRequest
+	2, // 4: course.CourseService.ValidateClassAvailabilityAndGetVersion:input_type -> course.ValidateClassAvailabilityAndGetVersionRequest
+	0, // 5: course.CourseService.UpdateClassAddOneEnrollment:input_type -> course.UpdateClassAddOneEnrollmentRequest
+	5, // 6: course.CourseService.GetFullCourseInfoById:output_type -> course.GetCourseByIdResponse
+	7, // 7: course.CourseService.GetClassDetails:output_type -> course.GetClassDetailsResponse
+	3, // 8: course.CourseService.ValidateClassAvailabilityAndGetVersion:output_type -> course.ValidateClassAvailabilityAndGetVersionResponse
+	1, // 9: course.CourseService.UpdateClassAddOneEnrollment:output_type -> course.UpdateClassAddOneEnrollmentResponse
+	6, // [6:10] is the sub-list for method output_type
+	2, // [2:6] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
 	2, // [2:2] is the sub-list for extension extendee
 	0, // [0:2] is the sub-list for field type_name
@@ -689,7 +777,7 @@ func file_internal_registration_proto_course_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_registration_proto_course_proto_rawDesc), len(file_internal_registration_proto_course_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

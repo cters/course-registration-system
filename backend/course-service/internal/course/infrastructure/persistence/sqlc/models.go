@@ -16,6 +16,7 @@ type GoClass struct {
 	ClassSemester        string
 	GroupClass           string
 	RoomID               sql.NullInt32
+	ClassEnrollment      int32
 	Language             sql.NullString
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
