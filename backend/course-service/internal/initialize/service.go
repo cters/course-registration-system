@@ -91,3 +91,15 @@ func InitSchedule(
 	handler := http.NewScheduleHandler(scheduleService)
 	return handler
 }
+
+func InitStudentCourseTerm(
+	config setting.Config,
+	dbClients *setting.DatabaseClients,
+	logger *zap.Logger,
+	redisClient *redis.Client,
+) service.StudentCourseTermService {
+	studentCourseTermRepo := repo.NewStudentCourseTermRepository(dbClients.WriteDB, dbClients.ReadDB)
+	prerequisiteRepo := repo.NewPrerequisiteRepository(dbClients.WriteDB, dbClients.ReadDB)
+	studentCourseTermService := service.NewStudentCourseTermService(studentCourseTermRepo, prerequisiteRepo)
+	return studentCourseTermService
+}

@@ -103,6 +103,7 @@ type ClassDetailsRes struct {
 	ClassId              int32   `json:"class_id"`
 	SubjectCode          string  `json:"subject_code"`
 	SubjectName          string  `json:"subject_name"`
+	SubjectId            string  `json:"subject_id"`
 	Language             string  `json:"language"`
 	GroupClass          string  `json:"group_class"`
 	TheoryLecturer       string `json:"theory_lecturer"`

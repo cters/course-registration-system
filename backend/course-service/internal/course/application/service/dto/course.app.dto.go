@@ -32,6 +32,7 @@ type FullCourseInfo struct {
 	SubjectRequiredAccumulatedCreditRatio float64
 	SubjectForeignLanguageRequired        bool
 	SubjectNote                           string
+	SubjectLevel 						int32
 }
 
 type Subject struct {

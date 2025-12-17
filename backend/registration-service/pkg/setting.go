@@ -49,6 +49,7 @@ type Config struct {
 	LogCompress  bool   `mapstructure:"LOG_COMPRESS"`
 
 	CourseAddr string `mapstructure:"COURSE_ADDR"`
+	AuthAddr   string `mapstructure:"AUTH_ADDR"`
 
 	FlowableBaseURL  string `mapstructure:"FLOWABLE_BASE_URL"`
 	FlowableUsername string `mapstructure:"FLOWABLE_USERNAME"`

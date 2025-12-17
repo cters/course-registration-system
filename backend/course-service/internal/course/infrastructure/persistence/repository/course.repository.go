@@ -38,6 +38,7 @@ func (cr *courseRepository) GetFullCourseInfoById(ctx context.Context, courseId 
 			}
 			return ""
 		}(),
+		SubjectLevel: int32(result.SubjectLevel),
 	}, nil
 }
 

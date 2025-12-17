@@ -5,6 +5,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/middleware"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
+	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"go.uber.org/zap"
@@ -16,6 +17,7 @@ func InitRouter(
 	logger *zap.Logger,
 	redisClient *redis.Client,
 	courseClient course.CourseServiceClient,
+	authClient authproto.AuthServiceClient,
 ) *gin.Engine {
 	// Initialize the router
 	// This function will set up the routes and middlware for the application
@@ -50,6 +52,7 @@ func InitRouter(
 		logger,
 		redisClient,
 		courseClient,
+		authClient,
 	)
 	semesterHandler := InitSemester(
 		config,

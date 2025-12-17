@@ -27,6 +27,7 @@ type FullCourseInfo struct {
 	SubjectRequiredAccumulatedCreditRatio float64
 	SubjectForeignLanguageRequired        bool
 	SubjectNote                           string
+	SubjectLevel 						int32
 }
 
 // NewCourse gom các rule tạo Course ở domain layer.

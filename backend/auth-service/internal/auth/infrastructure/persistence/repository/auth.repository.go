@@ -134,6 +134,40 @@ func (ar *authRepository) GetUserById(ctx context.Context, userID int32) (*entit
 	}, nil
 }
 
+func (ar *authRepository) GetStudentEnrollmentFacts(ctx context.Context, studentID string) (*entity.StudentEnrollmentFacts, error) {
+	query := `
+		SELECT 
+			gs.student_english_certificate,
+			gs.student_enrollment_year,
+			gs.student_type,
+			gs.student_max_credits
+		FROM go_student gs
+		WHERE gs.student_id = $1
+	`
+	
+	row := ar.ReadDB.QueryRowContext(ctx, query, studentID)
+	
+	var hasEnglishCertificate bool
+	var enrollmentYear int32
+	var studentType string
+	var maxCredits int32
+	
+	err := row.Scan(&hasEnglishCertificate, &enrollmentYear, &studentType, &maxCredits)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("student not found: %w", err)
+		}
+		return nil, fmt.Errorf("failed to get student enrollment facts: %w", err)
+	}
+	
+	return &entity.StudentEnrollmentFacts{
+		HasEnglishCertificate: hasEnglishCertificate,
+		AcademicYear:          enrollmentYear,
+		StudentType:           studentType,
+		MaxCredits:            maxCredits,
+	}, nil
+}
+
 func NewAuthRepository(
 	writeDB *sql.DB,
 	readDB *sql.DB,

@@ -277,6 +277,14 @@ func (a *authService) GetUserById(ctx context.Context, userID int32) (*httpDto.G
 	}, nil
 }
 
+func (a *authService) GetStudentEnrollmentFacts(ctx context.Context, studentID string) (*entity.StudentEnrollmentFacts, error) {
+	facts, err := a.authRepo.GetStudentEnrollmentFacts(ctx, studentID)
+	if err != nil {
+		return nil, err
+	}
+	return facts, nil
+}
+
 func NewAuthService(
 	authRepo authRepo.AuthRepository,
 	config setting.Config,

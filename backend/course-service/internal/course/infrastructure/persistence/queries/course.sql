@@ -13,7 +13,8 @@ SELECT
     s.subject_graduation_type,
     s.subject_required_accumulated_credit_ratio,
     s.subject_foreign_language_required,
-    s.subject_note
+    s.subject_note,
+    s.subject_level
 FROM go_course c
 JOIN go_subject s ON c.subject_id = s.subject_id
 WHERE c.course_id = $1;

@@ -7,15 +7,17 @@ import (
 	"strconv"
 
 	course_service "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/proto/gen/course"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 type CourseServer struct {
-	courseInfo    course_service.ICourseInfo
-	classService  course_service.IClassService
-	scheduleService course_service.IScheduleService
+	courseInfo              course_service.ICourseInfo
+	classService            course_service.IClassService
+	scheduleService         course_service.IScheduleService
+	studentCourseTermService course_service.StudentCourseTermService
 	course.UnimplementedCourseServiceServer
 }
 
@@ -43,6 +45,7 @@ func (s *CourseServer) GetFullCourseInfoById(ctx context.Context, req *course.Ge
 			SubjectTitle:      out.SubjectTitle,
 			SubjectCredit:     out.SubjectCredit,
 			SubjectNote:       out.SubjectNote,
+			SubjectLevel: 		out.SubjectLevel,
 		},
 	}
 
@@ -63,6 +66,7 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 			ClassId:           out.ClassId,
 			SubjectCode:       out.SubjectCode,
 			SubjectName:       out.SubjectName,
+			SubjectId:         out.SubjectId,
 			Language:          out.Language,
 			GroupClass:        out.GroupClass,
 			TheoryLecturer:    out.TheoryLecturer,
@@ -80,6 +84,44 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 	}
 
 	return resp, nil
+}
+
+func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClassesByIdsRequest) (resp *course.GetClassesByIdsResponse, err error) {
+	classes := make([]*course.Class, 0, len(req.ClassIds))
+	
+	for _, classID := range req.ClassIds {
+		out, err := s.classService.GetClassDetails(ctx, classID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue // Skip classes not found
+			}
+			return nil, status.Errorf(codes.Internal, "failed to retrieve class details for ID %d: %v", classID, err)
+		}
+		
+		classes = append(classes, &course.Class{
+			ClassId:           out.ClassId,
+			SubjectCode:       out.SubjectCode,
+			SubjectName:       out.SubjectName,
+			SubjectId:         out.SubjectId,
+			Language:          out.Language,
+			GroupClass:        out.GroupClass,
+			TheoryLecturer:    out.TheoryLecturer,
+			PracticeLecturer:  out.PracticeLecturer,
+			TheoryCapacity:    out.TheoryCapacity,
+			PracticeCapacity:  out.PracticeCapacity,
+			CurrentEnrollment: int32(out.CurrentEnrollment),
+			DayOfWeek:         out.DayOfWeek,
+			TimeSlot:          out.TimeSlot,
+			Room:              out.Room,
+			Campus:            out.Campus,
+			PracticeRoom:      out.PracticeRoom,
+			StudyWeek:         out.StudyWeek,
+		})
+	}
+
+	return &course.GetClassesByIdsResponse{
+		Classes: classes,
+	}, nil
 }
 
 func (s *CourseServer) ValidateClassAvailabilityAndGetVersion(ctx context.Context, req *course.ValidateClassAvailabilityAndGetVersionRequest) (res *course.ValidateClassAvailabilityAndGetVersionResponse, err error) {
@@ -130,14 +172,106 @@ func (s *CourseServer) GetSchedulesByClassIDs(ctx context.Context, req *course.G
 	}, nil
 }
 
+func (s *CourseServer) GetStudentCourseHistoryByCourse(ctx context.Context, req *course.GetStudentCourseHistoryRequest) (resp *course.GetStudentCourseHistoryResponse, err error) {
+	courseID := int(req.CourseId)
+	
+	records, err := s.studentCourseTermService.GetStudentCourseHistoryByCourse(ctx, req.StudentId, courseID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to retrieve student course history: %v", err)
+	}
+
+	studentCourseRecords := make([]*course.StudentCourseRecord, 0, len(records))
+	for _, record := range records {
+		var grade float64
+		if record.Grade != nil {
+			grade = *record.Grade
+		}
+		
+		var creditsEarned float64
+		if record.CreditsEarned != nil {
+			creditsEarned = *record.CreditsEarned
+		}
+		
+		studentCourseRecords = append(studentCourseRecords, &course.StudentCourseRecord{
+			Id:               int32(record.ID),
+			StudentId:        record.StudentID,
+			CourseId:         int32(record.CourseID),
+			SubjectId:        record.SubjectID,
+			ClassId:          int32(record.ClassID),
+			SemesterId:       int32(record.SemesterID),
+			RegistrationDate: record.RegistrationDate.Format("2006-01-02"),
+			Grade:            grade,
+			Status:           record.Status,
+			CreditsEarned:    creditsEarned,
+		})
+	}
+
+	return &course.GetStudentCourseHistoryResponse{
+		Records: studentCourseRecords,
+	}, nil
+}
+
+func (s *CourseServer) CheckIfStudentTakesSubject(ctx context.Context, req *course.CheckIfStudentTakesSubjectRequest) (resp *course.CheckIfStudentTakesSubjectResponse, err error) {
+	hasTaken, err := s.studentCourseTermService.CheckIfStudentTakesSubject(ctx, req.StudentId, req.SubjectId)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to check if student takes subject: %v", err)
+	}
+
+	return &course.CheckIfStudentTakesSubjectResponse{
+		HasTaken: hasTaken,
+	}, nil
+}
+
+func (s *CourseServer) GetStudentPrerequisiteInfo(ctx context.Context, req *course.GetStudentPrerequisiteInfoRequest) (resp *course.GetStudentPrerequisiteInfoResponse, err error) {
+	info, err := s.studentCourseTermService.GetStudentPrerequisiteInfo(ctx, req.StudentId, req.SubjectId)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get student prerequisite info: %v", err)
+	}
+
+	return &course.GetStudentPrerequisiteInfoResponse{
+		TotalCreditsEarned: info.TotalCreditsEarned,
+		HasTakenSubject:    info.HasTakenSubject,
+		HasPassedSubject:   info.HasPassedSubject,
+		PrerequisiteSubjects: convertPrerequisiteSubjects(info.PrerequisiteSubjects),
+		CorequisiteSubjects: convertPrerequisiteSubjects(info.CorequisiteSubjects),
+		RecommendedSubjects: convertPrerequisiteSubjects(info.RecommendedSubjects),
+	}, nil
+}
+
+func convertPrerequisiteSubjects(subjects []*entity.PrerequisiteSubject) []*course.PrerequisiteSubjectInfo {
+	if subjects == nil {
+		return nil
+	}
+	result := make([]*course.PrerequisiteSubjectInfo, 0, len(subjects))
+	for _, s := range subjects {
+		var grade float64
+		if s.Grade != nil {
+			grade = *s.Grade
+		}
+		result = append(result, &course.PrerequisiteSubjectInfo{
+			SubjectId:    s.SubjectID,
+			SubjectCode:  s.SubjectCode,
+			SubjectName:  s.SubjectName,
+			SubjectCredit: s.SubjectCredit,
+			SubjectType:  s.SubjectType,
+			HasTaken:     s.HasTaken,
+			HasPassed:    s.HasPassed,
+			Grade:        grade,
+		})
+	}
+	return result
+}
+
 func NewCourseServer(
 	courseInfo course_service.ICourseInfo,
 	classService course_service.IClassService,
 	scheduleService course_service.IScheduleService,
+	studentCourseTermService course_service.StudentCourseTermService,
 ) *CourseServer {
 	return &CourseServer{
-		courseInfo:      courseInfo,
-		classService:    classService,
-		scheduleService: scheduleService,
+		courseInfo:              courseInfo,
+		classService:            classService,
+		scheduleService:         scheduleService,
+		studentCourseTermService: studentCourseTermService,
 	}
 }

@@ -810,7 +810,66 @@ export default function DecisionServiceEditor({
     const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
 
     // Build decision elements from nodes
-    const decisionElements = nodes.map((node, index) => `
+    const decisionElements = nodes.map((node, index) => {
+      // Check if node has actual decision table data
+      const hasDecisionTable = node.properties?.decisionTable && node.properties.decisionTable.inputs?.length > 0;
+      
+      if (hasDecisionTable) {
+        // Use actual decision table data from node properties
+        const table = node.properties.decisionTable;
+        const inputs = table.inputs || [];
+        const outputs = table.outputs || [];
+        const rules = table.rules || [];
+
+        // Generate input elements
+        const inputElements = inputs.map((input: any, i: number) => `
+      <input id="input_${node.id}_${i}" label="${input.name || input.label}">
+        <inputExpression id="inputExpression_${node.id}_${i}" typeRef="${input.type || 'string'}">
+          <text>${input.variableName || input.expression || `input_${i + 1}`}</text>
+        </inputExpression>
+      </input>`).join('');
+
+        // Generate output elements
+        const outputElements = outputs.map((output: any, i: number) => `
+      <output id="output_${node.id}_${i}" label="${output.name || output.label}" name="${output.variableName || `output_${i + 1}`}" typeRef="${output.type || 'string'}"/>`).join('');
+
+        // Generate rule elements
+        const ruleElements = rules.map((rule: any, ruleIdx: number) => {
+          const inputEntries = (rule.inputEntries || []).map((entry: string, entryIdx: number) => 
+            `<inputEntry id="inputEntry_${node.id}_${ruleIdx}_${entryIdx}"><text><![CDATA[${entry || '-'}]]></text></inputEntry>`
+          ).join('');
+          
+          const outputEntries = (rule.outputEntries || []).map((entry: string, entryIdx: number) => 
+            `<outputEntry id="outputEntry_${node.id}_${ruleIdx}_${entryIdx}"><text><![CDATA[${entry || '-'}]]></text></outputEntry>`
+          ).join('');
+          
+          return `
+      <rule id="rule_${node.id}_${ruleIdx}">
+        ${inputEntries}
+        ${outputEntries}
+      </rule>`;
+        }).join('');
+
+        return `
+  <decision id="${node.id}" name="${node.label}" data-x="${node.position?.x || 0}" data-y="${node.position?.y || 0}">
+    <description>${node.description || `Decision ${index + 1}`}</description>
+    ${connections.some(c => c.to === node.id) ? `
+    <informationRequirement>
+      ${connections
+        .filter(c => c.to === node.id)
+        .map(c => `<requiredDecision href="#${c.from}"/>`)
+        .join('\n      ')}
+    </informationRequirement>
+    ` : ''}
+    <decisionTable id="decisionTable_${node.id}" name="${node.tableRef || `Table_${node.id}`}" hitPolicy="${table.hitPolicy || 'FIRST'}">
+      ${inputElements}
+      ${outputElements}
+      ${ruleElements}
+    </decisionTable>
+  </decision>`;
+      } else {
+        // Use default template (when no decision table data available)
+        return `
   <decision id="${node.id}" name="${node.label}" data-x="${node.position?.x || 0}" data-y="${node.position?.y || 0}">
     <description>${node.description || `Decision ${index + 1}`}</description>
     ${connections.some(c => c.to === node.id) ? `
@@ -837,7 +896,9 @@ export default function DecisionServiceEditor({
         </outputEntry>
       </rule>
     </decisionTable>
-  </decision>`).join('\n');
+  </decision>`;
+      }
+    }).join('\n');
 
     // Build decision service references
     const outputDecision = nodes.length > 0 ? `href="#${nodes[0].id}"` : '';

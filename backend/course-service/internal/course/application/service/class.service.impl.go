@@ -312,6 +312,8 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 	// Convert entity to DTO for HTTP response
 	output = &dto.ClassDetailsRes{
 		ClassId:              result.ClassID,
+		SubjectName:          result.SubjectName,
+		SubjectId:            result.SubjectID,
 		Language:             result.Language,
 		GroupClass:           result.GroupClass,
 		TheoryLecturer:       result.TheoryLecturer,

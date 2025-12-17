@@ -33,7 +33,7 @@ type ClassRepository interface {
 
 	// Get class with full details
 	// For registration service, returns complete class information
-	GetClassWithDetails(ctx context.Context, classID int32) (*entity.Class, error)
+	GetClassWithDetails(ctx context.Context, classID int32) (*entity.ClassDetails, error)
 
 	UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (*entity.Class, error)
 

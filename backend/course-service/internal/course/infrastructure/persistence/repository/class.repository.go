@@ -57,6 +57,7 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 	out, err := cr.writeQueries.CreateClass(ctx, sqlc.CreateClassParams{
 		SemesterID:           class.SemesterID,
 		CourseID:             class.CourseID,
+		SubjectID:            class.SubjectID,
 		ClassSemester:        class.ClassSemester,
 		GroupClass:           class.GroupClass,
 		RoomID:               utils.ToNullInt32(&class.RoomID),
@@ -116,6 +117,7 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 			ClassID:              r.ClassID,
 			SemesterID:           r.SemesterID,
 			CourseID:             r.CourseID,
+			SubjectID:            r.SubjectID,
 			ClassSemester:        r.ClassSemester,
 			GroupClass:           r.GroupClass,
 			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
@@ -148,6 +150,7 @@ func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int3
 			ClassID:              r.ClassID,
 			SemesterID:           r.SemesterID,
 			CourseID:             r.CourseID,
+			SubjectID:            r.SubjectID,
 			ClassSemester:        r.ClassSemester,
 			GroupClass:           r.GroupClass,
 			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
@@ -181,6 +184,7 @@ func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, er
 			ClassID:              r.ClassID,
 			SemesterID:           r.SemesterID,
 			CourseID:             r.CourseID,
+			SubjectID:            r.SubjectID,
 			ClassSemester:        r.ClassSemester,
 			GroupClass:           r.GroupClass,
 			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
@@ -235,6 +239,7 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 		ClassID:              class.ClassID,
 		SemesterID:           class.SemesterID,
 		CourseID:             class.CourseID,
+		SubjectID:            class.SubjectID,
 		ClassSemester:        class.ClassSemester,
 		GroupClass:           class.GroupClass,
 		RoomID:               utils.ToNullInt32(&class.RoomID),
@@ -283,17 +288,19 @@ func NewClassRepository(writeDB *sql.DB, readDB *sql.DB) repository.ClassReposit
 }
 
 // GetClassWithDetails implements repository.ClassRepository.
-func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int32) (*entity.Class, error) {
+func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int32) (*entity.ClassDetails, error) {
 	// Use GetClassByID which returns the full class entity
-	result, err := cr.readQueries.GetClassByID(ctx, classID)
+	result, err := cr.readQueries.GetClassDetails(ctx, classID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get class details: %w", err)
 	}
 
-	return &entity.Class{
+	return &entity.ClassDetails{
 		ClassID:              result.ClassID,
 		SemesterID:           result.SemesterID,
 		CourseID:             result.CourseID,
+		SubjectID:            result.SubjectID,
+		SubjectName:          result.SubjectName,
 		ClassSemester:        result.ClassSemester,
 		GroupClass:           result.GroupClass,
 		RoomID:               utils.NullInt32WithDefault(result.RoomID, 0),

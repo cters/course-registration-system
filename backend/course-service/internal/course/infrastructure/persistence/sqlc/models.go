@@ -28,6 +28,7 @@ type GoClass struct {
 	Version              int32
 	CreatedAt            sql.NullTime
 	UpdatedAt            sql.NullTime
+	SubjectID            string
 }
 
 type GoCourse struct {
@@ -76,11 +77,28 @@ type GoSchedule struct {
 	DayOfWeekName sql.NullString
 }
 
+type GoStudentCourseTerm struct {
+	ID               int32
+	StudentID        string
+	CourseID         int32
+	SubjectID        string
+	ClassID          int32
+	SemesterID       int32
+	RegistrationDate sql.NullTime
+	Grade            sql.NullString
+	Status           string
+	CreditsEarned    sql.NullString
+	CreatedAt        sql.NullTime
+	UpdatedAt        sql.NullTime
+}
+
 type GoSubject struct {
 	SubjectID                             string
 	SubjectTitle                          string
 	SubjectCredit                         int16
 	SubjectGraduationType                 sql.NullString
+	SubjectType                           string
+	SubjectLevel                          int16
 	SubjectRequiredAccumulatedCreditRatio string
 	SubjectForeignLanguageRequired        bool
 	SubjectNote                           sql.NullString

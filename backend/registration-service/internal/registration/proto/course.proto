@@ -8,6 +8,7 @@ service CourseService {
   rpc GetFullCourseInfoById(GetCourseByIdRequest)
       returns (GetCourseByIdResponse);
   rpc GetClassDetails(GetClassDetailsRequest) returns (GetClassDetailsResponse);
+  rpc GetClassesByIds(GetClassesByIdsRequest) returns (GetClassesByIdsResponse);
   rpc GetSchedulesByClassIDs(GetSchedulesByClassIDsRequest)
       returns (GetSchedulesByClassIDsResponse);
   rpc ValidateClassAvailabilityAndGetVersion(
@@ -15,6 +16,8 @@ service CourseService {
       returns (ValidateClassAvailabilityAndGetVersionResponse);
   rpc UpdateClassAddOneEnrollment(UpdateClassAddOneEnrollmentRequest)
       returns (UpdateClassAddOneEnrollmentResponse);
+  rpc GetStudentPrerequisiteInfo(GetStudentPrerequisiteInfoRequest)
+      returns (GetStudentPrerequisiteInfoResponse);
 }
 
 message UpdateClassAddOneEnrollmentRequest { int32 ClassID = 1; }
@@ -40,6 +43,14 @@ message GetClassDetailsRequest { int32 ClassId = 1; }
 
 message GetClassDetailsResponse { Class Class = 1; }
 
+message GetClassesByIdsRequest {
+  repeated int32 ClassIds = 1;
+}
+
+message GetClassesByIdsResponse {
+  repeated Class Classes = 1;
+}
+
 message Course {
   int32 CourseID = 1;
   string SubjectID = 2;
@@ -49,15 +60,17 @@ message Course {
   string SubjectTitle = 6;
   int32 SubjectCredit = 7;
   string SubjectNote = 8;
+  int32 SubjectLevel = 9;
 }
 
 message Class {
   int32 ClassId = 1;
   string SubjectCode = 2;
   string SubjectName = 3;
-  string Language = 4;
-  string GroupClass = 5;
-  string TheoryLecturer = 6;
+  string SubjectId = 4;
+  string Language = 5;
+  string GroupClass = 6;
+  string TheoryLecturer = 7;
   string PracticeLecturer = 8;
   int32 TheoryCapacity = 9;
   int32 PracticeCapacity = 10;
@@ -90,4 +103,29 @@ message Schedule {
 
 message GetSchedulesByClassIDsResponse {
   repeated Schedule Schedules = 1;
+}
+
+message GetStudentPrerequisiteInfoRequest {
+  string student_id = 1;
+  string subject_id = 2;
+}
+
+message PrerequisiteSubjectInfo {
+  string subject_id = 1;
+  string subject_code = 2;
+  string subject_name = 3;
+  double subject_credit = 4;
+  bool has_taken = 5;
+  bool has_passed = 6;
+  double grade = 7;
+  string subject_type = 8;
+}
+
+message GetStudentPrerequisiteInfoResponse {
+  double total_credits_earned = 1;
+  bool has_taken_subject = 2;
+  bool has_passed_subject = 3;
+  repeated PrerequisiteSubjectInfo prerequisite_subjects = 4;
+  repeated PrerequisiteSubjectInfo corequisite_subjects = 5;
+  repeated PrerequisiteSubjectInfo recommended_subjects = 6;
 }

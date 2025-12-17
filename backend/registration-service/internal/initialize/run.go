@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	grpc_server "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/grpc"
+	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
@@ -53,11 +54,17 @@ func Run() (*gin.Engine, string) {
 	}
 
 	// 5> Initialize service clients
-	conn, err := grpc.Dial(config.CourseAddr, grpc.WithInsecure())
+	courseConn, err := grpc.Dial(config.CourseAddr, grpc.WithInsecure())
 	if err != nil {
 		panic(err)
 	}
-	courseClient := course.NewCourseServiceClient(conn)
+	courseClient := course.NewCourseServiceClient(courseConn)
+
+	authConn, err := grpc.Dial(config.AuthAddr, grpc.WithInsecure())
+	if err != nil {
+		panic(err)
+	}
+	authClient := authproto.NewAuthServiceClient(authConn)
 
 	// 6> Initialize gRPC server
 	go grpc_server.InitializeGRPCServer(
@@ -66,10 +73,11 @@ func Run() (*gin.Engine, string) {
 		logger,
 		redisClient,
 		courseClient,
+		authClient,
 	)
 
 	// 7> Initialize router
-	r := InitRouter(config, dbClients, logger, redisClient, courseClient)
+	r := InitRouter(config, dbClients, logger, redisClient, courseClient, authClient)
 
 	return r, config.ServerPort
 }

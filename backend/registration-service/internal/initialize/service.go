@@ -6,10 +6,13 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
 	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/event"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/flowable"
+	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
+	authutil "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
 
 	repository "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/repository"
+	infraService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/service"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 
 	"go.uber.org/zap"
@@ -21,9 +24,10 @@ func InitRegistration(
 	logger *zap.Logger,
 	redisClient *redis.Client,
 	courseClient course.CourseServiceClient,
+	authClient authproto.AuthServiceClient,
 ) *http.RegistrationHandler {
-	cookieManager := auth.NewCookieManager(config.JwtExpiration)
-	tokenManager := auth.NewTokenManager(&auth.JWTCfg{
+	cookieManager := authutil.NewCookieManager(config.JwtExpiration)
+	tokenManager := authutil.NewTokenManager(&authutil.JWTCfg{
 		SecretKey:       config.SecretKey,
 		TokenExpiration: config.JwtExpiration,
 	})
@@ -40,6 +44,10 @@ func InitRegistration(
 		scheduleDetector,
 	)
 	
+	// Khởi tạo DMN service
+	dmnClient := createDMNClient(config, logger)
+	dmnService := infraService.NewRegistrationDMNService(dmnClient, logger)
+	
 	appService := service.NewRegistrationService(
 		regisRepo,
 		logRepo,
@@ -48,7 +56,9 @@ func InitRegistration(
 		logger,
 		redisClient,
 		courseClient,
+		authClient,
 		validationService,
+		dmnService,
 	)
 	eventBus := event.NewEventBus()
 	handler := http.NewRegistrationHandler(appService, cookieManager, tokenManager, eventBus)
@@ -62,8 +72,8 @@ func InitSemester(
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *http.SemesterHandler {
-	cookieManager := auth.NewCookieManager(config.JwtExpiration)
-	tokenManager := auth.NewTokenManager(&auth.JWTCfg{
+	cookieManager := authutil.NewCookieManager(config.JwtExpiration)
+	tokenManager := authutil.NewTokenManager(&authutil.JWTCfg{
 		SecretKey:       config.SecretKey,
 		TokenExpiration: config.JwtExpiration,
 	})
@@ -85,8 +95,8 @@ func InitPeriod(
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *http.RegistrationPeriodHandler {
-	cookieManager := auth.NewCookieManager(config.JwtExpiration)
-	tokenManager := auth.NewTokenManager(&auth.JWTCfg{
+	cookieManager := authutil.NewCookieManager(config.JwtExpiration)
+	tokenManager := authutil.NewTokenManager(&authutil.JWTCfg{
 		SecretKey:       config.SecretKey,
 		TokenExpiration: config.JwtExpiration,
 	})
@@ -101,4 +111,15 @@ func InitPeriod(
 	)
 	handler := http.NewRegistrationPeriodHandler(service, cookieManager, tokenManager)
 	return handler
+}
+
+// Helper function to create DMN client
+func createDMNClient(config setting.Config, logger *zap.Logger) flowable.DecisionEvaluator {
+	return flowable.NewClient(
+		config.FlowableBaseURL,
+		config.FlowableUsername,
+		config.FlowablePassword,
+		config.FlowableDecisionKey,
+		logger,
+	)
 }

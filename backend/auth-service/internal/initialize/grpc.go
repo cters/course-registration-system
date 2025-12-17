@@ -26,9 +26,13 @@ func InitGRPCServer(
 	instructorRepo := repository.NewInstructorRepository(sqlc.New(db.WriteDB), sqlc.New(db.ReadDB))
 	instructorService := service.InstructorServiceImpl(instructorRepo)
 
+	// Initialize auth repository and service
+	authRepo := repository.NewAuthRepository(db.WriteDB, db.ReadDB, sqlc.New(db.WriteDB), sqlc.New(db.ReadDB))
+	authService := service.NewAuthService(authRepo, config, nil, logger, redisClient)
+
 	// Create gRPC server
 	server := grpc.NewServer()
-	authServer := grpcController.NewAuthServer(instructorService)
+	authServer := grpcController.NewAuthServer(instructorService, authService)
 	
 	// Register the auth service
 	auth.RegisterAuthServiceServer(server, authServer)

@@ -33,6 +33,8 @@ func InitializeGRPCServer(
 	subjectRepo := repository.NewSubjectRepository(dbClients.WriteDB, dbClients.ReadDB)
 	classRepo := repository.NewClassRepository(dbClients.WriteDB, dbClients.ReadDB)
 	scheduleRepo := repository.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
+	studentCourseTermRepo := repository.NewStudentCourseTermRepository(dbClients.WriteDB, dbClients.ReadDB)
+	prerequisiteRepo := repository.NewPrerequisiteRepository(dbClients.WriteDB, dbClients.ReadDB)
 	classDomainService := domainService.NewClassDomainService()
 	// scheduleRepo := repository.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
 
@@ -63,6 +65,8 @@ func InitializeGRPCServer(
 		redisClient,
 	)
 
+	studentCourseTermService := service.NewStudentCourseTermService(studentCourseTermRepo, prerequisiteRepo)
+
 	classService := service.ClassServiceImpl(
 		classRepo,
 		classDomainService,
@@ -81,7 +85,7 @@ func InitializeGRPCServer(
 	// )
 
 	grpcServer := grpc.NewServer()
-	courseServer := grpc_server.NewCourseServer(courseInfo, classService, scheduleService)
+	courseServer := grpc_server.NewCourseServer(courseInfo, classService, scheduleService, studentCourseTermService)
 
 	course.RegisterCourseServiceServer(grpcServer, courseServer)
 	log.Printf("gRPC server listening at %v", lis.Addr())

@@ -267,8 +267,7 @@ INSERT INTO
         student_military_education,
         student_physical_education,
         student_warning_count,
-        student_max_credit_per_semester,
-        student_min_credit_per_semester,
+        student_max_credits,
         student_priority_group,
         student_department_id,
         user_id

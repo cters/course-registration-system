@@ -52,29 +52,26 @@ type GoRolePermission struct {
 }
 
 type GoStudent struct {
-	StudentID                       string
-	StudentEnrollmentYear           int16
-	StudentType                     string
-	StudentProgram                  string
-	StudentAdmissionDate            time.Time
-	StudentGraduationDate           sql.NullTime
-	StudentStatus                   string
-	StudentCredit                   int16
-	StudentGpa                      string
-	StudentAcademicLevel            int16
-	StudentEnglishLevel             int16
-	StudentCommunityServiceHours    int16
-	StudentEnglishCertificateScore  sql.NullString
-	StudentEnglishCertificateExpiry sql.NullTime
-	StudentItCertificate            bool
-	StudentMilitaryEducation        bool
-	StudentPhysicalEducation        bool
-	StudentWarningCount             int16
-	StudentMaxCreditPerSemester     int16
-	StudentMinCreditPerSemester     int16
-	StudentPriorityGroup            sql.NullString
-	StudentDepartmentID             int16
-	UserID                          int32
+	StudentID                    string
+	UserID                       int32
+	StudentDepartmentID          int16
+	StudentEnrollmentYear        int16
+	StudentAdmissionDate         time.Time
+	StudentGraduationDate        sql.NullTime
+	StudentType                  string
+	StudentProgram               string
+	StudentStatus                string
+	StudentAcademicLevel         int16
+	StudentWarningCount          int16
+	StudentCredit                int16
+	StudentGpa                   string
+	StudentEnglishCertificate    bool
+	StudentItCertificate         bool
+	StudentMilitaryEducation     bool
+	StudentPhysicalEducation     bool
+	StudentCommunityServiceHours int16
+	StudentMaxCredits            int32
+	StudentPriorityGroup         sql.NullString
 }
 
 type GoUser struct {

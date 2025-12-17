@@ -25,11 +25,11 @@ func TestAPI_Enroll_Success(t *testing.T) {
 	defer dbConn.Close()
 
 	payload := dto.RegisterClassReq{
-		StudentId:  "2212006", // Student not in seed data
-		CourseId:   1,
-		ClassId:    1,
-		PeriodId:   1,
-		GroupClass: "L01",
+		StudentId:  "2212001", // Student not in seed data
+		CourseId:   3,
+		ClassId:    6,
+		PeriodId:   2,
+		GroupClass: "L02",
 		RegistrationDate: time.Date(2025, 8, 20, 14, 30, 0, 0, time.FixedZone("UTC+7", 7*3600)),
 	}
 
