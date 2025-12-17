@@ -260,7 +260,6 @@ INSERT INTO
         student_status,
         student_credit,
         student_gpa,
-        student_training_level,
         student_english_level,
         student_english_certificate_score,
         student_english_certificate_expiry,
@@ -275,11 +274,11 @@ INSERT INTO
         user_id
     )
 VALUES
-    ('2212001', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 81, 2.1, 'NAM_3', 'DAT_NAM_3', 7.5, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 1),
-    ('2212002', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 82, 2.2, 'NAM_3', 'DAT_NAM_3', 7.0, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 2),
-    ('2212003', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 83, 2.3, 'NAM_3', 'DAT_NAM_2', 6.5, '2024-12-09', TRUE, FALSE, TRUE, 0, 21, 11, 'B', 5, 3),
-    ('2212004', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 84, 2.4, 'NAM_3', 'DAT_NAM_3', 8.0, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 4),
-    ('2212005', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 85, 2.5, 'NAM_3', 'DAT_NAM_3', 7.5, '2025-12-09', TRUE, TRUE, FALSE, 0, 21, 11, 'A', 5, 5);
+    ('2212001', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 81, 2.1, 3, 7.5, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 1),
+    ('2212002', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 82, 2.2, 3, 7.0, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 2),
+    ('2212003', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 83, 2.3, 3, 6.5, '2024-12-09', TRUE, FALSE, TRUE, 0, 21, 11, 'B', 5, 3),
+    ('2212004', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 84, 2.4, 3, 8.0, '2025-12-09', TRUE, TRUE, TRUE, 0, 21, 11, 'A', 5, 4),
+    ('2212005', 2022, 'CHINH_QUY', 'DAI_TRA', '2022-09-01', '2026-06-30', 'DANG_HOC', 85, 2.5, 3, 7.5, '2025-12-09', TRUE, TRUE, FALSE, 0, 21, 11, 'A', 5, 5);
 
 -- +goose StatementEnd
 -- +goose StatementBegin
