@@ -5,7 +5,7 @@ import { cookieJar } from 'k6/http';
 import exec from 'k6/execution';
 
 const students = new SharedArray('students', function () {
-  return JSON.parse(open('../data/courseRegistration/users.json'));
+  return JSON.parse(open('../data/courseRegistration/students.json'));
 });
 const subjectKeywords = new SharedArray('subjectKeywords', function () {
   return JSON.parse(open('../data/courseRegistration/subjectKeywords.json'));
@@ -16,6 +16,10 @@ const BASE_URL = __ENV.BASE_URL;
 const AUTH_BASE_URL = BASE_URL;
 const COURSE_BASE_URL = BASE_URL;
 const REGISTRATION_BASE_URL = BASE_URL;
+
+// const AUTH_BASE_URL = "http://localhost:9091/v1/api"
+// const COURSE_BASE_URL = "http://localhost:9092/v1/api"
+// const REGISTRATION_BASE_URL = "http://localhost:9093/v1/api"
 
 export let options = {
   iterations: 25000,
@@ -43,22 +47,27 @@ export default function () {
 
   for (const index of fiveRandomSubjectIndices) {
 
-    const courses = lib.searchCourse(COURSE_BASE_URL, token, subjectKeywords[index].keyword, registrationPeriods[0].SemesterID);
+    const courses = lib.searchCourse(COURSE_BASE_URL, token, subjectKeywords[index].keyword, registrationPeriods[0].semester_id);
 
     const classes = lib.getCourseClasses(COURSE_BASE_URL, token, courses[0].course_id);
     const idx = __VU % classes.length;
    
-    if (lib.registerCourseClass(
+    lib.registerCourseClass(
       REGISTRATION_BASE_URL, 
       token, 
       classes[idx].class_id, 
       classes[idx].course_id, 
       classes[idx].group_class, 
-      registrationPeriods[0].PeriodID,
-      student.id, 
-    ) === false ) {
-      fail(`Failed to register course class for student`)
-    }
+      false,
+      registrationPeriods[0].period_id,
+      "2025-07-01T01:02:03Z",
+      randomStudent.student_id, 
+    ) 
+
+    lib.listenToRegistrationEvents(
+      REGISTRATION_BASE_URL, 
+      token, 
+    );
 
   }
 }

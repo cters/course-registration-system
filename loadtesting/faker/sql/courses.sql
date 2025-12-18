@@ -10,6 +10,7 @@ DELETE FROM go_class;
 ) from '../data/courses.csv' DELIMITER ',' CSV HEADER;
 
 \COPY go_class (
+  class_id,
   semester_id,
   course_id,
   class_semester,
