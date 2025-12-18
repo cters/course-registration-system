@@ -19,13 +19,13 @@ period_data AS (
     ('20251', 'Đợt đăng ký cuối HK1-2025', 'Đợt đăng ký kéo dài 2 tuần cho sinh viên còn thiếu môn hoặc điều chỉnh lịch học', 
     TIMESTAMPTZ '2025-12-09 00:00:00+07', TIMESTAMPTZ '2025-12-22 23:59:59+07', true),
     ('20251','Đợt đăng ký chính HK1-2025','Đợt đăng ký chính thức cho sinh viên năm 3 và năm 4',
-      TIMESTAMPTZ '2025-08-15 00:00:00+07', TIMESTAMPTZ '2025-08-30 23:59:59+07', false),
+      TIMESTAMPTZ '2025-08-15 00:00:00+07', TIMESTAMPTZ '2025-08-30 23:59:59+07', true),
     ('20251','Đợt đăng ký bổ sung HK1-2025','Đợt đăng ký bổ sung cho sinh viên chưa đăng ký đủ môn',
-      TIMESTAMPTZ '2025-09-01 00:00:00+07', TIMESTAMPTZ '2025-09-10 23:59:59+07', false),
+      TIMESTAMPTZ '2025-09-01 00:00:00+07', TIMESTAMPTZ '2025-09-10 23:59:59+07', true),
     ('20252','Đợt đăng ký chính HK2-2025','Đợt đăng ký chính thức cho học kỳ 2',
-      TIMESTAMPTZ '2025-12-15 00:00:00+07', TIMESTAMPTZ '2025-12-30 23:59:59+07', false),
+      TIMESTAMPTZ '2025-12-15 00:00:00+07', TIMESTAMPTZ '2025-12-30 23:59:59+07', true),
     ('20251','Đợt đăng ký test','Đợt đăng ký để test chức năng open/close',
-      TIMESTAMPTZ '2025-07-01 00:00:00+07', TIMESTAMPTZ '2025-07-31 23:59:59+07', false)
+      TIMESTAMPTZ '2025-07-01 00:00:00+07', TIMESTAMPTZ '2025-07-31 23:59:59+07', true)
 )
 INSERT INTO go_registration_periods (semester_id, period_name, period_description, start_date, end_date, is_active)
 SELECT s.semester_id, p.period_name, p.period_description, p.start_ts, p.end_ts, p.is_active

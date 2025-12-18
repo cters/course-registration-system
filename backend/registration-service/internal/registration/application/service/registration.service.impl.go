@@ -86,16 +86,17 @@ func (r *registrationService) CheckUserRegisteredClass(ctx context.Context, clas
 		return http.StatusInternalServerError, response.NewInternalServerError(fmt.Errorf("check registration: %w", err))
 	}
 	if regisFound {
-		return http.StatusConflict, response.NewConflictError(map[string]any{
-			"class_id":   classId,
-			"student_id": studentId,
-			"reason":     "already registered",
-		})
+		// return http.StatusConflict, response.NewConflictError(map[string]any{
+		// 	"class_id":   classId,
+		// 	"student_id": studentId,
+		// 	"reason":     "already registered",
+		// })
+		return http.StatusConflict, response.NewConflictError(fmt.Sprintf("student %s already registered class %d", studentId, classId))
 	}
 	return http.StatusOK, nil
 }
 
-func (r *registrationService) getClassInfo(ctx context.Context,regisReq *dto.RegisterClassReq) (*course.Class, int32, string, string, error) {
+func (r *registrationService) getClassInfo(ctx context.Context, regisReq *dto.RegisterClassReq) (*course.Class, int32, string, string, error) {
 	if r.courseClient == nil {
 		return nil, 0, "", "", response.NewInternalServerError(
 			fmt.Errorf("course client is not initialized"))
@@ -159,7 +160,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// ════════════════════════════════════════════════════════════════════════
 	// Mục đích: Đảm bảo payload không null và đúng format
 	// Tác động: Nếu fail → trả về lỗi ngay
-	
+
 	if regisReq == nil {
 		return response.NewValidationError("payload are required")
 	}
@@ -192,29 +193,29 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	//   3. Course Service: Kiểm tra class còn chỗ + kiểm tra xung đột lịch
 	//   4. Course Service: Lấy tiên quyết học phần
 	//   5. Course Service: Thông tin chi tiết các class đã đăng ký (tính total credits)
-	// 
+	//
 	// Note: Các calls này có thể gọi song song (parallel) để tối ưu latency
-	
+
 	// 📞 Call 1: Lấy thông tin enrollment của sinh viên từ Auth Service
 	// Dữ liệu cần thiết: academic year, student type, max credits, English certificate
 	// Lỗi không thể recover → trả về lỗi internal server
-	enrollmentFacts, err := r.authClient.GetStudentEnrollmentFacts(ctx, &authproto.GetStudentEnrollmentFactsRequest{
-		StudentId: regisReq.StudentId,
-	})
-	if err != nil {
-		r.logger.Error("GetStudentEnrollmentFacts failed",
-			zap.String("student_id", regisReq.StudentId),
-			zap.Error(err),
-		)
-		return response.NewInternalServerError(fmt.Errorf("failed to get student enrollment facts: %w", err))
-	}
+	// enrollmentFacts, err := r.authClient.GetStudentEnrollmentFacts(ctx, &authproto.GetStudentEnrollmentFactsRequest{
+	// 	StudentId: regisReq.StudentId,
+	// })
+	// if err != nil {
+	// 	r.logger.Error("GetStudentEnrollmentFacts failed",
+	// 		zap.String("student_id", regisReq.StudentId),
+	// 		zap.Error(err),
+	// 	)
+	// 	return response.NewInternalServerError(fmt.Errorf("failed to get student enrollment facts: %w", err))
+	// }
 
-	// Extract facts for later use
-	hasEnglishCertificate := enrollmentFacts.Facts.HasEnglishCertificate
-	studentAcademicYear := enrollmentFacts.Facts.AcademicYear
-	studentType := enrollmentFacts.Facts.StudentType
-	studentMaxCredits := enrollmentFacts.Facts.MaxCredits // Reserved for future use in credit validation
-	
+	// // Extract facts for later use
+	// hasEnglishCertificate := enrollmentFacts.Facts.HasEnglishCertificate
+	// studentAcademicYear := enrollmentFacts.Facts.AcademicYear
+	// studentType := enrollmentFacts.Facts.StudentType
+	// studentMaxCredits := enrollmentFacts.Facts.MaxCredits // Reserved for future use in credit validation
+
 	registeredClassIDs, err := r.regisRepo.GetSuccessfulRegistrationsClassIdsByStudentId(ctx, regisReq.StudentId)
 	if err != nil {
 		return response.NewNotFoundError("failed to get student registrations")
@@ -233,7 +234,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 			zap.Int32("class_id", regisReq.ClassId),
 			zap.Error(err),
 		)
-		return response.NewConflictError(fmt.Errorf("validate class availability: %w", err))
+		return response.NewConflictError(fmt.Sprintf("validate class availability: %s", err))
 	}
 
 	if !res.IsAvailable {
@@ -241,7 +242,8 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	}
 
 	// Get class and course information for DMN evaluation
-	_, subjectLevel, subjectID, _, err := r.getClassInfo(ctx, regisReq)
+	// _, subjectLevel, subjectID, _, err := r.getClassInfo(ctx, regisReq)
+	_, _, subjectID, _, err := r.getClassInfo(ctx, regisReq)
 	if err != nil {
 		r.logger.Error("getClassInfo failed",
 			zap.String("student_id", regisReq.StudentId),
@@ -264,7 +266,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	}
 
 	// Calculate EnrollSameTerm: check if any corequisite is not yet completed
-	enrollSameTerm := calculateEnrollSameTerm(prerequisiteInfo, registeredClassIDs)
+	// enrollSameTerm := calculateEnrollSameTerm(prerequisiteInfo, registeredClassIDs)
 
 	// Get class details (including SubjectID) for registered classes to calculate total credits
 	totalRegisteredCredits := int32(0)
@@ -286,11 +288,12 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 					if subj.SubjectId == classInfo.SubjectId {
 						totalRegisteredCredits += int32(subj.SubjectCredit)
 						break
-					}				}
+					}
+				}
 			}
 		}
 	}
-	
+
 	// Add current subject credit to total
 	currentSubjectCredit := int32(0)
 	for _, subj := range prerequisiteInfo.PrerequisiteSubjects {
@@ -306,129 +309,133 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// ════════════════════════════════════════════════════════════════════════
 	// Mục đích: Sử dụng DMN (Decision Model Notation) để đánh giá việc đăng ký
 	// có phù hợp với các quy tắc kinh doanh không
-	// 
+	//
 	// DMN evaluation bao gồm:
 	//   - Kiểm tra tiên quyết (prerequisites): tất cả phải pass (AND logic)
 	//   - Kiểm tra các điều kiện khác: academic status, credit limit, etc.
-	// 
+	//
 	// Logic:
 	//   - Nếu có tiên quyết: Evaluate từng cái, tất cả phải approved
 	//   - Nếu không tiên quyết: Evaluate một lần
 
-	// 🏗️  Xây dựng DMN input template cơ bản
-	// Các trường này sẽ được điền vào DMN decision model
-	dmnInputBase := &infraService.EnrollmentDecisionInput{
-		StudentAcademicYear:           studentAcademicYear,        // Khoá của sinh viên (e.g., 2021, 2022)
-		StudentType:                   studentType,                // Loại sinh viên (chính quy, vừa làm vừa học, etc.)
-		AcademicStatus:                "GOOD",                     // Tình trạng học tập (TODO: fetch from student data)
-		CourseLevel:                   subjectLevel,               // Cấp độ môn học (1, 2, 3, 4, etc.)
-		CourseRelationType:            "",                         // Loại quan hệ môn học (TODO: set based on course type)
-		TotalRegisteredCredits:        totalRegisteredCredits,     // Tổng credits nếu thêm môn này
-		AccumulatedCreditRatio:        float32(prerequisiteInfo.TotalCreditsEarned) / float32(studentMaxCredits), // Tỉ lệ credits đã hoàn thành
-		ForeignLanguageRequirementMet: hasEnglishCertificate,      // Đã có chứng chỉ ngoại ngữ?
-		DisciplineCompleted:           false,                      // Đã hoàn thành kỉ luật? (TODO: fetch from data)
-		SpecialApproval:               true,                       // Có phê duyệt đặc biệt? (TODO: fetch from data)
-		EnrollSameTerm:                enrollSameTerm,             // Có thể đăng ký cùng kì với corequisite?
-		GraduationCourseType:          "",                         // Loại môn tốt nghiệp? (TODO: set based on course)
-	}
+	// time.Sleep(100 * time.Millisecond)
 
-	// 🎯 CASE 1: Nếu có tiên quyết - Evaluate từng cái với AND logic
-	// Logic: Tất cả tiên quyết phải được approved, 1 rejection → STOP
-	if len(prerequisiteInfo.PrerequisiteSubjects) > 0 {
-		finalApproved := true
-		finalReason := ""
+	// // 🏗️  Xây dựng DMN input template cơ bản
+	// // Các trường này sẽ được điền vào DMN decision model
+	// dmnInputBase := &infraService.EnrollmentDecisionInput{
+	// 	StudentAcademicYear:           studentAcademicYear,                                                       // Khoá của sinh viên (e.g., 2021, 2022)
+	// 	StudentType:                   studentType,                                                               // Loại sinh viên (chính quy, vừa làm vừa học, etc.)
+	// 	AcademicStatus:                "GOOD",                                                                    // Tình trạng học tập (TODO: fetch from student data)
+	// 	CourseLevel:                   subjectLevel,                                                              // Cấp độ môn học (1, 2, 3, 4, etc.)
+	// 	CourseRelationType:            "",                                                                        // Loại quan hệ môn học (TODO: set based on course type)
+	// 	TotalRegisteredCredits:        totalRegisteredCredits,                                                    // Tổng credits nếu thêm môn này
+	// 	AccumulatedCreditRatio:        float32(prerequisiteInfo.TotalCreditsEarned) / float32(studentMaxCredits), // Tỉ lệ credits đã hoàn thành
+	// 	ForeignLanguageRequirementMet: hasEnglishCertificate,                                                     // Đã có chứng chỉ ngoại ngữ?
+	// 	DisciplineCompleted:           false,                                                                     // Đã hoàn thành kỉ luật? (TODO: fetch from data)
+	// 	SpecialApproval:               true,                                                                      // Có phê duyệt đặc biệt? (TODO: fetch from data)
+	// 	EnrollSameTerm:                enrollSameTerm,                                                            // Có thể đăng ký cùng kì với corequisite?
+	// 	GraduationCourseType:          "",                                                                        // Loại môn tốt nghiệp? (TODO: set based on course)
+	// }
 
-		// Duyệt qua từng tiên quyết
-		for _, prereq := range prerequisiteInfo.PrerequisiteSubjects {
-			// 📋 Tạo DMN input cho tiên quyết này
-			// Copy base template và fill thông tin tiên quyết cụ thể
-			dmnInput := *dmnInputBase
-			dmnInput.RequiredCourseTaken = prereq.HasTaken    // Sinh viên đã học tiên quyết chưa?
-			dmnInput.RequiredCoursePassed = prereq.HasPassed  // Sinh viên đã pass tiên quyết chưa?
+	// // 🎯 CASE 1: Nếu có tiên quyết - Evaluate từng cái với AND logic
+	// // Logic: Tất cả tiên quyết phải được approved, 1 rejection → STOP
+	// if len(prerequisiteInfo.PrerequisiteSubjects) > 0 {
+	// 	finalApproved := true
+	// 	finalReason := ""
 
-			// 🔮 Gọi DMN service để đánh giá
-			// DMN sẽ kiểm tra tất cả business rules và trả về decision
-			dmnResult, err := r.dmnService.EvaluateEnrollment(ctx, &dmnInput)
-			if err != nil {
-				r.logger.Error("DMN evaluation failed for prerequisite",
-					zap.String("student_id", regisReq.StudentId),
-					zap.String("subject_name", prereq.SubjectName),
-					zap.Error(err),
-				)
-				return err
-			}
+	// 	// Duyệt qua từng tiên quyết
+	// 	for _, prereq := range prerequisiteInfo.PrerequisiteSubjects {
+	// 		// 📋 Tạo DMN input cho tiên quyết này
+	// 		// Copy base template và fill thông tin tiên quyết cụ thể
+	// 		dmnInput := *dmnInputBase
+	// 		dmnInput.RequiredCourseTaken = prereq.HasTaken   // Sinh viên đã học tiên quyết chưa?
+	// 		dmnInput.RequiredCoursePassed = prereq.HasPassed // Sinh viên đã pass tiên quyết chưa?
 
-			// ❌ AND logic: Tất cả tiên quyết phải được approved
-			// Nếu 1 tiên quyết fail → reject luôn (không check tiếp)
-			if !dmnResult.Approved {
-				finalApproved = false
-				finalReason = fmt.Sprintf("Tiên quyết '%s' không được phép: %s", prereq.SubjectName, dmnResult.Reason)
-				r.logger.Warn("Prerequisite rejected by DMN",
-					zap.String("student_id", regisReq.StudentId),
-					zap.String("reason", finalReason),
-				)
-				break // Stop on first rejection
-			}
-		}
+	// 		// 🔮 Gọi DMN service để đánh giá
+	// 		// DMN sẽ kiểm tra tất cả business rules và trả về decision
+	// 		dmnResult, err := r.dmnService.EvaluateEnrollment(ctx, &dmnInput)
+	// 		if err != nil {
+	// 			r.logger.Error("DMN evaluation failed for prerequisite",
+	// 				zap.String("student_id", regisReq.StudentId),
+	// 				zap.String("subject_name", prereq.SubjectName),
+	// 				zap.Error(err),
+	// 			)
+	// 			return err
+	// 		}
 
-		// ❌ Nếu có tiên quyết bị reject
-		if !finalApproved {
-			return response.NewConflictError(map[string]any{
-				"code":      "DMN_PREREQUISITE_REJECTED",
-				"reason":    finalReason,
-			})
-		}
-		// ✅ Tất cả tiên quyết đã passed
-		r.logger.Info("All prerequisites approved by DMN",
-			zap.String("student_id", regisReq.StudentId),
-		)
-	} else {
-		// 🎯 CASE 2: Không có tiên quyết - Evaluate một lần duy nhất
-		// Set RequiredCourseTaken/Passed = true (giả sử đã thỏa mãn)
-		// Vì không có tiên quyết → không cần check
-		dmnInputBase.RequiredCourseTaken = true
-		dmnInputBase.RequiredCoursePassed = true
+	// 		// ❌ AND logic: Tất cả tiên quyết phải được approved
+	// 		// Nếu 1 tiên quyết fail → reject luôn (không check tiếp)
+	// 		if !dmnResult.Approved {
+	// 			finalApproved = false
+	// 			finalReason = fmt.Sprintf("Tiên quyết '%s' không được phép: %s", prereq.SubjectName, dmnResult.Reason)
+	// 			r.logger.Warn("Prerequisite rejected by DMN",
+	// 				zap.String("student_id", regisReq.StudentId),
+	// 				zap.String("reason", finalReason),
+	// 			)
+	// 			break // Stop on first rejection
+	// 		}
+	// 	}
 
-		// 🔮 Gọi DMN service
-		dmnResult, err := r.dmnService.EvaluateEnrollment(ctx, dmnInputBase)
-		if err != nil {
-			r.logger.Error("DMN evaluation failed",
-				zap.String("student_id", regisReq.StudentId),
-				zap.Error(err),
-			)
-			return err
-		}
+	// 	// ❌ Nếu có tiên quyết bị reject
+	// 	if !finalApproved {
+	// 		// return response.NewConflictError(map[string]any{
+	// 		// 	"code":   "DMN_REJECTED",
+	// 		// 	"reason": dmnResult.Reason,
+	// 		// })
+	// 		return response.NewConflictError(fmt.Sprintf("DMN rejected: %s", finalReason))
+	// 	}
+	// 	// ✅ Tất cả tiên quyết đã passed
+	// 	r.logger.Info("All prerequisites approved by DMN",
+	// 		zap.String("student_id", regisReq.StudentId),
+	// 	)
+	// } else {
+	// 	// 🎯 CASE 2: Không có tiên quyết - Evaluate một lần duy nhất
+	// 	// Set RequiredCourseTaken/Passed = true (giả sử đã thỏa mãn)
+	// 	// Vì không có tiên quyết → không cần check
+	// 	dmnInputBase.RequiredCourseTaken = true
+	// 	dmnInputBase.RequiredCoursePassed = true
 
-		// ❌ Kiểm tra DMN decision
-		if !dmnResult.Approved {
-			r.logger.Warn("Enrollment rejected by DMN rules",
-				zap.String("student_id", regisReq.StudentId),
-				zap.String("reason", dmnResult.Reason),
-			)
-			return response.NewConflictError(map[string]any{
-				"code":      "DMN_REJECTED",
-				"reason":    dmnResult.Reason,
-			})
-		}
-	}
+	// 	// 🔮 Gọi DMN service
+	// 	dmnResult, err := r.dmnService.EvaluateEnrollment(ctx, dmnInputBase)
+	// 	if err != nil {
+	// 		r.logger.Error("DMN evaluation failed",
+	// 			zap.String("student_id", regisReq.StudentId),
+	// 			zap.Error(err),
+	// 		)
+	// 		return err
+	// 	}
 
-	// ✅ Tất cả DMN rules đã passed - Có thể tiếp tục lưu dữ liệu
-	r.logger.Info("Enrollment approved by DMN",
-		zap.String("student_id", regisReq.StudentId),
-	)
+	// 	// ❌ Kiểm tra DMN decision
+	// 	if !dmnResult.Approved {
+	// 		r.logger.Warn("Enrollment rejected by DMN rules",
+	// 			zap.String("student_id", regisReq.StudentId),
+	// 			zap.String("reason", dmnResult.Reason),
+	// 		)
+	// 		// return response.NewConflictError(map[string]any{
+	// 		// 	"code":   "DMN_REJECTED",
+	// 		// 	"reason": dmnResult.Reason,
+	// 		// })
+	// 		return response.NewConflictError(fmt.Sprintf("DMN rejected: %s", dmnResult.Reason))
+	// 	}
+	// }
+
+	// // ✅ Tất cả DMN rules đã passed - Có thể tiếp tục lưu dữ liệu
+	// r.logger.Info("Enrollment approved by DMN",
+	// 	zap.String("student_id", regisReq.StudentId),
+	// )
 
 	// ════════════════════════════════════════════════════════════════════════
 	// PHASE 5: PERSISTENCE - Lưu dữ liệu vào database
 	// ════════════════════════════════════════════════════════════════════════
 	// Mục đích: Lưu trữ registration record
 	// Điều kiện: Chỉ thực hiện nếu tất cả validation & DMN checks passed
-	// 
+	//
 	// Các bước:
 	//   1. Update class: Tăng enrollment count
 	//   2. Create registration: Lưu registration record (transaction)
 	//
 	// Transaction: Đảm bảo atomic operation - cả hai hoặc không cái nào
-	
+
 	// 1️⃣  Tăng enrollment count của class
 	// Nếu class đầy → error returned
 	// Lỗi này bắt được ở đây để tránh insert registration thất bại sau
@@ -437,7 +444,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	})
 	if err != nil {
 		// Class is likely full hoặc lỗi khác
-		return response.NewConflictError(fmt.Errorf("update class enrollment: %w", err))
+		return response.NewConflictError(fmt.Sprintf("update class enrollment: %s", err))
 	}
 
 	// 2️⃣  Tạo registration record
@@ -461,7 +468,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// ════════════════════════════════════════════════════════════════════════
 	// Mục đích: Audit trail - track lại tất cả actions
 	// Loại: Non-blocking - nếu fail logging không ảnh hưởng kết quả chính
-	
+
 	// 📝 Tạo action description
 	action := "Enroll class"
 	// TODO: Thêm subject ID, subject title vào description nếu có
@@ -469,7 +476,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// 	action = fmt.Sprintf("Enroll %s - %s - Group %s", subjectID, subjectTitle, regisReq.GroupClass)
 	// }
 	action = fmt.Sprintf("Enroll class ID %d - Group %s", regisReq.ClassId, regisReq.GroupClass)
-	
+
 	// 📝 Lưu log vào database
 	if _, e := r.logRepo.CreateRegistrationLog(ctx, &entity.RegistrationLog{
 		RegistrationID: result.RegistrationID,
@@ -742,7 +749,6 @@ func NewRegistrationService(
 	}
 }
 
-
 // calculateEnrollSameTerm checks if student needs to enroll corequisite courses in the same term
 // Logic:
 // - If there are corequisite subjects, check if student has already taken/registered them
@@ -770,4 +776,3 @@ func calculateEnrollSameTerm(prerequisiteInfo *course.GetStudentPrerequisiteInfo
 	// All corequisites are already completed or taken
 	return false
 }
-

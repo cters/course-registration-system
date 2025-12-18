@@ -34,6 +34,7 @@ services:
     build:
       context: ./backend/auth-service
       dockerfile: Dockerfile
+    image: kng1259/crs-auth-service:0.0.1
     container_name: auth_service
     ports:
       - "9091:9091"
@@ -66,6 +67,7 @@ services:
     build:
       context: ./backend/course-service
       dockerfile: Dockerfile
+    image: kng1259/crs-course-service:0.0.1
     container_name: course_service
     ports:
       - "9092:9092"
@@ -87,7 +89,7 @@ services:
       - REDIS_PORT=26379
       - REDIS_PASSWORD=redis_pass
       - AUTH_SERVICE_URL=auth-service:50051
-      - COURSE_SERVICE_URL=course-service:50052
+      - REGISTRATION_SERVICE_URL=registration-service:50053
     depends_on:
       postgres-course:
         condition: service_healthy
@@ -102,6 +104,7 @@ services:
     build:
       context: ./backend/registration-service
       dockerfile: Dockerfile
+    image: kng1259/crs-registration-service:0.0.1
     container_name: registration_service
     ports:
       - "9093:9093"
