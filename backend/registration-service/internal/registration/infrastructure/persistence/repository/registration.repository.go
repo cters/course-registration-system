@@ -177,15 +177,15 @@ func (rr *registrationRepository) ListRegistrationsByStatus(
 	return out, nil
 }
 
-func (rr *registrationRepository) ChangeCourse(ctx context.Context, classID int32, studentID string, newClassID int32) error {
-	params := sqlc.ChangeCourseParams{
+func (rr *registrationRepository) ChangeClass(ctx context.Context, classID int32, studentID string, newClassID int32) error {
+	params := sqlc.ChangeClassParams{
 		ClassID:   classID,
 		StudentID: studentID,
 		ClassID_2: newClassID,
 	}
-	err := rr.writeQueries.ChangeCourse(ctx, params)
+	err := rr.writeQueries.ChangeClass(ctx, params)
 	if err != nil {
-		return fmt.Errorf("failed to change course: %w", err)
+		return fmt.Errorf("failed to change class: %w", err)
 	}
 	return nil
 }

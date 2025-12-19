@@ -14,7 +14,7 @@ func RegisterRegistrationRoutes(rg *gin.RouterGroup, handler *RegistrationHandle
 		// Enroll / Withdraw / Change
 		registrationGroup.POST("/register", response.Wrap(handler.Enroll))
 		registrationGroup.DELETE("/:classID", response.Wrap(handler.Withdraw))
-		registrationGroup.PATCH("/:classID", response.Wrap(handler.ChangeCourse))
+		registrationGroup.PATCH("/:classID", response.Wrap(handler.ChangeClass))
 
 		// Streaming trạng thái
 		registrationGroup.GET("/events", handler.StreamStatus)

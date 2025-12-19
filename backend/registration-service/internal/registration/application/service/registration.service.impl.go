@@ -523,7 +523,7 @@ func (r *registrationService) ChangeClass(ctx context.Context, classID int32, st
 		return err
 	}
 
-	if err := r.regisRepo.ChangeCourse(ctx, classID, studentId, changeReq.NewClassID); err != nil {
+	if err := r.regisRepo.ChangeClass(ctx, classID, studentId, changeReq.NewClassID); err != nil {
 		return response.NewInternalServerError(fmt.Errorf("change course: %w", err))
 	}
 

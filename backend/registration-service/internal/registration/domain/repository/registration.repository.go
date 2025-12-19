@@ -23,7 +23,7 @@ type RegistrationRepository interface {
 		limit, offset int32,
 	) ([]*entity.Registration, error)
 
-	ChangeCourse(ctx context.Context, courseID int32, studentID string, newCourseID int32) error
+	ChangeClass(ctx context.Context, courseID int32, studentID string, newCourseID int32) error
 
 	GetRegistrationsByStudentId(ctx context.Context, studentID string) ([]*entity.Registration, error)
 
@@ -31,9 +31,6 @@ type RegistrationRepository interface {
 
 	// Get registrations by student ID and period ID
 	GetRegistrationsByStudentIdAndPeriodId(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error)
-
-	// Get Semester By ID
-	GetSemesterById(ctx context.Context, semesterID int32) (*entity.Semester, error)
 
 	GetSuccessfulRegistrationsClassIdsByStudentId(ctx context.Context, studentID string) ([]int32, error)
 }

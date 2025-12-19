@@ -10,20 +10,20 @@ import (
 	"time"
 )
 
-const changeCourse = `-- name: ChangeCourse :exec
+const changeClass = `-- name: ChangeClass :exec
 UPDATE go_registration
 SET class_id = $3
 WHERE class_id = $1 AND student_id = $2
 `
 
-type ChangeCourseParams struct {
+type ChangeClassParams struct {
 	ClassID   int32
 	StudentID string
 	ClassID_2 int32
 }
 
-func (q *Queries) ChangeCourse(ctx context.Context, arg ChangeCourseParams) error {
-	_, err := q.db.ExecContext(ctx, changeCourse, arg.ClassID, arg.StudentID, arg.ClassID_2)
+func (q *Queries) ChangeClass(ctx context.Context, arg ChangeClassParams) error {
+	_, err := q.db.ExecContext(ctx, changeClass, arg.ClassID, arg.StudentID, arg.ClassID_2)
 	return err
 }
 

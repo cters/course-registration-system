@@ -324,8 +324,8 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	// }
 }
 
-// ChangeCourse godoc
-// @Summary Change registered course
+// ChangeClass godoc
+// @Summary Change registered class 
 // @Description Đổi môn học đã đăng ký
 // @Tags registration
 // @Accept json
@@ -338,7 +338,7 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 // @Failure 404 {object} response.APIError "Course not found"
 // @Failure 500 {object} response.APIError "Failed to change course"
 // @Router /registration/{courseID} [patch]
-func (rh *RegistrationHandler) ChangeCourse(ctx *gin.Context) (res interface{}, err error) {
+func (rh *RegistrationHandler) ChangeClass(ctx *gin.Context) (res interface{}, err error) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
 		return nil, response.NewUnauthorizedError("missing token")

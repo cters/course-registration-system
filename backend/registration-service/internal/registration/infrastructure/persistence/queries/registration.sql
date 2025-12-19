@@ -31,7 +31,7 @@ SET registration_status = $3
 WHERE class_id = $1 AND student_id = $2
 RETURNING registration_id, student_id, class_id, registration_status, registration_date;
 
--- name: ChangeCourse :exec
+-- name: ChangeClass :exec
 UPDATE go_registration
 SET class_id = $3
 WHERE class_id = $1 AND student_id = $2;
