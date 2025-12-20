@@ -4,6 +4,8 @@
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "ddd"
       # changes:
       #   - $SERVICE_NAME/**/*
+  variables:
+    OCI_REGISTRY_PATH: "$OCI_REGISTRY/$OCI_REGISTRY_REPOSITORY/$PROJECT_NAME-$SERVICE_NAME"
   image:
     name: moby/buildkit:latest
     entrypoint: [""]
@@ -23,8 +25,8 @@
       --local context=$SERVICE_DIR
       --local dockerfile=$DOCKERFILE
       --export-cache type=inline
-      --import-cache type=registry,ref=$OCI_REGISTRY/$PROJECT_NAME-$SERVICE_NAME/cache
-      --output type=image,name=$OCI_REGISTRY/$PROJECT_NAME-$SERVICE_NAME:$CI_COMMIT_SHA,push=true
+      --import-cache type=registry,ref=$OCI_REGISTRY_PATH/cache
+      --output type=image,name=$OCI_REGISTRY_PATH:$CI_COMMIT_SHA,push=true
 # .copy_to_prod:
 #   stage: deploy
 #   rules:
