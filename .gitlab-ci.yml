@@ -19,6 +19,9 @@ build_image_auth:
     SERVICE_NAME: "auth-service"
     SERVICE_DIR: "./backend/auth-service"
     DOCKERFILE: "./backend/auth-service"
+    OCI_REGISTRY: $OCI_REGISTRY
+    OCI_REGISTRY_USER: $OCI_REGISTRY_USER
+    OCI_REGISTRY_PASSWORD: $OCI_REGISTRY_PASSWORD
 
 build_image_course:
   extends: .build_image
@@ -26,6 +29,9 @@ build_image_course:
     SERVICE_NAME: "course-service"
     SERVICE_DIR: "./backend/course-service"
     DOCKERFILE: "./backend/course-service"
+    OCI_REGISTRY: $OCI_REGISTRY
+    OCI_REGISTRY_USER: $OCI_REGISTRY_USER
+    OCI_REGISTRY_PASSWORD: $OCI_REGISTRY_PASSWORD
 
 build_image_registration:
   extends: .build_image
@@ -33,6 +39,9 @@ build_image_registration:
     SERVICE_NAME: "registration-service"
     SERVICE_DIR: "./backend/registration-service"
     DOCKERFILE: "./backend/registration-service"
+    OCI_REGISTRY: $OCI_REGISTRY
+    OCI_REGISTRY_USER: $OCI_REGISTRY_USER
+    OCI_REGISTRY_PASSWORD: $OCI_REGISTRY_PASSWORD
 
 version_bump:
   stage: version

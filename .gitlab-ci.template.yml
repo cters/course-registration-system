@@ -28,7 +28,6 @@
       --export-cache type=inline
       --import-cache type=registry,ref=$OCI_REGISTRY/$PROJECT_NAME-$SERVICE_NAME/cache
       --output type=image,name=$OCI_REGISTRY/$PROJECT_NAME-$SERVICE_NAME:$CI_COMMIT_SHA,push=true
-
 # .copy_to_prod:
 #   stage: deploy
 #   rules:
