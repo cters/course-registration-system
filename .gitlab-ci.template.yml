@@ -10,19 +10,22 @@
   before_script:
     - mkdir -p ~/.docker
     - |
-      echo "{
-        \"auths\": {
-          \"${OCI_REGISTRY}\": {
-            \"auth\": \"$(printf '%s:%s' "${OCI_REGISTRY_USER}" "${OCI_REGISTRY_PASSWORD}" | base64 | tr -d '\n')\"
+      AUTH=$(printf '%s:%s' "$OCI_REGISTRY_USER" "$OCI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
+      cat > ~/.docker/config.json <<EOF
+      {
+        "auths": {
+          "${OCI_REGISTRY}": {
+            "auth": "${AUTH}"
           }
         }
-      }" > ~/.docker/config.json
+      }
+      EOF
   script:
     - buildctl-daemonless.sh build
       --frontend dockerfile.v0
       --local context=$SERVICE_DIR
       --local dockerfile=$DOCKERFILE
-      --export-cache type=registry,ref=$OCI_REGISTRY/$PROJECT_NAME-$SERVICE_NAME/cache,mode=max
+      --export-cache type=inline
       --import-cache type=registry,ref=$OCI_REGISTRY/$PROJECT_NAME-$SERVICE_NAME/cache
       --output type=image,name=$OCI_REGISTRY/$PROJECT_NAME-$SERVICE_NAME:$CI_COMMIT_SHA,push=true
 # .copy_to_prod:
