@@ -8,8 +8,8 @@ include:
 
 variables:
   PROJECT_NAME: "crs"
-  # IMAGE_TAG: "$CI_REGISTRY/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/crs-loginservice"
-  # JOB_IMAGE_TAG: "$CI_REGISTRY/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/crs-loginservice-goose"
+  # IMAGE_TAG: "$OCI_REGISTRY/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/crs-loginservice"
+  # JOB_IMAGE_TAG: "$OCI_REGISTRY/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/crs-loginservice-goose"
   # IMAGE_DIR: "./backend"
   # JOB_IMAGE_DIR: "./backend/sql"
 
@@ -86,7 +86,7 @@ version_bump:
 #   rules:
 #     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 #   before_script:
-#     - crane auth login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+#     - crane auth login -u $OCI_REGISTRY_USER -p $OCI_REGISTRY_PASSWORD $OCI_REGISTRY
 #   script:
 #     - crane tag $IMAGE_TAG:$CI_COMMIT_SHA $VERSION
 #     - crane tag $IMAGE_TAG:$CI_COMMIT_SHA latest
