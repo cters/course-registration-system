@@ -72,11 +72,11 @@ version_bump:
       esac
 
       echo "New version: $NEW_VERSION"
-      echo "VERSION=$NEW_VERSION" > build.env
+      echo "VERSION=$NEW_VERSION" > version.env
 
   artifacts:
     reports:
-      dotenv: build.env
+      dotenv: version.env
 
 # update_images_tag:
 #   stage: release
@@ -104,3 +104,18 @@ release_app:
     tag_name: "$VERSION"
     name: "Release $VERSION"
     description: "Release of app version $VERSION"
+
+copy_to_prod_auth:
+  extends: .copy_to_prod
+  variables:
+    SERVICE_NAME: "auth-service"
+
+copy_to_prod_course:
+  extends: .copy_to_prod
+  variables:
+    SERVICE_NAME: "course-service"
+
+copy_to_prod_registration:
+  extends: .copy_to_prod
+  variables:
+    SERVICE_NAME: "registration-service"
