@@ -17,4 +17,3 @@
 /backend/workflow-service/.env
 /backend/workflow-service/cmd/swag/docs
 /backend/workflow-service/build
-**/proto/gen/**
