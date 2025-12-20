@@ -13,7 +13,7 @@
       echo "{
         \"auths\": {
           \"${OCI_REGISTRY}\": {
-            \"auth\": \"$(printf "%s:%s" "${OCI_REGISTRY_USER}" "${OCI_REGISTRY_PASSWORD}" | base64 | tr -d '\n')\"
+            \"auth\": \"$(printf '%s:%s' "${OCI_REGISTRY_USER}" "${OCI_REGISTRY_PASSWORD}" | base64 | tr -d '\n')\"
           }
         }
       }" > ~/.docker/config.json
