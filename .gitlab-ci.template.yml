@@ -10,16 +10,13 @@
   before_script:
     - mkdir -p ~/.docker
     - |
-      AUTH=$(printf '%s:%s' "$OCI_REGISTRY_USER" "$OCI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
-      cat > ~/.docker/config.json <<EOF
-      {
-        "auths": {
-          "${OCI_REGISTRY}": {
-            "auth": "${AUTH}"
+      echo "{
+        \"auths\": {
+          \"${OCI_REGISTRY}\": {
+            \"auth\": \"$(printf '%s:%s' "${OCI_REGISTRY_USER}" "${OCI_REGISTRY_PASSWORD}" | base64 | tr -d '\n')\"
           }
         }
-      }
-      EOF
+      }" > ~/.docker/config.json
   script:
     - buildctl-daemonless.sh build
       --frontend dockerfile.v0
