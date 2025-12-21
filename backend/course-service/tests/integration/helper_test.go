@@ -17,6 +17,7 @@ import (
 	courseappsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	httphandler "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
 	coursedomainsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/service"
+	cache "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/cache"
 	courseinfra "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/middleware"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
@@ -47,6 +48,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	scheduleRepo := courseinfra.NewScheduleRepository(dbConn, dbConn)
 	subjectRepo := courseinfra.NewSubjectRepository(dbConn, dbConn)
 	classDomainSvc := coursedomainsvc.NewClassDomainService()
+	asyncExecutor := cache.NewAsyncExecutor(10, 100*time.Millisecond, zap.NewNop())
 
 	mredis, err := miniredis.Run()
 	require.NoError(t, err)
@@ -66,10 +68,10 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	mockRegistrationClient := &MockRegistrationClient{}
 
 	// Create application services
-	courseInfoService := courseappsvc.CourseInfoImpl(courseRepo, subjectRepo, cfg, logger, redisClient)
-	courseAdminService := courseappsvc.CourseAdminImpl(courseRepo, subjectRepo, cfg, logger, redisClient)
-	scheduleService := courseappsvc.ScheduleServiceImpl(scheduleRepo, mockRegistrationClient, logger, redisClient)
-	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, scheduleService, mockAuthClient, logger, redisClient)
+	courseInfoService := courseappsvc.CourseInfoImpl(courseRepo, asyncExecutor, subjectRepo, cfg, logger, redisClient)
+	courseAdminService := courseappsvc.CourseAdminImpl(courseRepo, subjectRepo, cfg, logger, redisClient, asyncExecutor)
+	scheduleService := courseappsvc.ScheduleServiceImpl(scheduleRepo, mockRegistrationClient, logger, redisClient, asyncExecutor)
+	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, scheduleService, mockAuthClient, logger, redisClient, asyncExecutor)
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{SecretKey: "test-secret", TokenExpiration: 15 * time.Minute})
