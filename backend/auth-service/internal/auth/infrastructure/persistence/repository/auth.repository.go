@@ -71,11 +71,11 @@ func (ar *authRepository) CreateAccountWithTx(ctx context.Context, account *enti
 }
 
 func (ar *authRepository) CheckUserExist(ctx context.Context, email string) (bool, error) {
-	count, err := ar.readQueries.CheckUserExist(ctx, email)
+	result, err := ar.readQueries.CheckUserExist(ctx, email)
 	if err != nil {
 		return false, fmt.Errorf("failed to check user existence: %w", err)
 	}
-	return count > 0, nil
+	return result, nil
 }
 
 func (ar *authRepository) GetUserByEmail(ctx context.Context, email string) (*entity.Account, error) {
