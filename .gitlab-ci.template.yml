@@ -1,7 +1,7 @@
 .build_image:
   stage: build
   rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "ddd"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       # changes:
       #   - $SERVICE_NAME/**/*
   variables:
@@ -31,7 +31,7 @@
 .copy_to_prod:
   stage: release
   rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "ddd"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       # changes:
       #   - $SERVICE_NAME/**/*
   image:

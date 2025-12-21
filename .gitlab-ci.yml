@@ -8,10 +8,6 @@ include:
 
 variables:
   PROJECT_NAME: "crs"
-  # IMAGE_TAG: "$OCI_REGISTRY/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/crs-loginservice"
-  # JOB_IMAGE_TAG: "$OCI_REGISTRY/$CI_PROJECT_NAMESPACE/$CI_PROJECT_NAME/crs-loginservice-goose"
-  # IMAGE_DIR: "./backend"
-  # JOB_IMAGE_DIR: "./backend/sql"
 
 build_image_auth:
   extends: .build_image
@@ -40,7 +36,7 @@ version_bump:
     name: alpine:latest
     entrypoint: ["/bin/sh", "-c"]
   rules:
-    - if: $CI_COMMIT_BRANCH == "ddd"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   before_script:
     - apk add --no-cache git
   script:
@@ -78,26 +74,11 @@ version_bump:
     reports:
       dotenv: version.env
 
-# update_images_tag:
-#   stage: release
-#   image:
-#     name: gcr.io/go-containerregistry/crane:debug
-#     entrypoint: [""]
-#   rules:
-#     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-#   before_script:
-#     - crane auth login -u $OCI_REGISTRY_USER -p $OCI_REGISTRY_PASSWORD $OCI_REGISTRY
-#   script:
-#     - crane tag $IMAGE_TAG:$CI_COMMIT_SHA $VERSION
-#     - crane tag $IMAGE_TAG:$CI_COMMIT_SHA latest
-#     - crane tag $JOB_IMAGE_TAG:$CI_COMMIT_SHA $VERSION
-#     - crane tag $JOB_IMAGE_TAG:$CI_COMMIT_SHA latest
-
 release_app:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   rules:
-    - if: $CI_COMMIT_BRANCH == "ddd"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - echo "Version $VERSION"
   release:

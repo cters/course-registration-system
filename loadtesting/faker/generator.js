@@ -68,15 +68,11 @@ class CourseGenerator extends Generator {
       'course_id',
       'subject_id',
       'semester_id',
-      'course_max_slot',
-      'course_current_slot',
     ];
     this.courseJsonFields = [
       'course_id',
       'subject_id',
       'semester_id',
-      'course_max_slot',
-      'course_current_slot',
     ];
   }
 
@@ -85,8 +81,6 @@ class CourseGenerator extends Generator {
       course_id: index+100,
       subject_id,
       semester_id: '1',
-      course_max_slot: 1000,
-      course_current_slot: 0,
     };
   }
 
@@ -116,6 +110,8 @@ class ClassGenerator extends Generator {
       'course_id',
       'class_semester',
       'group_class',
+      'theory_capacity',
+      'practice_capacity',
       'room_id',
     ];
     this.classJsonFields = [
@@ -134,6 +130,8 @@ class ClassGenerator extends Generator {
       course_id,
       class_semester: '20251',
       group_class,
+      theory_capacity: 5000,
+      practice_capacity: 5000,
       room_id: null,
     };
   }
