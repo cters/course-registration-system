@@ -14,7 +14,7 @@ INSERT INTO go_user (
 ) RETURNING user_id;
 
 -- name: CheckUserExist :one
-SELECT COUNT(*) FROM go_user WHERE user_email = $1;
+SELECT EXISTS(SELECT 1 FROM go_user WHERE user_email = $1);
 
 -- name: CheckStudentExist :one
 SELECT COUNT(*) FROM go_student WHERE student_id = $1;
