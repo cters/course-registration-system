@@ -1,6 +1,5 @@
 import { SharedArray } from 'k6/data';
 import * as lib from '../lib/functions.js';
-import { fail } from 'k6';
 import { cookieJar } from 'k6/http';
 import exec from 'k6/execution';
 import { Trend } from 'k6/metrics';
@@ -34,6 +33,7 @@ const registrationEventSuccessTrend = new Trend('registration_event_listen_succe
 
 export let options = {
   iterations: 25000,
+  duration: '30m',
 };
 
 export default function () {
