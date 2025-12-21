@@ -859,6 +859,30 @@ func (s *sClassService) UpdateClassAddOneEnrollment(ctx context.Context, classID
 	return nil
 }
 
+func (s *sClassService) GetClassFact(ctx context.Context, classID int32) (*dto.ClassFactRes, error) {
+	classFact, err := s.classRepo.GetClassFact(ctx, classID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewAPIError(
+				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
+				map[string]any{"class_id": classID},
+			)
+		}
+		return nil, response.NewInternalServerError(fmt.Errorf("get class fact: %w", err))
+	}
+	
+	return &dto.ClassFactRes{
+		ClassID:          classFact.ClassID,
+		ClassEnrollment: classFact.ClassEnrollment,
+		TheoryCapacity:   classFact.TheoryCapacity,
+		PracticeCapacity: classFact.PracticeCapacity,
+		Version: classFact.Version,
+		SubjectID:        classFact.SubjectID,
+		SubjectCredits:  classFact.SubjectCredits,
+		SubjectLevel: classFact.SubjectLevel,
+	}, nil
+}
+
 func ClassServiceImpl(
 	classRepo repo.ClassRepository,
 	classDomainService service.IClassDomainService,
@@ -981,3 +1005,5 @@ func buildGetClassResFromCache(cached *cache.CacheableClassSummaryWithSchedules)
 		Schedules:            dtoSchedules,
 	}
 }
+
+

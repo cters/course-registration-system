@@ -13,8 +13,8 @@ CREATE TABLE
         theory_lecturer VARCHAR(100),
         practice_lecturer VARCHAR(100),
         practice_room_id INTEGER,
-        theory_capacity INTEGER DEFAULT 50,
-        practice_capacity INTEGER DEFAULT 30,
+        theory_capacity INTEGER NOT NULL DEFAULT 50,
+        practice_capacity INTEGER NOT NULL DEFAULT 30,
         theory_instructor_id VARCHAR(255),
         practice_instructor_id VARCHAR(255),
         version INT NOT NULL DEFAULT 0,
@@ -41,8 +41,29 @@ create trigger version_trigger
    for each row execute procedure increment_version();
 
 -- +goose StatementEnd
+
+-- +goose StatementBegin
+ALTER TABLE go_class
+ADD COLUMN IF NOT EXISTS subject_id VARCHAR(10) NOT NULL DEFAULT '0';
+
+-- Populate subject_id from go_course (join go_class -> go_course -> get subject_id)
+UPDATE go_class gc
+SET subject_id = gc2.subject_id
+FROM (
+    SELECT gc.class_id, gco.subject_id
+    FROM go_class gc
+    INNER JOIN go_course gco ON gc.course_id = gco.course_id
+) gc2
+WHERE gc.class_id = gc2.class_id;
+-- +goose StatementEnd
+
 -- +goose Down
 -- +goose StatementBegin
-DROP TABLE IF EXISTS go_class;
+-- Drop column
+ALTER TABLE go_class
+DROP COLUMN IF EXISTS subject_id;
+-- +goose StatementEnd
 
+-- +goose StatementBegin
+DROP TABLE IF EXISTS go_class;
 -- +goose StatementEnd

@@ -26,8 +26,8 @@ type CreateClassParams struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	SubjectID            string
@@ -46,8 +46,8 @@ type CreateClassRow struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32
@@ -124,8 +124,8 @@ type GetClassByIDRow struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32
@@ -167,6 +167,7 @@ SELECT
     gc.course_id,
     gs.subject_id, 
     gs.subject_title as subject_name,
+    gs.subject_credit,
     gc.language,
     gc.class_semester,
     gc.group_class,
@@ -203,6 +204,7 @@ type GetClassDetailsRow struct {
 	CourseID             int32
 	SubjectID            string
 	SubjectName          string
+	SubjectCredit        int16
 	Language             sql.NullString
 	ClassSemester        string
 	GroupClass           string
@@ -210,8 +212,8 @@ type GetClassDetailsRow struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	ClassEnrollment      int32
 	DayOfWeek            string
 	TimeSlot             string
@@ -235,6 +237,7 @@ func (q *Queries) GetClassDetails(ctx context.Context, classID int32) (GetClassD
 		&i.CourseID,
 		&i.SubjectID,
 		&i.SubjectName,
+		&i.SubjectCredit,
 		&i.Language,
 		&i.ClassSemester,
 		&i.GroupClass,
@@ -260,6 +263,48 @@ func (q *Queries) GetClassDetails(ctx context.Context, classID int32) (GetClassD
 	return i, err
 }
 
+const getClassFact = `-- name: GetClassFact :one
+SELECT 
+    c.class_id,
+    c.class_enrollment,
+    c.theory_capacity,
+    c.practice_capacity,
+    c.version,
+    s.subject_id,
+    s.subject_credit,
+    s.subject_level
+FROM go_class c 
+INNER JOIN go_subject s ON c.subject_id = s.subject_id
+WHERE c.class_id = $1
+`
+
+type GetClassFactRow struct {
+	ClassID          int32
+	ClassEnrollment  int32
+	TheoryCapacity   int32
+	PracticeCapacity int32
+	Version          int32
+	SubjectID        string
+	SubjectCredit    int16
+	SubjectLevel     int16
+}
+
+func (q *Queries) GetClassFact(ctx context.Context, classID int32) (GetClassFactRow, error) {
+	row := q.db.QueryRowContext(ctx, getClassFact, classID)
+	var i GetClassFactRow
+	err := row.Scan(
+		&i.ClassID,
+		&i.ClassEnrollment,
+		&i.TheoryCapacity,
+		&i.PracticeCapacity,
+		&i.Version,
+		&i.SubjectID,
+		&i.SubjectCredit,
+		&i.SubjectLevel,
+	)
+	return i, err
+}
+
 const getClassesByCourse = `-- name: GetClassesByCourse :many
 SELECT class_id, semester_id, course_id, subject_id, class_semester, group_class, room_id, class_enrollment, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at
 FROM go_class
@@ -279,8 +324,8 @@ type GetClassesByCourseRow struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32
@@ -350,8 +395,8 @@ type GetClassesBySemesterRow struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32
@@ -419,8 +464,8 @@ type ListClassesRow struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32
@@ -504,8 +549,8 @@ type UpdateClassParams struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	SubjectID            string
@@ -524,8 +569,8 @@ type UpdateClassRow struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32
@@ -599,8 +644,8 @@ type UpdateClassAddOneEnrollmentRow struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32

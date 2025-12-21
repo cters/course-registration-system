@@ -60,6 +60,7 @@ SELECT
     gc.course_id,
     gs.subject_id, 
     gs.subject_title as subject_name,
+    gs.subject_credit,
     gc.language,
     gc.class_semester,
     gc.group_class,
@@ -89,6 +90,20 @@ LEFT JOIN go_room gr ON gc.room_id = gr.room_id
 LEFT JOIN go_room gr_practice ON gc.practice_room_id = gr_practice.room_id
 WHERE gc.class_id = $1;
 
+-- name: GetClassFact :one
+SELECT 
+    c.class_id,
+    c.class_enrollment,
+    c.theory_capacity,
+    c.practice_capacity,
+    c.version,
+    s.subject_id,
+    s.subject_credit,
+    s.subject_level
+FROM go_class c 
+INNER JOIN go_subject s ON c.subject_id = s.subject_id
+WHERE c.class_id = $1;
+
 -- name: GetClassesByRoom :many
 -- SELECT class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id
 -- FROM go_class
@@ -103,5 +118,4 @@ WHERE gc.class_id = $1;
 -- SELECT gc.class_id, gc.class_semester, gc.group_class, gc.instructor_id, gc.room_id, gco.course_name
 -- FROM go_class gc
 -- JOIN go_course gco ON gc.course_id = gco.course_id;
-
 

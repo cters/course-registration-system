@@ -125,3 +125,14 @@ type ClassDetailsRes struct {
 type MessageRes struct {
 	Message string `json:"message"`
 }
+
+type ClassFactRes struct {
+	ClassID           int32  `json:"class_id"`
+	ClassEnrollment int32  `json:"class_enrollment"`
+	TheoryCapacity    int32  `json:"theory_capacity"`
+	PracticeCapacity  int32  `json:"practice_capacity"`
+	Version 		int32  `json:"version"`
+	SubjectID 	   string `json:"subject_id"`
+	SubjectCredits  int16  `json:"subject_credits"`
+	SubjectLevel	int16  `json:"subject_level"`
+}

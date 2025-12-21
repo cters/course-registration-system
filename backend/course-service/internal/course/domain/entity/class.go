@@ -32,6 +32,7 @@ type ClassDetails struct {
 	CourseID             int32     `json:"course_id"`              // Foreign key to course
 	SubjectID            string    `json:"subject_id"`             // Foreign key to subject
 	SubjectName 		string    `json:"subject_name"`           // Subject name
+	SubjectCredits      int32     `json:"subject_credits"`        // Subject credits
 	ClassSemester        string    `json:"class_semester"`         // Class semester (e.g., "2023A")
 	GroupClass           string    `json:"group_class"`            // Optional group class
 	RoomID               int32     `json:"room_id"`                // Foreign key to room (default: 0)
@@ -60,4 +61,15 @@ type ClassUpdate struct {
 	PracticeCapacity     *int32  `json:"practice_capacity,omitempty"`   // Practice class capacity
 	TheoryInstructorID   *string `json:"theory_instructor_id,omitempty"`   // Foreign key to theory instructor
 	PracticeInstructorID *string `json:"practice_instructor_id,omitempty"` // Foreign key to practice instructor
+}
+
+type ClassFact struct {
+	ClassID 	  int32 `json:"class_id"`
+	ClassEnrollment int32 `json:"class_enrollment"`
+	TheoryCapacity   int32 `json:"theory_capacity"`
+	PracticeCapacity int32 `json:"practice_capacity"`
+	Version 	   int32 `json:"version"`
+	SubjectID    string `json:"subject_id"`
+	SubjectCredits int16 `json:"subject_credits"`
+	SubjectLevel  int16 `json:"subject_level"`
 }

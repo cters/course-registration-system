@@ -37,6 +37,8 @@ type ClassRepository interface {
 
 	UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (*entity.Class, error)
 
+	GetClassFact(ctx context.Context, classID int32) (*entity.ClassFact, error)
+
 	// Uncommented methods - implement as needed
 	// GetClassesByRoom(ctx context.Context, roomID int32) ([]*entity.Class, error)
 	// CountClassesBySemester(ctx context.Context) ([]*entity.SemesterClassCount, error)

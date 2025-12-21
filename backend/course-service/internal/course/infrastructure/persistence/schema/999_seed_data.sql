@@ -230,7 +230,39 @@ VALUES
 --     (1, 49, '10:00', '11:50'),
 --     (1, 50, '10:00', '11:50');
 -- +goose StatementEnd
+-- +goose StatementBegin
+-- Seed data cho go_student_course_term (các môn học từ những kì trước)
+INSERT INTO go_student_course_term (student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, credits_earned)
+VALUES
+    -- Student 2212001 - các môn học kì trước
+    ('2212001', 1, 'MT1003', 1, 1, '2024-09-15'::TIMESTAMP, 8.5, 'completed', 4.0),
+    ('2212001', 2, 'CO1007', 2, 1, '2024-09-15'::TIMESTAMP, 7.8, 'completed', 4.0),
+    ('2212001', 3, 'SP1031', 3, 1, '2024-09-15'::TIMESTAMP, 8.2, 'completed', 3.0),
+    
+    -- Student 2212002 - các môn học kì trước
+    ('2212002', 1, 'MT1003', 1, 1, '2024-09-15'::TIMESTAMP, 7.5, 'completed', 4.0),
+    ('2212002', 2, 'CO1007', 2, 1, '2024-09-15'::TIMESTAMP, 6.8, 'completed', 4.0),
+    ('2212002', 3, 'SP1031', 3, 1, '2024-09-15'::TIMESTAMP, 5.5, 'failed', 0.0),
+    
+    -- Student 2212003 - các môn học kì trước
+    ('2212003', 1, 'MT1003', 1, 1, '2024-09-15'::TIMESTAMP, 9.0, 'completed', 4.0),
+    ('2212003', 2, 'CO1007', 2, 1, '2024-09-15'::TIMESTAMP, 8.5, 'completed', 4.0),
+    ('2212003', 3, 'SP1031', 3, 1, '2024-09-15'::TIMESTAMP, 9.2, 'completed', 3.0),
+    
+    -- Student 2212004 - các môn học kì trước
+    ('2212004', 1, 'MT1003', 1, 1, '2024-09-15'::TIMESTAMP, 6.5, 'completed', 4.0),
+    ('2212004', 2, 'CO1007', 2, 1, '2024-09-15'::TIMESTAMP, 7.2, 'completed', 4.0),
+    
+    -- Student 2212005 - các môn học kì trước
+    ('2212005', 1, 'MT1003', 1, 1, '2024-09-15'::TIMESTAMP, 8.0, 'completed', 4.0),
+    ('2212005', 2, 'CO1007', 2, 1, '2024-09-15'::TIMESTAMP, 7.5, 'completed', 4.0),
+    ('2212005', 3, 'SP1031', 3, 1, '2024-09-15'::TIMESTAMP, 6.8, 'completed', 3.0);
+-- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin
+DELETE FROM go_student_course_term 
+WHERE student_id IN ('2212001', '2212002', '2212003', '2212004', '2212005')
+  AND registration_date <= '2024-09-15'::TIMESTAMP;
+
 TRUNCATE go_schedule, go_class, go_course,  go_room, go_subject, go_period RESTART IDENTITY CASCADE;
 -- +goose StatementEnd

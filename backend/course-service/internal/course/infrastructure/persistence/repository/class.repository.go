@@ -38,8 +38,8 @@ func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*en
 		TheoryLecturer:       utils.NullStringWithDefault(out.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(out.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(out.PracticeRoomID, 0),
-		TheoryCapacity:       utils.NullInt32WithDefault(out.TheoryCapacity, 50),
-		PracticeCapacity:     utils.NullInt32WithDefault(out.PracticeCapacity, 30),
+		TheoryCapacity:       out.TheoryCapacity,
+		PracticeCapacity:     out.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(out.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(out.PracticeInstructorID, ""),
 		Version:              out.Version,
@@ -65,8 +65,8 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 		TheoryLecturer:       utils.ToNullString(&class.TheoryLecturer),
 		PracticeLecturer:     utils.ToNullString(&class.PracticeLecturer),
 		PracticeRoomID:       utils.ToNullInt32(&class.PracticeRoomID),
-		TheoryCapacity:       utils.ToNullInt32(&class.TheoryCapacity),
-		PracticeCapacity:     utils.ToNullInt32(&class.PracticeCapacity),
+		TheoryCapacity:       class.TheoryCapacity,
+		PracticeCapacity:     class.PracticeCapacity,
 		TheoryInstructorID:   utils.ToNullString(&class.TheoryInstructorID),
 		PracticeInstructorID: utils.ToNullString(&class.PracticeInstructorID),
 	})
@@ -86,8 +86,8 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 		TheoryLecturer:       utils.NullStringWithDefault(out.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(out.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(out.PracticeRoomID, 0),
-		TheoryCapacity:       utils.NullInt32WithDefault(out.TheoryCapacity, 50),
-		PracticeCapacity:     utils.NullInt32WithDefault(out.PracticeCapacity, 30),
+		TheoryCapacity:       out.TheoryCapacity,
+		PracticeCapacity:     out.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(out.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(out.PracticeInstructorID, ""),
 		Version:              out.Version,
@@ -126,8 +126,8 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
 			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
 			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
-			TheoryCapacity:       utils.NullInt32WithDefault(r.TheoryCapacity, 50),
-			PracticeCapacity:     utils.NullInt32WithDefault(r.PracticeCapacity, 30),
+			TheoryCapacity:       r.TheoryCapacity,
+			PracticeCapacity:     r.PracticeCapacity,
 			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
 			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
 			Version:              r.Version,
@@ -159,8 +159,8 @@ func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int3
 			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
 			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
 			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
-			TheoryCapacity:       utils.NullInt32WithDefault(r.TheoryCapacity, 50),
-			PracticeCapacity:     utils.NullInt32WithDefault(r.PracticeCapacity, 30),
+			TheoryCapacity:       r.TheoryCapacity,
+			PracticeCapacity:     r.PracticeCapacity,
 			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
 			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
 			Version:              r.Version,
@@ -193,8 +193,8 @@ func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, er
 			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
 			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
 			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
-			TheoryCapacity:       utils.NullInt32WithDefault(r.TheoryCapacity, 50),
-			PracticeCapacity:     utils.NullInt32WithDefault(r.PracticeCapacity, 30),
+			TheoryCapacity:       r.TheoryCapacity,
+			PracticeCapacity:     r.PracticeCapacity,
 			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
 			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
 			Version:              r.Version,
@@ -223,8 +223,8 @@ func (cr *classRepository) UpdateClassAddOneEnrollment(ctx context.Context, clas
 		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
-		TheoryCapacity:       utils.NullInt32WithDefault(result.TheoryCapacity, 50),
-		PracticeCapacity:     utils.NullInt32WithDefault(result.PracticeCapacity, 30),
+		TheoryCapacity:       result.TheoryCapacity,
+		PracticeCapacity:     result.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
 		Version:              result.Version,
@@ -247,8 +247,8 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 		TheoryLecturer:       utils.ToNullString(&class.TheoryLecturer),
 		PracticeLecturer:     utils.ToNullString(&class.PracticeLecturer),
 		PracticeRoomID:       utils.ToNullInt32(&class.PracticeRoomID),
-		TheoryCapacity:       utils.ToNullInt32(&class.TheoryCapacity),
-		PracticeCapacity:     utils.ToNullInt32(&class.PracticeCapacity),
+		TheoryCapacity:       class.TheoryCapacity,
+		PracticeCapacity:     class.PracticeCapacity,
 		TheoryInstructorID:   utils.ToNullString(&class.TheoryInstructorID),
 		PracticeInstructorID: utils.ToNullString(&class.PracticeInstructorID),
 	})
@@ -268,8 +268,8 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
-		TheoryCapacity:       utils.NullInt32WithDefault(result.TheoryCapacity, 50),
-		PracticeCapacity:     utils.NullInt32WithDefault(result.PracticeCapacity, 30),
+		TheoryCapacity:       result.TheoryCapacity,
+		PracticeCapacity:     result.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
 		Version:              result.Version,
@@ -278,14 +278,24 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 	}, nil
 }
 
-func NewClassRepository(writeDB *sql.DB, readDB *sql.DB) repository.ClassRepository {
-	return &classRepository{
-		writeDB:      writeDB,
-		readDB:       readDB,
-		writeQueries: sqlc.New(writeDB),
-		readQueries:  sqlc.New(readDB),
+func (cr *classRepository) GetClassFact(ctx context.Context, classID int32) (*entity.ClassFact, error) {
+	result, err := cr.readQueries.GetClassFact(ctx, classID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get class fact by id: %w", err)
 	}
+
+	return &entity.ClassFact{
+		ClassID:         result.ClassID,
+		ClassEnrollment: result.ClassEnrollment,
+		TheoryCapacity:  result.TheoryCapacity,
+		PracticeCapacity: result.PracticeCapacity,
+		Version:         result.Version,
+		SubjectID:       result.SubjectID,
+		SubjectCredits:  result.SubjectCredit,
+		SubjectLevel:    result.SubjectLevel,
+	}, nil
 }
+
 
 // GetClassWithDetails implements repository.ClassRepository.
 func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int32) (*entity.ClassDetails, error) {
@@ -301,6 +311,7 @@ func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int3
 		CourseID:             result.CourseID,
 		SubjectID:            result.SubjectID,
 		SubjectName:          result.SubjectName,
+		SubjectCredits:       int32(result.SubjectCredit),
 		ClassSemester:        result.ClassSemester,
 		GroupClass:           result.GroupClass,
 		RoomID:               utils.NullInt32WithDefault(result.RoomID, 0),
@@ -309,12 +320,21 @@ func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int3
 		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
-		TheoryCapacity:       utils.NullInt32WithDefault(result.TheoryCapacity, 50),
-		PracticeCapacity:     utils.NullInt32WithDefault(result.PracticeCapacity, 30),
+		TheoryCapacity:       result.TheoryCapacity,
+		PracticeCapacity:     result.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
 		Version:              result.Version,
 		CreatedAt:            utils.NullTimeWithDefault(result.CreatedAt, time.Now()),
 		UpdatedAt:            utils.NullTimeWithDefault(result.UpdatedAt, time.Now()),
 	}, nil
+}
+
+func NewClassRepository(writeDB *sql.DB, readDB *sql.DB) repository.ClassRepository {
+	return &classRepository{
+		writeDB:      writeDB,
+		readDB:       readDB,
+		writeQueries: sqlc.New(writeDB),
+		readQueries:  sqlc.New(readDB),
+	}
 }

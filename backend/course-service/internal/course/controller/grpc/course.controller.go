@@ -260,6 +260,24 @@ func convertPrerequisiteSubjects(subjects []*entity.PrerequisiteSubject) []*cour
 	return result
 }
 
+func (s *CourseServer) GetClassFact(ctx context.Context, req *course.GetClassFactRequest) (resp *course.GetClassFactResponse, err error) {
+	classFact, err := s.classService.GetClassFact(ctx, req.ClassID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get class fact: %v", err)
+	}
+
+	return &course.GetClassFactResponse{
+		ClassID:          classFact.ClassID,
+		ClassEnrollment:  int32(classFact.ClassEnrollment),
+		TheoryCapacity:   int32(classFact.TheoryCapacity),
+		PracticeCapacity: int32(classFact.PracticeCapacity),
+		Version:          int32(classFact.Version),
+		SubjectID:        classFact.SubjectID,
+		SubjectCredits:   int32(classFact.SubjectCredits),
+		SubjectLevel:     int32(classFact.SubjectLevel),
+	}, nil
+}
+
 func NewCourseServer(
 	courseInfo course_service.ICourseInfo,
 	classService course_service.IClassService,

@@ -21,8 +21,8 @@ type GoClass struct {
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32
