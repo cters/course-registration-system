@@ -34,6 +34,7 @@ func InitRegistration(
 	regisRepo := repository.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
 	logRepo := repository.NewLogRepository(dbClients.WriteDB, dbClients.ReadDB)
 	periodRepo := repository.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)
+	studentPeriodCreditRepo := repository.NewStudentPeriodCreditRepository(dbClients.WriteDB, dbClients.ReadDB)
 	
 	// Khởi tạo domain services cho validation
 	scheduleDetector := domainService.NewScheduleConflictDetector()
@@ -52,6 +53,7 @@ func InitRegistration(
 		regisRepo,
 		logRepo,
 		periodRepo,
+		studentPeriodCreditRepo,
 		config,
 		logger,
 		redisClient,

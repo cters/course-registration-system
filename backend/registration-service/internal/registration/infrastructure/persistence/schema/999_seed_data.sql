@@ -48,33 +48,33 @@ WITH registration_data AS (
   -- =========================
 
   -- Student 2212001 đăng ký 2 lớp hợp lệ
-  ('L01','2212001', 1, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 10:30:00+07'),
-  ('L02','2212001', 4, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 11:30:00+07'),
+  ('L01','2212001', 1, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 10:30:00+07', 'MT1003', 4),
+  ('L02','2212001', 4, 1, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 11:30:00+07', 'MT1003', 4),
 
   -- Student 2212002 đăng ký lớp của course 2
-  ('L01','2212002', 2, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 10:45:00+07'),
-  ('L02','2212002', 5, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 11:50:00+07'),
+  ('L01','2212002', 2, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 10:45:00+07', 'CO1007', 4),
+  ('L02','2212002', 5, 2, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-16 11:50:00+07', 'CO1007', 4),
 
   -- Student 2212003 đăng ký course 3
-  ('L01','2212003', 3, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 09:00:00+07'),
-  ('L02','2212003', 6, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 09:40:00+07'),
+  ('L01','2212003', 3, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 09:00:00+07', 'SP1031', 3),
+  ('L02','2212003', 6, 3, 'success','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 09:40:00+07', 'SP1031', 3),
 
   -- Student 2212004 đăng ký course 1 (hủy sau đó)
-  ('L03','2212004', 7, 1, 'canceled','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 14:20:00+07'),
+  ('L03','2212004', 7, 1, 'canceled','20251','Đợt đăng ký chính HK1-2025', TIMESTAMPTZ '2025-08-17 14:20:00+07', 'MT1003', 4),
 
   -- =========================
   -- PERIOD 2 — Supplement 20251
   -- =========================
 
   -- Student 2212005
-  ('L01','2212005', 1, 1, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 08:45:00+07'),
-  ('L02','2212005', 4, 1, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 09:30:00+07'),
+  ('L01','2212005', 1, 1, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 08:45:00+07', 'MT1003', 4),
+  ('L02','2212005', 4, 1, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 09:30:00+07', 'MT1003', 4),
 
   -- Student 2212001 bổ sung 1 lớp course 2
-  ('L03','2212001', 8, 2, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 11:00:00+07'),
+  ('L03','2212001', 8, 2, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 11:00:00+07', 'CO1007', 4),
 
   -- Student 2212002 bổ sung 1 lớp của course 3 (L02)
-  ('L02','2212002', 6, 3, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 09:15:00+07')
+  ('L02','2212002', 6, 3, 'success','20251','Đợt đăng ký bổ sung HK1-2025', TIMESTAMPTZ '2025-09-02 09:15:00+07', 'SP1031', 3)
 ),
 period_ids AS (
   SELECT p.period_id, p.period_name, s.semester_code
@@ -82,8 +82,8 @@ period_ids AS (
   JOIN go_semester s ON s.semester_id = p.semester_id
   WHERE s.semester_code IN ('20251', '20252')
 )
-INSERT INTO go_registration (group_class, student_id, class_id, course_id, registration_status, period_id, registration_date)
-SELECT seed.group_class, seed.student_id, seed.class_id, seed.course_id, seed.registration_status, p.period_id, seed.reg_ts
+INSERT INTO go_registration (group_class, student_id, class_id, course_id, registration_status, period_id, registration_date, subject_id, subject_credits)
+SELECT seed.group_class, seed.student_id, seed.class_id, seed.course_id, seed.registration_status, p.period_id, seed.reg_ts, seed.subject_id, seed.subject_credits
 FROM registration_data AS seed(
   group_class        ,
   student_id         ,
@@ -92,10 +92,30 @@ FROM registration_data AS seed(
   registration_status ,
   semester_code      ,
   period_name        ,
-  reg_ts             
+  reg_ts             ,
+  subject_id         ,
+  subject_credits    
 )
 JOIN period_ids p ON p.semester_code = seed.semester_code AND p.period_name = seed.period_name
 ON CONFLICT DO NOTHING;
+
+-- Student Period Credits (tính toán dựa trên registrations đã insert)
+WITH student_credits AS (
+  SELECT 
+    r.student_id,
+    r.period_id,
+    SUM(CASE WHEN r.registration_status = 'success' THEN r.subject_credits ELSE 0 END) as total_credits,
+    20 as max_credits  -- Max credits per period (có thể tùy chỉnh)
+  FROM go_registration r
+  GROUP BY r.student_id, r.period_id
+)
+INSERT INTO go_student_period_credit (student_id, period_id, total_credits, max_credits)
+SELECT student_id, period_id, total_credits, max_credits
+FROM student_credits
+ON CONFLICT (student_id, period_id) DO UPDATE
+SET total_credits = EXCLUDED.total_credits,
+    max_credits = 21,
+    updated_at = NOW();
 
 -- Logs (tạo dựa trên các bản ghi vừa có, không hard-code id)
 -- Sử dụng JOIN với các bảng đã có dữ liệu
@@ -120,6 +140,15 @@ WHERE registration_id IN (
   SELECT r.registration_id
   FROM go_registration r
   JOIN go_registration_periods p ON p.period_id = r.period_id
+  JOIN go_semester s ON s.semester_id = p.semester_id
+  WHERE s.semester_code IN ('20251','20252')
+);
+
+-- Xoá student period credits
+DELETE FROM go_student_period_credit
+WHERE period_id IN (
+  SELECT p.period_id
+  FROM go_registration_periods p
   JOIN go_semester s ON s.semester_id = p.semester_id
   WHERE s.semester_code IN ('20251','20252')
 );

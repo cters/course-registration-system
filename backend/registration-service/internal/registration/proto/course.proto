@@ -18,6 +18,20 @@ service CourseService {
       returns (UpdateClassAddOneEnrollmentResponse);
   rpc GetStudentPrerequisiteInfo(GetStudentPrerequisiteInfoRequest)
       returns (GetStudentPrerequisiteInfoResponse);
+  rpc GetClassFact(GetClassFactRequest) returns (GetClassFactResponse);
+}
+
+message GetClassFactRequest { int32 ClassID = 1; }
+
+message GetClassFactResponse {
+  int32 ClassID = 1;
+  int32 ClassEnrollment = 2; 
+  int32 TheoryCapacity = 3;
+  int32 PracticeCapacity = 4;
+  int32 Version = 5;
+  string SubjectID = 6;
+  int32 SubjectCredits = 7;
+  int32 SubjectLevel = 8;
 }
 
 message UpdateClassAddOneEnrollmentRequest { int32 ClassID = 1; }

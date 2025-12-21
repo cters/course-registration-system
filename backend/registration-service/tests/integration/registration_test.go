@@ -25,7 +25,7 @@ func TestAPI_Enroll_Success(t *testing.T) {
 	defer dbConn.Close()
 
 	payload := dto.RegisterClassReq{
-		StudentId:  "2212001", // Student not in seed data
+		StudentId:  "2212006", // Student not in seed data
 		CourseId:   3,
 		ClassId:    6,
 		PeriodId:   2,
@@ -41,8 +41,8 @@ func TestAPI_Enroll_Success(t *testing.T) {
 	var res dto.EnrollResponse
 	extractData(t, respBody, &res)
 	assert.Equal(t, "started", res.Status)
-	assert.Equal(t, int32(1), res.ClassID)
-	assert.Equal(t, int32(1), res.CourseID)
+	assert.Equal(t, int32(6), res.ClassID)
+	assert.Equal(t, int32(3), res.CourseID)
 }
 
 func TestAPI_Enroll_AlreadyRegistered(t *testing.T) {

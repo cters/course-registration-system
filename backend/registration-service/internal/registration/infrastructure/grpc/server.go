@@ -8,12 +8,12 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
 	grpc_server "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/grpc"
 	domainsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
-	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/flowable"
+	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/repository"
+	infraService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/service"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/registration"
-	infraService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/service"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
@@ -35,6 +35,7 @@ func InitializeGRPCServer(
 	registrationRepo := repo.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
 	logRepo := repo.NewLogRepository(dbClients.WriteDB, dbClients.ReadDB)
 	periodRepo := repo.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)	
+	studentPeriodCreditRepo := repo.NewStudentPeriodCreditRepository(dbClients.WriteDB, dbClients.ReadDB)
 
 	// Create domain services for validation
 	scheduleDetector := domainsvc.NewScheduleConflictDetector()
@@ -54,6 +55,7 @@ func InitializeGRPCServer(
 		registrationRepo,
 		logRepo,
 		periodRepo,
+		studentPeriodCreditRepo,
 		config,
 		logger,
 		redisClient,

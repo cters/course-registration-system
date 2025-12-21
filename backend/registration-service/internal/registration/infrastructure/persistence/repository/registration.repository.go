@@ -39,67 +39,67 @@ func (rr *registrationRepository) GetRegistrationResults(ctx context.Context, pe
 	return registrations, nil
 }
 
-func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, studentID string, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error) {
-	var err error
+// func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, studentID string, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error) {
+// 	var err error
 
-	tx, err := rr.writeDB.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to begin transaction: %w", err)
-	}
+// 	tx, err := rr.writeDB.BeginTx(ctx, nil)
+// 	if err != nil {
+// 		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+// 	}
 
-	qtx := rr.readQueries.WithTx(tx)
+// 	qtx := rr.readQueries.WithTx(tx)
 
-	defer func() {
-		if p := recover(); p != nil {
-			_ = tx.Rollback()
-			panic(p)
-		} else if err != nil {
-			_ = tx.Rollback()
-		} else {
-			err = tx.Commit()
-			if err != nil {
-				err = fmt.Errorf("failed to commit transaction: %w", err)
-			}
-		}
-	}()
+// 	defer func() {
+// 		if p := recover(); p != nil {
+// 			_ = tx.Rollback()
+// 			panic(p)
+// 		} else if err != nil {
+// 			_ = tx.Rollback()
+// 		} else {
+// 			err = tx.Commit()
+// 			if err != nil {
+// 				err = fmt.Errorf("failed to commit transaction: %w", err)
+// 			}
+// 		}
+// 	}()
 
-	var result sqlc.CreateRegistrationRow
-	params := sqlc.CreateRegistrationParams{
-		StudentID:  studentID,
-		ClassID:    classID,
-		PeriodID:   periodID,
-		CourseID:   courseID,
-		GroupClass: groupClass,
-	}
-	result, err = qtx.CreateRegistration(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create registration: %w", err)
-	}
+// 	var result sqlc.CreateRegistrationRow
+// 	params := sqlc.CreateRegistrationParams{
+// 		StudentID:  studentID,
+// 		ClassID:    classID,
+// 		PeriodID:   periodID,
+// 		CourseID:   courseID,
+// 		GroupClass: groupClass,
+// 	}
+// 	result, err = qtx.CreateRegistration(ctx, params)
+// 	if err != nil {
+// 		return nil, fmt.Errorf("failed to create registration: %w", err)
+// 	}
 
-	status := valueobject.RegistrationStatus(result.RegistrationStatus)
-	reg := &entity.Registration{
-		RegistrationID:     result.RegistrationID,
-		ClassID:            result.ClassID,
-		StudentID:          result.StudentID,
-		PeriodID:           result.PeriodID,
-		GroupClass:         result.GroupClass,
-		RegistrationStatus: status,
-		RegistrationDate:   result.RegistrationDate,
-	}
+// 	status := valueobject.RegistrationStatus(result.RegistrationStatus)
+// 	reg := &entity.Registration{
+// 		RegistrationID:     result.RegistrationID,
+// 		ClassID:            result.ClassID,
+// 		StudentID:          result.StudentID,
+// 		PeriodID:           result.PeriodID,
+// 		GroupClass:         result.GroupClass,
+// 		RegistrationStatus: status,
+// 		RegistrationDate:   result.RegistrationDate,
+// 	}
 
-	return reg, nil
-}
+// 	return reg, nil
+// }
 
 func (rr *registrationRepository) CheckUserRegisteredClass(ctx context.Context, studentID string, classID int32) (bool, error) {
 	params := sqlc.CheckUserRegisteredClassParams{
 		StudentID: studentID,
 		ClassID:   classID,
 	}
-	count, err := rr.readQueries.CheckUserRegisteredClass(ctx, params)
+	result, err := rr.readQueries.CheckUserRegisteredClass(ctx, params)
 	if err != nil {
 		return false, fmt.Errorf("failed to check user registered course: %w", err)
 	}
-	return count > 0, nil
+	return result, nil
 }
 
 func (rr *registrationRepository) UpdateRegistrationStatus(ctx context.Context, registrationID int32, status string) error {
@@ -241,6 +241,106 @@ func (rr *registrationRepository) GetSuccessfulRegistrationsClassIdsByStudentId(
 	}
 
 	return rows, nil
+}
+
+// CreateRegistrationWithTxRefactored creates registration with denormalized fields
+// Parameters: subject_credits (snapshot), subject_id (denormalized), version (optimistic lock)
+func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, registration *entity.Registration) (int32, error) {
+	var err error
+
+	tx, err := rr.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+
+	qtx := rr.readQueries.WithTx(tx)
+
+	var registrationID int32
+
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback()
+			panic(p)
+		} else if err != nil {
+			_ = tx.Rollback()
+		} else {
+			err = tx.Commit()
+			if err != nil {
+				err = fmt.Errorf("failed to commit transaction: %w", err)
+			}
+		}
+	}()
+
+	// Call new CreateRegistrationRefactored query with denormalized fields
+	result, err := qtx.CreateRegistration(ctx, sqlc.CreateRegistrationParams{
+		StudentID:      registration.StudentID,
+		ClassID:        registration.ClassID,
+		PeriodID:       registration.PeriodID,
+		CourseID:       registration.CourseID,
+		GroupClass:     registration.GroupClass,
+		SubjectCredits: int16(registration.SubjectCredits),
+		SubjectID:      registration.SubjectID,
+	})
+
+	if err != nil {
+		return 0, fmt.Errorf("failed to create registration: %w", err)
+	}
+
+	registrationID = result.RegistrationID
+	return registrationID, nil
+}
+
+// GetRegistrationByClassIdAndStudentId fetches registration by class and student
+// Used in: WithdrawRefactored, ChangeClassRefactored
+func (rr *registrationRepository) GetRegistrationByClassIdAndStudentId(ctx context.Context, classID int32, studentID string) (*entity.Registration, error) {
+	row, err := rr.readQueries.GetRegistrationByClassIdAndStudentId(ctx, sqlc.GetRegistrationByClassIdAndStudentIdParams{
+		ClassID:   classID,
+		StudentID: studentID,
+	})
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get registration: %w", err)
+	}
+
+	return &entity.Registration{
+		RegistrationID:     row.RegistrationID,
+		StudentID:          row.StudentID,
+		ClassID:            row.ClassID,
+		PeriodID:           row.PeriodID,
+		CourseID:           row.CourseID,
+		GroupClass:         row.GroupClass,
+		SubjectCredits:     int32(row.SubjectCredits),
+		SubjectID:          row.SubjectID,
+		Version:            row.Version,
+		RegistrationStatus: valueobject.RegistrationStatus(row.RegistrationStatus),
+		RegistrationDate:   row.RegistrationDate,
+	}, nil
+}
+
+// UpdateRegistrationChangeClass updates registration with optimistic locking
+// Used in: ChangeClassRefactored
+func (rr *registrationRepository) UpdateRegistrationChangeClass(ctx context.Context, request *repository.RegistrationChangeClassRequest) error {
+	result, err := rr.writeQueries.UpdateRegistrationChangeClass(ctx, sqlc.UpdateRegistrationChangeClassParams{
+		RegistrationID:    request.RegistrationID,
+		ClassID:           request.NewClassID,
+		SubjectCredits:    int16(request.NewSubjectCredits),
+		SubjectID:         request.NewSubjectID,
+		Version:           request.OldVersion,
+	})
+
+	if err != nil {
+		return fmt.Errorf("failed to update registration: %w", err)
+	}
+
+	// Check if update succeeded (optimistic lock)
+	if result == 0 {
+		return sql.ErrNoRows // Version mismatch
+	}
+
+	return nil
 }
 
 func (rr *registrationRepository) GetSemesterById(ctx context.Context, semesterID int32) (*entity.Semester, error) {

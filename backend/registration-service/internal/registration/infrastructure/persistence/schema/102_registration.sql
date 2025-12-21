@@ -2,6 +2,7 @@
 -- +goose StatementBegin
 SET TIME ZONE 'Asia/Ho_Chi_Minh';
 -- +goose StatementEnd
+
 -- +goose StatementBegin
 DO $$
 BEGIN
@@ -36,7 +37,34 @@ CREATE TABLE
     );
 -- +goose StatementEnd
 
+-- +goose StatementBegin
+ALTER TABLE IF EXISTS go_registration
+ADD COLUMN IF NOT EXISTS subject_credits SMALLINT NOT NULL,
+ADD COLUMN IF NOT EXISTS subject_id VARCHAR(10) NOT NULL,
+ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 0;
+-- +goose StatementEnd
+
+-- +goose StatementBegin
+CREATE INDEX IF NOT EXISTS idx_registration_student_period_subject 
+ON go_registration(student_id, period_id, subject_id);
+
+CREATE INDEX IF NOT EXISTS idx_registration_version 
+ON go_registration(registration_id, version);
+-- +goose StatementEnd
+
 -- +goose Down
+-- +goose StatementBegin
+DROP INDEX IF EXISTS idx_registration_version;
+DROP INDEX IF EXISTS idx_registration_student_period_subject;
+-- +goose StatementEnd
+
+-- +goose StatementBegin
+ALTER TABLE IF EXISTS go_registration
+DROP COLUMN IF EXISTS version,
+DROP COLUMN IF EXISTS subject_id,
+DROP COLUMN IF EXISTS subject_credits;
+-- +goose StatementEnd
+
 -- +goose StatementBegin
 DROP TABLE IF EXISTS go_registration;
 -- +goose StatementEnd

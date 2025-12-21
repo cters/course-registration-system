@@ -7,7 +7,12 @@ import (
 )
 
 type RegistrationRepository interface {
-	CreateRegistrationWithTx(ctx context.Context, studentID string, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error)
+	// CreateRegistrationWithTx(ctx context.Context, studentID string, classID, periodID, courseID int32, groupClass string) (*entity.Registration, error)
+
+	// CreateRegistrationWithTxRefactored creates registration with denormalized fields
+	// Used in: EnrollRefactored
+	// Parameters include: subject_credits (snapshot), subject_id (denormalized), version (optimistic lock)
+	CreateRegistrationWithTx(ctx context.Context, registration *entity.Registration) (int32, error)
 
 	CheckUserRegisteredClass(ctx context.Context, studentID string, classId int32) (bool, error)
 
@@ -17,6 +22,10 @@ type RegistrationRepository interface {
 
 	GetRegistrationByID(ctx context.Context, registrationID int32) (*entity.Registration, error)
 
+	// GetRegistrationByClassIdAndStudentId fetches registration by class and student
+	// Used in: WithdrawRefactored, ChangeClassRefactored
+	GetRegistrationByClassIdAndStudentId(ctx context.Context, classID int32, studentID string) (*entity.Registration, error)
+
 	ListRegistrationsByStatus(
 		ctx context.Context,
 		status string,
@@ -24,6 +33,10 @@ type RegistrationRepository interface {
 	) ([]*entity.Registration, error)
 
 	ChangeClass(ctx context.Context, courseID int32, studentID string, newCourseID int32) error
+
+	// UpdateRegistrationChangeClass updates registration with optimistic locking
+	// Used in: ChangeClassRefactored
+	UpdateRegistrationChangeClass(ctx context.Context, request *RegistrationChangeClassRequest) error
 
 	GetRegistrationsByStudentId(ctx context.Context, studentID string) ([]*entity.Registration, error)
 
@@ -33,4 +46,14 @@ type RegistrationRepository interface {
 	GetRegistrationsByStudentIdAndPeriodId(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error)
 
 	GetSuccessfulRegistrationsClassIdsByStudentId(ctx context.Context, studentID string) ([]int32, error)
+}
+
+// RegistrationChangeClassRequest holds parameters for optimistic locking update
+type RegistrationChangeClassRequest struct {
+	RegistrationID    int32  // Registration to update
+	NewClassID        int32  // New class to enroll in
+	NewSubjectCredits int32  // Credit of new subject (snapshot)
+	NewSubjectID      string // Subject ID of new class (denormalize)
+	OldVersion        int32  // Current version (for optimistic lock check)
+	// NewVersion = OldVersion + 1 (auto-incremented by DB)
 }
