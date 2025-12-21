@@ -91,13 +91,8 @@ message Class {
   int32 TheoryCapacity = 9;
   int32 PracticeCapacity = 10;
   int32 CurrentEnrollment = 11;
-  string DayOfWeek = 12;
-  string TimeSlot = 13;
-  string Room = 14;
-  string Campus = 15;
-  string PracticeRoom = 16;
-  string StudyWeek = 17;
-  int32 Version = 18;
+  int32 Version = 12;
+  repeated Schedule Schedules = 13;
 }
 
 message GetSchedulesByClassIDsRequest {

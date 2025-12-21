@@ -112,14 +112,9 @@ type ClassDetailsRes struct {
 	TheoryCapacity       int32   `json:"theory_capacity"`
 	PracticeCapacity     int32   `json:"practice_capacity"`
 	CurrentEnrollment    int32   `json:"current_enrollment"`
-	DayOfWeek            string  `json:"day_of_week"`
-	TimeSlot             string  `json:"time_slot"`
-	Room                 string  `json:"room"`
-	Campus               string  `json:"campus"`
-	PracticeRoom         string  `json:"practice_room"`
-	StudyWeek            string  `json:"study_week"`
 	TheoryInstructorID   string  `json:"theory_instructor_id"`
 	PracticeInstructorID string  `json:"practice_instructor_id"`
+	Schedules            []GetScheduleRes `json:"schedules,omitempty"`   // Lịch học của lớp
 }
 
 type MessageRes struct {

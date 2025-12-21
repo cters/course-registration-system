@@ -59,10 +59,30 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 		return nil, status.Errorf(codes.Internal, "failed to retrieve class details: %v", err)
 	}
 
+	// Convert schedules to gRPC format
+	var grpcSchedules []*course.Schedule
+	if out.Schedules != nil {
+		grpcSchedules = make([]*course.Schedule, 0, len(out.Schedules))
+		for _, schedule := range out.Schedules {
+			grpcSchedules = append(grpcSchedules, &course.Schedule{
+				ScheduleID:   schedule.ScheduleID,
+				ClassID:      schedule.ClassID,
+				DayOfWeek:    int32(schedule.DayOfWeek),
+				PeriodStart:  int32(schedule.PeriodStart),
+				PeriodEnd:    int32(schedule.PeriodEnd),
+				RoomID:       schedule.RoomID,
+				RoomName:     schedule.RoomName,
+				RoomBuilding: schedule.RoomBuilding,
+				Campus:       schedule.Campus,
+				Weeks:        schedule.Weeks,
+			})
+		}
+	}
+
 	resp = &course.GetClassDetailsResponse{
 		Class: &course.Class{
 			ClassId:           out.ClassId,
-			SubjectCode:       out.SubjectCode,
+			SubjectCode:       out.SubjectId,
 			SubjectName:       out.SubjectName,
 			SubjectId:         out.SubjectId,
 			Language:          out.Language,
@@ -72,12 +92,7 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 			TheoryCapacity:    out.TheoryCapacity,
 			PracticeCapacity:  out.PracticeCapacity,
 			CurrentEnrollment: int32(out.CurrentEnrollment),
-			DayOfWeek:         out.DayOfWeek,
-			TimeSlot:          out.TimeSlot,
-			Room:              out.Room,
-			Campus:            out.Campus,
-			PracticeRoom:      out.PracticeRoom,
-			StudyWeek:         out.StudyWeek,
+			Schedules:         grpcSchedules,
 		},
 	}
 
@@ -96,6 +111,26 @@ func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClass
 			return nil, status.Errorf(codes.Internal, "failed to retrieve class details for ID %d: %v", classID, err)
 		}
 		
+		// Convert schedules to gRPC format
+		var grpcSchedules []*course.Schedule
+		if out.Schedules != nil {
+			grpcSchedules = make([]*course.Schedule, 0, len(out.Schedules))
+			for _, schedule := range out.Schedules {
+				grpcSchedules = append(grpcSchedules, &course.Schedule{
+					ScheduleID:   schedule.ScheduleID,
+					ClassID:      schedule.ClassID,
+					DayOfWeek:    int32(schedule.DayOfWeek),
+					PeriodStart:  int32(schedule.PeriodStart),
+					PeriodEnd:    int32(schedule.PeriodEnd),
+					RoomID:       schedule.RoomID,
+					RoomName:     schedule.RoomName,
+					RoomBuilding: schedule.RoomBuilding,
+					Campus:       schedule.Campus,
+					Weeks:        schedule.Weeks,
+				})
+			}
+		}
+		
 		classes = append(classes, &course.Class{
 			ClassId:           out.ClassId,
 			SubjectCode:       out.SubjectCode,
@@ -108,12 +143,7 @@ func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClass
 			TheoryCapacity:    out.TheoryCapacity,
 			PracticeCapacity:  out.PracticeCapacity,
 			CurrentEnrollment: int32(out.CurrentEnrollment),
-			DayOfWeek:         out.DayOfWeek,
-			TimeSlot:          out.TimeSlot,
-			Room:              out.Room,
-			Campus:            out.Campus,
-			PracticeRoom:      out.PracticeRoom,
-			StudyWeek:         out.StudyWeek,
+			Schedules:         grpcSchedules,
 		})
 	}
 

@@ -669,6 +669,35 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 			}
 		}
 
+		// Get schedules for the class
+		schedulesPtr, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{classID})
+		if err != nil {
+			s.logger.Warn("Failed to get schedules for class", zap.Int32("class_id", classID), zap.Error(err))
+			// Continue without schedules rather than failing the entire request
+		}
+
+		// Convert schedules to DTO
+		var scheduleRes []dto.GetScheduleRes
+		if schedulesPtr != nil {
+			for _, schedule := range *schedulesPtr {
+				scheduleRes = append(scheduleRes, dto.GetScheduleRes{
+					ScheduleID:    schedule.ScheduleID,
+					ClassID:       schedule.ClassID,
+					SubjectID:     schedule.SubjectID,
+					ClassGroup:    schedule.ClassGroup,
+					DayOfWeek:     schedule.DayOfWeek,
+					PeriodStart:   schedule.PeriodStart,
+					PeriodEnd:     schedule.PeriodEnd,
+					RoomID:        schedule.RoomID,
+					Campus:        schedule.Campus,
+					Weeks:         schedule.Weeks,
+					RoomName:      schedule.RoomName,
+					RoomBuilding:  schedule.RoomBuilding,
+					SubjectTitle:  schedule.SubjectTitle,
+				})
+			}
+		}
+
 		// Build DTO response
 		classRes := &dto.ClassDetailsRes{
 			ClassId:              classEntity.ClassID,
@@ -682,6 +711,7 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 			PracticeCapacity:     classEntity.PracticeCapacity,
 			TheoryInstructorID:   classEntity.TheoryInstructorID,
 			PracticeInstructorID: classEntity.PracticeInstructorID,
+			Schedules:            scheduleRes,
 		}
 
 		// Build cache model with subject denormalization
@@ -777,6 +807,7 @@ func buildClassDetailsResFromCache(cached *cache.CacheableClassFullDetails) *dto
 		PracticeCapacity:     cached.PracticeCapacity,
 		TheoryInstructorID:   cached.TheoryInstructorID,
 		PracticeInstructorID: cached.PracticeInstructorID,
+		Schedules:            nil, // Schedules are not cached, will be fetched separately
 	}
 }
 

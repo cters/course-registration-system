@@ -726,13 +726,8 @@ type Class struct {
 	TheoryCapacity    int32                  `protobuf:"varint,9,opt,name=TheoryCapacity,proto3" json:"TheoryCapacity,omitempty"`
 	PracticeCapacity  int32                  `protobuf:"varint,10,opt,name=PracticeCapacity,proto3" json:"PracticeCapacity,omitempty"`
 	CurrentEnrollment int32                  `protobuf:"varint,11,opt,name=CurrentEnrollment,proto3" json:"CurrentEnrollment,omitempty"`
-	DayOfWeek         string                 `protobuf:"bytes,12,opt,name=DayOfWeek,proto3" json:"DayOfWeek,omitempty"`
-	TimeSlot          string                 `protobuf:"bytes,13,opt,name=TimeSlot,proto3" json:"TimeSlot,omitempty"`
-	Room              string                 `protobuf:"bytes,14,opt,name=Room,proto3" json:"Room,omitempty"`
-	Campus            string                 `protobuf:"bytes,15,opt,name=Campus,proto3" json:"Campus,omitempty"`
-	PracticeRoom      string                 `protobuf:"bytes,16,opt,name=PracticeRoom,proto3" json:"PracticeRoom,omitempty"`
-	StudyWeek         string                 `protobuf:"bytes,17,opt,name=StudyWeek,proto3" json:"StudyWeek,omitempty"`
-	Version           int32                  `protobuf:"varint,18,opt,name=Version,proto3" json:"Version,omitempty"`
+	Version           int32                  `protobuf:"varint,12,opt,name=Version,proto3" json:"Version,omitempty"`
+	Schedules         []*Schedule            `protobuf:"bytes,13,rep,name=Schedules,proto3" json:"Schedules,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -844,53 +839,18 @@ func (x *Class) GetCurrentEnrollment() int32 {
 	return 0
 }
 
-func (x *Class) GetDayOfWeek() string {
-	if x != nil {
-		return x.DayOfWeek
-	}
-	return ""
-}
-
-func (x *Class) GetTimeSlot() string {
-	if x != nil {
-		return x.TimeSlot
-	}
-	return ""
-}
-
-func (x *Class) GetRoom() string {
-	if x != nil {
-		return x.Room
-	}
-	return ""
-}
-
-func (x *Class) GetCampus() string {
-	if x != nil {
-		return x.Campus
-	}
-	return ""
-}
-
-func (x *Class) GetPracticeRoom() string {
-	if x != nil {
-		return x.PracticeRoom
-	}
-	return ""
-}
-
-func (x *Class) GetStudyWeek() string {
-	if x != nil {
-		return x.StudyWeek
-	}
-	return ""
-}
-
 func (x *Class) GetVersion() int32 {
 	if x != nil {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *Class) GetSchedules() []*Schedule {
+	if x != nil {
+		return x.Schedules
+	}
+	return nil
 }
 
 type GetSchedulesByClassIDsRequest struct {
@@ -1380,7 +1340,7 @@ const file_internal_registration_proto_course_proto_rawDesc = "" +
 	"\fSubjectTitle\x18\x06 \x01(\tR\fSubjectTitle\x12$\n" +
 	"\rSubjectCredit\x18\a \x01(\x05R\rSubjectCredit\x12 \n" +
 	"\vSubjectNote\x18\b \x01(\tR\vSubjectNote\x12\"\n" +
-	"\fSubjectLevel\x18\t \x01(\x05R\fSubjectLevel\"\xd7\x04\n" +
+	"\fSubjectLevel\x18\t \x01(\x05R\fSubjectLevel\"\xdf\x03\n" +
 	"\x05Class\x12\x18\n" +
 	"\aClassId\x18\x01 \x01(\x05R\aClassId\x12 \n" +
 	"\vSubjectCode\x18\x02 \x01(\tR\vSubjectCode\x12 \n" +
@@ -1395,14 +1355,9 @@ const file_internal_registration_proto_course_proto_rawDesc = "" +
 	"\x0eTheoryCapacity\x18\t \x01(\x05R\x0eTheoryCapacity\x12*\n" +
 	"\x10PracticeCapacity\x18\n" +
 	" \x01(\x05R\x10PracticeCapacity\x12,\n" +
-	"\x11CurrentEnrollment\x18\v \x01(\x05R\x11CurrentEnrollment\x12\x1c\n" +
-	"\tDayOfWeek\x18\f \x01(\tR\tDayOfWeek\x12\x1a\n" +
-	"\bTimeSlot\x18\r \x01(\tR\bTimeSlot\x12\x12\n" +
-	"\x04Room\x18\x0e \x01(\tR\x04Room\x12\x16\n" +
-	"\x06Campus\x18\x0f \x01(\tR\x06Campus\x12\"\n" +
-	"\fPracticeRoom\x18\x10 \x01(\tR\fPracticeRoom\x12\x1c\n" +
-	"\tStudyWeek\x18\x11 \x01(\tR\tStudyWeek\x12\x18\n" +
-	"\aVersion\x18\x12 \x01(\x05R\aVersion\";\n" +
+	"\x11CurrentEnrollment\x18\v \x01(\x05R\x11CurrentEnrollment\x12\x18\n" +
+	"\aVersion\x18\f \x01(\x05R\aVersion\x12.\n" +
+	"\tSchedules\x18\r \x03(\v2\x10.course.ScheduleR\tSchedules\";\n" +
 	"\x1dGetSchedulesByClassIDsRequest\x12\x1a\n" +
 	"\bClassIDs\x18\x01 \x03(\x05R\bClassIDs\"\xa8\x02\n" +
 	"\bSchedule\x12\x1e\n" +
@@ -1494,31 +1449,32 @@ var file_internal_registration_proto_course_proto_depIdxs = []int32{
 	12, // 0: course.GetCourseByIdResponse.course:type_name -> course.Course
 	13, // 1: course.GetClassDetailsResponse.Class:type_name -> course.Class
 	13, // 2: course.GetClassesByIdsResponse.Classes:type_name -> course.Class
-	15, // 3: course.GetSchedulesByClassIDsResponse.Schedules:type_name -> course.Schedule
-	18, // 4: course.GetStudentPrerequisiteInfoResponse.prerequisite_subjects:type_name -> course.PrerequisiteSubjectInfo
-	18, // 5: course.GetStudentPrerequisiteInfoResponse.corequisite_subjects:type_name -> course.PrerequisiteSubjectInfo
-	18, // 6: course.GetStudentPrerequisiteInfoResponse.recommended_subjects:type_name -> course.PrerequisiteSubjectInfo
-	6,  // 7: course.CourseService.GetFullCourseInfoById:input_type -> course.GetCourseByIdRequest
-	8,  // 8: course.CourseService.GetClassDetails:input_type -> course.GetClassDetailsRequest
-	10, // 9: course.CourseService.GetClassesByIds:input_type -> course.GetClassesByIdsRequest
-	14, // 10: course.CourseService.GetSchedulesByClassIDs:input_type -> course.GetSchedulesByClassIDsRequest
-	4,  // 11: course.CourseService.ValidateClassAvailabilityAndGetVersion:input_type -> course.ValidateClassAvailabilityAndGetVersionRequest
-	2,  // 12: course.CourseService.UpdateClassAddOneEnrollment:input_type -> course.UpdateClassAddOneEnrollmentRequest
-	17, // 13: course.CourseService.GetStudentPrerequisiteInfo:input_type -> course.GetStudentPrerequisiteInfoRequest
-	0,  // 14: course.CourseService.GetClassFact:input_type -> course.GetClassFactRequest
-	7,  // 15: course.CourseService.GetFullCourseInfoById:output_type -> course.GetCourseByIdResponse
-	9,  // 16: course.CourseService.GetClassDetails:output_type -> course.GetClassDetailsResponse
-	11, // 17: course.CourseService.GetClassesByIds:output_type -> course.GetClassesByIdsResponse
-	16, // 18: course.CourseService.GetSchedulesByClassIDs:output_type -> course.GetSchedulesByClassIDsResponse
-	5,  // 19: course.CourseService.ValidateClassAvailabilityAndGetVersion:output_type -> course.ValidateClassAvailabilityAndGetVersionResponse
-	3,  // 20: course.CourseService.UpdateClassAddOneEnrollment:output_type -> course.UpdateClassAddOneEnrollmentResponse
-	19, // 21: course.CourseService.GetStudentPrerequisiteInfo:output_type -> course.GetStudentPrerequisiteInfoResponse
-	1,  // 22: course.CourseService.GetClassFact:output_type -> course.GetClassFactResponse
-	15, // [15:23] is the sub-list for method output_type
-	7,  // [7:15] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	15, // 3: course.Class.Schedules:type_name -> course.Schedule
+	15, // 4: course.GetSchedulesByClassIDsResponse.Schedules:type_name -> course.Schedule
+	18, // 5: course.GetStudentPrerequisiteInfoResponse.prerequisite_subjects:type_name -> course.PrerequisiteSubjectInfo
+	18, // 6: course.GetStudentPrerequisiteInfoResponse.corequisite_subjects:type_name -> course.PrerequisiteSubjectInfo
+	18, // 7: course.GetStudentPrerequisiteInfoResponse.recommended_subjects:type_name -> course.PrerequisiteSubjectInfo
+	6,  // 8: course.CourseService.GetFullCourseInfoById:input_type -> course.GetCourseByIdRequest
+	8,  // 9: course.CourseService.GetClassDetails:input_type -> course.GetClassDetailsRequest
+	10, // 10: course.CourseService.GetClassesByIds:input_type -> course.GetClassesByIdsRequest
+	14, // 11: course.CourseService.GetSchedulesByClassIDs:input_type -> course.GetSchedulesByClassIDsRequest
+	4,  // 12: course.CourseService.ValidateClassAvailabilityAndGetVersion:input_type -> course.ValidateClassAvailabilityAndGetVersionRequest
+	2,  // 13: course.CourseService.UpdateClassAddOneEnrollment:input_type -> course.UpdateClassAddOneEnrollmentRequest
+	17, // 14: course.CourseService.GetStudentPrerequisiteInfo:input_type -> course.GetStudentPrerequisiteInfoRequest
+	0,  // 15: course.CourseService.GetClassFact:input_type -> course.GetClassFactRequest
+	7,  // 16: course.CourseService.GetFullCourseInfoById:output_type -> course.GetCourseByIdResponse
+	9,  // 17: course.CourseService.GetClassDetails:output_type -> course.GetClassDetailsResponse
+	11, // 18: course.CourseService.GetClassesByIds:output_type -> course.GetClassesByIdsResponse
+	16, // 19: course.CourseService.GetSchedulesByClassIDs:output_type -> course.GetSchedulesByClassIDsResponse
+	5,  // 20: course.CourseService.ValidateClassAvailabilityAndGetVersion:output_type -> course.ValidateClassAvailabilityAndGetVersionResponse
+	3,  // 21: course.CourseService.UpdateClassAddOneEnrollment:output_type -> course.UpdateClassAddOneEnrollmentResponse
+	19, // 22: course.CourseService.GetStudentPrerequisiteInfo:output_type -> course.GetStudentPrerequisiteInfoResponse
+	1,  // 23: course.CourseService.GetClassFact:output_type -> course.GetClassFactResponse
+	16, // [16:24] is the sub-list for method output_type
+	8,  // [8:16] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_internal_registration_proto_course_proto_init() }

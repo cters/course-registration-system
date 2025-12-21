@@ -711,12 +711,25 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 				item.TheoryCapacity = cls.TheoryCapacity
 				item.PracticeCapacity = cls.PracticeCapacity
 				item.CurrentEnrollment = int32(cls.CurrentEnrollment)
-				item.DayOfWeek = cls.DayOfWeek
-				item.TimeSlot = cls.TimeSlot
-				item.Room = cls.Room
-				item.Campus = cls.Campus
-				item.PracticeRoom = cls.PracticeRoom
-				item.StudyWeek = cls.StudyWeek
+				
+				// Update schedules from gRPC response if available
+				if len(cls.Schedules) > 0 {
+					schedules := make([]dto.ScheduleInfo, 0, len(cls.Schedules))
+					for _, sched := range cls.Schedules {
+						schedules = append(schedules, dto.ScheduleInfo{
+							ScheduleID:   sched.ScheduleID,
+							DayOfWeek:    int16(sched.DayOfWeek),
+							PeriodStart:  int16(sched.PeriodStart),
+							PeriodEnd:    int16(sched.PeriodEnd),
+							RoomID:       sched.RoomID,
+							RoomName:     sched.RoomName,
+							RoomBuilding: sched.RoomBuilding,
+							Campus:       sched.Campus,
+							Weeks:        sched.Weeks,
+						})
+					}
+					item.Schedules = schedules
+				}
 			}
 		}
 
