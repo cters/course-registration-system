@@ -3,25 +3,25 @@ package service
 import (
 	"context"
 	"fmt"
-	"log"
-	"time"
 
 	"github.com/redis/go-redis/v9"
 	httpDto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/valueobject"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/cache"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"go.uber.org/zap"
 )
 
 type sCourseAdmin struct {
-	courseRepo  repo.CourseRepository
-	subjectRepo repo.SubjectRepository
-	config      setting.Config
-	logger      *zap.Logger
-	redisClient *redis.Client
+	courseRepo   repo.CourseRepository
+	subjectRepo  repo.SubjectRepository
+	config       setting.Config
+	logger       *zap.Logger
+	redisClient  *redis.Client
+	cacheExecutor *cache.AsyncCacheExecutor
 }
 
 func CourseAdminImpl(
@@ -30,43 +30,36 @@ func CourseAdminImpl(
 	config setting.Config,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	cacheExecutor *cache.AsyncCacheExecutor,
 ) ICourseAdmin {
 	return &sCourseAdmin{
-		courseRepo:  courseRepo,
-		subjectRepo: subjectRepo,
-		config:      config,
-		logger:      logger,
-		redisClient: redisClient,
+		courseRepo:   courseRepo,
+		subjectRepo:  subjectRepo,
+		config:       config,
+		logger:       logger,
+		redisClient:  redisClient,
+		cacheExecutor: cacheExecutor,
 	}
 }
 
-// Helper to generate cache keys
-func courseIDKey(courseID int32) string {
-	return fmt.Sprintf("course:id:%d", courseID)
-}
 
-func courseSubjectTermKey(subjectID, term string) string {
-	return fmt.Sprintf("course:subject_term:%s:%s", subjectID, term)
-}
-
-// Helper to delete course cache
+// Helper to delete course cache async
 func (s *sCourseAdmin) deleteCourseCache(ctx context.Context, course *entity.Course) {
-	// Create background context with timeout
-	bgCtx, cancel := context.WithTimeout(ctx, 1*time.Second)
-	defer cancel()
+	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+		// Prepare keys using cache package builders
+		idKey := cache.BuildCourseByIDKey(course.CourseID)
+		subjectKey := cache.BuildCourseBySubjectTermKey(course.SubjectID, course.CourseSemester)
 
-	// Prepare keys
-	idKey := courseIDKey(course.CourseID)
-	subjectKey := courseSubjectTermKey(course.SubjectID, course.CourseSemester)
+		// Pipeline for atomic deletion
+		pipe := s.redisClient.Pipeline()
+		pipe.Del(ctxAsync, idKey)
+		pipe.Del(ctxAsync, subjectKey)
 
-	// Pipeline for atomic deletion
-	pipe := s.redisClient.TxPipeline()
-	pipe.Del(bgCtx, idKey)
-	pipe.Del(bgCtx, subjectKey)
-
-	if _, err := pipe.Exec(bgCtx); err != nil {
-		log.Printf("Failed to delete course cache: %v", err)
-	}
+		if _, err := pipe.Exec(ctxAsync); err != nil {
+			cache.LogCacheError(s.logger, "delete_course_cache", err)
+		}
+		return nil
+	})
 }
 
 func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCourseReq) (output *httpDto.CreateCourseRes, err error) {
@@ -95,12 +88,8 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 	if err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
-	capacityVO, err := valueobject.NewCapacity(in.CourseMaxSlot, in.CourseCurrentSlot)
-	if err != nil {
-		return nil, response.NewValidationError(err.Error())
-	}
 
-	course, err := entity.NewCourse(in.SubjectID, semesterVO, capacityVO)
+	course, err := entity.NewCourse(in.SubjectID, semesterVO)
 	if err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
@@ -110,17 +99,16 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 		return nil, response.NewInternalServerError(fmt.Errorf("create course: %w", err))
 	}
 
-	cacheKey := fmt.Sprintf("course:subject_term:%s:%s", in.SubjectID, in.CourseSemester)
-	if err := s.redisClient.Del(ctx, cacheKey).Err(); err != nil {
-		s.logger.Warn("Failed to delete cache after course creation", zap.String("cacheKey", cacheKey), zap.Error(err))
-	}
+	// Async invalidate course cache after create
+	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+		cacheKey := cache.BuildCourseBySubjectTermKey(in.SubjectID, in.CourseSemester)
+		return s.redisClient.Del(ctxAsync, cacheKey).Err()
+	})
 
 	return &httpDto.CreateCourseRes{
 		CourseID:          created.CourseID,
 		SubjectID:         created.SubjectID,
 		CourseSemester:    created.CourseSemester,
-		CourseMaxSlot:     created.CourseMaxSlot,
-		CourseCurrentSlot: created.CourseCurrentSlot,
 	}, nil
 }
 
@@ -138,12 +126,8 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 	if err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
-	capacityVO, err := valueobject.NewCapacity(in.CourseMaxSlot, in.CourseCurrentSlot)
-	if err != nil {
-		return nil, response.NewValidationError(err.Error())
-	}
 
-	course, err := entity.NewCourse(in.SubjectID, semesterVO, capacityVO)
+	course, err := entity.NewCourse(in.SubjectID, semesterVO)
 	if err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
@@ -154,61 +138,38 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 		return nil, response.NewInternalServerError(fmt.Errorf("update course: %w", err))
 	}
 
-	// Cache invalidation and update
-	go func(newCourse *entity.Course, oldSubjectID, oldTerm string) {
-		bgCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
+	// Cache invalidation async (non-blocking)
+	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+		// Prepare keys using cache package builders
+		idKey := cache.BuildCourseByIDKey(updatedCourse.CourseID)
+		newSubjectKey := cache.BuildCourseBySubjectTermKey(updatedCourse.SubjectID, updatedCourse.CourseSemester)
+		oldSubjectKey := cache.BuildCourseBySubjectTermKey(oldCourse.SubjectID, oldCourse.CourseSemester)
 
-		ttl := 5 * time.Minute
-		if s.config.RedisExpire > 0 {
-			ttl = time.Duration(s.config.RedisExpire) * time.Minute
-		}
-
-		// Prepare keys
-		idKey := courseIDKey(newCourse.CourseID)
-		newSubjectKey := courseSubjectTermKey(newCourse.SubjectID, newCourse.CourseSemester)
-		oldSubjectKey := courseSubjectTermKey(oldSubjectID, oldTerm)
-
-		// Course data
-		courseMap := map[string]interface{}{
-			"course_id":           newCourse.CourseID,
-			"subject_id":          newCourse.SubjectID,
-			"course_semester":     newCourse.CourseSemester,
-			"course_max_slot":     newCourse.CourseMaxSlot,
-			"course_current_slot": newCourse.CourseCurrentSlot,
-		}
-
-		pipe := s.redisClient.TxPipeline()
-
-		// Always update ID-based key
-		pipe.HSet(bgCtx, idKey, courseMap)
-		pipe.Expire(bgCtx, idKey, ttl)
+		// Pipeline for atomic deletion
+		pipe := s.redisClient.Pipeline()
+		pipe.Del(ctxAsync, idKey)
 
 		// Check if subject/term changed
-		if newCourse.SubjectID != oldSubjectID || newCourse.CourseSemester != oldTerm {
+		if updatedCourse.SubjectID != oldCourse.SubjectID || updatedCourse.CourseSemester != oldCourse.CourseSemester {
 			// Delete old subject_term key
-			pipe.Del(bgCtx, oldSubjectKey)
-			// Create new subject_term key
-			pipe.HSet(bgCtx, newSubjectKey, courseMap)
-			pipe.Expire(bgCtx, newSubjectKey, ttl)
+			pipe.Del(ctxAsync, oldSubjectKey)
+			// Delete new subject_term key (will be regenerated on next read)
+			pipe.Del(ctxAsync, newSubjectKey)
 		} else {
-			// Update existing subject_term key
-			pipe.HSet(bgCtx, newSubjectKey, courseMap)
-			pipe.Expire(bgCtx, newSubjectKey, ttl)
+			// Delete subject_term key (will be regenerated on next read)
+			pipe.Del(ctxAsync, newSubjectKey)
 		}
 
-		if _, err := pipe.Exec(bgCtx); err != nil {
-			log.Printf("Failed to update course cache: %v", err)
+		if _, err := pipe.Exec(ctxAsync); err != nil {
+			cache.LogCacheError(s.logger, "update_course_cache", err)
 		}
-
-	}(updatedCourse, oldCourse.SubjectID, oldCourse.CourseSemester)
+		return nil
+	})
 
 	out = &httpDto.UpdateCourseRes{
 		CourseID:          updatedCourse.CourseID,
 		SubjectID:         updatedCourse.SubjectID,
 		CourseSemester:    updatedCourse.CourseSemester,
-		CourseMaxSlot:     updatedCourse.CourseMaxSlot,
-		CourseCurrentSlot: updatedCourse.CourseCurrentSlot,
 	}
 
 	return out, nil
@@ -229,10 +190,8 @@ func (s *sCourseAdmin) DeleteCourse(ctx context.Context, courseID int32) (err er
 		return response.NewInternalServerError(fmt.Errorf("delete course: %w", err))
 	}
 
-	// Delete from cache async
-	go func(c *entity.Course) {
-		s.deleteCourseCache(context.Background(), c)
-	}(courseFound)
+	// Delete from cache async (non-blocking)
+	s.deleteCourseCache(ctx, courseFound)
 
 	return nil
 }
