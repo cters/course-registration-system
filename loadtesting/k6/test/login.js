@@ -1,39 +1,31 @@
 import { SharedArray } from 'k6/data';
 import { login } from '../lib/functions.js';
+import { Trend } from 'k6/metrics';
+import exec from 'k6/execution';
 
 const students = new SharedArray('students', function () {
-  return JSON.parse(open('../data/login/students.json'));
+  return JSON.parse(open('../data/courseRegistration/students.json'));
 });
 
-const AUTH_BASE_URL = __ENV.AUTH_BASE_URL;
+const BASE_URL = __ENV.BASE_URL;
+
+const AUTH_BASE_URL = BASE_URL;
+
+// Trends
+const loginTrend = new Trend('login_duration_ms');
+const loginSuccessTrend = new Trend('login_success_duration_ms');
 
 export let options = {
-  scenarios: {
-    ramp_up_rps: {
-      executor: 'ramping-arrival-rate',
-      startRate: 0,         
-      timeUnit: '1s',
-      preAllocatedVUs: 10,
-      maxVUs: 100,           // Allow k6 to allocate more VUs as needed
-      stages: [
-        { target: 7000, duration: '100s' },   
-        { target: 7000, duration: '400s' },    
-        { target: 0, duration: '100s' },      
-      ],
-    },
-    // ramp_up_vus: {
-    //   executor: 'ramping-vus',
-    //   startVUs: 0,
-    //   stages: [
-    //     { target: 30, duration: '1m' },
-    //     { target: 30, duration: '8m' },
-    //     { target: 0, duration: '1m' },
-    //   ]
-    // }
-  },
+  iterations: 25000,
+  duration: '30m',
 };
 
 export default function () {
-  const randomStudent = students[__VU % students.length];
-  login(AUTH_BASE_URL, randomStudent);
+  const randomStudent = students[exec.scenario.iterationInTest % students.length];
+  const randomStudentPayload = {
+    email: randomStudent.user_email,
+    password: randomStudent.user_password,
+  };
+
+  login(AUTH_BASE_URL, randomStudentPayload, loginTrend, loginSuccessTrend);
 }
