@@ -11,6 +11,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	grpc_server "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/grpc"
 	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/cache"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/proto/gen/course"
@@ -23,7 +24,9 @@ func InitializeGRPCServer(
 	config setting.Config,
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
-	redisClient *redis.Client) {
+	redisClient *redis.Client,
+	cacheExecutor *cache.AsyncCacheExecutor,
+) {
 	lis, err := net.Listen("tcp", ":"+config.GRPCPort)
 	if err != nil {
 		log.Fatalf("failed to listen: %v", err)
@@ -40,6 +43,7 @@ func InitializeGRPCServer(
 
 	courseInfo := service.CourseInfoImpl(
 		courseRepo,
+		cacheExecutor,
 		subjectRepo,
 		config,
 		logger,
@@ -63,6 +67,7 @@ func InitializeGRPCServer(
 		registrationClient,
 		logger,
 		redisClient,
+		cacheExecutor,
 	)
 
 	studentCourseTermService := service.NewStudentCourseTermService(studentCourseTermRepo, prerequisiteRepo)
@@ -75,6 +80,7 @@ func InitializeGRPCServer(
 		authClient,
 		logger,
 		redisClient,
+		cacheExecutor,
 	)
 
 	// scheduleService := service.ScheduleServiceImpl(
