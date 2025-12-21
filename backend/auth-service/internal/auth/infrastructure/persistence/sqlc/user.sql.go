@@ -95,14 +95,14 @@ func (q *Queries) CheckStudentExist(ctx context.Context, studentID string) (int6
 }
 
 const checkUserExist = `-- name: CheckUserExist :one
-SELECT COUNT(*) FROM go_user WHERE user_email = $1
+SELECT EXISTS(SELECT 1 FROM go_user WHERE user_email = $1)
 `
 
-func (q *Queries) CheckUserExist(ctx context.Context, userEmail string) (int64, error) {
+func (q *Queries) CheckUserExist(ctx context.Context, userEmail string) (bool, error) {
 	row := q.db.QueryRowContext(ctx, checkUserExist, userEmail)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const getInstructorById = `-- name: GetInstructorById :one
