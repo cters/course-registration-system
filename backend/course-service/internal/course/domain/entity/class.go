@@ -48,3 +48,16 @@ type ClassDetails struct {
 	CreatedAt            time.Time `json:"created_at"`             // Creation timestamp (default: time.Now())
 	UpdatedAt            time.Time `json:"updated_at"`             // Last update timestamp (default: time.Now())
 }
+
+type ClassUpdate struct {
+	ClassID              int32   `json:"class_id"`               // Primary key
+	RoomID               *int32  `json:"room_id,omitempty"`      // Foreign key to room
+	Language             *string `json:"language,omitempty"`     // Language of instruction
+	TheoryLecturer       *string `json:"theory_lecturer,omitempty"`    // Theory lecturer name
+	PracticeLecturer     *string `json:"practice_lecturer,omitempty"`  // Practice lecturer name
+	PracticeRoomID       *int32  `json:"practice_room_id,omitempty"`   // Foreign key to practice room
+	TheoryCapacity       *int32  `json:"theory_capacity,omitempty"`     // Theory class capacity
+	PracticeCapacity     *int32  `json:"practice_capacity,omitempty"`   // Practice class capacity
+	TheoryInstructorID   *string `json:"theory_instructor_id,omitempty"`   // Foreign key to theory instructor
+	PracticeInstructorID *string `json:"practice_instructor_id,omitempty"` // Foreign key to practice instructor
+}
