@@ -20,7 +20,8 @@ CREATE TABLE
         user_is_foreign BOOLEAN NOT NULL DEFAULT FALSE,
 
         user_created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        user_updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        user_updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
 
         -- Email phải kết thúc bằng @hcmut.edu.vn
         CONSTRAINT chk_user_email_hcmut
