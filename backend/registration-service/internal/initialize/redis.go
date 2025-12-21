@@ -40,7 +40,12 @@ func InitRedis(ctx context.Context, config RedisConfig, logger *zap.Logger) (*re
 				Password:         config.Password,
 				SentinelPassword: config.Password, //p Sentinel password if required
 				DB:               config.Database,
-				PoolSize:         1000,
+				PoolSize:         200,
+				MinIdleConns: 60,
+				PoolTimeout:    5 * time.Second,
+				DialTimeout:    3 * time.Second,
+				ReadTimeout:    3 * time.Second,
+				WriteTimeout:   3 * time.Second,		
 			})
 
 			if _, err := rdb.Ping(ctx).Result(); err != nil {
