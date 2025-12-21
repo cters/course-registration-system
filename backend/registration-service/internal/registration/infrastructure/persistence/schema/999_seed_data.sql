@@ -99,22 +99,35 @@ FROM registration_data AS seed(
 JOIN period_ids p ON p.semester_code = seed.semester_code AND p.period_name = seed.period_name
 ON CONFLICT DO NOTHING;
 
--- Student Period Credits (tính toán dựa trên registrations đã insert)
-WITH student_credits AS (
-  SELECT 
+-- Student Semester Credits (tính toán DISTINCT subject per semester)
+-- Rule: Mỗi subject chỉ tính 1 lần / semester, không phụ thuộc period
+WITH registration_valid AS (
+  SELECT DISTINCT
     r.student_id,
-    r.period_id,
-    SUM(CASE WHEN r.registration_status = 'success' THEN r.subject_credits ELSE 0 END) as total_credits,
-    20 as max_credits  -- Max credits per period (có thể tùy chỉnh)
+    s.semester_id,
+    r.subject_id,
+    r.subject_credits
   FROM go_registration r
-  GROUP BY r.student_id, r.period_id
+  JOIN go_registration_periods p ON p.period_id = r.period_id
+  JOIN go_semester s ON s.semester_id = p.semester_id
+  WHERE r.registration_status = 'success'
+    AND s.semester_code IN ('20251', '20252')
+),
+student_semester_totals AS (
+  SELECT 
+    student_id,
+    semester_id,
+    SUM(subject_credits) as total_credits,
+    21 as max_credits  -- Max credits per semester
+  FROM registration_valid
+  GROUP BY student_id, semester_id
 )
-INSERT INTO go_student_period_credit (student_id, period_id, total_credits, max_credits)
-SELECT student_id, period_id, total_credits, max_credits
-FROM student_credits
-ON CONFLICT (student_id, period_id) DO UPDATE
+INSERT INTO go_student_semester_credit (student_id, semester_id, total_credits, max_credits)
+SELECT student_id, semester_id, total_credits, max_credits
+FROM student_semester_totals
+ON CONFLICT (student_id, semester_id) DO UPDATE
 SET total_credits = EXCLUDED.total_credits,
-    max_credits = 21,
+    max_credits = EXCLUDED.max_credits,
     updated_at = NOW();
 
 -- Logs (tạo dựa trên các bản ghi vừa có, không hard-code id)
@@ -144,12 +157,11 @@ WHERE registration_id IN (
   WHERE s.semester_code IN ('20251','20252')
 );
 
--- Xoá student period credits
-DELETE FROM go_student_period_credit
-WHERE period_id IN (
-  SELECT p.period_id
-  FROM go_registration_periods p
-  JOIN go_semester s ON s.semester_id = p.semester_id
+-- Xoá student semester credits
+DELETE FROM go_student_semester_credit
+WHERE semester_id IN (
+  SELECT s.semester_id
+  FROM go_semester s
   WHERE s.semester_code IN ('20251','20252')
 );
 

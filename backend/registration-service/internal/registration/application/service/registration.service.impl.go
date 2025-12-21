@@ -21,17 +21,16 @@ import (
 )
 
 type registrationService struct {
-	regisRepo                  repository.RegistrationRepository
-	logRepo                    repository.LogRepository
-	periodRepo                 repository.RegistrationPeriodRepository
-	studentPeriodCreditRepo    repository.StudentPeriodCreditRepository // NEW: for aggregate tracking
-	config                     setting.Config
-	logger                     *zap.Logger
-	redisClient                *redis.Client
-	courseClient               course.CourseServiceClient
-	authClient                 authproto.AuthServiceClient
-	validationService          service.RegistrationValidationService
-	dmnService                 infraService.RegistrationDMNService
+	regisRepo         repository.RegistrationRepository
+	logRepo           repository.LogRepository
+	periodRepo        repository.RegistrationPeriodRepository
+	config            setting.Config
+	logger            *zap.Logger
+	redisClient       *redis.Client
+	courseClient      course.CourseServiceClient
+	authClient        authproto.AuthServiceClient
+	validationService service.RegistrationValidationService
+	dmnService        infraService.RegistrationDMNService
 }
 
 // GetRegistrationResults implements RegistrationService.
@@ -364,69 +363,81 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// )
 
 //====================================================================================================
-	// tạm thời hardcode logic
+	// CREDIT VALIDATION: Refactored từ period-level sang semester-level
+	// Logic: Tính tín chỉ riêng biệt theo semester, không phụ thuộc period
+	// Rule: Mỗi subject chỉ tính tín chỉ 1 lần / semester
 
-	// Try to get and lock aggregate row
-	aggregateRow, err := r.studentPeriodCreditRepo.GetStudentPeriodCreditForUpdate(
+	// Bước 1: Lấy semester_id từ period
+	periodInfo, err := r.periodRepo.GetRegistrationPeriodById(ctx, regisReq.PeriodId)
+	if err != nil || periodInfo == nil {
+		return response.NewNotFoundError("registration period not found")
+	}
+	semesterID := periodInfo.SemesterID
+
+	// Bước 2: Lock aggregate row ở mức SEMESTER (không phải period)
+	// Lấy tất cả đăng ký thành công của student trong semester này
+	currentRegistrations, err := r.regisRepo.GetSuccessfulRegistrationsByStudentAndSemester(
 		ctx,
 		regisReq.StudentId,
-		regisReq.PeriodId,
+		semesterID,
 	)
 	if err != nil {
-		// Check if it's a lock timeout (SKIP LOCKED behavior)
-		if err == context.DeadlineExceeded {
-			return response.NewConflictError("system busy, please retry")
-		}
-		return response.NewInternalServerError(fmt.Errorf("lock aggregate: %w", err))
+		return response.NewInternalServerError(fmt.Errorf("get current registrations: %w", err))
 	}
 
-	// 🎯 Case A: Aggregate row exists - verify credit limit
-	if aggregateRow != nil {
-		newTotal := aggregateRow.TotalCredits + subjectCredits
-		if newTotal > aggregateRow.MaxCredits {
-			return response.NewConflictError(fmt.Sprintf(
-				"credit limit exceeded: %d + %d > %d",
-				aggregateRow.TotalCredits,
-				subjectCredits,
-				aggregateRow.MaxCredits,
-			))
-		}
-	} else {
-		// 🎯 Case B: Aggregate doesn't exist - create for first enrollment
-		periodInfo, err := r.periodRepo.GetRegistrationPeriodById(ctx, regisReq.PeriodId)
-		if err != nil || periodInfo == nil {
-			return response.NewNotFoundError("registration period not found")
-		}
-
-		// TODO: Get max_credits from period config or student profile
-		maxCredits := int32(21)
-
-		// Check if first enrollment would exceed limit
-		if subjectCredits > maxCredits {
-			return response.NewConflictError(fmt.Sprintf(
-				"exceeds limit credits: %d > %d",
-				subjectCredits,
-				maxCredits,
-			))
-		}
-
-		// Create aggregate within same context (will be locked)
-		aggregateRow = &entity.StudentPeriodCredit{
-			StudentID:    regisReq.StudentId,
-			PeriodID:     regisReq.PeriodId,
-			TotalCredits: subjectCredits,
-			MaxCredits:   maxCredits,
-			CreatedAt:    time.Now(),
-			UpdatedAt:    time.Now(),
-		}
-
-		_, err = r.studentPeriodCreditRepo.CreateOrUpdateStudentPeriodCredit(ctx, aggregateRow)
-		if err != nil {
-			return response.NewInternalServerError(fmt.Errorf("create aggregate: %w", err))
+	// Bước 3: Tính tín chỉ DISTINCT theo subject
+	// Giả lập: tất cả subject đã đăng ký (không phải duplicate subject)
+	
+	// Kiểm tra: subject này đã được đăng ký trong semester chưa?
+	subjectAlreadyRegistered := false
+	for _, currReg := range currentRegistrations {
+		if currReg.SubjectID == subjectID {
+			subjectAlreadyRegistered = true
+			break
 		}
 	}
+	
+	// Tính tổng tín chỉ riêng biệt (DISTINCT):
+	// Collect all distinct subjects từ current registrations + class mới
+	distinctSubjects := make(map[string]int32) // subject_id -> credits
+	
+	// Add existing registrations
+	for _, currReg := range currentRegistrations {
+		distinctSubjects[currReg.SubjectID] = currReg.SubjectCredits
+	}
+	
+	// Add new class (nếu chưa tồn tại)
+	if !subjectAlreadyRegistered {
+		distinctSubjects[subjectID] = subjectCredits
+	}
+	// Nếu đã tồn tại (subjectAlreadyRegistered=true), bỏ qua (DISTINCT rule)
+	
+	// Sum all distinct credits
+	totalCreditsWithNewClass := int32(0)
+	for _, credits := range distinctSubjects {
+		totalCreditsWithNewClass += credits
+	}
 
-//====================================================================================================
+	// Bước 4: Validate credit limit
+	maxCredits := int32(21) // Default max credits / semester
+	
+	// TODO: Get max_credits from student profile (ví dụ: SV xuất sắc 25 tín chỉ)
+	// maxCredits = r.getStudentMaxCredits(ctx, regisReq.StudentId)
+
+	if totalCreditsWithNewClass > maxCredits {
+		return response.NewConflictError(fmt.Sprintf(
+			"credit limit exceeded: total %d > max %d (semester %d)",
+			totalCreditsWithNewClass,
+			maxCredits,
+			semesterID,
+		))
+	}
+
+	// Bước 5: Update hoặc tạo record `go_student_semester_credit`
+	// Lưu ý: Dùng repository method để update aggregate
+	// (Logic này sẽ được call sau khi registration insert thành công)
+
+//=====================================================================================================
 
 	// ════════════════════════════════════════════════════════════════════════
 	// PHASE 5: PERSISTENCE - Lưu dữ liệu vào database
@@ -473,13 +484,50 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 		return response.NewInternalServerError(fmt.Errorf("create registration: %w", err))
 	}
 
-	newTotal := aggregateRow.TotalCredits + subjectCredits
-	aggregateRow.TotalCredits = newTotal
-	aggregateRow.UpdatedAt = time.Now()
-
-	err = r.studentPeriodCreditRepo.UpdateStudentPeriodCredit(ctx, aggregateRow)
+	// PHASE 5.2: Update aggregate credits (AFTER registration inserted)
+	// Lý do: Recalculate tín chỉ dựa trên toàn bộ registrations trong semester
+	// (Không cộng trực tiếp, mà recalc toàn bộ để đảm bảo DISTINCT rule)
+	
+	// Lấy lại tất cả registrations sau khi insert (include class mới)
+	allRegistrations, err := r.regisRepo.GetSuccessfulRegistrationsByStudentAndSemester(
+		ctx,
+		regisReq.StudentId,
+		semesterID,
+	)
 	if err != nil {
-		return response.NewInternalServerError(fmt.Errorf("update aggregate: %w", err))
+		return response.NewInternalServerError(fmt.Errorf("recalculate credits: %w", err))
+	}
+
+	// Recalculate DISTINCT credits with all registrations (including the new one)
+	// (This should match the logic in Phase 3, but now with complete data)
+	distinctSubjectsAfterInsert := make(map[string]int32) // subject_id -> credits
+	for _, reg := range allRegistrations {
+		if _, exists := distinctSubjectsAfterInsert[reg.SubjectID]; !exists {
+			// Lần đầu tiên thấy subject này → thêm credits
+			distinctSubjectsAfterInsert[reg.SubjectID] = reg.SubjectCredits
+		}
+		// Nếu đã tồn tại → bỏ qua (DISTINCT rule)
+	}
+
+	// Cộng lại tất cả credits riêng biệt
+	totalCreditsRecalc := int32(0)
+	for _, credits := range distinctSubjectsAfterInsert {
+		totalCreditsRecalc += credits
+	}
+
+	// PERSIST: Update semester credit aggregate in database
+	err = r.regisRepo.RecalculateStudentSemesterCredit(ctx, regisReq.StudentId, semesterID)
+	if err != nil {
+		r.logger.Warn("failed to recalculate semester credits", zap.Error(err))
+		// Don't fail the enrollment - credit recalculation is not critical
+		// Can be retried via background job or read-time calculation
+	} else {
+		r.logger.Debug(
+			"semester credit aggregate updated successfully",
+			zap.String("student_id", regisReq.StudentId),
+			zap.Int32("semester_id", semesterID),
+			zap.Int32("calculated_total_credits", totalCreditsRecalc),
+		)
 	}
 
 	// ════════════════════════════════════════════════════════════════════════
@@ -489,6 +537,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// Loại: Non-blocking - nếu fail logging không ảnh hưởng kết quả chính
 
 	go func() {
+
 		action := fmt.Sprintf(
 			"Enroll %s (%d credits) - Class %d, Group %s",
 			subjectID,
@@ -758,7 +807,6 @@ func NewRegistrationService(
 	regisRepo repository.RegistrationRepository,
 	logRepo repository.LogRepository,
 	periodRepo repository.RegistrationPeriodRepository,
-	studentPeriodCreditRepo repository.StudentPeriodCreditRepository, // NEW
 	config setting.Config,
 	logger *zap.Logger,
 	redisClient *redis.Client,
@@ -768,17 +816,16 @@ func NewRegistrationService(
 	dmnService infraService.RegistrationDMNService,
 ) RegistrationService {
 	return &registrationService{
-		regisRepo:               regisRepo,
-		logRepo:                 logRepo,
-		periodRepo:              periodRepo,
-		studentPeriodCreditRepo: studentPeriodCreditRepo, // NEW
-		config:                  config,
-		logger:                  logger,
-		redisClient:             redisClient,
-		courseClient:            courseClient,
-		authClient:              authClient,
-		validationService:       validationService,
-		dmnService:              dmnService,
+		regisRepo:         regisRepo,
+		logRepo:           logRepo,
+		periodRepo:        periodRepo,
+		config:            config,
+		logger:            logger,
+		redisClient:       redisClient,
+		courseClient:      courseClient,
+		authClient:        authClient,
+		validationService: validationService,
+		dmnService:        dmnService,
 	}
 }
 

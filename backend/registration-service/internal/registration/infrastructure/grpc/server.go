@@ -35,7 +35,6 @@ func InitializeGRPCServer(
 	registrationRepo := repo.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
 	logRepo := repo.NewLogRepository(dbClients.WriteDB, dbClients.ReadDB)
 	periodRepo := repo.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)	
-	studentPeriodCreditRepo := repo.NewStudentPeriodCreditRepository(dbClients.WriteDB, dbClients.ReadDB)
 
 	// Create domain services for validation
 	scheduleDetector := domainsvc.NewScheduleConflictDetector()
@@ -55,7 +54,6 @@ func InitializeGRPCServer(
 		registrationRepo,
 		logRepo,
 		periodRepo,
-		studentPeriodCreditRepo,
 		config,
 		logger,
 		redisClient,

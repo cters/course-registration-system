@@ -46,6 +46,10 @@ type RegistrationRepository interface {
 	GetRegistrationsByStudentIdAndPeriodId(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error)
 
 	GetSuccessfulRegistrationsClassIdsByStudentId(ctx context.Context, studentID string) ([]int32, error)
+
+	GetSuccessfulRegistrationsByStudentAndSemester(ctx context.Context, studentID string, semesterID int32) ([]*entity.Registration, error)
+
+	RecalculateStudentSemesterCredit(ctx context.Context, studentID string, semesterID int32) error
 }
 
 // RegistrationChangeClassRequest holds parameters for optimistic locking update

@@ -47,7 +47,6 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	periodRepo := reginfra.NewRegistrationPeriodRepository(dbConn, dbConn)
 	registrationRepo := reginfra.NewRegistrationRepository(dbConn, dbConn)
 	logRepo := reginfra.NewLogRepository(dbConn, dbConn)
-	studentPeriodCredit := reginfra.NewStudentPeriodCreditRepository(dbConn, dbConn)
 
 	mredis, err := miniredis.Run()
 	require.NoError(t, err)
@@ -71,7 +70,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	scheduleDetector := domainsvc.NewScheduleConflictDetector()
 	validationService := domainsvc.NewRegistrationValidationService(periodRepo, registrationRepo, nil, scheduleDetector)
 	
-	registrationService := regappsvc.NewRegistrationService(registrationRepo, logRepo, periodRepo, studentPeriodCredit, cfg, logger, redisClient, nil, nil, validationService, nil)
+	registrationService := regappsvc.NewRegistrationService(registrationRepo, logRepo, periodRepo, cfg, logger, redisClient, nil, nil, validationService, nil)
 	eventBus := regevent.NewEventBus()
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)

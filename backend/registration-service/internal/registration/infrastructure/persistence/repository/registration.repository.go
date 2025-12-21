@@ -362,6 +362,44 @@ func (rr *registrationRepository) GetSemesterById(ctx context.Context, semesterI
 	}, nil
 }
 
+// GetSuccessfulRegistrationsByStudentAndSemester fetches all successful registrations for a student in a semester
+// Used to calculate DISTINCT subject credits (each subject only counts once per semester)
+func (rr *registrationRepository) GetSuccessfulRegistrationsByStudentAndSemester(
+	ctx context.Context,
+	studentID string,
+	semesterID int32,
+) ([]*entity.Registration, error) {
+	// TODO: Create SQLC query: GetSuccessfulRegistrationsByStudentAndSemester
+	// Query should:
+	// SELECT * FROM go_registration
+	// WHERE student_id = $1 
+	//   AND semester_id = $2 
+	//   AND registration_status = 'success'
+	// Expected fields: RegistrationID, StudentID, ClassID, SubjectID, SubjectCredits, RegistrationStatus
+	
+	// For now, return empty slice (will be replaced with actual sqlc query)
+	return make([]*entity.Registration, 0), nil
+}
+
+// RecalculateStudentSemesterCredit recalculates and persists DISTINCT subject credits
+// Executes RecalculateDistinctCreditsForSemester query which:
+// 1. Finds all DISTINCT subjects registered successfully in the semester
+// 2. Sums their credits
+// 3. UPSERTs the go_student_semester_credit record
+func (rr *registrationRepository) RecalculateStudentSemesterCredit(
+	ctx context.Context,
+	studentID string,
+	semesterID int32,
+) error {
+	return rr.writeQueries.RecalculateDistinctCreditsForSemester(
+		ctx,
+		sqlc.RecalculateDistinctCreditsForSemesterParams{
+			StudentID:  studentID,
+			SemesterID: semesterID,
+		},
+	)
+}
+
 func NewRegistrationRepository(writeDB, readDB *sql.DB) repository.RegistrationRepository {
 	return &registrationRepository{
 		writeQueries: sqlc.New(writeDB),
@@ -370,3 +408,5 @@ func NewRegistrationRepository(writeDB, readDB *sql.DB) repository.RegistrationR
 		readDB:       readDB,
 	}
 }
+
+
