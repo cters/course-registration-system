@@ -32,13 +32,11 @@ type GoClass struct {
 }
 
 type GoCourse struct {
-	CourseID          int32
-	SubjectID         string
-	SemesterID        int32
-	CourseMaxSlot     int16
-	CourseCurrentSlot int16
-	CourseCreatedAt   sql.NullTime
-	CourseUpdatedAt   sql.NullTime
+	CourseID        int32
+	SubjectID       string
+	SemesterID      int32
+	CourseCreatedAt sql.NullTime
+	CourseUpdatedAt sql.NullTime
 }
 
 type GoPeriod struct {

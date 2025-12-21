@@ -152,11 +152,11 @@ VALUES
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO
-    go_course (subject_id, semester_id, course_max_slot, course_current_slot)
+    go_course (subject_id, semester_id)
 VALUES
-    ('MT1003', 1, 200, 0),
-    ('CO1007', 1, 150, 0),
-    ('SP1031', 1, 100, 0);
+    ('MT1003', 1),
+    ('CO1007', 1),
+    ('SP1031', 1);
 -- +goose StatementEnd
 -- +goose StatementBegin
 INSERT INTO 

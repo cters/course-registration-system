@@ -40,8 +40,6 @@ func (s *CourseServer) GetFullCourseInfoById(ctx context.Context, req *course.Ge
 			CourseID:          out.CourseID,
 			SubjectID:         out.SubjectID,
 			CourseSemester:    out.CourseSemester,
-			CourseMaxSlot:     int32(out.CourseMaxSlot),
-			CourseCurrentSlot: int32(out.CourseCurrentSlot),
 			SubjectTitle:      out.SubjectTitle,
 			SubjectCredit:     out.SubjectCredit,
 			SubjectNote:       out.SubjectNote,

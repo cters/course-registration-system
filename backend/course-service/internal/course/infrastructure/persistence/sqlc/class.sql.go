@@ -177,7 +177,6 @@ SELECT
     gc.theory_capacity,
     gc.practice_capacity,
     gc.class_enrollment,
-    gco.course_current_slot as current_enrollment,
     COALESCE(gs_schedule.day_of_week_name, 'TBD') as day_of_week,
     COALESCE(gs_schedule.time_slot, 'TBD') as time_slot,
     COALESCE(gr.room_name, 'TBD') as room,
@@ -214,7 +213,6 @@ type GetClassDetailsRow struct {
 	TheoryCapacity       sql.NullInt32
 	PracticeCapacity     sql.NullInt32
 	ClassEnrollment      int32
-	CurrentEnrollment    int16
 	DayOfWeek            string
 	TimeSlot             string
 	Room                 string
@@ -247,7 +245,6 @@ func (q *Queries) GetClassDetails(ctx context.Context, classID int32) (GetClassD
 		&i.TheoryCapacity,
 		&i.PracticeCapacity,
 		&i.ClassEnrollment,
-		&i.CurrentEnrollment,
 		&i.DayOfWeek,
 		&i.TimeSlot,
 		&i.Room,

@@ -248,8 +248,6 @@ func mapAppCourseToHTTP(appCourse *appdto.Course) *dto.GetCourseByIdRes {
 		CourseID:          appCourse.CourseID,
 		SubjectID:         appCourse.SubjectID,
 		CourseSemester:    appCourse.CourseSemester,
-		CourseMaxSlot:     appCourse.CourseMaxSlot,
-		CourseCurrentSlot: appCourse.CourseCurrentSlot,
 	}
 }
 
@@ -261,8 +259,6 @@ func mapAppFullCourseToHTTP(appCourse *appdto.FullCourseInfo) *dto.GetFullCourse
 		CourseID:          appCourse.CourseID,
 		SubjectID:         appCourse.SubjectID,
 		CourseSemester:    appCourse.CourseSemester,
-		CourseMaxSlot:     appCourse.CourseMaxSlot,
-		CourseCurrentSlot: appCourse.CourseCurrentSlot,
 		SubjectTitle:      appCourse.SubjectTitle,
 		SubjectCredit:     appCourse.SubjectCredit,
 		SubjectNote:       appCourse.SubjectNote,
@@ -279,8 +275,6 @@ func mapAppCoursesToHTTP(appCourses *appdto.Courses) *dto.Courses {
 			CourseID:          course.CourseID,
 			SubjectID:         course.SubjectID,
 			CourseSemester:    course.CourseSemester,
-			CourseMaxSlot:     course.CourseMaxSlot,
-			CourseCurrentSlot: course.CourseCurrentSlot,
 		})
 	}
 	result := dto.Courses(out)

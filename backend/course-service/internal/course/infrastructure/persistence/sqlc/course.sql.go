@@ -11,32 +11,23 @@ import (
 )
 
 const addCourse = `-- name: AddCourse :one
-INSERT INTO go_course (subject_id, semester_id, course_current_slot, course_max_slot, course_created_at, course_updated_at) 
-VALUES ($1, $2, $3, $4, NOW(), NOW()) 
-RETURNING course_id, subject_id, semester_id, course_max_slot, course_current_slot, course_created_at, course_updated_at
+INSERT INTO go_course (subject_id, semester_id, course_created_at, course_updated_at) 
+VALUES ($1, $2, NOW(), NOW()) 
+RETURNING course_id, subject_id, semester_id, course_created_at, course_updated_at
 `
 
 type AddCourseParams struct {
-	SubjectID         string
-	SemesterID        int32
-	CourseCurrentSlot int16
-	CourseMaxSlot     int16
+	SubjectID  string
+	SemesterID int32
 }
 
 func (q *Queries) AddCourse(ctx context.Context, arg AddCourseParams) (GoCourse, error) {
-	row := q.db.QueryRowContext(ctx, addCourse,
-		arg.SubjectID,
-		arg.SemesterID,
-		arg.CourseCurrentSlot,
-		arg.CourseMaxSlot,
-	)
+	row := q.db.QueryRowContext(ctx, addCourse, arg.SubjectID, arg.SemesterID)
 	var i GoCourse
 	err := row.Scan(
 		&i.CourseID,
 		&i.SubjectID,
 		&i.SemesterID,
-		&i.CourseMaxSlot,
-		&i.CourseCurrentSlot,
 		&i.CourseCreatedAt,
 		&i.CourseUpdatedAt,
 	)
@@ -79,32 +70,24 @@ func (q *Queries) DeleteCourseById(ctx context.Context, courseID int32) (sql.Res
 }
 
 const getCourseById = `-- name: GetCourseById :one
-SELECT course_id, subject_id, semester_id, course_max_slot, course_current_slot FROM go_course WHERE course_id = $1
+SELECT course_id, subject_id, semester_id FROM go_course WHERE course_id = $1
 `
 
 type GetCourseByIdRow struct {
-	CourseID          int32
-	SubjectID         string
-	SemesterID        int32
-	CourseMaxSlot     int16
-	CourseCurrentSlot int16
+	CourseID   int32
+	SubjectID  string
+	SemesterID int32
 }
 
 func (q *Queries) GetCourseById(ctx context.Context, courseID int32) (GetCourseByIdRow, error) {
 	row := q.db.QueryRowContext(ctx, getCourseById, courseID)
 	var i GetCourseByIdRow
-	err := row.Scan(
-		&i.CourseID,
-		&i.SubjectID,
-		&i.SemesterID,
-		&i.CourseMaxSlot,
-		&i.CourseCurrentSlot,
-	)
+	err := row.Scan(&i.CourseID, &i.SubjectID, &i.SemesterID)
 	return i, err
 }
 
 const getCourseBySubjectIdAndTerm = `-- name: GetCourseBySubjectIdAndTerm :many
-SELECT course_id, subject_id, semester_id, course_max_slot, course_current_slot 
+SELECT course_id, subject_id, semester_id 
 FROM go_course 
 WHERE subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
 AND semester_id = $2
@@ -116,11 +99,9 @@ type GetCourseBySubjectIdAndTermParams struct {
 }
 
 type GetCourseBySubjectIdAndTermRow struct {
-	CourseID          int32
-	SubjectID         string
-	SemesterID        int32
-	CourseMaxSlot     int16
-	CourseCurrentSlot int16
+	CourseID   int32
+	SubjectID  string
+	SemesterID int32
 }
 
 func (q *Queries) GetCourseBySubjectIdAndTerm(ctx context.Context, arg GetCourseBySubjectIdAndTermParams) ([]GetCourseBySubjectIdAndTermRow, error) {
@@ -132,13 +113,7 @@ func (q *Queries) GetCourseBySubjectIdAndTerm(ctx context.Context, arg GetCourse
 	var items []GetCourseBySubjectIdAndTermRow
 	for rows.Next() {
 		var i GetCourseBySubjectIdAndTermRow
-		if err := rows.Scan(
-			&i.CourseID,
-			&i.SubjectID,
-			&i.SemesterID,
-			&i.CourseMaxSlot,
-			&i.CourseCurrentSlot,
-		); err != nil {
+		if err := rows.Scan(&i.CourseID, &i.SubjectID, &i.SemesterID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -156,8 +131,6 @@ const getFullCourseInfoById = `-- name: GetFullCourseInfoById :one
 SELECT 
     c.course_id,
     c.semester_id,
-    c.course_max_slot,
-    c.course_current_slot,
     s.subject_id,
     s.subject_title,
     s.subject_credit,
@@ -174,8 +147,6 @@ WHERE c.course_id = $1
 type GetFullCourseInfoByIdRow struct {
 	CourseID                              int32
 	SemesterID                            int32
-	CourseMaxSlot                         int16
-	CourseCurrentSlot                     int16
 	SubjectID                             string
 	SubjectTitle                          string
 	SubjectCredit                         int16
@@ -192,8 +163,6 @@ func (q *Queries) GetFullCourseInfoById(ctx context.Context, courseID int32) (Ge
 	err := row.Scan(
 		&i.CourseID,
 		&i.SemesterID,
-		&i.CourseMaxSlot,
-		&i.CourseCurrentSlot,
 		&i.SubjectID,
 		&i.SubjectTitle,
 		&i.SubjectCredit,
@@ -207,7 +176,7 @@ func (q *Queries) GetFullCourseInfoById(ctx context.Context, courseID int32) (Ge
 }
 
 const listCoursesByTerm = `-- name: ListCoursesByTerm :many
-SELECT course_id, subject_id, semester_id, course_max_slot, course_current_slot, course_created_at, course_updated_at FROM go_course 
+SELECT course_id, subject_id, semester_id, course_created_at, course_updated_at FROM go_course 
 WHERE semester_id = $1
 ORDER BY subject_id
 `
@@ -225,8 +194,6 @@ func (q *Queries) ListCoursesByTerm(ctx context.Context, semesterID int32) ([]Go
 			&i.CourseID,
 			&i.SubjectID,
 			&i.SemesterID,
-			&i.CourseMaxSlot,
-			&i.CourseCurrentSlot,
 			&i.CourseCreatedAt,
 			&i.CourseUpdatedAt,
 		); err != nil {
@@ -248,91 +215,26 @@ UPDATE go_course
 SET 
     subject_id = COALESCE($1, subject_id),
     semester_id = COALESCE($2, semester_id),
-    course_max_slot = COALESCE($3, course_max_slot),
-    course_current_slot = COALESCE($4, course_current_slot),
     course_updated_at = NOW()
-WHERE course_id = $5
-RETURNING course_id, subject_id, semester_id, course_max_slot, course_current_slot, course_created_at, course_updated_at
+WHERE course_id = $3
+RETURNING course_id, subject_id, semester_id, course_created_at, course_updated_at
 `
 
 type UpdateCourseByIdParams struct {
-	SubjectID         string
-	SemesterID        int32
-	CourseMaxSlot     int16
-	CourseCurrentSlot int16
-	CourseID          int32
+	SubjectID  string
+	SemesterID int32
+	CourseID   int32
 }
 
 func (q *Queries) UpdateCourseById(ctx context.Context, arg UpdateCourseByIdParams) (GoCourse, error) {
-	row := q.db.QueryRowContext(ctx, updateCourseById,
-		arg.SubjectID,
-		arg.SemesterID,
-		arg.CourseMaxSlot,
-		arg.CourseCurrentSlot,
-		arg.CourseID,
-	)
+	row := q.db.QueryRowContext(ctx, updateCourseById, arg.SubjectID, arg.SemesterID, arg.CourseID)
 	var i GoCourse
 	err := row.Scan(
 		&i.CourseID,
 		&i.SubjectID,
 		&i.SemesterID,
-		&i.CourseMaxSlot,
-		&i.CourseCurrentSlot,
 		&i.CourseCreatedAt,
 		&i.CourseUpdatedAt,
-	)
-	return i, err
-}
-
-const updateCourseSlot = `-- name: UpdateCourseSlot :one
-UPDATE go_course 
-SET course_current_slot = $2 
-WHERE course_id = $1 
-RETURNING course_id, course_current_slot, course_max_slot
-`
-
-type UpdateCourseSlotParams struct {
-	CourseID          int32
-	CourseCurrentSlot int16
-}
-
-type UpdateCourseSlotRow struct {
-	CourseID          int32
-	CourseCurrentSlot int16
-	CourseMaxSlot     int16
-}
-
-func (q *Queries) UpdateCourseSlot(ctx context.Context, arg UpdateCourseSlotParams) (UpdateCourseSlotRow, error) {
-	row := q.db.QueryRowContext(ctx, updateCourseSlot, arg.CourseID, arg.CourseCurrentSlot)
-	var i UpdateCourseSlotRow
-	err := row.Scan(&i.CourseID, &i.CourseCurrentSlot, &i.CourseMaxSlot)
-	return i, err
-}
-
-const updateCourseSlotIncrement = `-- name: UpdateCourseSlotIncrement :one
-UPDATE go_course
-SET course_current_slot = course_current_slot + 1
-WHERE course_id = $1
-RETURNING course_id, subject_id, semester_id, course_current_slot, course_max_slot
-`
-
-type UpdateCourseSlotIncrementRow struct {
-	CourseID          int32
-	SubjectID         string
-	SemesterID        int32
-	CourseCurrentSlot int16
-	CourseMaxSlot     int16
-}
-
-func (q *Queries) UpdateCourseSlotIncrement(ctx context.Context, courseID int32) (UpdateCourseSlotIncrementRow, error) {
-	row := q.db.QueryRowContext(ctx, updateCourseSlotIncrement, courseID)
-	var i UpdateCourseSlotIncrementRow
-	err := row.Scan(
-		&i.CourseID,
-		&i.SubjectID,
-		&i.SemesterID,
-		&i.CourseCurrentSlot,
-		&i.CourseMaxSlot,
 	)
 	return i, err
 }

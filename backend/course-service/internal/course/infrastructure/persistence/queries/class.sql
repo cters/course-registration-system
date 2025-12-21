@@ -70,7 +70,6 @@ SELECT
     gc.theory_capacity,
     gc.practice_capacity,
     gc.class_enrollment,
-    gco.course_current_slot as current_enrollment,
     COALESCE(gs_schedule.day_of_week_name, 'TBD') as day_of_week,
     COALESCE(gs_schedule.time_slot, 'TBD') as time_slot,
     COALESCE(gr.room_name, 'TBD') as room,
