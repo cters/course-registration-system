@@ -55,8 +55,6 @@ message Course {
   int32 CourseID = 1;
   string SubjectID = 2;
   string CourseSemester = 3;
-  int32 CourseMaxSlot = 4;
-  int32 CourseCurrentSlot = 5;
   string SubjectTitle = 6;
   int32 SubjectCredit = 7;
   string SubjectNote = 8;
