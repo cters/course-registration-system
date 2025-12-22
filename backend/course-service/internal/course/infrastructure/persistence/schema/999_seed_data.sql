@@ -232,7 +232,7 @@ VALUES
 -- +goose StatementEnd
 -- +goose StatementBegin
 -- Seed data cho go_student_course_term (các môn học từ những kì trước)
-INSERT INTO go_student_course_term (student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, credits_earned)
+INSERT INTO go_student_course_term (student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, subject_credits)
 VALUES
     -- Student 2212001 - các môn học kì trước
     ('2212001', 1, 'MT1003', 1, 1, '2024-09-15'::TIMESTAMP, 8.5, 'completed', 4.0),
