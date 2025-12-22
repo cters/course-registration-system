@@ -33,7 +33,7 @@ func InitRouter(
 		r = gin.New()
 	}
 	// middlewares
-	// r.Use(middleware.CORS) // cross
+	r.Use(middleware.CORS) // cross
 	r.Use(middleware.ValidatorMiddleware())
 	r.Use(middleware.LoggerMiddleware(logger)) // logging
 
