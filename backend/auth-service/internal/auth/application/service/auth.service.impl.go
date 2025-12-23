@@ -67,6 +67,7 @@ func (a *authService) getUserProfileFromCache(ctx context.Context, userID int32)
 		UserEthnicity:    cachedData.UserEthnicity,
 		UserReligion:     cachedData.UserReligion,
 		UserIsForeign:    cachedData.UserIsForeign,
+		StudentID: cachedData.StudentID,
 	}
 	return user, nil
 }
@@ -92,6 +93,7 @@ func (a *authService) setUserProfileCache(ctx context.Context, user *entity.Acco
 		UserEthnicity:    user.UserEthnicity,
 		UserReligion:     user.UserReligion,
 		UserIsForeign:    user.UserIsForeign,
+		StudentID:       user.StudentID,
 	}
 	
 	// PERF: Get buffer from pool to reduce allocation pressure
@@ -198,6 +200,7 @@ func (a *authService) Me(ctx context.Context, token string) (*httpDto.MeRes, err
 			Username:    user.UserName,
 			UserEmail:   user.UserEmail,
 			UserPhone:   user.UserPhone,
+			StudentID: user.StudentID,
 		}, nil
 	}
 
@@ -225,6 +228,7 @@ func (a *authService) Me(ctx context.Context, token string) (*httpDto.MeRes, err
 		Username:    user.UserName,
 		UserEmail:   user.UserEmail,
 		UserPhone:   user.UserPhone,
+		StudentID: user.StudentID,
 	}, nil
 }
 
@@ -298,6 +302,7 @@ func (a *authService) CreateAccount(ctx context.Context, account *httpDto.Create
 		Username:    account.Name,
 		UserEmail:   emailVO.String(),
 		UserPhone:   account.Phone,
+		StudentID:   "",
 	}, nil
 }
 
@@ -338,6 +343,7 @@ func (a *authService) Login(ctx context.Context, login *httpDto.UserLoginReq) (*
 		UserName:     userFound.UserName,
 		UserEmail:    userFound.UserEmail,
 		UserPhone:    userFound.UserPhone,
+		StudentID:    userFound.StudentID,
 		Status:       "active",
 		CreatedAt:    time.Now().Unix(),
 	}
@@ -400,6 +406,7 @@ return 1
 		Username:    userFound.UserName,
 		UserEmail:   userFound.UserEmail,
 		UserPhone:   userFound.UserPhone,
+		StudentID:   userFound.StudentID,
 		Token:       token,
 	}, nil
 }
@@ -446,6 +453,7 @@ func (a *authService) GetUserById(ctx context.Context, userID int32) (*httpDto.G
 			Username:    user.UserName,
 			UserEmail:   user.UserEmail,
 			UserPhone:   user.UserPhone,
+			StudentID:   user.StudentID,
 		}, nil
 	}
 
@@ -475,6 +483,7 @@ func (a *authService) GetUserById(ctx context.Context, userID int32) (*httpDto.G
 		Username:    user.UserName,
 		UserEmail:   user.UserEmail,
 		UserPhone:   user.UserPhone,
+		StudentID:   user.StudentID,
 	}, nil
 }
 

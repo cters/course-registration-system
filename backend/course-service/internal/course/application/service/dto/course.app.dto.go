@@ -5,21 +5,31 @@ package dto
 type CreateCourseAppDTO struct {
 	CourseID          int32
 	SubjectID         string
-	CourseSemester    string
+	SemesterID    int32
 }
 
 type Course struct {
 	CourseID          int32
 	SubjectID         string
-	CourseSemester    string
+	SemesterID   		int32 
 }
+
+type SearchCoursesBySubjectCodeAppDTO struct {
+	CourseID      int32
+	SemesterID int32
+	SubjectID     string
+	SubjectTitle  string
+	SubjectCredit int32
+}
+
+type SearchCoursesBySubjectCodeAppDTOs []SearchCoursesBySubjectCodeAppDTO
 
 type Courses []Course
 
 type FullCourseInfo struct {
 	CourseID                              int32
 	SubjectID                             string
-	CourseSemester                        string
+	SemesterID                        int32
 	SubjectTitle                          string
 	SubjectCredit                         int32
 	SubjectGraduationType                 string

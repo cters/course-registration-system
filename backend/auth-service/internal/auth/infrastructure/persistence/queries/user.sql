@@ -1,8 +1,46 @@
 -- name: GetUserByEmail :one
-SELECT user_id, user_password, user_account, user_email, user_name, user_salt, user_phone, user_gender, user_address, user_status, user_identity_card, user_nationality, user_ethnicity, user_religion, user_is_foreign FROM go_user WHERE user_email = $1 LIMIT 1;
+SELECT
+    u.user_id,
+    u.user_password,
+    u.user_account,
+    u.user_email,
+    u.user_name,
+    u.user_salt,
+    u.user_phone,
+    u.user_gender,
+    u.user_address,
+    u.user_status,
+    u.user_identity_card,
+    u.user_nationality,
+    u.user_ethnicity,
+    u.user_religion,
+    u.user_is_foreign,
+    s.student_id
+FROM go_user u
+LEFT JOIN go_student s ON s.user_id = u.user_id
+WHERE u.user_email = $1
+LIMIT 1;
 
 -- name: GetUserById :one
-SELECT user_id, user_account, user_email, user_name, user_phone, user_gender, user_address, user_status, user_identity_card, user_nationality, user_ethnicity, user_religion, user_is_foreign FROM go_user WHERE user_id = $1 LIMIT 1;
+SELECT
+    u.user_id,
+    u.user_account,
+    u.user_email,
+    u.user_name,
+    u.user_phone,
+    u.user_gender,
+    u.user_address,
+    u.user_status,
+    u.user_identity_card,
+    u.user_nationality,
+    u.user_ethnicity,
+    u.user_religion,
+    u.user_is_foreign,
+    s.student_id
+FROM go_user u
+LEFT JOIN go_student s ON s.user_id = u.user_id
+WHERE u.user_id = $1
+LIMIT 1;
 
 -- name: AddUser :one
 INSERT INTO go_user (

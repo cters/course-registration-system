@@ -11,7 +11,7 @@ type CourseRepository interface {
 	CreateCourse(ctx context.Context, course *entity.Course) (*entity.Course, error)
 	UpdateCourse(ctx context.Context, course *entity.Course) (*entity.Course, error)
 	GetCourseById(ctx context.Context, courseId int32) (*entity.Course, error)
-	GetCourseBySubjectIdAndTerm(ctx context.Context, subjectId string, term string) ([]*entity.Course, error)
+	GetCourseBySubjectIdAndSemesterId(ctx context.Context, subjectId string, semesterID int32) ([]*entity.CourseWithSubject, error)
 	DeleteCourse(ctx context.Context, courseId int32) error
-	CheckCourseBySubjectIdAndTerm(ctx context.Context, subjectID, CourseSemester string) (bool, error)
+	CheckCourseBySubjectIdAndSemesterId(ctx context.Context, subjectID string, semesterID int32) (bool, error)
 }

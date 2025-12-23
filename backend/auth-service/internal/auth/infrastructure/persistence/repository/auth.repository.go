@@ -80,6 +80,7 @@ func (ar *authRepository) CheckUserExist(ctx context.Context, email string) (boo
 
 func (ar *authRepository) GetUserByEmail(ctx context.Context, email string) (*entity.Account, error) {
 	account, err := ar.readQueries.GetUserByEmail(ctx, email)
+	fmt.Println("StudentID from DB:", account.StudentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user by email: %w", err)
 	}
@@ -104,6 +105,7 @@ func (ar *authRepository) GetUserByEmail(ctx context.Context, email string) (*en
 		UserEthnicity:    account.UserEthnicity,
 		UserReligion:     account.UserReligion,
 		UserIsForeign:    account.UserIsForeign,
+		StudentID: account.StudentID.String,
 	}, nil
 }
 
@@ -131,6 +133,7 @@ func (ar *authRepository) GetUserById(ctx context.Context, userID int32) (*entit
 		UserEthnicity:    account.UserEthnicity,
 		UserReligion:     account.UserReligion,
 		UserIsForeign:    account.UserIsForeign,
+		StudentID: account.StudentID.String,
 	}, nil
 }
 

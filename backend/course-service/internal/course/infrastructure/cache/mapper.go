@@ -13,7 +13,7 @@ func MapFullCourseInfoToCacheModel(dto *appdto.FullCourseInfo) *CacheableFullCou
 	return &CacheableFullCourseInfo{
 		CourseID:                              dto.CourseID,
 		SubjectID:                             dto.SubjectID,
-		CourseSemester:                        dto.CourseSemester,
+		SemesterID:                        dto.SemesterID,
 		SubjectTitle:                          dto.SubjectTitle,
 		SubjectCredit:                         dto.SubjectCredit,
 		SubjectGraduationType:                 dto.SubjectGraduationType,
@@ -29,7 +29,7 @@ func MapCacheModelToFullCourseInfo(model *CacheableFullCourseInfo) *appdto.FullC
 	return &appdto.FullCourseInfo{
 		CourseID:                              model.CourseID,
 		SubjectID:                             model.SubjectID,
-		CourseSemester:                        model.CourseSemester,
+		SemesterID:                        model.SemesterID,
 		SubjectTitle:                          model.SubjectTitle,
 		SubjectCredit:                         model.SubjectCredit,
 		SubjectGraduationType:                 model.SubjectGraduationType,
@@ -45,8 +45,28 @@ func MapCourseToCacheSummary(course *appdto.Course, subjectTitle string) *Cachea
 	return &CacheableCourseSummary{
 		CourseID:          course.CourseID,
 		SubjectID:         course.SubjectID,
-		CourseSemester:    course.CourseSemester,
+		SemesterID:    course.SemesterID,
 		SubjectTitle:      subjectTitle,
+	}
+}
+
+func MapSearchCourseToCacheSummary(course *appdto.SearchCoursesBySubjectCodeAppDTO) *CacheableSearchCourse {
+	return &CacheableSearchCourse{
+		CourseID:      course.CourseID,
+		SubjectID:     course.SubjectID,
+		SemesterID: course.SemesterID,
+		SubjectTitle:  course.SubjectTitle,
+		SubjectCredit: course.SubjectCredit,
+	}
+}
+
+func MapCacheSearchCourseToDTO(model *CacheableSearchCourse) *appdto.SearchCoursesBySubjectCodeAppDTO {
+	return &appdto.SearchCoursesBySubjectCodeAppDTO{
+		CourseID:      model.CourseID,
+		SubjectID:     model.SubjectID,
+		SemesterID: model.SemesterID,
+		SubjectTitle:  model.SubjectTitle,
+		SubjectCredit: model.SubjectCredit,
 	}
 }
 
@@ -55,7 +75,7 @@ func MapCacheSummaryToCourse(model *CacheableCourseSummary) *appdto.Course {
 	return &appdto.Course{
 		CourseID:          model.CourseID,
 		SubjectID:         model.SubjectID,
-		CourseSemester:    model.CourseSemester,
+		SemesterID:    model.SemesterID,
 	}
 }
 

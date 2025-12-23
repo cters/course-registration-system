@@ -87,10 +87,17 @@ func (q *Queries) GetCourseById(ctx context.Context, courseID int32) (GetCourseB
 }
 
 const getCourseBySubjectIdAndTerm = `-- name: GetCourseBySubjectIdAndTerm :many
-SELECT course_id, subject_id, semester_id 
-FROM go_course 
-WHERE subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
-AND semester_id = $2
+SELECT
+    c.course_id,
+    c.subject_id,
+    c.semester_id,
+    s.subject_title,
+    s.subject_credit
+FROM go_course c
+JOIN go_subject s
+    ON c.subject_id = s.subject_id
+WHERE c.subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
+  AND c.semester_id = $2
 `
 
 type GetCourseBySubjectIdAndTermParams struct {
@@ -99,9 +106,11 @@ type GetCourseBySubjectIdAndTermParams struct {
 }
 
 type GetCourseBySubjectIdAndTermRow struct {
-	CourseID   int32
-	SubjectID  string
-	SemesterID int32
+	CourseID      int32
+	SubjectID     string
+	SemesterID    int32
+	SubjectTitle  string
+	SubjectCredit int16
 }
 
 func (q *Queries) GetCourseBySubjectIdAndTerm(ctx context.Context, arg GetCourseBySubjectIdAndTermParams) ([]GetCourseBySubjectIdAndTermRow, error) {
@@ -113,7 +122,13 @@ func (q *Queries) GetCourseBySubjectIdAndTerm(ctx context.Context, arg GetCourse
 	var items []GetCourseBySubjectIdAndTermRow
 	for rows.Next() {
 		var i GetCourseBySubjectIdAndTermRow
-		if err := rows.Scan(&i.CourseID, &i.SubjectID, &i.SemesterID); err != nil {
+		if err := rows.Scan(
+			&i.CourseID,
+			&i.SubjectID,
+			&i.SemesterID,
+			&i.SubjectTitle,
+			&i.SubjectCredit,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -173,41 +188,6 @@ func (q *Queries) GetFullCourseInfoById(ctx context.Context, courseID int32) (Ge
 		&i.SubjectLevel,
 	)
 	return i, err
-}
-
-const listCoursesByTerm = `-- name: ListCoursesByTerm :many
-SELECT course_id, subject_id, semester_id, course_created_at, course_updated_at FROM go_course 
-WHERE semester_id = $1
-ORDER BY subject_id
-`
-
-func (q *Queries) ListCoursesByTerm(ctx context.Context, semesterID int32) ([]GoCourse, error) {
-	rows, err := q.db.QueryContext(ctx, listCoursesByTerm, semesterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GoCourse
-	for rows.Next() {
-		var i GoCourse
-		if err := rows.Scan(
-			&i.CourseID,
-			&i.SubjectID,
-			&i.SemesterID,
-			&i.CourseCreatedAt,
-			&i.CourseUpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const updateCourseById = `-- name: UpdateCourseById :one
