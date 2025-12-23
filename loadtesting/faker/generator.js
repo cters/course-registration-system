@@ -108,6 +108,7 @@ class ClassGenerator extends Generator {
       'class_id',
       'semester_id',
       'course_id',
+      'subject_id',
       'class_semester',
       'group_class',
       'theory_capacity',
@@ -123,11 +124,12 @@ class ClassGenerator extends Generator {
     this.classGroups = options.classGroups || ['N', 'D', 'ND', 'DN'];
   }
 
-  randomClass(index,groupindex, course_id, group_class) {
+  randomClass(index,groupindex, course_id, subject_id, group_class) {
     return {
       class_id: index*4+groupindex+100,
       semester_id: '1',
       course_id,
+      subject_id,
       class_semester: '20251',
       group_class,
       theory_capacity: 5000,
@@ -139,7 +141,7 @@ class ClassGenerator extends Generator {
   async generate(courses) {
     const classes = courses.flatMap((course, index) => 
       this.classGroups.map((group,groupindex) => 
-        this.randomClass(index, groupindex, course.course_id, group)));
+        this.randomClass(index, groupindex, course.course_id, course.subject_id, group)));
     
     // Use JSON-specific fields for JSON output
     // const classesForJson = classes.map(cls => 

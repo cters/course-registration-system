@@ -11,6 +11,7 @@ DELETE FROM go_class;
   class_id,
   semester_id,
   course_id,
+  subject_id,
   class_semester,
   group_class,
   theory_capacity,
