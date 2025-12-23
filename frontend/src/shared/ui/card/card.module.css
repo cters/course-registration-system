@@ -1,0 +1,25 @@
+.card {
+  border: 1px solid #e5e9f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  background-color: #fff;
+}
+
+.card_header.divider {
+  border-bottom: 1px solid #e5e9f0;
+}
+
+.card_footer.divider {
+  border-top: 1px solid #e5e9f0;
+}
+
+.card_header {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.card_header.padding,
+.card_footer.padding,
+.card_content.padding {
+  padding: 10px;
+}

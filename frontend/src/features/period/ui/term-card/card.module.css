@@ -1,0 +1,108 @@
+.card_term {
+  border-radius: 10px;
+  border: 1px solid #e5e9f0;
+  background-color: #fff;
+}
+
+.card_term summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 16px;
+
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.card_term summary::-webkit-details-marker {
+  display: none;
+}
+
+.card_term table th {
+  border-bottom: 1px solid #dde2ea;
+}
+
+.card_term table tbody tr td:first-child {
+  color: blue;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .card_term summary {
+    font-size: 16px;
+    border-bottom: 1px solid #dde2ea;
+  }
+  /* Ẩn header table */
+  .card_term table thead {
+    display: none;
+  }
+  .card_term table {
+    padding: 8px;
+  }
+
+  /* Mỗi row thành card */
+  .card_term table,
+  .card_term table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .card_term table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .card_term table tbody tr {
+    border: 1px solid #e5e9f0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    background-color: #fff;
+  }
+  /* Dùng grid 2 cột */
+  .card_term table tbody tr {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    grid-auto-rows: auto;
+    gap: 4px 16px;
+  }
+
+  .card_term table td[data-label] {
+    display: grid;
+    grid-template-columns: subgrid; /* <-- chìa khóa */
+    grid-column: 1 / -1;
+    column-gap: 12px;
+    align-items: baseline;
+  }
+  .card_term table td[data-label]::before {
+    content: attr(data-label);
+    grid-column: 1;
+    font-weight: 600;
+    color: #6b7280;
+    font-size: 13px;
+  }
+
+  .card_term table td {
+    width: auto;
+    grid-column: 1 / -1;
+    padding: 0;
+    text-align: left;
+  }
+  /* Đặt 2 ô “đầu/cuối” chung hàng 1, mỗi ô 1 cột */
+  .card_term table td:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    order: -1; /* để nó được đặt trước, tránh chồng lấn */
+    display: flex;
+    justify-content: flex-end;
+  }
+  .card_term table td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    order: -1;
+  }
+
+  .description {
+    font-size: 14px;
+    color: #374151;
+  }
+}
