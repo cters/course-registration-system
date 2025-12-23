@@ -5,19 +5,19 @@ type GetScheduleByClassIDsReq struct {
 }
 
 type GetScheduleRes struct {
-	ScheduleID int32
-	ClassID   int32
-	SubjectID string
-	ClassGroup string
-	DayOfWeek int16 
-	PeriodStart int16
-	PeriodEnd   int16
-	RoomID   int32
-	Campus string
-	Weeks   string
-	RoomName string
-	RoomBuilding string
-	SubjectTitle string
+	ScheduleID int32 `json:"schedule_id"`
+	ClassID   int32 `json:"class_id"`
+	SubjectID string `json:"subject_id"`
+	ClassGroup string `json:"class_group"`
+	DayOfWeek int16 `json:"day_of_week"`
+	PeriodStart int16 `json:"period_start"`
+	PeriodEnd   int16 `json:"period_end"`
+	RoomID   int32 `json:"room_id"`
+	Campus string `json:"campus"`
+	Weeks   string `json:"weeks"`
+	RoomName string `json:"room_name"`
+	RoomBuilding string `json:"room_building"`
+	SubjectTitle string `json:"subject_title"`
 }
 
 type GetSchedulesRes struct {
