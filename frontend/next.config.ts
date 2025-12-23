@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   //   useCache: true,
   // },
   cacheComponents: true,
+  output: "standalone",
 };
 
 export default nextConfig;

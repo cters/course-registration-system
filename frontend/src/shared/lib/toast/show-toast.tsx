@@ -14,21 +14,21 @@ type ToastType = "success" | "error" | "info" | "warning" | "default";
 
 export const showToast = (
   type: ToastType,
-  payload: ToastMessageProps,
-  options: Partial<ToastOptions> = {}
+  payload: ToastMessageProps
+  // options: Partial<ToastOptions> = {}
 ): Id => {
-  const opts = { ...defaultToastOptions, ...options };
+  // const opts = { ...defaultToastOptions, ...options };
 
   switch (type) {
     case "success":
-      return toast.success(<ToastMessage {...payload} />, opts);
+      return toast.success(<ToastMessage {...payload} />);
     case "error":
-      return toast.error(<ToastMessage {...payload} />, opts);
+      return toast.error(<ToastMessage {...payload} />);
     case "info":
-      return toast.info(<ToastMessage {...payload} />, opts);
+      return toast.info(<ToastMessage {...payload} />);
     case "warning":
-      return toast.warn(<ToastMessage {...payload} />, opts);
+      return toast.warn(<ToastMessage {...payload} />);
     default:
-      return toast(<ToastMessage {...payload} />, opts);
+      return toast(<ToastMessage {...payload} />);
   }
 };
