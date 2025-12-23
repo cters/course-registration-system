@@ -22,8 +22,9 @@ func NewClassDomainService() IClassDomainService {
 	return &classDomainService{}
 }
 
+// STC
 func (s *classDomainService) ValidateClassHasAvailableSlot(class entity.Class) bool {
-	return class.PracticeCapacity < class.TheoryCapacity
+	return class.ClassEnrollment < class.PracticeCapacity
 }
 
 func (s *classDomainService) ValidateNoScheduleConflict(

@@ -70,7 +70,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	scheduleDetector := domainsvc.NewScheduleConflictDetector()
 	validationService := domainsvc.NewRegistrationValidationService(periodRepo, registrationRepo, nil, scheduleDetector)
 	
-	registrationService := regappsvc.NewRegistrationService(registrationRepo, logRepo, periodRepo, cfg, logger, redisClient, nil, validationService)
+	registrationService := regappsvc.NewRegistrationService(registrationRepo, logRepo, periodRepo, cfg, logger, redisClient, nil, nil, validationService, nil)
 	eventBus := regevent.NewEventBus()
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)

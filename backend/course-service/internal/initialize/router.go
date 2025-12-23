@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/cache"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/middleware"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"go.uber.org/zap"
@@ -14,6 +15,7 @@ func InitRouter(
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	cacheExecutor *cache.AsyncCacheExecutor,
 ) *gin.Engine {
 	// Initialize the router
 	// This function will set up the routes and middlware for the application
@@ -47,13 +49,15 @@ func InitRouter(
 		dbClients,
 		logger,
 		redisClient,	
+		cacheExecutor,
 	)
-	classHandler := InitClass(config, dbClients, logger, redisClient)
+	classHandler := InitClass(config, dbClients, logger, redisClient, cacheExecutor)
 	scheduleHandler := InitSchedule(
 		config,
 		dbClients,
 		logger,
 		redisClient,
+		cacheExecutor,
 	)
 	http.RegisterScheduleRoutes(v1, scheduleHandler)
 	http.RegisterCourseRoutes(v1, courseHandler)

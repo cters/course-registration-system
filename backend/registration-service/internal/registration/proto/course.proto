@@ -8,10 +8,35 @@ service CourseService {
   rpc GetFullCourseInfoById(GetCourseByIdRequest)
       returns (GetCourseByIdResponse);
   rpc GetClassDetails(GetClassDetailsRequest) returns (GetClassDetailsResponse);
+  rpc GetClassesByIds(GetClassesByIdsRequest) returns (GetClassesByIdsResponse);
+  rpc GetSchedulesByClassIDs(GetSchedulesByClassIDsRequest)
+      returns (GetSchedulesByClassIDsResponse);
   rpc ValidateClassAvailabilityAndGetVersion(
       ValidateClassAvailabilityAndGetVersionRequest)
       returns (ValidateClassAvailabilityAndGetVersionResponse);
+  rpc UpdateClassAddOneEnrollment(UpdateClassAddOneEnrollmentRequest)
+      returns (UpdateClassAddOneEnrollmentResponse);
+  rpc GetStudentPrerequisiteInfo(GetStudentPrerequisiteInfoRequest)
+      returns (GetStudentPrerequisiteInfoResponse);
+  rpc GetClassFact(GetClassFactRequest) returns (GetClassFactResponse);
 }
+
+message GetClassFactRequest { int32 ClassID = 1; }
+
+message GetClassFactResponse {
+  int32 ClassID = 1;
+  int32 ClassEnrollment = 2; 
+  int32 TheoryCapacity = 3;
+  int32 PracticeCapacity = 4;
+  int32 Version = 5;
+  string SubjectID = 6;
+  int32 SubjectCredits = 7;
+  int32 SubjectLevel = 8;
+}
+
+message UpdateClassAddOneEnrollmentRequest { int32 ClassID = 1; }
+
+message UpdateClassAddOneEnrollmentResponse {}
 
 message ValidateClassAvailabilityAndGetVersionRequest {
   int32 NewClassID = 1;
@@ -32,33 +57,82 @@ message GetClassDetailsRequest { int32 ClassId = 1; }
 
 message GetClassDetailsResponse { Class Class = 1; }
 
+message GetClassesByIdsRequest {
+  repeated int32 ClassIds = 1;
+}
+
+message GetClassesByIdsResponse {
+  repeated Class Classes = 1;
+}
+
 message Course {
   int32 CourseID = 1;
   string SubjectID = 2;
   string CourseSemester = 3;
-  int32 CourseMaxSlot = 4;
-  int32 CourseCurrentSlot = 5;
   string SubjectTitle = 6;
   int32 SubjectCredit = 7;
   string SubjectNote = 8;
+  int32 SubjectLevel = 9;
 }
 
 message Class {
   int32 ClassId = 1;
   string SubjectCode = 2;
   string SubjectName = 3;
-  string Language = 4;
-  string GroupClass = 5;
-  string TheoryLecturer = 6;
+  string SubjectId = 4;
+  string Language = 5;
+  string GroupClass = 6;
+  string TheoryLecturer = 7;
   string PracticeLecturer = 8;
   int32 TheoryCapacity = 9;
   int32 PracticeCapacity = 10;
   int32 CurrentEnrollment = 11;
-  string DayOfWeek = 12;
-  string TimeSlot = 13;
-  string Room = 14;
-  string Campus = 15;
-  string PracticeRoom = 16;
-  string StudyWeek = 17;
-  int32 Version = 18;
+  int32 Version = 12;
+  repeated Schedule Schedules = 13;
+}
+
+message GetSchedulesByClassIDsRequest {
+  repeated int32 ClassIDs = 1;
+}
+
+message Schedule {
+  int32 ScheduleID = 1;
+  int32 ClassID = 2;
+  int32 DayOfWeek = 3;
+  int32 PeriodStart = 4;
+  int32 PeriodEnd = 5;
+  int32 RoomID = 6;
+  string RoomName = 7;
+  string RoomBuilding = 8;
+  string Campus = 9;
+  string Weeks = 10;
+}
+
+message GetSchedulesByClassIDsResponse {
+  repeated Schedule Schedules = 1;
+}
+
+message GetStudentPrerequisiteInfoRequest {
+  string student_id = 1;
+  string subject_id = 2;
+}
+
+message PrerequisiteSubjectInfo {
+  string subject_id = 1;
+  string subject_code = 2;
+  string subject_name = 3;
+  double subject_credit = 4;
+  bool has_taken = 5;
+  bool has_passed = 6;
+  double grade = 7;
+  string subject_type = 8;
+}
+
+message GetStudentPrerequisiteInfoResponse {
+  double total_credits_earned = 1;
+  bool has_taken_subject = 2;
+  bool has_passed_subject = 3;
+  repeated PrerequisiteSubjectInfo prerequisite_subjects = 4;
+  repeated PrerequisiteSubjectInfo corequisite_subjects = 5;
+  repeated PrerequisiteSubjectInfo recommended_subjects = 6;
 }

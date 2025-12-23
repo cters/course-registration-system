@@ -66,13 +66,22 @@ const InputCell: React.FC<InputCellProps> = React.memo(({
             styles={{
               popup: {
                 root: {
-                  maxHeight: '200px', 
+                  maxHeight: '300px', 
                   overflowY: 'auto',
                   zIndex: 9999
                 }
               }
             }}
-            getPopupContainer={(trigger) => trigger.parentNode as HTMLElement}
+            getPopupContainer={() => document.body}
+            placement="bottomLeft"
+            dropdownAlign={{
+              points: ['tl', 'bl'],
+              offset: [0, 4],
+              overflow: {
+                adjustX: true,
+                adjustY: true
+              }
+            }}
           >
             {getOperatorOptions(inputType).map(op => (
               <Option key={op.value} value={op.value}>
@@ -94,12 +103,13 @@ const InputCell: React.FC<InputCellProps> = React.memo(({
             }}
             getPopupContainer={(trigger) => trigger.parentNode as HTMLElement}
           >
+            <Option value="-">– (any)</Option>
             <Option value="true">true</Option>
             <Option value="false">false</Option>
           </Select>
         ) : inputType.toLowerCase() === 'date' ? (
           <DatePicker
-            value={inputValue ? dayjs(inputValue, 'YYYY-MM-DD') : null}
+            value={inputValue && inputValue !== '-' ? dayjs(inputValue, 'YYYY-MM-DD') : null}
             onChange={(date) => handleCellChange(rule.id, 'input', input.id, date ? date.format('YYYY-MM-DD') : '')}
             placeholder={isLastRow ? "Select date..." : "–"}
             size="small"
@@ -122,14 +132,6 @@ const InputCell: React.FC<InputCellProps> = React.memo(({
               }
             }}
             placement="bottomLeft"
-            dropdownAlign={{
-              points: ['tl', 'bl'],
-              offset: [0, 4],
-              overflow: {
-                adjustX: true,
-                adjustY: false
-              }
-            }}
           />
         ) : input.allowedValues && input.allowedValues.length > 0 ? (
           <Select
@@ -144,6 +146,7 @@ const InputCell: React.FC<InputCellProps> = React.memo(({
             }}
             getPopupContainer={(trigger) => trigger.parentNode as HTMLElement}
           >
+            <Option value="-">– (any)</Option>
             {input.allowedValues.map(val => (
               <Option key={val} value={val}>
                 {val}
@@ -153,8 +156,15 @@ const InputCell: React.FC<InputCellProps> = React.memo(({
         ) : (
           <Input
             value={inputValue}
-            onChange={(e) => handleCellChange(rule.id, 'input', input.id, e.target.value)}
-            placeholder={isLastRow ? "Type to add new rule..." : "–"}
+            onChange={(e) => {
+              let value = e.target.value;
+              // ✅ Auto-quote string values (if type is string and value is not empty/dash/quoted)
+              if (inputType.toLowerCase() === 'string' && value && value !== '-' && !value.startsWith('"') && !value.endsWith('"')) {
+                value = `"${value}"`;
+              }
+              handleCellChange(rule.id, 'input', input.id, value);
+            }}
+            placeholder={isLastRow ? "Type to add new rule... (use '-' for any)" : "–"}
             style={{ 
               border: isLastRow ? '1px solid #d9d9d9' : 'none', 
               backgroundColor: isLastRow ? '#ffffff' : 'transparent', 

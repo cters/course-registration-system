@@ -112,3 +112,26 @@ func NullTimeWithDefault(n sql.NullTime, defaultValue time.Time) time.Time {
 	}
 	return defaultValue
 }
+
+func NullableString(s string) *string {
+    if s == ""{
+        return nil
+    }
+    return &s
+}
+
+// DerefString dereferences a pointer to string, returns default value if nil
+func DerefString(ptr *string, defaultVal string) string {
+	if ptr != nil {
+		return *ptr
+	}
+	return defaultVal
+}
+
+// DerefInt32 dereferences a pointer to int32, returns default value if nil
+func DerefInt32(ptr *int32, defaultVal int32) int32 {
+	if ptr != nil {
+		return *ptr
+	}
+	return defaultVal
+}

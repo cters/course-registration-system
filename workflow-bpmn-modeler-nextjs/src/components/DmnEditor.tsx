@@ -21,7 +21,7 @@ import {
   Col,
   Divider
 } from 'antd';
-import { useModelSource, useDmnParser } from '@/hooks';
+import { useModelSource, useDmnParser, useDmnDeployment } from '@/hooks';
 import {
   SaveOutlined,
   UndoOutlined,
@@ -123,6 +123,13 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
   const [showSidebar, setShowSidebar] = useState(false);
   const [hitPolicy, setHitPolicy] = useState<'F' | 'U' | 'A' | 'C' | 'O' | 'R'>('F');
   const [isDeploying, setIsDeploying] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ visible: boolean; x: number; y: number; ruleId: string; ruleIndex: number }>({
+    visible: false,
+    x: 0,
+    y: 0,
+    ruleId: '',
+    ruleIndex: 0
+  });
   const [columnModal, setColumnModal] = useState<{
     visible: boolean;
     type: 'input' | 'output';
@@ -143,6 +150,9 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
   // Use DMN parser hook
   const { parseDmn, generateDmn, loading: parseLoading, error: parseError } = useDmnParser();
 
+  // Use DMN deployment hook
+  const { deploy } = useDmnDeployment();
+
   // Load model source into decision table when modelSource is provided
   useEffect(() => {
     if (modelSource && modelSource.trim()) {
@@ -154,24 +164,36 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
           const decision = dmnDefinitions.decisions[0]; // Use first decision
           const parsedTable = decision.decisionTable;
           
+          // ✅ Helper function to generate technical name if missing
+          const generateTechnicalName = (prefix: string, index: number, displayName: string): string => {
+            // If display name looks like a technical name (no spaces, no special chars), use it
+            if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(displayName)) {
+              return displayName;
+            }
+            // Otherwise generate from prefix and index
+            return `${prefix}_${index + 1}`;
+          };
+          
           // Update the decision table state with parsed data
           setDecisionTable(prev => ({
             ...prev,
             hitPolicy: parsedTable.hitPolicy,
-            inputs: parsedTable.inputs.map(input => ({
+            inputs: parsedTable.inputs.map((input, index) => ({
               id: input.id,
               name: input.name,
               type: input.type,
-              variableName: input.variableName,
+              // ✅ FIX: Generate technical name if missing or invalid
+              variableName: input.variableName || generateTechnicalName('input', index, input.name || ''),
               expression: input.expression,
               allowedValues: input.allowedValues,
               customProperties: input.customProperties
             })),
-            outputs: parsedTable.outputs.map(output => ({
+            outputs: parsedTable.outputs.map((output, index) => ({
               id: output.id,
               name: output.name,
               type: output.type,
-              variableName: output.variableName,
+              // ✅ FIX: Generate technical name if missing or invalid
+              variableName: output.variableName || generateTechnicalName('output', index, output.name || ''),
               expression: output.expression,
               allowedValues: output.allowedValues,
               customProperties: output.customProperties
@@ -412,6 +434,77 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
       rules: [...prev.rules, newRule]
     }));
   };
+
+  // Handle inserting row above
+  const handleInsertRowAbove = (ruleId: string) => {
+    const newRule: DecisionRule = {
+      id: `rule${Date.now()}`,
+      inputs: decisionTable.inputs.reduce((acc, input) => ({ ...acc, [input.id]: { value: '', operator: '==' } }), {}),
+      outputs: decisionTable.outputs.reduce((acc, output) => ({ ...acc, [output.id]: '' }), {})
+    };
+    setDecisionTable(prev => {
+      const ruleIndex = prev.rules.findIndex(r => r.id === ruleId);
+      if (ruleIndex === -1) return prev;
+      const newRules = [...prev.rules];
+      newRules.splice(ruleIndex, 0, newRule);
+      return { ...prev, rules: newRules };
+    });
+  };
+
+  // Handle inserting row below
+  const handleInsertRowBelow = (ruleId: string) => {
+    const newRule: DecisionRule = {
+      id: `rule${Date.now()}`,
+      inputs: decisionTable.inputs.reduce((acc, input) => ({ ...acc, [input.id]: { value: '', operator: '==' } }), {}),
+      outputs: decisionTable.outputs.reduce((acc, output) => ({ ...acc, [output.id]: '' }), {})
+    };
+    setDecisionTable(prev => {
+      const ruleIndex = prev.rules.findIndex(r => r.id === ruleId);
+      if (ruleIndex === -1) return prev;
+      const newRules = [...prev.rules];
+      newRules.splice(ruleIndex + 1, 0, newRule);
+      return { ...prev, rules: newRules };
+    });
+  };
+
+  // Handle deleting row
+  const handleDeleteRow = (ruleId: string) => {
+    if (decisionTable.rules.length === 1) {
+      message.warning('Cannot delete the only rule');
+      return;
+    }
+    setDecisionTable(prev => ({
+      ...prev,
+      rules: prev.rules.filter(rule => rule.id !== ruleId)
+    }));
+    message.success('Row deleted');
+  };
+
+  // Get context menu for rows
+  const getRowContextMenu = (ruleId: string, ruleIndex: number) => [
+    {
+      key: 'insert-above',
+      icon: <ArrowLeftOutlined style={{ transform: 'rotate(90deg)' }} />,
+      onClick: () => handleInsertRowAbove(ruleId),
+      label: 'Insert row above'
+    },
+    {
+      key: 'insert-below',
+      icon: <ArrowLeftOutlined style={{ transform: 'rotate(-90deg)' }} />,
+      onClick: () => handleInsertRowBelow(ruleId),
+      label: 'Insert row below'
+    },
+    {
+      type: 'divider' as const
+    },
+    {
+      key: 'delete',
+      icon: <DeleteOutlined />,
+      danger: true,
+      onClick: () => handleDeleteRow(ruleId),
+      label: 'Delete row'
+    }
+  ];
 
   // Ref to track auto-add timeout
   const autoAddTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -710,8 +803,36 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
   };
 
   const handleExport = () => {
-    onExport?.(decisionTable);
-    message.success('Decision table exported successfully');
+    try {
+      // Generate DMN XML from current decision table
+      const { generateDmnXml } = require('@/utils/dmnParser');
+      const xmlContent = generateDmnXml(decisionTable, modelName || 'Decision Table');
+      
+      // Create blob from XML content
+      const blob = new Blob([xmlContent], { type: 'application/xml' });
+      
+      // Create download link
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${modelName || 'decision-table'}.dmn`;
+      
+      // Trigger download
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Clean up
+      window.URL.revokeObjectURL(url);
+      
+      message.success(`Downloaded: ${link.download}`);
+      
+      // Also call the onExport callback if provided
+      onExport?.(decisionTable);
+    } catch (error) {
+      console.error('❌ Export error:', error);
+      message.error('Failed to export decision table');
+    }
   };
 
   const handleDeployDmn = async () => {
@@ -735,6 +856,7 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
         setIsDeploying(false);
         return;
       }
+
       // Generate DMN XML from current decision table
       const dmnXml = generateDmn(decisionTable, modelName || 'Decision');
       
@@ -744,49 +866,16 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
         return;
       }
 
-      // Create a Blob from the DMN XML content
-      const dmnBlob = new Blob([dmnXml], { type: 'application/xml' });
-      const dmnFile = new File([dmnBlob], `${modelName || 'decision'}.dmn`, { type: 'application/xml' });
+      // Deploy to Flowable
+      const result = await deploy(modelName || 'decision', dmnXml);
 
-      // Get Flowable configuration from environment
-      const FLOWABLE_BASE_URL = process.env.NEXT_PUBLIC_FLOWABLE_BASE_URL || 'http://localhost:8080';
-      const FLOWABLE_USERNAME = process.env.NEXT_PUBLIC_FLOWABLE_USERNAME || 'admin';
-      const FLOWABLE_PASSWORD = process.env.NEXT_PUBLIC_FLOWABLE_PASSWORD || 'test';
-
-      // Create Basic Auth credentials
-      const credentials = btoa(`${FLOWABLE_USERNAME}:${FLOWABLE_PASSWORD}`);
-
-      // Create FormData for multipart/form-data request
-      const formData = new FormData();
-      formData.append('file', dmnFile);
-
-      console.log('🔍 Deploy DMN Debug:');
-      console.log('URL:', `${FLOWABLE_BASE_URL}/flowable-rest/dmn-api/dmn-repository/deployments`);
-      console.log('Username:', FLOWABLE_USERNAME);
-      console.log('Auth header:', `Basic ${credentials}`);
-
-      // Deploy to Flowable REST API
-      const response = await fetch(`${FLOWABLE_BASE_URL}/flowable-rest/dmn-api/dmn-repository/deployments`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Basic ${credentials}`
-        },
-        body: formData
-      });
-
-      if (!response.ok) {
-        throw new Error(`Deploy DMN failed: ${response.status} ${response.statusText}`);
+      if (result.success) {
+        message.success('Deploy DMN successfully');
+        console.log('Deploy DMN result:', result);
+        onDeploy?.(result);
+      } else {
+        message.error(`Deploy DMN failed: ${result.error}`);
       }
-
-      const result = await response.json();
-      console.log('Deploy DMN result:', result);
-
-      // Show success notification
-      message.success('Deploy DMN successfully');
-      
-      // Call optional deploy callback
-      onDeploy?.(result);
-
     } catch (error) {
       console.error('Deploy DMN error:', error);
       message.error(`Deploy DMN failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -1193,7 +1282,18 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
                       const isLastRow = ruleIndex === decisionTable.rules.length - 1;
                       return (
                         <tr key={rule.id} style={{
-                          animation: isLastRow ? 'none' : 'fadeIn 0.3s ease-in'
+                          animation: isLastRow ? 'none' : 'fadeIn 0.3s ease-in',
+                          cursor: 'context-menu'
+                        }}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setContextMenu({
+                            visible: true,
+                            x: e.clientX,
+                            y: e.clientY,
+                            ruleId: rule.id,
+                            ruleIndex: ruleIndex
+                          });
                         }}>
                           {/* Input cells */}
                           {decisionTable.inputs.map((input, inputIndex) => (
@@ -1415,6 +1515,36 @@ const DmnEditor: React.FC<DmnEditorProps> = ({
           </Form.Item>
         </Form>
       </Modal>
+
+      {/* Context Menu for Rows */}
+      {contextMenu.visible && (
+        <Menu
+          items={getRowContextMenu(contextMenu.ruleId, contextMenu.ruleIndex)}
+          style={{
+            position: 'fixed',
+            top: contextMenu.y,
+            left: contextMenu.x,
+            zIndex: 1000
+          }}
+          onClick={() => setContextMenu({ ...contextMenu, visible: false })}
+          onBlur={() => setContextMenu({ ...contextMenu, visible: false })}
+        />
+      )}
+
+      {/* Close context menu when clicking elsewhere */}
+      {contextMenu.visible && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 999
+          }}
+          onClick={() => setContextMenu({ ...contextMenu, visible: false })}
+        />
+      )}
     </div>
   );
 };

@@ -28,8 +28,6 @@ func (cr *courseRepository) GetFullCourseInfoById(ctx context.Context, courseId 
 		CourseID:          result.CourseID,
 		SubjectID:         result.SubjectID,
 		CourseSemester:    fmt.Sprintf("%d", result.SemesterID), // Convert semester_id to string
-		CourseMaxSlot:     int32(result.CourseMaxSlot),
-		CourseCurrentSlot: int32(result.CourseCurrentSlot),
 		SubjectTitle:      result.SubjectTitle,
 		SubjectCredit:     int32(result.SubjectCredit),
 		SubjectNote: func() string {
@@ -38,6 +36,7 @@ func (cr *courseRepository) GetFullCourseInfoById(ctx context.Context, courseId 
 			}
 			return ""
 		}(),
+		SubjectLevel: int32(result.SubjectLevel),
 	}, nil
 }
 
@@ -72,8 +71,6 @@ func (cr *courseRepository) CreateCourse(ctx context.Context, course *entity.Cou
 	result, err := cr.writeQueries.AddCourse(ctx, sqlc.AddCourseParams{
 		SubjectID:         course.SubjectID,
 		SemesterID:        int32(semesterID),
-		CourseCurrentSlot: course.CourseCurrentSlot,
-		CourseMaxSlot:     course.CourseMaxSlot,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create course: %w", err)
@@ -83,8 +80,6 @@ func (cr *courseRepository) CreateCourse(ctx context.Context, course *entity.Cou
 		CourseID:          result.CourseID,
 		SubjectID:         result.SubjectID,
 		CourseSemester:    fmt.Sprintf("%d", result.SemesterID), // Convert back to string
-		CourseMaxSlot:     result.CourseMaxSlot,
-		CourseCurrentSlot: result.CourseCurrentSlot,
 	}, nil
 }
 
@@ -103,8 +98,6 @@ func (cr *courseRepository) UpdateCourse(ctx context.Context, course *entity.Cou
 		CourseID:          course.CourseID,
 		SubjectID:         course.SubjectID,
 		SemesterID:        int32(semesterID),
-		CourseMaxSlot:     course.CourseMaxSlot,
-		CourseCurrentSlot: course.CourseCurrentSlot,
 	})
 	if err != nil {
 		return &entity.Course{}, fmt.Errorf("failed to update course: %w", err)
@@ -114,8 +107,6 @@ func (cr *courseRepository) UpdateCourse(ctx context.Context, course *entity.Cou
 		CourseID:          result.CourseID,
 		SubjectID:         result.SubjectID,
 		CourseSemester:    fmt.Sprintf("%d", result.SemesterID), // Convert back to string
-		CourseMaxSlot:     result.CourseMaxSlot,
-		CourseCurrentSlot: result.CourseCurrentSlot,
 	}, nil
 }
 
@@ -129,8 +120,6 @@ func (cr *courseRepository) GetCourseById(ctx context.Context, courseId int32) (
 		CourseID:          row.CourseID,
 		SubjectID:         row.SubjectID,
 		CourseSemester:    fmt.Sprintf("%d", row.SemesterID), // Convert to string
-		CourseMaxSlot:     row.CourseMaxSlot,
-		CourseCurrentSlot: row.CourseCurrentSlot,
 	}, nil
 }
 
@@ -155,8 +144,6 @@ func (cr *courseRepository) GetCourseBySubjectIdAndTerm(ctx context.Context, sub
 			CourseID:          row.CourseID,
 			SubjectID:         row.SubjectID,
 			CourseSemester:    fmt.Sprintf("%d", row.SemesterID), // Convert to string
-			CourseMaxSlot:     row.CourseMaxSlot,
-			CourseCurrentSlot: row.CourseCurrentSlot,
 		}
 		courses = append(courses, course)
 	}

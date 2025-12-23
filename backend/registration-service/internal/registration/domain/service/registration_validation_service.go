@@ -74,10 +74,11 @@ func (s *registrationValidationService) ValidateRegistrationDateInPeriod(
 
 	// Kiểm tra đợt đăng ký có đang hoạt động không
 	if !period.IsActive {
-		return response.NewConflictError(map[string]any{
-			"period_id": periodID,
-			"reason":    "registration period is not active",
-		})
+		// return response.NewConflictError(map[string]any{
+		// 	"period_id": periodID,
+		// 	"reason":    "registration period is not active",
+		// })
+		return response.NewConflictError(fmt.Sprintf("registration period %d is not active", periodID))
 	}
 
 	// Kiểm tra thời gian hiện tại có nằm trong khoảng StartDate -> EndDate không

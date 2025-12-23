@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Button, message, Tooltip, Space, Divider } from "antd";
+import { useRouter } from "next/navigation";
+import { Button, message, Tooltip, Space, Divider, Input, Modal, Table } from "antd";
 import {
   SaveOutlined,
   UndoOutlined,
@@ -15,6 +16,9 @@ import {
   ZoomOutOutlined,
   BorderOutlined,
   AimOutlined,
+  PlusOutlined,
+  UserOutlined,
+  CloudUploadOutlined,
 } from "@ant-design/icons";
 
 interface DecisionServiceEditorProps {
@@ -50,12 +54,15 @@ export default function DecisionServiceEditor({
   onFit,
   onCenter,
 }: DecisionServiceEditorProps) {
+  const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [isDeploying, setIsDeploying] = useState(false);
   
   // Canvas and interaction state
   const [canvasZoom, setCanvasZoom] = useState(1);
@@ -64,6 +71,13 @@ export default function DecisionServiceEditor({
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const [draggedNode, setDraggedNode] = useState<any>(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const [showProperties, setShowProperties] = useState<boolean>(true);
+  const [selectedElement, setSelectedElement] = useState<any>(null);
+  const [showTableModal, setShowTableModal] = useState(false);
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  const [availableTables, setAvailableTables] = useState<any[]>([]);
+  const [loadingTables, setLoadingTables] = useState(false);
+  const [tableFilterText, setTableFilterText] = useState('');
   
   // Decision nodes state
   const [decisionNodes, setDecisionNodes] = useState<any[]>([]);
@@ -71,10 +85,232 @@ export default function DecisionServiceEditor({
   // Connections state
   const [connections, setConnections] = useState<any[]>([]);
   
+  // Connection drawing state
+  const [isDrawingConnection, setIsDrawingConnection] = useState(false);
+  const [connectionStart, setConnectionStart] = useState<{ nodeId: string; x: number; y: number } | null>(null);
+  const [connectionCurrent, setConnectionCurrent] = useState<{ x: number; y: number } | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+
+  // Helper function to resolve table name from ID or name
+  const resolveTableName = (tableRef: string): string => {
+    if (!tableRef) return '';
+    
+    // Try to find by name first
+    const byName = availableTables.find(table => table.name === tableRef);
+    if (byName) return byName.name;
+    
+    // Try to find by ID or key
+    const byId = availableTables.find(table => table.id === tableRef || table.key === tableRef);
+    if (byId) return byId.name;
+    
+    // Fallback to the tableRef as is
+    return tableRef;
+  };
+  
   // Only Decision node type available in palette
   const nodeTypes = [
     { type: "decision", label: "Decision", color: "#e6f7ff", borderColor: "#1890ff", icon: "📊" },
   ];
+
+  // Fetch decision tables when component mounts and when modal opens
+  useEffect(() => {
+    if (showTableModal && availableTables.length === 0) {
+      fetchDecisionTables();
+    }
+  }, [showTableModal]);
+
+  // Also fetch decision tables on component mount to enable table name resolution
+  useEffect(() => {
+    if (availableTables.length === 0) {
+      fetchDecisionTables();
+    }
+  }, []);
+
+  const fetchDecisionTables = async () => {
+    setLoadingTables(true);
+    try {
+      // Get basic auth headers (same as useModels hook)
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
+      const API_USERNAME = process.env.NEXT_PUBLIC_API_USERNAME || 'rest-admin';
+      const API_PASSWORD = process.env.NEXT_PUBLIC_API_PASSWORD || 'test';
+      const credentials = btoa(`${API_USERNAME}:${API_PASSWORD}`);
+
+      // Fetch from Flowable Repository API (same as overview page)
+      const response = await fetch(`${API_BASE_URL}/repository/models`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Basic ${credentials}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch models');
+      }
+
+      const data = await response.json();
+      
+      // Filter for DMN models (same filtering logic as overview page)
+      const models = (data.data || data || []);
+      const dmnModels = models.filter((model: any) => {
+        const category = model.category?.toLowerCase() || '';
+        const name = model.name?.toLowerCase() || '';
+        const key = model.key?.toLowerCase() || '';
+        
+        return category === 'dmn' || 
+               category === 'decision' ||
+               name.includes('dmn') ||
+               key.includes('dmn');
+      });
+      
+      // Transform API response to table format
+      const tables = dmnModels.map((table: any) => ({
+        id: table.id || table.key,
+        name: table.name || table.title,
+        description: table.description || `Last modified: ${new Date(table.lastUpdateTime).toLocaleDateString()}`,
+        key: table.key,
+        lastModified: table.lastUpdateTime ? new Date(table.lastUpdateTime).toLocaleDateString() : 'Unknown',
+        category: table.category,
+      }));
+      
+      setAvailableTables(tables);
+    } catch (error) {
+      console.error('Error fetching decision tables:', error);
+      message.error('Failed to load decision tables');
+      setAvailableTables([]);
+    } finally {
+      setLoadingTables(false);
+    }
+  };
+
+  // Filter tables based on search text
+  const filteredTables = availableTables.filter(table =>
+    table.name.toLowerCase().includes(tableFilterText.toLowerCase()) ||
+    table.description.toLowerCase().includes(tableFilterText.toLowerCase())
+  );
+
+  // Parse XML and extract decision nodes
+  const parseDecisionServiceXml = (xmlString: string) => {
+    try {
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlString, 'text/xml');
+
+      // Check for parsing errors
+      if (xmlDoc.getElementsByTagName('parsererror').length > 0) {
+        console.warn('⚠️ XML parsing error');
+        return;
+      }
+
+      // ✅ NEW: Build a map of decision ID -> role (from decisionService elements)
+      const decisionRoleMap = new Map<string, string>();
+      
+      xmlDoc.querySelectorAll('decisionService').forEach((serviceEl: Element) => {
+        // Map encapsulated decisions
+        serviceEl.querySelectorAll('encapsulatedDecision').forEach((el: Element) => {
+          const href = el.getAttribute('href');
+          if (href) {
+            const decisionId = href.replace('#', '').trim();
+            decisionRoleMap.set(decisionId, 'encapsulated');
+          }
+        });
+        
+        // Map output decisions
+        serviceEl.querySelectorAll('outputDecision').forEach((el: Element) => {
+          const href = el.getAttribute('href');
+          if (href) {
+            const decisionId = href.replace('#', '').trim();
+            decisionRoleMap.set(decisionId, 'output');
+          }
+        });
+      });
+
+      // Extract decision nodes from DMN XML
+      const decisions = xmlDoc.querySelectorAll('decision');
+      const extractedNodes: any[] = [];
+      const yOffset = 50;
+
+      decisions.forEach((decision: Element, index: number) => {
+        const id = decision.getAttribute('id') || `decision-${index}`;
+        const name = decision.getAttribute('name') || `Decision ${index + 1}`;
+        
+        // Extract position from custom attributes (if saved)
+        const savedX = decision.getAttribute('data-x');
+        const savedY = decision.getAttribute('data-y');
+        let position = {
+          x: 100 + (index % 3) * 250,
+          y: yOffset + Math.floor(index / 3) * 150,
+        };
+        
+        // Use saved position if available
+        if (savedX !== null && savedY !== null) {
+          position = {
+            x: parseFloat(savedX),
+            y: parseFloat(savedY),
+          };
+        }
+        
+        // Extract description if available
+        const description = decision.querySelector('description')?.textContent || '';
+        
+        // Extract decision table reference if available
+        const decisionTable = decision.querySelector('decisionTable');
+        // Try to get decision table name from the decision table element, fallback to ID
+        let tableRef = decisionTable?.getAttribute('id') || '';
+        const decisionTableName = decisionTable?.getAttribute('name');
+        
+        if (decisionTableName) {
+          tableRef = decisionTableName;
+        }
+        
+        // Try to match with availableTables to get the full name
+        if (availableTables && availableTables.length > 0) {
+          // First try to match by name
+          const matchedByName = availableTables.find(table => 
+            table.name === tableRef || table.name === decisionTableName
+          );
+          if (matchedByName) {
+            tableRef = matchedByName.name;
+          } else {
+            // Try to match by ID or key
+            const matchedById = availableTables.find(table => 
+              table.id === tableRef || table.key === tableRef
+            );
+            if (matchedById) {
+              tableRef = matchedById.name;
+            }
+          }
+        }
+
+        // ✅ NEW: Get role from decisionService mapping
+        const role = decisionRoleMap.get(id) || null;
+
+        extractedNodes.push({
+          id,
+          label: name,
+          type: 'decision',
+          position,
+          description,
+          tableRef,
+          role,  // ✅ Include role info
+        });
+      });
+
+      // Only update if nodes were found
+      if (extractedNodes.length > 0) {
+        console.log('✅ Parsed decision nodes from XML:', extractedNodes);
+        setDecisionNodes(extractedNodes);
+      }
+    } catch (error) {
+      console.error('❌ Error parsing XML:', error);
+    }
+  };
+
+  // Parse XML when it's loaded or when availableTables changes
+  useEffect(() => {
+    if (xml && xml.trim().length > 0) {
+      parseDecisionServiceXml(xml);
+    }
+  }, [xml, availableTables]);
 
   // Initialize Flowable Decision Service Editor
   useEffect(() => {
@@ -254,6 +490,9 @@ export default function DecisionServiceEditor({
 
   // Canvas interaction handlers
   const handleMouseDown = (e: React.MouseEvent) => {
+    // Don't pan if drawing connection
+    if (isDrawingConnection) return;
+    
     if (e.button === 1 || (e.button === 0 && e.shiftKey)) { // Middle click or Shift+click for panning
       setIsPanning(true);
       setPanStart({ x: e.clientX - canvasOffset.x, y: e.clientY - canvasOffset.y });
@@ -268,10 +507,18 @@ export default function DecisionServiceEditor({
         y: e.clientY - panStart.y,
       });
     }
+    
+    // Update connection line while drawing
+    if (isDrawingConnection && connectionStart) {
+      handleConnectionMouseMove(e);
+    }
   };
 
   const handleMouseUp = () => {
     setIsPanning(false);
+    if (isDrawingConnection) {
+      handleCancelConnection();
+    }
   };
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -298,6 +545,12 @@ export default function DecisionServiceEditor({
   };
 
   const handleNodeDrag = (e: React.MouseEvent) => {
+    // Update connection line while drawing
+    if (isDrawingConnection && connectionStart) {
+      handleConnectionMouseMove(e);
+      return; // Don't drag node while drawing connection
+    }
+    
     if (draggedNode) {
       const newPosition = {
         x: (e.clientX - draggedNode.dragOffset.x - canvasOffset.x) / canvasZoom,
@@ -327,6 +580,8 @@ export default function DecisionServiceEditor({
       section: "encapsulated", // Default to encapsulated section
       color: nodeType.color,
       borderColor: nodeType.borderColor,
+      tableRef: '', // Initialize empty table reference
+      description: '', // Initialize empty description
     };
 
     setDecisionNodes(prev => [...prev, newNode]);
@@ -345,8 +600,7 @@ export default function DecisionServiceEditor({
   // Add connection between nodes
   const handleAddConnection = (fromId: string, toId: string) => {
     const connectionExists = connections.some(conn => 
-      (conn.from === fromId && conn.to === toId) || 
-      (conn.from === toId && conn.to === fromId)
+      conn.from === fromId && conn.to === toId
     );
 
     if (!connectionExists && fromId !== toId) {
@@ -355,9 +609,36 @@ export default function DecisionServiceEditor({
         from: fromId,
         to: toId,
       };
+      console.log('🟢 handleAddConnection - Creating connection:', newConnection);
+      console.log('🟢 Current nodes:', decisionNodes.map(n => ({ id: n.id, label: n.label })));
       setConnections(prev => [...prev, newConnection]);
       setHasUnsavedChanges(true);
+      message.success('Connection created');
+    } else if (connectionExists) {
+      message.warning('Connection already exists');
+    } else if (fromId === toId) {
+      message.warning('Cannot connect a node to itself');
     }
+  };
+
+  // Start drawing connection from a node
+  // Handle mouse move while drawing connection
+  const handleConnectionMouseMove = (e: React.MouseEvent) => {
+    if (isDrawingConnection && connectionStart && canvasContainerRef.current) {
+      const canvasRect = canvasContainerRef.current.getBoundingClientRect();
+      const x = (e.clientX - canvasRect.left - canvasOffset.x) / canvasZoom;
+      const y = (e.clientY - canvasRect.top - canvasOffset.y) / canvasZoom;
+      console.log('🟡 handleConnectionMouseMove - Updating position:', { x, y });
+      setConnectionCurrent({ x, y });
+    }
+  };
+
+  // Cancel connection drawing
+  const handleCancelConnection = () => {
+    setIsDrawingConnection(false);
+    setConnectionStart(null);
+    setConnectionCurrent(null);
+    setHoveredNodeId(null);
   };
 
   // Move node between sections
@@ -375,25 +656,54 @@ export default function DecisionServiceEditor({
     if (nodeTypeData) {
       try {
         const nodeType = JSON.parse(nodeTypeData);
-        const rect = e.currentTarget.getBoundingClientRect();
-        const position = {
-          x: (e.clientX - rect.left - canvasOffset.x) / canvasZoom,
-          y: (e.clientY - rect.top - canvasOffset.y) / canvasZoom,
-        };
         
-        const newNode = {
-          id: `${nodeType.type}-${Date.now()}`,
-          type: nodeType.type,
-          label: `${nodeType.label} ${decisionNodes.length + 1}`,
-          position,
-          section,
-          color: nodeType.color,
-          borderColor: nodeType.borderColor,
-        };
+        // Calculate position relative to canvas container (not section)
+        // This way position is in canvas content coordinate system
+        if (canvasContainerRef.current) {
+          const canvasRect = canvasContainerRef.current.getBoundingClientRect();
+          const position = {
+            x: (e.clientX - canvasRect.left - canvasOffset.x) / canvasZoom,
+            y: (e.clientY - canvasRect.top - canvasOffset.y) / canvasZoom,
+          };
+          
+          // Now adjust position to be relative to section
+          const sectionOffsetY = {
+            output: 74,
+            encapsulated: 314,
+          };
+          const sectionOffsetX = 150;
+          const sectionOffsetTop = sectionOffsetY[section as keyof typeof sectionOffsetY] || 74;
+          
+          // Subtract section offsets to get position relative to section
+          const relativePosition = {
+            x: position.x - sectionOffsetX,
+            y: position.y - sectionOffsetTop,
+          };
+          
+          console.log('📍 Node dropped at:', { 
+            clientX: e.clientX, 
+            clientY: e.clientY, 
+            canvasPosition: position, 
+            relativePosition, 
+            section 
+          });
+          
+          const newNode = {
+            id: `${nodeType.type}-${Date.now()}`,
+            type: nodeType.type,
+            label: `${nodeType.label} ${decisionNodes.length + 1}`,
+            position: relativePosition,
+            section,
+            color: nodeType.color,
+            borderColor: nodeType.borderColor,
+            tableRef: '', // Initialize empty table reference
+            description: '', // Initialize empty description
+          };
 
-        setDecisionNodes(prev => [...prev, newNode]);
-        setHasUnsavedChanges(true);
-        message.success(`Added ${nodeType.label} to ${section} section`);
+          setDecisionNodes(prev => [...prev, newNode]);
+          setHasUnsavedChanges(true);
+          message.success(`Added ${nodeType.label} to ${section} section`);
+        }
       } catch (error) {
         console.error("Error parsing drop data:", error);
       }
@@ -409,18 +719,215 @@ export default function DecisionServiceEditor({
     }
 
     try {
-      const result = await editorRef.current.exportXml();
-      if (result.xml) {
+      // Generate XML from current canvas nodes instead of relying on editor's XML
+      const generatedXml = generateXmlFromNodes(decisionNodes, modelName || "Decision Service");
+      
+      if (generatedXml) {
         setHasUnsavedChanges(false);
-        onSave?.({ xml: result.xml, success: true });
+        onSave?.({ xml: generatedXml, success: true });
       } else {
-        throw new Error("Failed to export XML");
+        throw new Error("Failed to generate XML from nodes");
       }
     } catch (error) {
       console.error("Save error:", error);
       message.error("Failed to save decision service");
       onSave?.({ xml: "", success: false });
     }
+  };
+
+  // Deploy Decision Service to Flowable
+  const handleDeployDecisionService = async () => {
+    setIsDeploying(true);
+
+    try {
+      // Generate XML from current nodes
+      const generatedXml = generateXmlFromNodes(decisionNodes, modelName || "Decision Service");
+      
+      if (!generatedXml || generatedXml.trim() === '') {
+        message.error('Failed to generate Decision Service XML for deployment');
+        setIsDeploying(false);
+        return;
+      }
+
+      // Check if we have at least one decision node
+      if (decisionNodes.length === 0) {
+        message.warning('Cannot deploy: Please add at least one decision to the service.');
+        setIsDeploying(false);
+        return;
+      }
+
+      // Create a Blob from the Decision Service XML content
+      const dsBlob = new Blob([generatedXml], { type: 'application/xml' });
+      const dsFile = new File([dsBlob], `${modelName || 'decision-service'}.dmn`, { type: 'application/xml' });
+
+      // Get Flowable configuration from environment
+      const FLOWABLE_BASE_URL = process.env.NEXT_PUBLIC_FLOWABLE_BASE_URL || 'http://localhost:8080';
+      const FLOWABLE_USERNAME = process.env.NEXT_PUBLIC_FLOWABLE_USERNAME || 'admin';
+      const FLOWABLE_PASSWORD = process.env.NEXT_PUBLIC_FLOWABLE_PASSWORD || 'test';
+
+      // Create Basic Auth credentials
+      const credentials = btoa(`${FLOWABLE_USERNAME}:${FLOWABLE_PASSWORD}`);
+
+      // Create FormData for multipart/form-data request
+      const formData = new FormData();
+      formData.append('file', dsFile);
+
+      console.log('🔍 Deploy Decision Service Debug:');
+      console.log('URL:', `${FLOWABLE_BASE_URL}/flowable-rest/dmn-api/dmn-repository/deployments`);
+      console.log('Username:', FLOWABLE_USERNAME);
+      console.log('Auth header:', `Basic ${credentials}`);
+
+      // Deploy to Flowable REST API
+      const response = await fetch(`${FLOWABLE_BASE_URL}/flowable-rest/dmn-api/dmn-repository/deployments`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Basic ${credentials}`
+        },
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error(`Deploy Decision Service failed: ${response.status} ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('Deploy Decision Service result:', result);
+
+      // Show success notification
+      message.success('Deploy Decision Service successfully');
+
+    } catch (error) {
+      console.error('Deploy Decision Service error:', error);
+      message.error(`Deploy Decision Service failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsDeploying(false);
+    }
+  };
+
+  // Generate XML from decision nodes
+  const generateXmlFromNodes = (nodes: any[], serviceName: string): string => {
+    const timestamp = new Date().toISOString();
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
+
+    // Build decision elements from nodes
+    const decisionElements = nodes.map((node, index) => {
+      // Check if node has actual decision table data
+      const hasDecisionTable = node.properties?.decisionTable && node.properties.decisionTable.inputs?.length > 0;
+      
+      if (hasDecisionTable) {
+        // Use actual decision table data from node properties
+        const table = node.properties.decisionTable;
+        const inputs = table.inputs || [];
+        const outputs = table.outputs || [];
+        const rules = table.rules || [];
+
+        // Generate input elements
+        const inputElements = inputs.map((input: any, i: number) => `
+      <input id="input_${node.id}_${i}" label="${input.name || input.label}">
+        <inputExpression id="inputExpression_${node.id}_${i}" typeRef="${input.type || 'string'}">
+          <text>${input.variableName || input.expression || `input_${i + 1}`}</text>
+        </inputExpression>
+      </input>`).join('');
+
+        // Generate output elements
+        const outputElements = outputs.map((output: any, i: number) => `
+      <output id="output_${node.id}_${i}" label="${output.name || output.label}" name="${output.variableName || `output_${i + 1}`}" typeRef="${output.type || 'string'}"/>`).join('');
+
+        // Generate rule elements
+        const ruleElements = rules.map((rule: any, ruleIdx: number) => {
+          const inputEntries = (rule.inputEntries || []).map((entry: string, entryIdx: number) => 
+            `<inputEntry id="inputEntry_${node.id}_${ruleIdx}_${entryIdx}"><text><![CDATA[${entry || '-'}]]></text></inputEntry>`
+          ).join('');
+          
+          const outputEntries = (rule.outputEntries || []).map((entry: string, entryIdx: number) => 
+            `<outputEntry id="outputEntry_${node.id}_${ruleIdx}_${entryIdx}"><text><![CDATA[${entry || '-'}]]></text></outputEntry>`
+          ).join('');
+          
+          return `
+      <rule id="rule_${node.id}_${ruleIdx}">
+        ${inputEntries}
+        ${outputEntries}
+      </rule>`;
+        }).join('');
+
+        return `
+  <decision id="${node.id}" name="${node.label}" data-x="${node.position?.x || 0}" data-y="${node.position?.y || 0}">
+    <description>${node.description || `Decision ${index + 1}`}</description>
+    ${connections.some(c => c.to === node.id) ? `
+    <informationRequirement>
+      ${connections
+        .filter(c => c.to === node.id)
+        .map(c => `<requiredDecision href="#${c.from}"/>`)
+        .join('\n      ')}
+    </informationRequirement>
+    ` : ''}
+    <decisionTable id="decisionTable_${node.id}" name="${node.tableRef || `Table_${node.id}`}" hitPolicy="${table.hitPolicy || 'FIRST'}">
+      ${inputElements}
+      ${outputElements}
+      ${ruleElements}
+    </decisionTable>
+  </decision>`;
+      } else {
+        // Use default template (when no decision table data available)
+        return `
+  <decision id="${node.id}" name="${node.label}" data-x="${node.position?.x || 0}" data-y="${node.position?.y || 0}">
+    <description>${node.description || `Decision ${index + 1}`}</description>
+    ${connections.some(c => c.to === node.id) ? `
+    <informationRequirement>
+      ${connections
+        .filter(c => c.to === node.id)
+        .map(c => `<requiredDecision href="#${c.from}"/>`)
+        .join('\n      ')}
+    </informationRequirement>
+    ` : ''}
+    <decisionTable id="decisionTable_${node.id}" name="${node.tableRef || `Table_${node.id}`}">
+      <input id="input_${node.id}" label="Input">
+        <inputExpression id="inputExpression_${node.id}" typeRef="string">
+          <text>inputVariable</text>
+        </inputExpression>
+      </input>
+      <output id="output_${node.id}" label="Result" name="result" typeRef="string"/>
+      <rule id="rule_${node.id}">
+        <inputEntry id="inputEntry_${node.id}">
+          <text></text>
+        </inputEntry>
+        <outputEntry id="outputEntry_${node.id}">
+          <text></text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>`;
+      }
+    }).join('\n');
+
+    // Build decision service references
+    const outputDecision = nodes.length > 0 ? `href="#${nodes[0].id}"` : '';
+    const encapsulatedDecisions = nodes.length > 1 
+      ? nodes.slice(1).map(node => `<encapsulatedDecision href="#${node.id}"/>`).join('\n    ')
+      : '';
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" 
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" 
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" 
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+             xmlns:kie="http://www.drools.org/kie/dmn/1.2"
+             xmlns:feel="http://www.omg.org/spec/DMN/20180521/FEEL/"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             id="${modelId || 'decision-service-model'}" 
+             name="${serviceName}"
+             typeLanguage="http://www.omg.org/spec/DMN/20180521/FEEL/"
+             namespace="http://www.flowable.org/dmn">
+  
+  <decisionService id="decisionService_${Date.now()}" name="${serviceName}">
+    <description>Decision service updated on ${timestamp}</description>
+    ${outputDecision ? `<outputDecision ${outputDecision}/>` : ''}
+    ${encapsulatedDecisions}
+  </decisionService>
+${decisionElements}
+</definitions>`;
+
+    return xml;
   };
 
   // Handle undo
@@ -514,81 +1021,218 @@ export default function DecisionServiceEditor({
 
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
+      {/* Header - Synchronized with other editors */}
+      <div style={{
+        backgroundColor: '#ffffff',
+        borderBottom: '1px solid #e8e8e8',
+        padding: '12px 24px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between'
+      }}>
+        {/* Left: Logo and Breadcrumbs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{
+              width: '24px',
+              height: '24px',
+              backgroundColor: '#ff4d4f',
+              borderRadius: '4px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white',
+              fontSize: '12px',
+              fontWeight: 'bold'
+            }}>
+              ↑
+            </div>
+            <span style={{ fontSize: '16px', fontWeight: '600', color: '#262626' }}>
+              Flowable DESIGN
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#8c8c8c' }}>
+            <span 
+              style={{ cursor: 'pointer', color: '#1890ff' }}
+              onClick={() => router.push('/')}
+            >
+              All Models
+            </span>
+            <span>/</span>
+            <span 
+              style={{ cursor: 'pointer', color: '#1890ff' }}
+              onClick={() => router.push('/')}
+            >
+              {modelName}
+            </span>
+          </div>
+
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px 8px',
+            backgroundColor: '#f5f5f5',
+            borderRadius: '4px',
+            border: '1px solid #d9d9d9'
+          }}>
+            <div style={{
+              width: '12px',
+              height: '12px',
+              backgroundColor: '#9254de',
+              borderRadius: '2px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white',
+              fontSize: '8px'
+            }}>
+              ⚡
+            </div>
+            <span style={{ fontSize: '12px' }}>{modelName}</span>
+            <Button type="text" size="small" icon={<PlusOutlined />} />
+          </div>
+        </div>
+
+        {/* Center: Search */}
+        <div style={{ flex: 1, maxWidth: '400px', margin: '0 24px' }}>
+          <Input
+            placeholder="Search for apps, models and more"
+            prefix={<span style={{ color: '#8c8c8c', fontSize: '12px' }}>Ctrl + K</span>}
+            style={{ width: '100%' }}
+          />
+        </div>
+
+        {/* Right: Navigation */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <Button type="text" size="small">Overview</Button>
+            <Button type="text" size="small">Models</Button>
+            <Button type="text" size="small" style={{ color: '#9254de', borderBottom: '2px solid #9254de' }}>
+              Editing
+            </Button>
+          </div>
+          <Button type="text" icon={<UserOutlined />} />
+        </div>
+      </div>
+
       {/* Toolbar */}
       <div
         style={{
-          padding: "8px 16px",
-          borderBottom: "1px solid #d9d9d9",
-          backgroundColor: "#fafafa",
+          padding: "12px 16px",
+          borderBottom: "1px solid #e8e8e8",
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
-          flexShrink: 0,
+          gap: "8px",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 500 }}>
-            {modelName} - Decision Service Editor
-          </h3>
-          {hasUnsavedChanges && (
-            <span style={{ color: "#faad14", fontSize: "12px" }}>●</span>
-          )}
-        </div>
+        <Tooltip title="Save">
+          <Button 
+            type="text" 
+            icon={<SaveOutlined />} 
+            onClick={handleSave}
+            disabled={isView}
+          />
+        </Tooltip>
 
-        <Space size="small">
-          <Tooltip title="Save">
-            <Button
-              type="primary"
-              icon={<SaveOutlined />}
-              onClick={handleSave}
-              disabled={isView}
-            >
-              Save
-            </Button>
-          </Tooltip>
+        <Tooltip title="Deploy Decision Service">
+          <Button 
+            type="text" 
+            icon={<CloudUploadOutlined />} 
+            onClick={handleDeployDecisionService}
+            loading={isDeploying}
+            disabled={isView || decisionNodes.length === 0}
+            style={{ color: '#52c41a' }}
+          />
+        </Tooltip>
 
-          <Tooltip title="Undo">
-            <Button
-              icon={<UndoOutlined />}
-              onClick={handleUndo}
-              disabled={!canUndo || isView}
-            />
-          </Tooltip>
+        <Tooltip title="Undo">
+          <Button 
+            type="text" 
+            icon={<UndoOutlined />} 
+            onClick={handleUndo}
+            disabled={!canUndo || isView}
+          />
+        </Tooltip>
 
-          <Tooltip title="Redo">
-            <Button
-              icon={<RedoOutlined />}
-              onClick={handleRedo}
-              disabled={!canRedo || isView}
-            />
-          </Tooltip>
+        <Tooltip title="Redo">
+          <Button 
+            type="text" 
+            icon={<RedoOutlined />} 
+            onClick={handleRedo}
+            disabled={!canRedo || isView}
+          />
+        </Tooltip>
 
-          <Tooltip title="Fit to Screen">
-            <Button icon={<FullscreenOutlined />} onClick={handleFit} />
-          </Tooltip>
+        <Divider type="vertical" />
 
-          <Divider type="vertical" />
+        <Tooltip title="Download">
+          <Button 
+            type="text" 
+            icon={<ExportOutlined />} 
+            onClick={handleExport}
+          />
+        </Tooltip>
 
-          <Tooltip title="Import">
-            <Button
-              icon={<ImportOutlined />}
-              onClick={handleImport}
-              disabled={isView}
-            />
-          </Tooltip>
+        <Tooltip title="Import">
+          <Button 
+            type="text" 
+            icon={<ImportOutlined />} 
+            onClick={handleImport}
+            disabled={isView}
+          />
+        </Tooltip>
 
-          <Tooltip title="Export">
-            <Button icon={<ExportOutlined />} onClick={handleExport} />
-          </Tooltip>
+        <Divider type="vertical" />
 
-          <Tooltip title="View Mode">
-            <Button icon={<EyeOutlined />} disabled />
-          </Tooltip>
+        <Tooltip title="Fit to screen">
+          <Button 
+            type="text" 
+            icon={<FullscreenOutlined />} 
+            onClick={handleFit}
+          />
+        </Tooltip>
 
-          <Tooltip title="Help">
-            <Button icon={<QuestionCircleOutlined />} />
-          </Tooltip>
-        </Space>
+        <Tooltip title="Zoom In">
+          <Button 
+            type="text" 
+            icon={<ZoomInOutlined />} 
+            onClick={handleZoomIn}
+          />
+        </Tooltip>
+
+        <Tooltip title="Zoom Out">
+          <Button 
+            type="text" 
+            icon={<ZoomOutOutlined />} 
+            onClick={handleZoomOut}
+          />
+        </Tooltip>
+
+        <Tooltip title="Center">
+          <Button 
+            type="text" 
+            icon={<AimOutlined />} 
+            onClick={handleCenter}
+          />
+        </Tooltip>
+
+        <Divider type="vertical" />
+
+        <Tooltip title="Structure view">
+          <Button 
+            type="text" 
+            icon={<EyeOutlined />}
+          />
+        </Tooltip>
+
+        <Tooltip title="Help">
+          <Button 
+            type="text" 
+            icon={<QuestionCircleOutlined />}
+          />
+        </Tooltip>
       </div>
 
       {/* Editor Container */}
@@ -665,9 +1309,12 @@ export default function DecisionServiceEditor({
               <div style={{ fontSize: "10px", color: "#666", lineHeight: "1.4" }}>
                 • Click elements to add to canvas<br/>
                 • Drag nodes to move<br/>
+                • Drag from blue dot (right) to connect<br/>
+                • Drop on green dot (left) to complete<br/>
+                • Click connection line to delete<br/>
                 • Ctrl+scroll to zoom<br/>
                 • Shift+click to pan<br/>
-                • Click nodes to select
+                • Double-click node to rename
               </div>
             </div>
           </div>
@@ -693,6 +1340,7 @@ export default function DecisionServiceEditor({
           
           {/* React Flow Decision Service Canvas */}
           <div 
+            ref={canvasContainerRef}
             style={{ 
               width: "100%", 
               height: "100%", 
@@ -784,9 +1432,6 @@ export default function DecisionServiceEditor({
                 >
                   Output Decisions
                 </div>
-                {decisionNodes.filter(node => node.section === "output").length === 0 && (
-                  <div>Drop output decisions here</div>
-                )}
               </div>
 
               {/* Encapsulated Decisions Section (Bottom) */}
@@ -825,9 +1470,6 @@ export default function DecisionServiceEditor({
                 >
                   Encapsulated Decisions
                 </div>
-                {decisionNodes.filter(node => node.section === "encapsulated").length === 0 && (
-                  <div>Drop encapsulated decisions here</div>
-                )}
               </div>
 
               {/* Dynamic Decision Nodes */}
@@ -841,7 +1483,13 @@ export default function DecisionServiceEditor({
                     width: "120px",
                     height: "60px",
                     backgroundColor: node.color,
-                    border: `2px solid ${selectedNode === node.id ? "#ff4d4f" : node.borderColor}`,
+                    border: `${
+                      selectedNode === node.id 
+                        ? "3px solid #ff4d4f" 
+                        : hoveredNodeId === node.id && isDrawingConnection && connectionStart?.nodeId !== node.id
+                        ? "2px solid #52c41a"
+                        : "2px solid #1890ff"
+                    }`,
                     borderRadius: "4px",
                     zIndex: 3,
                     display: "flex",
@@ -851,16 +1499,53 @@ export default function DecisionServiceEditor({
                     color: "#262626",
                     cursor: draggedNode ? "grabbing" : "grab",
                     userSelect: "none",
-                    boxShadow: selectedNode === node.id ? "0 0 8px rgba(255, 77, 79, 0.5)" : "none",
+                    boxShadow: selectedNode === node.id 
+                      ? "0 0 8px rgba(255, 77, 79, 0.5)" 
+                      : hoveredNodeId === node.id && isDrawingConnection && connectionStart?.nodeId !== node.id
+                      ? "0 0 8px rgba(82, 196, 26, 0.5)"
+                      : "0 2px 4px rgba(24, 144, 255, 0.15)",
                     transition: "all 0.2s ease",
                   }}
                   onMouseDown={(e) => {
-                    handleNodeDragStart(node.id, e);
-                    setSelectedNode(node.id);
+                    if (!isDrawingConnection) {
+                      handleNodeDragStart(node.id, e);
+                    }
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setSelectedNode(selectedNode === node.id ? null : node.id);
+                    
+                    // If drawing connection, complete it by left click
+                    if (isDrawingConnection && connectionStart && connectionStart.nodeId !== node.id) {
+                      console.log('🟢 Completing connection:', { from: connectionStart.nodeId, to: node.id });
+                      handleAddConnection(connectionStart.nodeId, node.id);
+                      setIsDrawingConnection(false);
+                      setConnectionStart(null);
+                      setConnectionCurrent(null);
+                      setHoveredNodeId(null);
+                      return;
+                    }
+                    
+                    // Handle normal selection
+                    if (selectedNode === node.id) {
+                      setSelectedNode(null);
+                      setSelectedElement(null);
+                      setShowProperties(false);
+                      // Cancel connection drawing if clicking on source node
+                      if (isDrawingConnection && connectionStart?.nodeId === node.id) {
+                        setIsDrawingConnection(false);
+                        setConnectionStart(null);
+                        setConnectionCurrent(null);
+                      }
+                    } else {
+                      setSelectedNode(node.id);
+                      setSelectedElement({
+                        id: node.id,
+                        name: node.label,
+                        documentation: node.description || '',
+                        decisionTableRef: node.tableRef,
+                      });
+                      setShowProperties(true);
+                    }
                   }}
                   onDoubleClick={() => {
                     const newLabel = prompt("Enter new label:", node.label);
@@ -871,11 +1556,274 @@ export default function DecisionServiceEditor({
                       setHasUnsavedChanges(true);
                     }
                   }}
+                  onMouseEnter={() => {
+                    if (isDrawingConnection) {
+                      setHoveredNodeId(node.id);
+                    }
+                  }}
+                  onMouseLeave={() => {
+                    if (isDrawingConnection) {
+                      setHoveredNodeId(null);
+                    }
+                  }}
                 >
-                  {node.label}
+                  {/* Node label and role */}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+                    <div>{node.label}</div>
+                    {node.role && (
+                      <div style={{ fontSize: `${10 / canvasZoom}px`, opacity: 0.7, fontWeight: 'normal', fontStyle: 'italic' }}>
+                        ({node.role})
+                      </div>
+                    )}
+                  </div>
                   
-                  {/* Node actions when selected */}
+                  {/* Node actions when selected - Left side (Copy, Cut, Delete) */}
                   {selectedNode === node.id && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        left: "-50px",
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "6px",
+                        zIndex: 10,
+                      }}
+                    >
+                      {/* Copy button */}
+                      <button
+                        style={{
+                          width: "28px",
+                          height: "28px",
+                          border: "1px solid #d9d9d9",
+                          borderRadius: "3px",
+                          backgroundColor: "#fff",
+                          cursor: "pointer",
+                          fontSize: "14px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          transition: "all 0.2s ease",
+                          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = "#f5f5f5";
+                          e.currentTarget.style.borderColor = "#1890ff";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = "#fff";
+                          e.currentTarget.style.borderColor = "#d9d9d9";
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          // Copy node to clipboard as JSON
+                          const nodeCopy = {
+                            label: node.label,
+                            description: node.description,
+                            tableRef: node.tableRef,
+                          };
+                          navigator.clipboard.writeText(JSON.stringify(nodeCopy)).then(() => {
+                            message.success('Node copied to clipboard');
+                          });
+                        }}
+                        title="Copy node"
+                      >
+                        📋
+                      </button>
+
+                      {/* Cut button */}
+                      <button
+                        style={{
+                          width: "28px",
+                          height: "28px",
+                          border: "1px solid #d9d9d9",
+                          borderRadius: "3px",
+                          backgroundColor: "#fff",
+                          cursor: "pointer",
+                          fontSize: "14px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          transition: "all 0.2s ease",
+                          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = "#f5f5f5";
+                          e.currentTarget.style.borderColor = "#faad14";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = "#fff";
+                          e.currentTarget.style.borderColor = "#d9d9d9";
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          // Cut node (copy + prepare for delete)
+                          const nodeCopy = {
+                            label: node.label,
+                            description: node.description,
+                            tableRef: node.tableRef,
+                          };
+                          navigator.clipboard.writeText(JSON.stringify(nodeCopy)).then(() => {
+                            // Mark node as "to be deleted" (visual feedback)
+                            const updatedNodes = decisionNodes.map(n =>
+                              n.id === node.id ? { ...n, _isCut: true } : n
+                            );
+                            setDecisionNodes(updatedNodes);
+                            message.success('Node cut to clipboard');
+                          });
+                        }}
+                        title="Cut node"
+                      >
+                        ✂️
+                      </button>
+
+                      {/* Delete button */}
+                      <button
+                        style={{
+                          width: "28px",
+                          height: "28px",
+                          border: "1px solid #ff4d4f",
+                          borderRadius: "3px",
+                          backgroundColor: "#fff2f0",
+                          cursor: "pointer",
+                          fontSize: "14px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          transition: "all 0.2s ease",
+                          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = "#ffccc7";
+                          e.currentTarget.style.borderColor = "#ff4d4f";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = "#fff2f0";
+                          e.currentTarget.style.borderColor = "#ff4d4f";
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (confirm(`Delete ${node.label}?`)) {
+                            handleDeleteNode(node.id);
+                          }
+                        }}
+                        title="Delete node"
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Node actions when selected - Right side (Arrow selection) */}
+                  {selectedNode === node.id && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        right: "-50px",
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "6px",
+                        zIndex: 10,
+                      }}
+                    >
+                      {/* Arrow direction selector */}
+                      <button
+                        style={{
+                          width: "28px",
+                          height: "28px",
+                          border: "1px solid #1890ff",
+                          borderRadius: "3px",
+                          backgroundColor: "#e6f7ff",
+                          cursor: "pointer",
+                          fontSize: "14px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          transition: "all 0.2s ease",
+                          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = "#bae7ff";
+                          e.currentTarget.style.borderColor = "#0050b3";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = "#e6f7ff";
+                          e.currentTarget.style.borderColor = "#1890ff";
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          console.log('🔴 Arrow button clicked for node:', node.id);
+                          // Start connection drawing from the right edge of current node
+                          // Node position is already in canvas coordinates
+                          const sectionOffsetY = {
+                            output: 74,
+                            encapsulated: 314,
+                          };
+                          const sectionOffsetX = 150;
+                          const sectionOffsetTop = sectionOffsetY[node.section as keyof typeof sectionOffsetY] || 74;
+                          
+                          // Node dimensions: width 120px, height 60px, center at 30px
+                          // Start from right edge of node
+                          // const startX = sectionOffsetX + node.position.x + 120;
+                          // const startY = sectionOffsetTop + node.position.y + 30;
+                          const startX = sectionOffsetX + node.position.x - 120;
+                          const startY = sectionOffsetTop + node.position.y - 30;
+                          
+                          console.log('🔴 Setting connection from arrow button:', { nodeId: node.id, startX, startY });
+                          setIsDrawingConnection(true);
+                          setConnectionStart({ nodeId: node.id, x: startX, y: startY });
+                          setConnectionCurrent({ x: startX, y: startY });
+                          message.info('Click on another element to complete the connection');
+                        }}
+                        title="Connect this node to another"
+                      >
+                        ➜
+                      </button>
+
+                      {/* Move to section button */}
+                      <button
+                        style={{
+                          width: "28px",
+                          height: "28px",
+                          border: "1px solid #d9d9d9",
+                          borderRadius: "3px",
+                          backgroundColor: "#fff",
+                          cursor: "pointer",
+                          fontSize: "14px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          transition: "all 0.2s ease",
+                          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = "#f5f5f5";
+                          e.currentTarget.style.borderColor = "#1890ff";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = "#fff";
+                          e.currentTarget.style.borderColor = "#d9d9d9";
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveNodeToSection(
+                            node.id, 
+                            node.section === "output" ? "encapsulated" : "output"
+                          );
+                          message.info(`Moved to ${node.section === "output" ? "encapsulated" : "output"} section`);
+                        }}
+                        title={`Move to ${node.section === "output" ? "encapsulated" : "output"} section`}
+                      >
+                        ↕️
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Old action buttons - Top (kept for backward compatibility, can be removed later) */}
+                  {selectedNode === node.id && false && (
                     <div
                       style={{
                         position: "absolute",
@@ -901,10 +1849,6 @@ export default function DecisionServiceEditor({
                         }}
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleMoveNodeToSection(
-                            node.id, 
-                            node.section === "output" ? "encapsulated" : "output"
-                          );
                         }}
                         title="Move to other section"
                       >
@@ -937,58 +1881,147 @@ export default function DecisionServiceEditor({
                   )}
                 </div>
               ))}
-
-              {/* Dynamic Connection Lines */}
-              <svg
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  width: "100%",
-                  height: "100%",
-                  pointerEvents: "none",
-                  zIndex: 2,
-                }}
-              >
-                {connections.map((connection) => {
-                  const fromNode = decisionNodes.find(n => n.id === connection.from);
-                  const toNode = decisionNodes.find(n => n.id === connection.to);
-                  
-                  if (!fromNode || !toNode) return null;
-                  
-                  const fromX = fromNode.position.x + 60; // Center of node
-                  const fromY = fromNode.position.y + 30;
-                  const toX = toNode.position.x + 60;
-                  const toY = toNode.position.y + 30;
-                  
-                  // Calculate arrow direction
-                  const angle = Math.atan2(toY - fromY, toX - fromX);
-                  const arrowSize = 8;
-                  const arrowX = toX - Math.cos(angle) * 60; // Stop at node edge
-                  const arrowY = toY - Math.sin(angle) * 30;
-                  
-                  return (
-                    <g key={connection.id}>
-                      {/* Connection line */}
-                      <line
-                        x1={fromX}
-                        y1={fromY}
-                        x2={arrowX - Math.cos(angle) * arrowSize}
-                        y2={arrowY - Math.sin(angle) * arrowSize}
-                        stroke="#666"
-                        strokeWidth="2"
-                        strokeDasharray="5,5"
-                      />
-                      {/* Arrow head */}
-                      <polygon
-                        points={`${arrowX},${arrowY} ${arrowX - arrowSize * Math.cos(angle - Math.PI / 6)},${arrowY - arrowSize * Math.sin(angle - Math.PI / 6)} ${arrowX - arrowSize * Math.cos(angle + Math.PI / 6)},${arrowY - arrowSize * Math.sin(angle + Math.PI / 6)}`}
-                        fill="#666"
-                      />
-                    </g>
-                  );
-                })}
-              </svg>
             </div>
           </div>
+
+          {/* SVG for connections - positioned outside canvas content to avoid double transform */}
+          <svg
+            width="100%"
+            height="100%"
+            style={{
+              position: "absolute",
+              inset: 0,
+              pointerEvents: "none",
+              zIndex: 5,
+              overflow: "visible",
+              transform: `translate(${canvasOffset.x}px, ${canvasOffset.y}px) scale(${canvasZoom})`,
+              transformOrigin: "0 0",
+            }}
+          >
+            {/* Arrow marker definition */}
+            <defs>
+              <marker
+                id="arrowhead-normal"
+                markerWidth="10"
+                markerHeight="10"
+                refX="9"
+                refY="3"
+                orient="auto"
+              >
+                <polygon points="0 0, 10 3, 0 6" fill="#666" />
+              </marker>
+              <marker
+                id="arrowhead-temporary"
+                markerWidth="10"
+                markerHeight="10"
+                refX="9"
+                refY="3"
+                orient="auto"
+              >
+                <polygon points="0 0, 10 3, 0 6" fill="#ff4d4f" />
+              </marker>
+            </defs>
+
+            {/* Render all connections */}
+            {connections.length > 0 ? (console.log('🟢 Rendering', connections.length, 'connections'), null) : null}
+            {connections.map((connection) => {
+              const fromNode = decisionNodes.find(n => n.id === connection.from);
+              const toNode = decisionNodes.find(n => n.id === connection.to);
+              
+              console.log('🔵 Rendering connection:', { connectionId: connection.id, from: connection.from, to: connection.to, fromNodeFound: !!fromNode, toNodeFound: !!toNode, totalNodes: decisionNodes.length, nodeIds: decisionNodes.map(n => n.id) });
+              console.log('🔵 From node:', fromNode ? { id: fromNode.id, position: fromNode.position, section: fromNode.section } : 'NOT FOUND');
+              console.log('🔵 To node:', toNode ? { id: toNode.id, position: toNode.position, section: toNode.section } : 'NOT FOUND');
+              
+              if (!fromNode || !toNode) {
+                console.log('❌ Node not found for connection:', connection);
+                return null;
+              }
+              
+              // Add section offset to position
+              const sectionOffsetY = {
+                output: 74,
+                encapsulated: 314,
+              };
+              
+              const fromOffsetY = sectionOffsetY[fromNode.section as keyof typeof sectionOffsetY] || 74;
+              const toOffsetY = sectionOffsetY[toNode.section as keyof typeof sectionOffsetY] || 74;
+              
+              const fromX = fromNode.position.x + 150 + 120;
+              const fromY = fromNode.position.y + fromOffsetY + 30;
+              const toX = toNode.position.x + 150;
+              const toY = toNode.position.y + toOffsetY + 30;
+              
+              // Calculate curve control points for better visualization
+              const controlX = (fromX + toX) / 2;
+              const controlY = Math.min(fromY, toY) - 50;
+              
+              console.log('✅ Rendering permanent connection path:', { connectionId: connection.id, fromX, fromY, toX, toY, controlX, controlY });
+              
+              return (
+                <g key={connection.id}>
+                  {/* Debug: Always render a simple line first */}
+                  <line x1={fromX} y1={fromY} x2={toX} y2={toY} stroke="#ff00ff" strokeWidth="3" opacity="0.7" />
+                  
+                  {/* Curved connection line */}
+                  <path
+                    d={`M ${fromX} ${fromY} Q ${controlX} ${controlY} ${toX} ${toY}`}
+                    stroke="#666"
+                    strokeWidth="2"
+                    fill="none"
+                    markerEnd="url(#arrowhead-normal)"
+                  />
+                  {/* Debug circles to show endpoints */}
+                  <circle cx={fromX} cy={fromY} r="5" fill="#ff0000" opacity="0.5" />
+                  <circle cx={toX} cy={toY} r="5" fill="#00ff00" opacity="0.5" />
+                  {/* Click area for deletion */}
+                  <g
+                    style={{ cursor: "pointer" }}
+                    onClick={() => {
+                      if (confirm("Delete this connection?")) {
+                        setConnections(prev => prev.filter(c => c.id !== connection.id));
+                        setHasUnsavedChanges(true);
+                        message.success("Connection deleted");
+                      }
+                    }}
+                  >
+                    <path
+                      d={`M ${fromX} ${fromY} Q ${controlX} ${controlY} ${toX} ${toY}`}
+                      stroke="transparent"
+                      strokeWidth="10"
+                      fill="none"
+                    />
+                    <title>Click to delete connection</title>
+                  </g>
+                </g>
+              );
+            })}
+
+            {/* Temporary connection line while drawing */}
+            {isDrawingConnection && connectionStart && connectionCurrent && (
+              <g>
+                <path
+                  d={`M ${connectionStart.x} ${connectionStart.y} L ${connectionCurrent.x} ${connectionCurrent.y}`}
+                  stroke="#ff4d4f"
+                  strokeWidth="2"
+                  strokeDasharray="5,5"
+                  fill="none"
+                  markerEnd="url(#arrowhead-temporary)"
+                />
+              </g>
+            )}
+            
+            {/* Debug text showing connection count */}
+            <text x="10" y="20" fill="#000" fontSize="16" fontWeight="bold">
+              Connections: {connections.length}
+            </text>
+            
+            {/* Debug rect to test SVG visibility */}
+            <rect x="10" y="30" width="200" height="30" fill="#ffff00" opacity="0.5" stroke="#ff0000" strokeWidth="2" />
+            <text x="20" y="55" fill="#000" fontSize="12">SVG is visible!</text>
+            
+            {/* Large background rect to test if anything renders */}
+            <rect x="0" y="0" width="9999" height="9999" fill="#cccccc" opacity="0.1" />
+          </svg>
           
           <div ref={containerRef} style={{ width: "100%", height: "100%", position: "absolute", opacity: 0, pointerEvents: "none" }} />
 
@@ -1060,87 +2093,326 @@ export default function DecisionServiceEditor({
           </div>
         </div>
 
-        {/* Properties Panel */}
-        <div
-          className="properties-panel"
-          style={{
-            width: "300px",
-            borderLeft: "1px solid #d9d9d9",
-            backgroundColor: "#fafafa",
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          <div style={{ padding: "16px", borderBottom: "1px solid #f0f0f0" }}>
-            <h4 style={{ margin: "0 0 8px 0", color: "#262626" }}>DMN Diagram – General</h4>
-          </div>
-          <div style={{ padding: "16px", flex: 1, overflow: "auto" }}>
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", marginBottom: "4px", fontSize: "12px", color: "#262626", fontWeight: "500" }}>
-                Model Key
-              </label>
-              <input
-                type="text"
-                defaultValue={modelId || ""}
-                readOnly
-                style={{
-                  width: "100%",
-                  padding: "4px 8px",
-                  border: "1px solid #d9d9d9",
-                  borderRadius: "4px",
-                  backgroundColor: "#f5f5f5",
-                  color: "#262626",
-                }}
-              />
-            </div>
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", marginBottom: "4px", fontSize: "12px", color: "#262626", fontWeight: "500" }}>
-                Name
-              </label>
-              <input
-                type="text"
-                defaultValue={modelName || ""}
-                readOnly
-                style={{
-                  width: "100%",
-                  padding: "4px 8px",
-                  border: "1px solid #d9d9d9",
-                  borderRadius: "4px",
-                  backgroundColor: "#f5f5f5",
-                  color: "#262626",
-                }}
-              />
-            </div>
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", marginBottom: "4px", fontSize: "12px", color: "#262626", fontWeight: "500" }}>
-                Documentation
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Enter documentation..."
-                readOnly
-                style={{
-                  width: "100%",
-                  padding: "4px 8px",
-                  border: "1px solid #d9d9d9",
-                  borderRadius: "4px",
-                  resize: "vertical",
-                  backgroundColor: "#f5f5f5",
-                  color: "#262626",
-                }}
-              />
+        {/* Properties Panel - Right Sidebar */}
+        {showProperties && (
+          <div
+            className="properties-panel"
+            style={{
+              width: "350px",
+              borderLeft: "1px solid #d9d9d9",
+              backgroundColor: "#ffffff",
+              display: "flex",
+              flexDirection: "column",
+              height: "100%",
+            }}
+          >
+            {/* Header */}
+            <div style={{ padding: "16px", borderBottom: "1px solid #f0f0f0", backgroundColor: "#fafafa" }}>
+              <h4 style={{ margin: "0", color: "#262626", fontSize: "14px", fontWeight: "600" }}>
+                {selectedElement ? "Element Properties" : "DMN Diagram – General"}
+              </h4>
             </div>
 
-            <div style={{ borderTop: "1px solid #f0f0f0", paddingTop: "16px" }}>
-              <h5 style={{ margin: "0 0 12px 0", color: "#262626" }}>Model hierarchy</h5>
-              <div style={{ fontSize: "12px", color: "#262626" }}>
-                <div>• demo-decision-service</div>
-                <div>• decision-1</div>
-                <div>• supporting-decision</div>
-              </div>
+            {/* Content */}
+            <div style={{ padding: "16px", flex: 1, overflow: "auto" }}>
+              {selectedElement ? (
+                // Selected Element Properties
+                <>
+                  <div style={{ marginBottom: "16px" }}>
+                    <label style={{ display: "block", marginBottom: "8px", fontSize: "12px", color: "#262626", fontWeight: "500" }}>
+                      Element Name
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedElement?.name ?? ""}
+                      onChange={(e) => {
+                        setSelectedElement({ ...selectedElement, name: e.target.value });
+                        const node = decisionNodes.find(n => n.id === selectedElement.id);
+                        if (node) {
+                          setDecisionNodes(prev => prev.map(n =>
+                            n.id === selectedElement.id ? { ...n, label: e.target.value } : n
+                          ));
+                          setHasUnsavedChanges(true);
+                        }
+                      }}
+                      style={{
+                        width: "100%",
+                        padding: "8px 12px",
+                        border: "1px solid #d9d9d9",
+                        borderRadius: "4px",
+                        fontSize: "12px",
+                        color: "#262626",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ marginBottom: "16px" }}>
+                    <label style={{ display: "block", marginBottom: "8px", fontSize: "12px", color: "#262626", fontWeight: "500" }}>
+                      Documentation
+                    </label>
+                    <textarea
+                      rows={4}
+                      placeholder="Enter element documentation..."
+                      value={selectedElement?.documentation ?? ""}
+                      onChange={(e) => {
+                        setSelectedElement({ ...selectedElement, documentation: e.target.value });
+                        const node = decisionNodes.find(n => n.id === selectedElement.id);
+                        if (node) {
+                          setDecisionNodes(prev => prev.map(n =>
+                            n.id === selectedElement.id ? { ...n, description: e.target.value } : n
+                          ));
+                          setHasUnsavedChanges(true);
+                        }
+                      }}
+                      style={{
+                        width: "100%",
+                        padding: "8px 12px",
+                        border: "1px solid #d9d9d9",
+                        borderRadius: "4px",
+                        fontSize: "12px",
+                        resize: "vertical",
+                        color: "#262626",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ marginBottom: "16px" }}>
+                    <label style={{ display: "block", marginBottom: "8px", fontSize: "12px", color: "#262626", fontWeight: "500" }}>
+                      Decision Table Reference
+                    </label>
+                    <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                      <input
+                        type="text"
+                        value={resolveTableName(selectedElement?.decisionTableRef ?? "")}
+                        placeholder="Click to select a table"
+                        readOnly
+                        onClick={() => setShowTableModal(true)}
+                        style={{
+                          flex: 1,
+                          padding: "8px 12px",
+                          border: "1px solid #d9d9d9",
+                          borderRadius: "4px",
+                          fontSize: "12px",
+                          backgroundColor: "#f5f5f5",
+                          color: "#262626",
+                          cursor: "pointer",
+                          boxSizing: "border-box",
+                        }}
+                      />
+                      <Button
+                        type="text"
+                        icon={<PlusOutlined />}
+                        onClick={() => setShowTableModal(true)}
+                        style={{ fontSize: "12px" }}
+                        title="Select a decision table"
+                      />
+                      {selectedElement?.decisionTableRef && (
+                        <Button
+                          type="text"
+                          danger
+                          onClick={() => {
+                            setSelectedElement({
+                              ...selectedElement,
+                              decisionTableRef: '',
+                            });
+                            setDecisionNodes(prev => prev.map(n =>
+                              n.id === selectedElement.id
+                                ? { ...n, tableRef: '' }
+                                : n
+                            ));
+                            setHasUnsavedChanges(true);
+                            message.success('Decision table reference removed');
+                          }}
+                          style={{ fontSize: "12px" }}
+                          title="Clear decision table reference"
+                        >
+                          ✕
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ borderTop: "1px solid #f0f0f0", paddingTop: "16px" }}>
+                    <h5 style={{ margin: "0 0 8px 0", color: "#262626", fontSize: "12px", fontWeight: "600" }}>Details</h5>
+                    <div style={{ fontSize: "11px", color: "#666", lineHeight: "1.6" }}>
+                      <div><strong>ID:</strong> {selectedElement.id}</div>
+                      <div><strong>Type:</strong> Decision</div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                // General Diagram Properties
+                <>
+                  <div style={{ marginBottom: "16px" }}>
+                    <label style={{ display: "block", marginBottom: "8px", fontSize: "12px", color: "#262626", fontWeight: "500" }}>
+                      Model Key
+                    </label>
+                    <input
+                      type="text"
+                      value={modelId ?? ""}
+                      readOnly
+                      style={{
+                        width: "100%",
+                        padding: "8px 12px",
+                        border: "1px solid #d9d9d9",
+                        borderRadius: "4px",
+                        backgroundColor: "#f5f5f5",
+                        fontSize: "12px",
+                        color: "#262626",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                  </div>
+                  <div style={{ marginBottom: "16px" }}>
+                    <label style={{ display: "block", marginBottom: "8px", fontSize: "12px", color: "#262626", fontWeight: "500" }}>
+                      Model Name
+                    </label>
+                    <input
+                      type="text"
+                      value={modelName ?? ""}
+                      readOnly
+                      style={{
+                        width: "100%",
+                        padding: "8px 12px",
+                        border: "1px solid #d9d9d9",
+                        borderRadius: "4px",
+                        backgroundColor: "#f5f5f5",
+                        fontSize: "12px",
+                        color: "#262626",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ borderTop: "1px solid #f0f0f0", paddingTop: "16px" }}>
+                    <h5 style={{ margin: "0 0 12px 0", color: "#262626", fontSize: "12px", fontWeight: "600" }}>Model Hierarchy</h5>
+                    <div style={{ fontSize: "11px", color: "#262626", lineHeight: "1.8" }}>
+                      <div style={{ marginBottom: "8px" }}>📊 <strong>{modelName}</strong></div>
+                      {decisionNodes.length > 0 ? (
+                        decisionNodes.map(node => (
+                          <div key={node.id} style={{ marginLeft: "16px", cursor: "pointer", color: "#1890ff" }}>
+                            ○ {node.label}
+                          </div>
+                        ))
+                      ) : (
+                        <div style={{ color: "#999", fontStyle: "italic" }}>No elements yet</div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
-        </div>
+        )}
+
+        {/* Decision Table Selection Modal */}
+        <Modal
+          title="Select Decision Table"
+          open={showTableModal}
+          onCancel={() => {
+            setShowTableModal(false);
+            setSelectedTableId(null);
+            setTableFilterText('');
+          }}
+          width={750}
+          footer={[
+            <Button key="cancel" onClick={() => {
+              setShowTableModal(false);
+              setSelectedTableId(null);
+              setTableFilterText('');
+            }}>
+              Cancel
+            </Button>,
+            <Button
+              key="submit"
+              type="primary"
+              onClick={() => {
+                if (selectedTableId && selectedElement) {
+                  const selectedTable = availableTables.find(t => t.id === selectedTableId);
+                  if (selectedTable) {
+                    setSelectedElement({
+                      ...selectedElement,
+                      decisionTableRef: selectedTable.name,
+                    });
+                    // Update the decision node with the table reference
+                    setDecisionNodes(prev => prev.map(n =>
+                      n.id === selectedElement.id
+                        ? { ...n, tableRef: selectedTable.name }
+                        : n
+                    ));
+                    setHasUnsavedChanges(true);
+                    setShowTableModal(false);
+                    setSelectedTableId(null);
+                    setTableFilterText('');
+                    message.success(`Decision table '${selectedTable.name}' linked successfully`);
+                  }
+                } else {
+                  message.warning("Please select a decision table");
+                }
+              }}
+              disabled={!selectedTableId}
+            >
+              Finish
+            </Button>,
+          ]}
+        >
+          <div style={{ marginBottom: "16px" }}>
+            <Input
+              placeholder="Filter by name"
+              value={tableFilterText}
+              onChange={(e) => setTableFilterText(e.target.value)}
+              style={{ marginBottom: "12px" }}
+            />
+            <p style={{ fontSize: "12px", color: "#666", margin: "8px 0" }}>
+              {filteredTables.length} decision table{filteredTables.length !== 1 ? 's' : ''} available
+            </p>
+          </div>
+
+          <Table
+            rowKey="id"
+            dataSource={filteredTables}
+            columns={[
+              {
+                title: "Model",
+                dataIndex: "name",
+                key: "name",
+                width: "40%",
+                render: (text) => <div style={{ fontWeight: "500" }}>{text}</div>,
+              },
+              {
+                title: "Modified",
+                dataIndex: "lastModified",
+                key: "lastModified",
+                width: "30%",
+                render: (text) => <div style={{ fontSize: "12px", color: "#666" }}>{text || 'Unknown'}</div>,
+              },
+              {
+                title: "Workspace",
+                key: "workspace",
+                width: "30%",
+                render: () => <div style={{ fontSize: "12px", color: "#999" }}>My workspace</div>,
+              },
+            ]}
+            pagination={false}
+            size="small"
+            loading={loadingTables}
+            locale={{
+              emptyText: loadingTables ? "Loading decision tables..." : "No decision tables found",
+            }}
+            rowClassName={(record) =>
+              selectedTableId === record.id ? "ant-table-row-selected" : ""
+            }
+            onRow={(record) => ({
+              onClick: () => setSelectedTableId(record.id),
+              style: {
+                cursor: "pointer",
+                backgroundColor: selectedTableId === record.id ? "#e6f7ff" : "transparent",
+              },
+            })}
+          />
+        </Modal>
       </div>
     </div>
   );

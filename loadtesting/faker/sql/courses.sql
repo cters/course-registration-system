@@ -5,14 +5,15 @@ DELETE FROM go_class;
   course_id,
   subject_id,
   semester_id,
-  course_max_slot,
-  course_current_slot
 ) from '../data/courses.csv' DELIMITER ',' CSV HEADER;
 
 \COPY go_class (
+  class_id,
   semester_id,
   course_id,
   class_semester,
   group_class,
+  theory_capacity,
+  practice_capacity,
   room_id
 ) from '../data/classes.csv' DELIMITER ',' CSV HEADER;

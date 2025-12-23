@@ -1,9 +1,9 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -11,6 +11,8 @@ import (
 	"github.com/redis/go-redis/v9"
 	appdto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service/dto"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/cache"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/serialization"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"go.uber.org/zap"
@@ -18,42 +20,38 @@ import (
 )
 
 type sCourseInfo struct {
-	courseRepo   repo.CourseRepository
-	subjectRepo  repo.SubjectRepository
-	config       setting.Config
-	logger       *zap.Logger
-	redisClient  *redis.Client
-	singleflight singleflight.Group
+	courseRepo     repo.CourseRepository
+	subjectRepo    repo.SubjectRepository
+	config         setting.Config
+	logger         *zap.Logger
+	redisClient    *redis.Client
+	singleflight   singleflight.Group
+	cacheExecutor  *cache.AsyncCacheExecutor
 }
 
 // -------- cache helpers --------
-
-func (s *sCourseInfo) ttl() time.Duration {
-	if s.config.RedisExpire > 0 {
-		return time.Duration(s.config.RedisExpire) * time.Minute
-	}
-	return 5 * time.Minute
-}
-
-const notFoundSentinel = "NOT_FOUND"
+// Pre-allocate sentinel bytes to avoid string conversion on every cache comparison
+var notFoundSentinelBytes = []byte(cache.NotFoundSentinel)
 
 // -------- methods --------
 
 // GetFullCourseInfoById implements ICourseInfo.
 func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32) (out *appdto.FullCourseInfo, err error) {
-	cacheKey := fmt.Sprintf("course:full:%d", courseID)
+	cacheKey := cache.BuildFullCourseInfoKey(courseID)
 
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
-		if string(cachedData) == notFoundSentinel {
+		if bytes.Equal(cachedData, notFoundSentinelBytes) {
 			return nil, response.NewNotFoundError("course")
 		}
 
-		var courseRes appdto.FullCourseInfo
-		if err := json.Unmarshal(cachedData, &courseRes); err == nil {
-			return &courseRes, nil
+		// PERF: Use jsoniter decoder with bytes reader (faster than Unmarshal)
+		var cacheModel cache.CacheableFullCourseInfo
+		decoder := serialization.JSON.NewDecoder(bytes.NewReader(cachedData))
+		if decodeErr := decoder.Decode(&cacheModel); decodeErr == nil {
+			return cache.MapCacheModelToFullCourseInfo(&cacheModel), nil
 		}
-		s.logger.Warn("Failed to unmarshal cached full course data", zap.Error(err))
+		s.logger.Warn("Failed to unmarshal cached full course data")
 		_ = s.redisClient.Del(ctx, cacheKey).Err()
 	} else if err != redis.Nil {
 		s.logger.Error("Redis error", zap.Error(err))
@@ -64,7 +62,7 @@ func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32)
 		course, err := s.courseRepo.GetFullCourseInfoById(ctx, courseID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, time.Minute).Err()
+				_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytes, time.Minute).Err()
 				return nil, nil
 			}
 			return nil, err
@@ -72,27 +70,48 @@ func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32)
 
 		// Nếu không có kết quả, cache giá trị "NOT_FOUND"
 		if course == nil {
-			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, time.Minute).Err()
+			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytes, time.Minute).Err()
 			return nil, nil // return nil để báo không tìm thấy
 		}
-		// Chuyển sang DTO
-		out := &appdto.FullCourseInfo{
-			CourseID:          course.CourseID,
-			SubjectID:         course.SubjectID,
-			CourseSemester:    course.CourseSemester,
-			CourseMaxSlot:     course.CourseMaxSlot,
-			CourseCurrentSlot: course.CourseCurrentSlot,
-			SubjectTitle:      course.SubjectTitle,
-			SubjectCredit:     course.SubjectCredit,
-			SubjectNote:       course.SubjectNote,
+
+		// Convert to DTO first
+		courseDTO := &appdto.FullCourseInfo{
+			CourseID:                              course.CourseID,
+			SubjectID:                             course.SubjectID,
+			CourseSemester:                        course.CourseSemester,
+			SubjectTitle:                          course.SubjectTitle,
+			SubjectCredit:                         course.SubjectCredit,
+			SubjectGraduationType:                 course.SubjectGraduationType,
+			SubjectRequiredAccumulatedCreditRatio: course.SubjectRequiredAccumulatedCreditRatio,
+			SubjectForeignLanguageRequired:        course.SubjectForeignLanguageRequired,
+			SubjectNote:                           course.SubjectNote,
+			SubjectLevel:                          course.SubjectLevel,
 		}
-		// Cache dữ liệu
-		data, err := json.Marshal(out)
-		if err != nil {
-			_ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
+
+		// Convert to cache model (denormalized for single Redis hit)
+		cacheModel := cache.MapFullCourseInfoToCacheModel(courseDTO)
+		
+		buf := cache.AcquireBuffer()
+		defer cache.ReleaseBuffer(buf)
+		
+		encoder := serialization.JSON.NewEncoder(buf)
+		if err := encoder.Encode(cacheModel); err != nil {
 			s.logger.Error("Failed to marshal full course for cache", zap.Error(err))
+			return course, nil
 		}
-		return out, nil
+		
+		// PERF: Copy buffer data before async write (bytes.Buffer can be reused after release)
+		cachedBytes := make([]byte, buf.Len())
+		copy(cachedBytes, buf.Bytes())
+		
+		// PERF: Use async executor to avoid blocking on cache write
+		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+			if err := s.redisClient.Set(ctxAsync, cacheKey, cachedBytes, cache.CouresDetailTTL).Err(); err != nil {
+				cache.LogCacheError(s.logger, "set_full_course", err)
+			}
+			return nil
+		})
+		return courseDTO, nil
 	})
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("get full course: %w", err))
@@ -106,26 +125,27 @@ func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32)
 	// Ép kiểu kết quả trả về
 	out, ok := result.(*appdto.FullCourseInfo)
 	if !ok {
-		s.logger.Error("Invalid type assertion for GetFullCourseInfoById result")
 		return nil, response.NewInternalServerError(errors.New("type assertion failed"))
 	}
 	return out, nil
 }
 
 func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *appdto.Course, err error) {
-	cacheKey := fmt.Sprintf("course:%d", courseID)
+	cacheKey := cache.BuildCourseByIDKey(courseID)
 
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
-		if string(cachedData) == notFoundSentinel {
+		if bytes.Equal(cachedData, notFoundSentinelBytes) {
 			return nil, response.NewNotFoundError("course")
 		}
 
-		var courseRes appdto.Course
-		if err := json.Unmarshal(cachedData, &courseRes); err == nil {
-			return &courseRes, nil
+		// PERF: Use jsoniter decoder with bytes reader (faster than Unmarshal)
+		var cacheModel cache.CacheableCourseSummary
+		decoder := serialization.JSON.NewDecoder(bytes.NewReader(cachedData))
+		if decodeErr := decoder.Decode(&cacheModel); decodeErr == nil {
+			return cache.MapCacheSummaryToCourse(&cacheModel), nil
 		}
-		s.logger.Warn("Failed to unmarshal cached course data", zap.Error(err))
+		s.logger.Warn("Failed to unmarshal cached course data")
 	} else if err != redis.Nil {
 		s.logger.Error("Redis error", zap.Error(err))
 	}
@@ -135,7 +155,7 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *a
 		course, err := s.courseRepo.GetCourseById(ctx, courseID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, time.Minute).Err()
+				_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytes, time.Minute).Err()
 				return nil, nil
 			}
 			return nil, err
@@ -143,27 +163,44 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *a
 
 		// Nếu không có kết quả, cache giá trị "NOT_FOUND"
 		if course == nil {
-			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, time.Minute).Err()
+			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytes, time.Minute).Err()
 			return nil, nil // return nil để báo không tìm thấy
 		}
 
-		// Chuyển sang DTO
-		out := &appdto.Course{
+		// Convert to DTO
+		courseDTO := &appdto.Course{
 			CourseID:          course.CourseID,
 			SubjectID:         course.SubjectID,
 			CourseSemester:    course.CourseSemester,
-			CourseMaxSlot:     course.CourseMaxSlot,
-			CourseCurrentSlot: course.CourseCurrentSlot,
 		}
 
-		// Cache dữ liệu
-		data, err := json.Marshal(out)
-		if err != nil {
+		// Convert to cache model (lightweight summary with subject title)
+		cacheModel := cache.MapCourseToCacheSummary(courseDTO, "")
+		
+		// PERF: Use buffer pool to reduce allocation pressure
+		buf := cache.AcquireBuffer()
+		defer cache.ReleaseBuffer(buf)
+		
+		// PERF: jsoniter Marshal with buffer (2-3x faster than encoding/json)
+		encoder := serialization.JSON.NewEncoder(buf)
+		if err := encoder.Encode(cacheModel); err != nil {
 			s.logger.Error("Failed to marshal course for cache", zap.Error(err))
-			_ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
+			return course, nil
 		}
+		
+		// PERF: Copy buffer data before async write (bytes.Buffer can be reused after release)
+		cachedBytes := make([]byte, buf.Len())
+		copy(cachedBytes, buf.Bytes())
+		
+		// Use buffer bytes for caching with course list TTL - async to reduce tail latency
+		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+			if err := s.redisClient.Set(ctxAsync, cacheKey, cachedBytes, cache.CourseListTTL).Err(); err != nil {
+				cache.LogCacheError(s.logger, "set_course", err)
+			}
+			return nil
+		})
 
-		return out, nil
+		return courseDTO, nil
 	})
 
 	if err != nil {
@@ -186,75 +223,132 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *a
 }
 
 func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (out *appdto.Courses, err error) {
-	cacheKey := fmt.Sprintf("course:subject_term:%s:%s", subjectID, term)
+	cacheKey := cache.BuildCourseBySubjectTermKey(subjectID, term)
 
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
-		if string(cachedData) == notFoundSentinel {
+		if bytes.Equal(cachedData, notFoundSentinelBytes) {
 			return nil, response.NewNotFoundError("course")
 		}
 
-		var cachedCourses appdto.Courses
-		if err := json.Unmarshal(cachedData, &cachedCourses); err == nil {
-			return &cachedCourses, nil
+		// PERF: Use jsoniter decoder with bytes reader (faster than Unmarshal)
+		var cacheModels []cache.CacheableCourseSummary
+		decoder := serialization.JSON.NewDecoder(bytes.NewReader(cachedData))
+		if decodeErr := decoder.Decode(&cacheModels); decodeErr == nil {
+			courses := make(appdto.Courses, len(cacheModels))
+			for i, model := range cacheModels {
+				courses[i] = *cache.MapCacheSummaryToCourse(&model)
+			}
+			return &courses, nil
 		}
-		s.logger.Warn("Failed to unmarshal cached course data", zap.Error(err))
+		s.logger.Warn("Failed to unmarshal cached course data")
 	} else if err != redis.Nil {
 		s.logger.Error("Redis error", zap.Error(err))
 	}
 
-	entityCourses, err := s.courseRepo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, 1*time.Minute).Err()
-			return nil, response.NewNotFoundError("course")
+	// PERF: Use singleflight to prevent cache stampede on concurrent cache misses
+	result, err, _ := s.singleflight.Do(cacheKey, func() (interface{}, error) {
+		entityCourses, err := s.courseRepo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytes, 1*time.Minute).Err()
+				return nil, nil
+			}
+			return nil, err
 		}
-		s.logger.Error("Failed to get course by subject ID and term", zap.Error(err))
+
+		if len(entityCourses) == 0 {
+			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytes, time.Minute).Err()
+			return nil, nil
+		}
+
+		// Convert to cache models (lightweight summaries)
+		cacheModels := make([]cache.CacheableCourseSummary, 0, len(entityCourses))
+		for _, ec := range entityCourses {
+			cacheModels = append(cacheModels, *cache.MapCourseToCacheSummary(&appdto.Course{
+				CourseID:          ec.CourseID,
+				SubjectID:         ec.SubjectID,
+				CourseSemester:    ec.CourseSemester,
+			}, ""))
+		}
+
+		courses := make(appdto.Courses, 0, len(entityCourses))
+		for _, ec := range entityCourses {
+			courses = append(courses, appdto.Course{
+				CourseID:          ec.CourseID,
+				SubjectID:         ec.SubjectID,
+				CourseSemester:    ec.CourseSemester,
+			})
+		}
+
+		out := &courses
+
+		// PERF: Use buffer pool to reduce allocation pressure
+		buf := cache.AcquireBuffer()
+		defer cache.ReleaseBuffer(buf)
+		
+		// PERF: jsoniter Marshal with buffer (2-3x faster than encoding/json)
+		encoder := serialization.JSON.NewEncoder(buf)
+		if err := encoder.Encode(cacheModels); err != nil {
+			s.logger.Error("Failed to marshal course for cache", zap.Error(err))
+			return out, nil
+		}
+		
+		// PERF: Copy buffer data before async write (bytes.Buffer can be reused after release)
+		cachedBytes := make([]byte, buf.Len())
+		copy(cachedBytes, buf.Bytes())
+		
+		// Use buffer bytes for caching with course list TTL - async to reduce tail latency
+		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+			if err := s.redisClient.Set(ctxAsync, cacheKey, cachedBytes, cache.CourseListTTL).Err(); err != nil {
+				cache.LogCacheError(s.logger, "set_courses_by_subject_term", err)
+			}
+			return nil
+		})
+
+		return out, nil
+	})
+
+	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("get courses by subject/term: %w", err))
 	}
 
-	if len(entityCourses) == 0 {
-		_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinel, time.Minute).Err()
+	// Nếu result nil → không tìm thấy
+	if result == nil {
 		return nil, response.NewNotFoundError("course")
 	}
 
-	courses := make(appdto.Courses, 0, len(entityCourses))
-	for _, ec := range entityCourses {
-		courses = append(courses, appdto.Course{
-			CourseID:          ec.CourseID,
-			SubjectID:         ec.SubjectID,
-			CourseSemester:    ec.CourseSemester,
-			CourseMaxSlot:     ec.CourseMaxSlot,
-			CourseCurrentSlot: ec.CourseCurrentSlot,
-		})
-	}
-
-	out = &courses
-
-	data, err := json.Marshal(out)
-	if err != nil {
-		s.logger.Error("Failed to marshal course for cache", zap.Error(err))
-		_ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
+	// Ép kiểu kết quả trả về
+	out, ok := result.(*appdto.Courses)
+	if !ok {
+		s.logger.Error("Invalid type assertion for GetCourseBySubjectIdAndTerm result")
+		return nil, response.NewInternalServerError(errors.New("type assertion failed"))
 	}
 
 	return out, nil
 }
 
 func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*appdto.Subject, error) {
-	cacheKey := fmt.Sprintf("subject:search:%s", subjectCode)
+	cacheKey := cache.BuildSubjectSearchKey(subjectCode)
 
 	// Kiểm tra cache
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
-		if string(cachedData) == "NOT_FOUND" {
+		if bytes.Equal(cachedData, notFoundSentinelBytes) {
 			return nil, response.NewNotFoundError("subject")
 		}
 
-		var subjects []*appdto.Subject
-		if err := json.Unmarshal(cachedData, &subjects); err == nil {
+		// PERF: Use jsoniter decoder with bytes reader (faster than Unmarshal)
+		var cacheModels []cache.CacheableSubjectSummary
+		decoder := serialization.JSON.NewDecoder(bytes.NewReader(cachedData))
+		if decodeErr := decoder.Decode(&cacheModels); decodeErr == nil {
+			subjects := make([]*appdto.Subject, len(cacheModels))
+			for i, model := range cacheModels {
+				subjects[i] = cache.MapCacheSummaryToSubject(&model)
+			}
 			return subjects, nil
 		}
-		s.logger.Warn("Failed to unmarshal cached search results", zap.Error(err))
+		s.logger.Warn("Failed to unmarshal cached search results")
 	} else if err != redis.Nil {
 		s.logger.Error("Redis error", zap.Error(err))
 	}
@@ -263,7 +357,7 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 		subjects, err := s.subjectRepo.SearchSubjectsByCode(ctx, subjectCode)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				if err := s.redisClient.Set(ctx, cacheKey, "NOT_FOUND", 1*time.Minute).Err(); err != nil {
+				if err := s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytes, 1*time.Minute).Err(); err != nil {
 					s.logger.Error("Failed to cache not found status", zap.Error(err))
 				}
 				return nil, nil
@@ -273,28 +367,53 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 
 		out := make([]*appdto.Subject, 0, len(subjects))
 		for _, sje := range subjects {
-			note := ""
-			if sje.SubjectNote.Valid && sje.SubjectNote.String != "" {
-				note = sje.SubjectNote.String
-			}
 			out = append(out, &appdto.Subject{
 				SubjectID:     sje.SubjectID,
 				SubjectTitle:  sje.SubjectTitle,
 				SubjectCredit: int32(sje.SubjectCredit),
-				SubjectNote:   note,
+				SubjectNote:   sje.SubjectNote,
 			})
 		}
 
 		if len(out) == 0 {
-			emptyArray := []*appdto.Subject{}
-			if data, mErr := json.Marshal(emptyArray); mErr == nil {
-                _ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
-            }
-			return emptyArray, nil
+			emptyArray := []cache.CacheableSubjectSummary{}
+			
+			// PERF: Use buffer pool to reduce allocation pressure
+			buf := cache.AcquireBuffer()
+			defer cache.ReleaseBuffer(buf)
+			
+			// PERF: jsoniter Marshal with buffer (2-3x faster than encoding/json)
+			encoder := serialization.JSON.NewEncoder(buf)
+			if err := encoder.Encode(emptyArray); err == nil {
+				// PERF: Copy buffer data before async write
+				cachedBytes := make([]byte, buf.Len())
+				copy(cachedBytes, buf.Bytes())
+				s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+					return s.redisClient.Set(ctxAsync, cacheKey, cachedBytes, cache.SubjectSearchTTL).Err()
+				})
+			}
+			return out, nil
 		}
 
-		if data, mErr := json.Marshal(out); mErr == nil {
-			_ = s.redisClient.Set(ctx, cacheKey, data, s.ttl()).Err()
+		// Convert to cache models
+		cacheModels := make([]cache.CacheableSubjectSummary, len(out))
+		for i, subject := range out {
+			cacheModels[i] = *cache.MapSubjectToCacheSummary(subject)
+		}
+
+		// PERF: Use buffer pool to reduce allocation pressure
+		buf := cache.AcquireBuffer()
+		defer cache.ReleaseBuffer(buf)
+		
+		// PERF: jsoniter Marshal with buffer (2-3x faster than encoding/json)
+		encoder := serialization.JSON.NewEncoder(buf)
+		if err := encoder.Encode(cacheModels); err == nil {
+			// PERF: Copy buffer data before async write
+			cachedBytes := make([]byte, buf.Len())
+			copy(cachedBytes, buf.Bytes())
+			s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+				return s.redisClient.Set(ctxAsync, cacheKey, cachedBytes, cache.SubjectSearchTTL).Err()
+			})
 		}
 		return out, nil
 	})
@@ -302,10 +421,6 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("search subjects: %w", err))
 	}
-
-	// if result == nil {
-	// 	return nil, response.NewNotFoundError("subject")
-	// }
 
 	out, ok := result.([]*appdto.Subject)
 	if !ok {
@@ -318,16 +433,18 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 
 func CourseInfoImpl(
 	courseRepo repo.CourseRepository,
+	cacheExecutor *cache.AsyncCacheExecutor,
 	subjectRepo repo.SubjectRepository,
 	config setting.Config,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) ICourseInfo {
 	return &sCourseInfo{
-		courseRepo:  courseRepo,
-		subjectRepo: subjectRepo,
-		config:      config,
-		logger:      logger,
-		redisClient: redisClient,
+		courseRepo:    courseRepo,
+		subjectRepo:   subjectRepo,
+		config:        config,
+		logger:        logger,
+		redisClient:   redisClient,
+		cacheExecutor: cacheExecutor,
 	}
 }

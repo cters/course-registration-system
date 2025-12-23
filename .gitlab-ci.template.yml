@@ -1,0 +1,46 @@
+.build_image:
+  stage: build
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      # changes:
+      #   - $SERVICE_NAME/**/*
+  variables:
+    OCI_REGISTRY_PATH: "$OCI_REGISTRY/$OCI_REGISTRY_REPOSITORY/$PROJECT_NAME-$SERVICE_NAME"
+  image:
+    name: moby/buildkit:latest
+    entrypoint: [""]
+  before_script:
+    - mkdir -p ~/.docker
+    - |
+      echo "{
+        \"auths\": {
+          \"$OCI_REGISTRY_AUTH_NAME\": {
+            \"auth\": \"$(printf '%s:%s' "${OCI_REGISTRY_USER}" "${OCI_REGISTRY_PASSWORD}" | base64 | tr -d '\n')\"
+          }
+        }
+      }" > ~/.docker/config.json
+  script:
+    - buildctl-daemonless.sh build
+      --frontend dockerfile.v0
+      --local context=$SERVICE_DIR
+      --local dockerfile=$DOCKERFILE
+      --export-cache type=inline
+      --import-cache type=registry,ref=$OCI_REGISTRY_PATH/cache
+      --output type=image,name=$OCI_REGISTRY_PATH:$CI_COMMIT_SHA,push=true
+
+.copy_to_prod:
+  stage: release
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      # changes:
+      #   - $SERVICE_NAME/**/*
+  image:
+    name: ghcr.io/oras-project/oras:v1.3.0
+    entrypoint: [""]
+  variables:
+    OCI_REGISTRY_PATH: "$OCI_REGISTRY/$OCI_REGISTRY_REPOSITORY/$PROJECT_NAME-$SERVICE_NAME"
+    GIT_STRATEGY: none
+  before_script:
+    - echo $OCI_REGISTRY_PASSWORD | oras login $OCI_REGISTRY -u $OCI_REGISTRY_USER --password-stdin
+  script:
+    - oras tag $OCI_REGISTRY_PATH:$CI_COMMIT_SHA latest $VERSION

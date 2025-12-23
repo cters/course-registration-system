@@ -33,14 +33,20 @@ export const useGetModelSource = (): UseGetModelSourceReturn => {
 
     try {
       const url = `${API_BASE_URL}/repository/models/${modelId}/source`;
+      console.log("🔄 Fetching model source from:", url);
       
       const response = await fetch(url, {
         method: 'GET',
         headers: getAuthHeaders(),
       });
 
+      console.log("✅ Response status:", response.status);
+      console.log("✅ Response ok:", response.ok);
+
       if (response.ok) {
         const data = await response.text();
+        console.log("✅ Model source loaded, length:", data.length);
+        console.log("✅ Model source preview:", data.substring(0, 200));
         setLoading(false);
         return {
           success: true,
@@ -51,17 +57,24 @@ export const useGetModelSource = (): UseGetModelSourceReturn => {
         
         switch (response.status) {
           case 404:
-            errorMessage = 'Model source not found';
+            errorMessage = 'Model source not found (404)';
+            console.warn("⚠️ Model source not found for ID:", modelId);
             break;
           case 401:
-            errorMessage = 'Unauthorized access';
+            errorMessage = 'Unauthorized access (401)';
             break;
           case 403:
-            errorMessage = 'Access forbidden';
+            errorMessage = 'Access forbidden (403)';
             break;
           default:
             errorMessage = `Server error: ${response.status}`;
         }
+        
+        console.error("❌ Error response:", {
+          status: response.status,
+          statusText: response.statusText,
+          message: errorMessage
+        });
         
         setError(errorMessage);
         setLoading(false);
@@ -72,6 +85,10 @@ export const useGetModelSource = (): UseGetModelSourceReturn => {
       }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Network error occurred';
+      console.error("💥 Network error:", {
+        error: err,
+        message: errorMessage
+      });
       setError(errorMessage);
       setLoading(false);
       return {

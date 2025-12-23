@@ -15,12 +15,14 @@ import {
   NodeIndexOutlined,
   TableOutlined,
   FormOutlined,
-  FileTextOutlined
+  FileTextOutlined,
+  ImportOutlined
 } from '@ant-design/icons';
 import { Input, Button, Table, Avatar, Space, Row, Col, Dropdown, Tag, Form, Upload, message, Modal } from 'antd';
 import { useModels, useModel } from '@/hooks';
 import { ModelRequest, QueryModelsParams } from '@/types';
 import CreateModelModal from '@/components/CreateModelModal';
+import { ImportDmnModal } from '@/components/modals/ImportDmnModal';
 
 const { Search } = Input;
 
@@ -30,6 +32,7 @@ export default function HomePage() {
   const [filterValue, setFilterValue] = useState('');
   const [activeTab, setActiveTab] = useState('main-models');
   const [isCreateModalVisible, setIsCreateModalVisible] = useState<boolean>(false);
+  const [isImportModalVisible, setIsImportModalVisible] = useState<boolean>(false);
   const [editingModel, setEditingModel] = useState<string | null>(null);
   const [deleteModalVisible, setDeleteModalVisible] = useState<boolean>(false);
   const [modelToDelete, setModelToDelete] = useState<string | null>(null);
@@ -50,7 +53,7 @@ export default function HomePage() {
   // Load models when component mounts
   useEffect(() => {
     refetch();
-  }, [refetch]);
+  }, []);
 
   // Filter models to show only specific categories (dmn, bpmn, form, cmmn, decision-service)
   const filteredModels = models.filter(model => {
@@ -63,12 +66,11 @@ export default function HomePage() {
            category === 'form' || 
            category === 'cmmn' ||
            category === 'decision' || // Alternative for dmn
-           category === 'decision-service' || // Decision service category
-           category === 'decisionservice' || // Alternative decision service
+           category === 'decisionservice' || // Decision service category
            category === 'process' ||  // Alternative for bpmn
            category === 'case' ||     // Alternative for cmmn
-           name.includes('decision-service') || // Check name
-           key.includes('decision-service');   // Check key
+           name.includes('decisionservice') || // Check name
+           key.includes('decisionservice');   // Check key
   });
 
   // Use filtered models from API
@@ -87,6 +89,16 @@ export default function HomePage() {
     setIsCreateModalVisible(true);
   };
 
+  const handleImportModel = () => {
+    setIsImportModalVisible(true);
+  };
+
+  const handleImportSuccess = (modelId: string, modelName: string) => {
+    // Refetch models and navigate to DMN editor
+    refetch();
+    router.push(`/dmn?modelId=${modelId}&modelName=${encodeURIComponent(modelName)}`);
+  };
+
   const handleCreateModelSubmit = async (values: ModelRequest) => {
     const modelData = {
       ...values,
@@ -95,10 +107,11 @@ export default function HomePage() {
     
     const result = await createModelFromHook(modelData);
     if (result) {
-      message.success('Model created successfully');
+      message.success(`Model created successfully (v${result.version || 1})`);
       setIsCreateModalVisible(false);
       form.resetFields();
-      refetch();
+      // Refetch to ensure we have the latest data from API
+      await refetch();
     } else {
       message.error('Failed to create model');
     }
@@ -113,9 +126,10 @@ export default function HomePage() {
     
     const result = await updateModel(editingModel, values);
     if (result) {
-      message.success('Model updated successfully');
+      message.success(`Model updated successfully (v${result.version || 1})`);
       setEditingModel(null);
-      refetch();
+      // Refetch to ensure we have the latest data from API
+      await refetch();
     } else {
       message.error('Failed to update model');
     }
@@ -133,7 +147,8 @@ export default function HomePage() {
       const success = await deleteModel(modelToDelete);
       if (success) {
         message.success('Model deleted successfully');
-        refetch();
+        // Refetch to ensure we have the latest data from API
+        await refetch();
       } else {
         message.error('Failed to delete model');
       }
@@ -154,11 +169,27 @@ export default function HomePage() {
   const handleDownloadSource = async (modelId: string) => {
     const source = await getModelSource(modelId);
     if (source) {
+      // Find the model to get its category/type
+      const model = models.find(m => m.id === modelId);
+      const category = model?.category?.toLowerCase() || 'xml';
+      
+      // Determine file extension based on category
+      let fileExtension = 'xml';
+      if (category === 'dmn' || category === 'decision' || category === 'decisionService') {
+        fileExtension = 'dmn';
+      } else if (category === 'bpmn' || category === 'process') {
+        fileExtension = 'bpmn';
+      } else if (category === 'cmmn' || category === 'case') {
+        fileExtension = 'cmmn';
+      } else if (category === 'form') {
+        fileExtension = 'form';
+      }
+      
       const blob = new Blob([source.data], { type: source.contentType });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `model-${modelId}-source.xml`;
+      a.download = `${model?.name || `model-${modelId}`}.${fileExtension}`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -173,7 +204,8 @@ export default function HomePage() {
     const success = await setModelSource(modelId, file);
     if (success) {
       message.success('Source uploaded successfully');
-      refetch();
+      // Refetch to ensure we have the latest data from API
+      await refetch();
     } else {
       message.error('Failed to upload source');
     }
@@ -188,13 +220,10 @@ export default function HomePage() {
     const modelCategory = record.category?.toLowerCase() || '';
     
     // Check for Decision Service models
-    if (modelName.includes('decision-service') || 
-        modelName.includes('decisionservice') ||
-        modelKey.includes('decision-service') || 
+    if (modelName.includes('decisionservice') || 
         modelKey.includes('decisionservice') ||
-        modelCategory.includes('decision-service') ||
         modelCategory.includes('decisionservice')) {
-        router.push(`/decision-service?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'decision-service1')}`);
+        router.push(`/decision-service?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'decisionService1')}`);
       return;
     }
     
@@ -278,9 +307,9 @@ export default function HomePage() {
         let iconColor = '#1890ff';
         let IconComponent = NodeIndexOutlined;
         
-        if (modelName.includes('decision-service') || modelName.includes('decisionservice') || 
-            modelKey.includes('decision-service') || modelKey.includes('decisionservice') ||
-            modelCategory.includes('decision-service') || modelCategory.includes('decisionservice')) {
+        if (modelName.includes('decisionservice') || 
+            modelKey.includes('decisionservice') ||
+            modelCategory.includes('decisionservice')) {
           iconColor = '#9254de';
           IconComponent = TableOutlined; // Using table icon with different color for decision services
         } else if (modelName.includes('dmn') || modelKey.includes('dmn') || modelCategory.includes('decision') || modelCategory.includes('dmn')) {
@@ -331,19 +360,27 @@ export default function HomePage() {
       title: 'VERSION',
       dataIndex: 'version',
       key: 'version',
-      render: (version: number) => (
-        <Tag color="blue">{version || 1}</Tag>
-      ),
+      render: (version: number | undefined, record: any) => {
+        // Use version from API response, fallback to 1
+        const displayVersion = version ?? 1;
+        return (
+          <Tag color="blue">v{displayVersion}</Tag>
+        );
+      },
     },
     {
       title: 'DEPLOYED',
       dataIndex: 'deploymentId',
       key: 'deployed',
-      render: (deploymentId: string) => (
-        <Tag color={deploymentId ? 'green' : 'red'}>
-          {deploymentId ? 'DEPLOYED' : 'NOT DEPLOYED'}
-        </Tag>
-      ),
+      render: (deploymentId: string | undefined, record: any) => {
+        // Check if model has a valid deploymentId
+        const isDeployed = !!deploymentId && deploymentId.trim().length > 0;
+        return (
+          <Tag color={isDeployed ? 'green' : 'red'}>
+            {isDeployed ? '✓ DEPLOYED' : '✗ NOT DEPLOYED'}
+          </Tag>
+        );
+      },
     },
     {
       title: 'MODIFIED',
@@ -489,6 +526,20 @@ export default function HomePage() {
                 Search
           </Button>
             </div>
+            <Button 
+              type="default"
+              icon={<ImportOutlined />}
+              onClick={handleImportModel}
+              style={{
+                borderRadius: '20px',
+                height: '32px',
+                paddingLeft: '16px',
+                paddingRight: '16px'
+              }}
+              title="Import DMN model"
+            >
+              Import
+            </Button>
           <Button 
             type="primary" 
               icon={<PlusOutlined />}
@@ -569,6 +620,16 @@ export default function HomePage() {
           refetch();
         }}
         tenantId="default"
+      />
+
+      {/* Import DMN Modal */}
+      <ImportDmnModal
+        visible={isImportModalVisible}
+        onCancel={() => setIsImportModalVisible(false)}
+        onSuccess={handleImportSuccess}
+        onBeforeClose={() => {
+          setIsImportModalVisible(false);
+        }}
       />
 
       {/* Delete Confirmation Modal */}

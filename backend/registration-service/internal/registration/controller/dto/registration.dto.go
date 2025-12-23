@@ -309,12 +309,7 @@ type DetailedClassInfo struct {
 	TheoryCapacity    int32  `json:"theory_capacity"`
 	PracticeCapacity  int32  `json:"practice_capacity"`
 	CurrentEnrollment int32  `json:"current_enrollment"`
-	DayOfWeek         string `json:"day_of_week"`
-	TimeSlot          string `json:"time_slot"`
-	Room              string `json:"room"`
-	Campus            string `json:"campus"`
-	PracticeRoom      string `json:"practice_room"`
-	StudyWeek         string `json:"study_week"`
+	Schedules         []ScheduleInfo `json:"schedules,omitempty"` // Lịch học của lớp
 
 	// Thông tin đợt đăng ký
 	PeriodID          int32
@@ -324,6 +319,18 @@ type DetailedClassInfo struct {
 	StartDate         time.Time
 	EndDate           time.Time
 	IsActive          bool
+}
+
+type ScheduleInfo struct {
+	ScheduleID   int32  `json:"schedule_id"`
+	DayOfWeek    int16  `json:"day_of_week"`
+	PeriodStart  int16  `json:"period_start"`
+	PeriodEnd    int16  `json:"period_end"`
+	RoomID       int32  `json:"room_id"`
+	RoomName     string `json:"room_name"`
+	RoomBuilding string `json:"room_building"`
+	Campus       string `json:"campus"`
+	Weeks        string `json:"weeks"`
 }
 
 type WithdrawCourseReq struct {

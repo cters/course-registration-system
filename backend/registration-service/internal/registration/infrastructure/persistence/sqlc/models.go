@@ -19,6 +19,9 @@ type GoRegistration struct {
 	RegistrationDate   time.Time
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	SubjectCredits     int16
+	SubjectID          string
+	Version            int32
 }
 
 type GoRegistrationLog struct {
@@ -47,6 +50,24 @@ type GoSemester struct {
 	StartDate    time.Time
 	EndDate      time.Time
 	IsActive     bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type GoStudentPeriodCredit struct {
+	StudentID    string
+	PeriodID     int32
+	TotalCredits int32
+	MaxCredits   int32
+	UpdatedAt    time.Time
+	CreatedAt    time.Time
+}
+
+type GoStudentSemesterCredit struct {
+	StudentID    string
+	SemesterID   int32
+	TotalCredits int32
+	MaxCredits   int32
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }

@@ -16,35 +16,27 @@ type GoClass struct {
 	ClassSemester        string
 	GroupClass           string
 	RoomID               sql.NullInt32
+	ClassEnrollment      int32
 	Language             sql.NullString
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
 	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       sql.NullInt32
-	PracticeCapacity     sql.NullInt32
+	TheoryCapacity       int32
+	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	Version              int32
 	CreatedAt            sql.NullTime
 	UpdatedAt            sql.NullTime
-}
-
-type GoClassSchedule struct {
-	ClassScheduleID int32
-	ScheduleID      int32
-	ClassID         int32
-	WeekNo          int32
-	Date            sql.NullTime
+	SubjectID            string
 }
 
 type GoCourse struct {
-	CourseID          int32
-	SubjectID         string
-	SemesterID        int32
-	CourseMaxSlot     int16
-	CourseCurrentSlot int16
-	CourseCreatedAt   sql.NullTime
-	CourseUpdatedAt   sql.NullTime
+	CourseID        int32
+	SubjectID       string
+	SemesterID      int32
+	CourseCreatedAt sql.NullTime
+	CourseUpdatedAt sql.NullTime
 }
 
 type GoPeriod struct {
@@ -83,9 +75,29 @@ type GoSchedule struct {
 	DayOfWeekName sql.NullString
 }
 
+type GoStudentCourseTerm struct {
+	ID               int32
+	StudentID        string
+	CourseID         int32
+	SubjectID        string
+	ClassID          int32
+	SemesterID       int32
+	RegistrationDate sql.NullTime
+	Grade            sql.NullString
+	Status           string
+	CreditsEarned    sql.NullString
+	CreatedAt        sql.NullTime
+	UpdatedAt        sql.NullTime
+}
+
 type GoSubject struct {
-	SubjectID     string
-	SubjectTitle  string
-	SubjectCredit int16
-	SubjectNote   sql.NullString
+	SubjectID                             string
+	SubjectTitle                          string
+	SubjectCredit                         int16
+	SubjectGraduationType                 sql.NullString
+	SubjectType                           string
+	SubjectLevel                          int16
+	SubjectRequiredAccumulatedCreditRatio string
+	SubjectForeignLanguageRequired        bool
+	SubjectNote                           sql.NullString
 }

@@ -1,11 +1,11 @@
 import { SharedArray } from 'k6/data';
 import * as lib from '../lib/functions.js';
-import { fail } from 'k6';
 import { cookieJar } from 'k6/http';
 import exec from 'k6/execution';
+import { Trend } from 'k6/metrics';
 
 const students = new SharedArray('students', function () {
-  return JSON.parse(open('../data/courseRegistration/users.json'));
+  return JSON.parse(open('../data/courseRegistration/students.json'));
 });
 const subjectKeywords = new SharedArray('subjectKeywords', function () {
   return JSON.parse(open('../data/courseRegistration/subjectKeywords.json'));
@@ -17,8 +17,23 @@ const AUTH_BASE_URL = BASE_URL;
 const COURSE_BASE_URL = BASE_URL;
 const REGISTRATION_BASE_URL = BASE_URL;
 
+// Trends
+const loginTrend = new Trend('login_duration_ms');
+const loginSuccessTrend = new Trend('login_success_duration_ms');
+const registrationPeriodTrend = new Trend('get_registration_period_duration_ms');
+const registrationPeriodSuccessTrend = new Trend('get_registration_period_success_duration_ms');
+const searchCourseTrend = new Trend('search_course_duration_ms');
+const searchCourseSuccessTrend = new Trend('search_course_success_duration_ms');
+const getCourseClassesTrend = new Trend('get_course_classes_duration_ms');
+const getCourseClassesSuccessTrend = new Trend('get_course_classes_success_duration_ms');
+const registerCourseClassTrend = new Trend('register_course_class_duration_ms');
+const registerCourseClassSuccessTrend = new Trend('register_course_class_success_duration_ms');
+const registrationEventTrend = new Trend('registration_event_listen_duration_ms');
+const registrationEventSuccessTrend = new Trend('registration_event_listen_success_duration_ms');
+
 export let options = {
   iterations: 25000,
+  duration: '30m',
 };
 
 export default function () {
@@ -33,32 +48,41 @@ export default function () {
     fiveRandomSubjectIndices.push((exec.scenario.iterationInTest + i) % subjectKeywords.length);
   }
 
-  const student = lib.login(AUTH_BASE_URL, randomStudentPayload);
+  const student = lib.login(AUTH_BASE_URL, randomStudentPayload, loginTrend, loginSuccessTrend);
   const token = student.token;
 
   cookieJar().set(COURSE_BASE_URL, 'auth_token', token);
   cookieJar().set(REGISTRATION_BASE_URL, 'auth_token', token);
 
-  const registrationPeriods = lib.getRegistrationPeriods(REGISTRATION_BASE_URL, token);
+  const registrationPeriods = lib.getRegistrationPeriods(REGISTRATION_BASE_URL, token, registrationPeriodTrend, registrationPeriodSuccessTrend);
 
   for (const index of fiveRandomSubjectIndices) {
 
-    const courses = lib.searchCourse(COURSE_BASE_URL, token, subjectKeywords[index].keyword, registrationPeriods[0].SemesterID);
+    const courses = lib.searchCourse(COURSE_BASE_URL, token, subjectKeywords[index].keyword, registrationPeriods[0].semester_id, searchCourseTrend, searchCourseSuccessTrend);
 
-    const classes = lib.getCourseClasses(COURSE_BASE_URL, token, courses[0].course_id);
+    const classes = lib.getCourseClasses(COURSE_BASE_URL, token, courses[0].course_id, getCourseClassesTrend, getCourseClassesSuccessTrend);
     const idx = __VU % classes.length;
    
-    if (lib.registerCourseClass(
+    lib.registerCourseClass(
       REGISTRATION_BASE_URL, 
       token, 
       classes[idx].class_id, 
       classes[idx].course_id, 
       classes[idx].group_class, 
-      registrationPeriods[0].PeriodID,
-      student.id, 
-    ) === false ) {
-      fail(`Failed to register course class for student`)
-    }
+      false,
+      registrationPeriods[0].period_id,
+      "2025-07-01T01:02:03Z",
+      randomStudent.student_id,
+      registerCourseClassTrend,
+      registerCourseClassSuccessTrend,
+    ) 
+
+    lib.listenToRegistrationEvents(
+      REGISTRATION_BASE_URL, 
+      token,
+      registrationEventTrend,
+      registrationEventSuccessTrend,
+    );
 
   }
 }

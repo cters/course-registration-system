@@ -122,8 +122,6 @@ func TestAPI_CreateCourse_Success(t *testing.T) {
 	payload := dto.CreateCourseReq{
 		SubjectID:     "MT1005",
 		CourseSemester:    "251",
-		CourseCurrentSlot: 0,
-		CourseMaxSlot: 100,
 	}
 
 	code, respBody := doJSONRequest(t, r, "POST", "/v1/api/course/create", payload)
@@ -148,8 +146,6 @@ func TestAPI_UpdateCourse_Success(t *testing.T) {
 		CourseID:      1,
 		SubjectID:     "MT1003",
 		CourseSemester: "251",
-		CourseMaxSlot: 250,
-		CourseCurrentSlot: 0,
 	}
 
 	code, respBody := doJSONRequest(t, r, "POST", "/v1/api/course/update", payload)

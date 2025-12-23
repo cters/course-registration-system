@@ -89,35 +89,35 @@ func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{
 	return mapAppFullCourseToHTTP(out), nil
 }
 
-// // GetCourseBySubjectIdAndTerm godoc
-// // @Summary Tìm danh sách khóa học theo môn học và học kỳ
-// // @Description Trả về danh sách các khóa học dựa trên subject_id và term
-// // @Tags Course
-// // @Accept json
-// // @Produce json
-// // @Param subject_id query string false "ID môn học"
-// // @Param semester query string true "Học kỳ (term)"
-// // @Success 200 {object} response.StatusResponse{data=dto.GetCourseBySubjectIdAndTermRes}
-// // @Failure 400 {object} response.APIError
-// // @Failure 404 {object} response.APIError
-// // @Failure 500 {object} response.APIError
-// // @Router /course [get]
-// func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
-// 	// var req dto.GetCourseBySubjectIdAndTermReq
-// 	// if err := ctx.ShouldBindJSON(&req); err != nil {
-// 	// 	return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
-// 	// }
-// 	subjectID := ctx.Query("subject_id")
-// 	term := ctx.Query("semester")
+// GetCourseBySubjectIdAndTerm godoc
+// @Summary Tìm danh sách khóa học theo môn học và học kỳ
+// @Description Trả về danh sách các khóa học dựa trên subject_id và term
+// @Tags Course
+// @Accept json
+// @Produce json
+// @Param subject_id query string false "ID môn học"
+// @Param semester query string true "Học kỳ (term)"
+// @Success 200 {object} response.StatusResponse{data=dto.GetCourseBySubjectIdAndTermRes}
+// @Failure 400 {object} response.APIError
+// @Failure 404 {object} response.APIError
+// @Failure 500 {object} response.APIError
+// @Router /course [get]
+func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
+	// var req dto.GetCourseBySubjectIdAndTermReq
+	// if err := ctx.ShouldBindJSON(&req); err != nil {
+	// 	return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
+	// }
+	subjectID := ctx.Query("subject_id")
+	term := ctx.Query("semester")
 
-// 	out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
-// 	if err != nil {
-// 		return nil, err
-// 	}
+	out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
+	if err != nil {
+		return nil, err
+	}
 
-// 	// Return the list of courses in the response
-// 	return out, nil
-// }
+	// Return the list of courses in the response
+	return mapAppCoursesToHTTP(out), nil
+}
 
 // CreateCourse godoc
 // @Summary Tạo mới một khóa học
@@ -248,8 +248,6 @@ func mapAppCourseToHTTP(appCourse *appdto.Course) *dto.GetCourseByIdRes {
 		CourseID:          appCourse.CourseID,
 		SubjectID:         appCourse.SubjectID,
 		CourseSemester:    appCourse.CourseSemester,
-		CourseMaxSlot:     appCourse.CourseMaxSlot,
-		CourseCurrentSlot: appCourse.CourseCurrentSlot,
 	}
 }
 
@@ -261,8 +259,6 @@ func mapAppFullCourseToHTTP(appCourse *appdto.FullCourseInfo) *dto.GetFullCourse
 		CourseID:          appCourse.CourseID,
 		SubjectID:         appCourse.SubjectID,
 		CourseSemester:    appCourse.CourseSemester,
-		CourseMaxSlot:     appCourse.CourseMaxSlot,
-		CourseCurrentSlot: appCourse.CourseCurrentSlot,
 		SubjectTitle:      appCourse.SubjectTitle,
 		SubjectCredit:     appCourse.SubjectCredit,
 		SubjectNote:       appCourse.SubjectNote,
@@ -279,8 +275,6 @@ func mapAppCoursesToHTTP(appCourses *appdto.Courses) *dto.Courses {
 			CourseID:          course.CourseID,
 			SubjectID:         course.SubjectID,
 			CourseSemester:    course.CourseSemester,
-			CourseMaxSlot:     course.CourseMaxSlot,
-			CourseCurrentSlot: course.CourseCurrentSlot,
 		})
 	}
 	result := dto.Courses(out)

@@ -13,6 +13,7 @@ import (
 
 type AuthServer struct {
 	instructorService service.IInstructorService
+	authService       service.AuthService
 	auth.UnimplementedAuthServiceServer
 }
 
@@ -54,8 +55,32 @@ func (s *AuthServer) GetInstructorsByIds(ctx context.Context, req *auth.GetInstr
 	}, nil
 }
 
-func NewAuthServer(instructorService service.IInstructorService) *AuthServer {
+func (s *AuthServer) GetStudentEnrollmentFacts(ctx context.Context, req *auth.GetStudentEnrollmentFactsRequest) (*auth.GetStudentEnrollmentFactsResponse, error) {
+	if req.StudentId == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "student_id is required")
+	}
+
+	facts, err := s.authService.GetStudentEnrollmentFacts(ctx, req.StudentId)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, status.Errorf(codes.NotFound, "student not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get student enrollment facts: %v", err)
+	}
+
+	return &auth.GetStudentEnrollmentFactsResponse{
+		Facts: &auth.StudentEnrollmentFacts{
+			HasEnglishCertificate: facts.HasEnglishCertificate,
+			AcademicYear:          facts.AcademicYear,
+			StudentType:           facts.StudentType,
+			MaxCredits:            facts.MaxCredits,
+		},
+	}, nil
+}
+
+func NewAuthServer(instructorService service.IInstructorService, authService service.AuthService) *AuthServer {
 	return &AuthServer{
 		instructorService: instructorService,
+		authService:       authService,
 	}
 }

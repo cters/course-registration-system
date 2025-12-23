@@ -82,7 +82,7 @@ export const useModelSource = (): UseModelSourceReturn => {
             console.log('Could not read error response text:', e);
           }
         }
-        console.log('Error response text:', errorText);
+        console.log('❌ Save failed. Error response text:', errorText);
         console.log('Response headers:', response.headers);
         
         let errorMessage = 'Failed to save model source';
@@ -104,7 +104,14 @@ export const useModelSource = (): UseModelSourceReturn => {
             errorMessage = `Server error: ${response.status}`;
         }
         
-        console.log('Error message:', errorMessage);
+        console.error('Error message:', errorMessage);
+        console.error('Full error details:', {
+          status: response.status,
+          statusText: response.statusText,
+          errorText: errorText,
+          message: errorMessage
+        });
+        
         setError(errorMessage);
         setLoading(false);
         return {

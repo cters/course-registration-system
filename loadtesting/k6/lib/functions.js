@@ -1,8 +1,8 @@
 import http from 'k6/http';
 import { check, fail } from 'k6';
-// import sse from "k6/x/sse"
+import sse from "k6/x/sse"
 
-export function login(auth_base_url, student) {
+export function login(auth_base_url, student, loginTrend, loginSuccessTrend) {
   const loginUrl = `${auth_base_url}/auth/login`;
   const payload = JSON.stringify(student);
   const params = {
@@ -12,78 +12,92 @@ export function login(auth_base_url, student) {
   };
 
   const res = http.post(loginUrl, payload, params);
+  loginTrend.add(res.timings.duration);
 
-  if (
-    ! check(res, {
-      'login status is 200': (r) => r.status === 200,
-    })
-  ) {
-    fail(`Login failed: ${res.status}`);
+  const success = check(res, {
+    'login status is 200': (r) => r.status === 200,
+  });
+  
+  if (success) {
+    loginSuccessTrend.add(res.timings.duration);
+  } else {
+    fail(`Login failed: ${res.status} ${res.body}`);
   }
 
   return res.json().data;
 }
 
-export function getRegistrationPeriods(registration_base_url, token) {
-  const periodUrl = `${registration_base_url}/registration/periods`;
+export function getRegistrationPeriods(registration_base_url, token, registrationPeriodTrend, registrationPeriodSuccessTrend) {
+  const periodUrl = `${registration_base_url}/period`;
   const params = {
   };
 
   const res = http.get(periodUrl, params);
+  registrationPeriodTrend.add(res.timings.duration);
   
-  if (
-    ! check(res, {
-      'get registration period status is 200': (r) => r.status === 200,
-    })
-  ) {
+  const success = check(res, {
+    'get registration period status is 200': (r) => r.status === 200,
+  });
+  
+  if (success) {
+    registrationPeriodSuccessTrend.add(res.timings.duration);
+  } else {
     fail(`Get registration period failed: ${res.status}`);
   }
   return res.json().data;
 }
 
-export function searchCourse(course_base_url, token, subjectId, semesterId) {
+export function searchCourse(course_base_url, token, subjectId, semesterId, searchCourseTrend, searchCourseSuccessTrend) {
   const searchUrl = `${course_base_url}/course?subject_id=${subjectId}&semester=${semesterId}`;
   const params = {
   };
 
   const res = http.get(searchUrl, params);
+  searchCourseTrend.add(res.timings.duration);
 
-  if (
-    ! check(res, {
-      'search course class status is 200': (r) => r.status === 200,
-    })
-  ) {
+  const success = check(res, {
+    'search course class status is 200': (r) => r.status === 200,
+  });
+  
+  if (success) {
+    searchCourseSuccessTrend.add(res.timings.duration);
+  } else {
     fail(`Search course class failed: ${res.status}`);
   }
 
   return res.json().data; 
 }
 
-export function getCourseClasses(course_base_url, token, courseId) {
+export function getCourseClasses(course_base_url, token, courseId, getCourseClassesTrend, getCourseClassesSuccessTrend) {
   const classesUrl = `${course_base_url}/class/course/${courseId}`;
   const params = {
   };
 
   const res = http.get(classesUrl, params);
+  getCourseClassesTrend.add(res.timings.duration);
   
-  if (
-    ! check(res, {
-      'get course classes status is 200': (r) => r.status === 200,
-    })
-  ) {
+  const success = check(res, {
+    'get course classes status is 200': (r) => r.status === 200,
+  });
+  
+  if (success) {
+    getCourseClassesSuccessTrend.add(res.timings.duration);
+  } else {
     fail(`Get course classes failed: ${res.status}`);
   }
 
   return res.json().data;
 }
 
-export function registerCourseClass(registration_base_url, token, classId, courseId, groupClass, periodId, studentId) {
+export function registerCourseClass(registration_base_url, token, classId, courseId, groupClass, hasSchedules, periodId, registrationDate, studentId, registerCourseClassTrend, registerCourseClassSuccessTrend) {
   const registerUrl = `${registration_base_url}/registration/register`;
   const payload = JSON.stringify({ 
     class_id: classId, 
     course_id: courseId, 
     group_class: groupClass, 
+    has_schedules: hasSchedules,
     period_id: periodId, 
+    registration_date: registrationDate,
     student_id: studentId
   });
   const params = {
@@ -93,36 +107,57 @@ export function registerCourseClass(registration_base_url, token, classId, cours
   };
 
   const res = http.post(registerUrl, payload, params);
+  registerCourseClassTrend.add(res.timings.duration);
 
-  check(res, {
+  const success = check(res, {
     'registration status is 202': (r) => r.status === 202,
   });
-  return res.status === 202;
+  
+  if (success) {
+    registerCourseClassSuccessTrend.add(res.timings.duration);
+  } else {
+    fail(`Register course class failed: ${res.status}`);
+  }
+  return success;
 }
 
-// export function listenToRegistrationEvents(registration_base_url, token) {
-//   const streamUrl = `${registration_base_url}/registration/events`;
-//   const params = {
-//     method: 'GET',
-//     headers: {
-//       'Authorization': `Bearer ${token}`,
-//     },
-//   };
+export function listenToRegistrationEvents(registration_base_url, token, registrationEventTrend, registrationEventSuccessTrend) {
+  const streamUrl = `${registration_base_url}/registration/events`;
+  const params = {
+    method: 'GET',
+    headers: {
+      // "Authorization": `Bearer ${token}`,
+      "Accept": "text/event-stream"
+    },
+  };
 
-//   const response = sse.open(streamUrl, params, function (client){
-//     // client.on('open', function (msg) {
-//     //   console.log(`Message: ${msg.data}`);
-//     // })
+  const start = Date.now();
+  let eventSuccess = false;
+  
+  const res = sse.open(streamUrl, params, function (client){
+    client.on('event', function (e) {
+      if (e.name === 'registration') {
+        const checkResult = check(JSON.parse(e.data), {
+          'registration result is enrolled': (data) => data.status ==='ENROLLED',
+        });
+        if (!checkResult) {
+          registrationEventTrend.add(Date.now() - start);
+          fail(`Registration failed: ${e.data}`);
+        } else {
+          eventSuccess = true;
+        }
+        client.close();
+      }
+    })
+    client.on('error', function (e) {
+      client.close();
+      fail(`SSE connection error: ${e.error()}`);
+    })
+  });
 
-//     client.on('event', function (e) {
-//       // console.log(`Event: ${e.event} - ${e.data}`);
-//       if (e.event === 'registration_result') {
-//         client.close();
-//       }
-//     })
-
-//     client.on('error', function (e) {
-//       console.log('An unexpected error occurred: ', e.error())
-//     })
-//   });
-// }
+  const duration = Date.now() - start;
+  registrationEventTrend.add(Date.now() - start);
+  if (eventSuccess) {
+    registrationEventSuccessTrend.add(duration);
+  }
+}

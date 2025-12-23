@@ -5,6 +5,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/http"
 	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/cache"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/repository"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
@@ -18,6 +19,7 @@ func InitCourse(
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	cacheExecutor *cache.AsyncCacheExecutor,
 ) *http.CourseHandler {
 	cookieManager := auth.NewCookieManager(config.JwtExpiration)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{
@@ -32,9 +34,11 @@ func InitCourse(
 		config,
 		logger,
 		redisClient,
+		cacheExecutor,
 	)
 	courseInfo := service.CourseInfoImpl(
 		courseRepo,
+		cacheExecutor,
 		subjectRepo,
 		config,
 		logger,
@@ -49,6 +53,7 @@ func InitClass(
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	cacheExecutor *cache.AsyncCacheExecutor,
 ) *http.ClassHandler {
 	classRepo := repo.NewClassRepository(dbClients.WriteDB, dbClients.ReadDB)
 
@@ -61,7 +66,16 @@ func InitClass(
 	defer authClient.Close()
 	classDomainService := domainService.NewClassDomainService()
 	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
-	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, authClient, logger, redisClient)
+	
+	// Initialize Schedule Service
+	registrationClient, err := client.NewRegistrationClient(config.RegistrationServiceURL)
+	if err != nil {
+		logger.Error("Failed to initialize registration client", zap.Error(err))
+		panic(err)
+	}
+	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient, cacheExecutor)
+	
+	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, scheduleService, authClient, logger, redisClient, cacheExecutor)
 	handler := http.NewClassHandler(classService)
 	return handler
 }
@@ -71,6 +85,7 @@ func InitSchedule(
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	cacheExecutor *cache.AsyncCacheExecutor,
 ) *http.ScheduleHandler {
 	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
 	registrationClient, err := client.NewRegistrationClient(config.RegistrationServiceURL)
@@ -78,7 +93,19 @@ func InitSchedule(
 		logger.Error("Failed to initialize registration client", zap.Error(err))
 		panic(err)
 	}
-	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient)
+	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient, cacheExecutor)
 	handler := http.NewScheduleHandler(scheduleService)
 	return handler
+}
+
+func InitStudentCourseTerm(
+	config setting.Config,
+	dbClients *setting.DatabaseClients,
+	logger *zap.Logger,
+	redisClient *redis.Client,
+) service.StudentCourseTermService {
+	studentCourseTermRepo := repo.NewStudentCourseTermRepository(dbClients.WriteDB, dbClients.ReadDB)
+	prerequisiteRepo := repo.NewPrerequisiteRepository(dbClients.WriteDB, dbClients.ReadDB)
+	studentCourseTermService := service.NewStudentCourseTermService(studentCourseTermRepo, prerequisiteRepo)
+	return studentCourseTermService
 }

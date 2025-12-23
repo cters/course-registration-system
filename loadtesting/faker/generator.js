@@ -68,25 +68,19 @@ class CourseGenerator extends Generator {
       'course_id',
       'subject_id',
       'semester_id',
-      'course_max_slot',
-      'course_current_slot',
     ];
     this.courseJsonFields = [
       'course_id',
       'subject_id',
       'semester_id',
-      'course_max_slot',
-      'course_current_slot',
     ];
   }
 
   randomCourse(index, subject_id) {
     return {
-      course_id: index,
+      course_id: index+100,
       subject_id,
       semester_id: '1',
-      course_max_slot: 1000,
-      course_current_slot: 0,
     };
   }
 
@@ -111,13 +105,17 @@ class ClassGenerator extends Generator {
     this.classOutJson = options.classOutJson || 'data/classes.json';
     this.classOutCsv = options.classOutCsv || 'data/classes.csv';
     this.classFields = [
+      'class_id',
       'semester_id',
       'course_id',
       'class_semester',
       'group_class',
+      'theory_capacity',
+      'practice_capacity',
       'room_id',
     ];
     this.classJsonFields = [
+      'class_id',
       'course_id',
       'class_semester',
       'group_class',
@@ -125,18 +123,23 @@ class ClassGenerator extends Generator {
     this.classGroups = options.classGroups || ['N', 'D', 'ND', 'DN'];
   }
 
-  randomClass(course_id, group_class) {
+  randomClass(index,groupindex, course_id, group_class) {
     return {
+      class_id: index*4+groupindex+100,
       semester_id: '1',
       course_id,
       class_semester: '20251',
       group_class,
+      theory_capacity: 5000,
+      practice_capacity: 5000,
       room_id: null,
     };
   }
 
   async generate(courses) {
-    const classes = courses.flatMap(course => this.classGroups.map(group => this.randomClass(course.course_id, group)));
+    const classes = courses.flatMap((course, index) => 
+      this.classGroups.map((group,groupindex) => 
+        this.randomClass(index, groupindex, course.course_id, group)));
     
     // Use JSON-specific fields for JSON output
     // const classesForJson = classes.map(cls => 
@@ -224,12 +227,12 @@ class UserGenerator extends Generator {
     const users = Array.from({ length: count }, (_, index) => this.randomUser(index));
     
     // Use JSON-specific fields for JSON output
-    const usersForJson = users.map(user => ({
-      ...Object.fromEntries(this.userJsonFields.map(field => [field, user[field]])),
-      user_password: 'student1'
-    }));
+    // const usersForJson = users.map(user => ({
+    //   ...Object.fromEntries(this.userJsonFields.map(field => [field, user[field]])),
+    //   user_password: 'student1'
+    // }));
     
-    await this.writeJSON(this.userOutJson, usersForJson);
+    // await this.writeJSON(this.userOutJson, usersForJson);
     await this.writeCSV(this.userOutCSV, this.userFields, users, false);
     return users;
   }
@@ -251,8 +254,8 @@ class StudentGenerator extends UserGenerator {
     ];
     this.studentJsonFields = [
       'student_id',
-      'student_gpa',
-      'user_id',
+      "user_email",
+      "user_password",
     ];
     this.departments = options.departments || [5];
     this.enrollmentYears = options.enrollmentYears || [2020, 2021, 2022, 2023, 2024];
@@ -268,7 +271,7 @@ class StudentGenerator extends UserGenerator {
     const yearsInSchool = Math.max(1, currentYear - enrollmentYear);
     
     return {
-      student_id: (enrollmentYear * 100000) + index,
+      student_id: ((enrollmentYear%100) * 100000) + index,
       student_credit: faker.number.int({ min: 0, max: yearsInSchool * 20 }),
       student_enrollment_year: enrollmentYear,
       student_admission_date: admissionDate,
@@ -288,11 +291,13 @@ class StudentGenerator extends UserGenerator {
     );
     
     // Use JSON-specific fields for JSON output
-    // const studentsForJson = students.map(student => 
-    //   Object.fromEntries(this.studentJsonFields.map(field => [field, student[field]]))
-    // );
-    
-    // await this.writeJSON(this.studentOutJson, studentsForJson);
+    const studentsForJson = students.map((student, index) => ({
+      student_id: student.student_id.toString(),
+      user_email: users[index].user_email,
+      user_password: 'student1',
+    }));
+
+    await this.writeJSON(this.studentOutJson, studentsForJson);
     await this.writeCSV(this.studentOutCsv, this.studentFields, students, false);
     return { users, students };
   }
@@ -307,7 +312,7 @@ if (process.argv[1] && path.basename(process.argv[1]) === path.basename(import.m
     const courses = await cg.generate();
     const clg = new ClassGenerator({ cwd: process.cwd() });
     await clg.generate(courses);
-    fs.copyFileSync("data/users.json", "../k6/data/courseRegistration/users.json")
+    fs.copyFileSync("data/students.json", "../k6/data/courseRegistration/students.json")
   })();
 }
 

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" 
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" 
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" 
+             xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" 
+             xmlns:flowable="http://flowable.org/dmn"
+             xmlns:design="http://flowable.org/design"
+             id="definition_kiemTraDieuKienTinChi" 
+             name="KiemTraDieuKienTinChi" 
+             namespace="http://www.flowable.org/dmn">
+  <decision id="kiemTraDieuKienTinChi" name="KiemTraDieuKienTinChi">
+    <decisionTable id="decisionTable_kiemTraDieuKienTinChi" hitPolicy="FIRST">
+      
+      <input label="Loại sinh viên">
+        <inputExpression id="inputExpression_1" typeRef="string">
+          <text>student_type</text>
+        </inputExpression>
+      </input>
+      <input label="Tình trạng học tập">
+        <inputExpression id="inputExpression_2" typeRef="string">
+          <text>academic_status</text>
+        </inputExpression>
+      </input>
+      <input label="Tổng số tín chỉ đã đăng ký">
+        <inputExpression id="inputExpression_3" typeRef="number">
+          <text>total_registered_credits</text>
+        </inputExpression>
+      </input>
+      <input label="Được chấp thuận đặc biệt">
+        <inputExpression id="inputExpression_4" typeRef="boolean">
+          <text>special_approval</text>
+        </inputExpression>
+      </input>
+      
+      <output id="outputExpression_1" label="Kết quả" name="thoa_dieu_kien_tin_chi" typeRef="boolean">
+        
+      </output>
+      
+      <rule id="rule1">
+        <inputEntry id="inputEntry_1_1"><text><![CDATA[== CQ]]></text></inputEntry><inputEntry id="inputEntry_2_1"><text><![CDATA[== GOOD]]></text></inputEntry><inputEntry id="inputEntry_3_1"><text><![CDATA[<= 21]]></text></inputEntry><inputEntry id="inputEntry_4_1"><text><![CDATA[-]]></text></inputEntry>
+        <outputEntry id="outputEntry_1_1"><text><![CDATA[true]]></text></outputEntry>
+      </rule>
+      <rule id="rule2">
+        <inputEntry id="inputEntry_1_2"><text><![CDATA[== CQ]]></text></inputEntry><inputEntry id="inputEntry_2_2"><text><![CDATA[== EXCELLENT]]></text></inputEntry><inputEntry id="inputEntry_3_2"><text><![CDATA[<= 25]]></text></inputEntry><inputEntry id="inputEntry_4_2"><text><![CDATA[== true]]></text></inputEntry>
+        <outputEntry id="outputEntry_1_2"><text><![CDATA[true]]></text></outputEntry>
+      </rule>
+      <rule id="rule1765706477158">
+        <inputEntry id="inputEntry_1_3"><text><![CDATA[== CQ]]></text></inputEntry><inputEntry id="inputEntry_2_3"><text><![CDATA[-]]></text></inputEntry><inputEntry id="inputEntry_3_3"><text><![CDATA[> 21]]></text></inputEntry><inputEntry id="inputEntry_4_3"><text><![CDATA[== false]]></text></inputEntry>
+        <outputEntry id="outputEntry_1_3"><text><![CDATA[false]]></text></outputEntry>
+      </rule>
+      <rule id="rule1765706503707">
+        <inputEntry id="inputEntry_1_4"><text><![CDATA[== VLVH]]></text></inputEntry><inputEntry id="inputEntry_2_4"><text><![CDATA[-]]></text></inputEntry><inputEntry id="inputEntry_3_4"><text><![CDATA[<= 17]]></text></inputEntry><inputEntry id="inputEntry_4_4"><text><![CDATA[-]]></text></inputEntry>
+        <outputEntry id="outputEntry_1_4"><text><![CDATA[true]]></text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  
+  <!-- DMNDI section for diagram information -->
+  <dmndi:DMNDI></dmndi:DMNDI>
+</definitions>

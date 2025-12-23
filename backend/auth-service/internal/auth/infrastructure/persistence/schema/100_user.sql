@@ -20,7 +20,8 @@ CREATE TABLE
         user_is_foreign BOOLEAN NOT NULL DEFAULT FALSE,
 
         user_created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        user_updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        user_updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
 
         -- Email phải kết thúc bằng @hcmut.edu.vn
         CONSTRAINT chk_user_email_hcmut
@@ -46,28 +47,39 @@ CREATE TABLE
 -- +goose StatementBegin
 CREATE TABLE
     IF NOT EXISTS go_student (
+        -- IDENTITY
         student_id VARCHAR(255) PRIMARY KEY,
+        user_id INT NOT NULL UNIQUE,
+        student_department_id SMALLINT NOT NULL,
         student_enrollment_year SMALLINT NOT NULL,
-        student_type VARCHAR(50) NOT NULL DEFAULT 'CHINH_QUY',
-        student_program VARCHAR(100) NOT NULL DEFAULT 'DAI_TRA',
         student_admission_date DATE NOT NULL,
         student_graduation_date DATE,
+
+        -- ENROLLMENT/PROGRAM
+        student_type VARCHAR(50) NOT NULL DEFAULT 'CQ', -- CQ, B2, VLVH, DTTXa, THCQ, THBS, THCC, THDT, TSCQ, TSDT
+        student_program VARCHAR(100) NOT NULL DEFAULT 'DAI_TRA',
+
+        -- ACADEMIC STATUS
         student_status VARCHAR(50) NOT NULL DEFAULT 'DANG_HOC',
+        student_academic_level SMALLINT NOT NULL DEFAULT 1,
+        student_warning_count SMALLINT NOT NULL DEFAULT 0,
+
+        -- ACADEMIC PERFORMANCE
         student_credit SMALLINT NOT NULL DEFAULT 0,
         student_gpa DECIMAL(8, 2) NOT NULL DEFAULT 0.0,
-        student_training_level VARCHAR(20) NOT NULL DEFAULT 'NAM_1',
-        student_english_level VARCHAR(20) NOT NULL DEFAULT 'DAT_NAM_1',
-        student_english_certificate_score DECIMAL(5, 2), 
-        student_english_certificate_expiry DATE,
+
+        -- QUALIFICATION & CERTIFICATES
+        student_english_certificate BOOLEAN NOT NULL DEFAULT FALSE,
         student_it_certificate BOOLEAN NOT NULL DEFAULT FALSE, 
         student_military_education BOOLEAN NOT NULL DEFAULT FALSE,
         student_physical_education BOOLEAN NOT NULL DEFAULT FALSE, 
-        student_warning_count SMALLINT NOT NULL DEFAULT 0,
-        student_max_credit_per_semester SMALLINT NOT NULL DEFAULT 21,
-        student_min_credit_per_semester SMALLINT NOT NULL DEFAULT 11, 
+        student_community_service_hours SMALLINT NOT NULL DEFAULT 0,
+
+        -- CONSTRAINT / POLICY
+        student_max_credits INT NOT NULL DEFAULT 132,
+
+        -- PRIORITY
         student_priority_group VARCHAR(20),
-        student_department_id SMALLINT NOT NULL,
-        user_id INT NOT NULL UNIQUE,
         CONSTRAINT fk_go_student_go_user FOREIGN KEY (user_id) REFERENCES go_user (user_id) ON DELETE CASCADE
     );
 
