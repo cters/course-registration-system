@@ -22,6 +22,7 @@ type CreateAccountRes struct {
 	Username    string `json:"name" example:"Nguyen Van A"`
 	UserEmail   string `json:"email" example:"example1@hcmut.edu.vn"`
 	UserPhone   string `json:"phone" example:"0987654321"`
+	StudentID   string `json:"student_id" example:"2212001"`
 }
 
 type MessageRes struct {
@@ -41,6 +42,7 @@ type UserLoginRes struct {
 	Username    string `json:"name" example:"Nguyen Van A"`
 	UserEmail   string `json:"email" example:"user@example.com"`
 	UserPhone   string `json:"phone" example:"0987654321"`
+	StudentID   string `json:"student_id " example:"2212001"`
 	Token       string `json:"token" example:"eyJhbGciOi..."` // truncated JWT
 }
 
@@ -51,6 +53,7 @@ type GetUserByIdRes struct {
 	Username    string `json:"name" example:"Nguyen Van A"`
 	UserEmail   string `json:"email" example:"user@example.com"`
 	UserPhone   string `json:"phone" example:"0987654321"`
+	StudentID   string `json:"student_id" example:"S12345678"`
 	// Role        string `json:"role" example:"student"`
 }
 
@@ -60,4 +63,5 @@ type MeRes struct {
 	Username    string `json:"username"`
 	UserEmail   string `json:"user_email"`
 	UserPhone   string `json:"user_phone"`
+	StudentID   string `json:"student_id"`
 }

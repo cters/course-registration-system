@@ -18,6 +18,7 @@ type Account struct {
 	UserEthnicity       string
 	UserReligion        string
 	UserIsForeign       bool
+	StudentID 	   string
 }
 
 // ChangeName thể hiện rule đổi tên ở domain layer (ví dụ: trim khoảng trắng).

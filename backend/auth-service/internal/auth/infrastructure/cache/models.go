@@ -7,6 +7,7 @@ type UserSessionData struct {
 	UserName     string
 	UserEmail    string
 	UserPhone    string
+	StudentID   string
 	Status       string
 	CreatedAt    int64
 }
@@ -25,6 +26,7 @@ type CacheableUserProfile struct {
 	UserEthnicity    string `json:"user_ethnicity"`
 	UserReligion     string `json:"user_religion"`
 	UserIsForeign    bool   `json:"user_is_foreign"`
+	StudentID        string `json:"student_id"`
 }
 
 type CacheableStudentFacts struct {
