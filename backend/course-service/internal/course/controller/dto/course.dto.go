@@ -3,14 +3,14 @@ package dto
 // CreateCourseReq đại diện cho request tạo một học phần (course) mới.
 type CreateCourseReq struct {
 	SubjectID     string `json:"subject_id" validate:"required"`           // ID của môn học
-	CourseSemester    string `json:"course_semester" validate:"required"`          // Học kỳ (VD: "2025-1")
+	SemesterID    int32 `json:"semester_id" validate:"required"`          // Học kỳ (VD: "2025-1")
 }
 
 // CreateCourseRes đại diện cho response sau khi tạo học phần thành công.
 type CreateCourseRes struct {
 	CourseID int32 `json:"course_id"` // ID của học phần vừa được tạo
 	SubjectID    string `json:"subject_id"`          // ID của môn học
-	CourseSemester   string `json:"course_semester"`        // Học kỳ
+	SemesterID   int32 `json:"semester_id"`        // Học kỳ
 }
 
 // GetCourseBySubjectIdAndTermReq là request để lấy danh sách học phần theo môn học và học kỳ.
@@ -21,14 +21,22 @@ type GetCourseBySubjectIdAndTermReq struct {
 
 // GetCourseBySubjectIdAndTermRes là response chứa danh sách các học phần theo môn học và học kỳ.
 type GetCourseBySubjectIdAndTermRes struct {
-	Courses []Course `json:"courses"` // Danh sách các học phần tương ứng
+	Courses []SearchCourseBySubjectIdAndTerm `json:"courses"` // Danh sách các học phần tương ứng
+}
+
+type SearchCourseBySubjectIdAndTerm struct {
+	CourseID      int32
+	SemesterID int32
+	SubjectID     string
+	SubjectTitle  string
+	SubjectCredit int32
 }
 
 // Course đại diện cho thông tin chi tiết của một học phần.
 type Course struct {
 	CourseID          int32  `json:"course_id"`            // ID của học phần
 	SubjectID         string `json:"subject_id"`           // ID của môn học
-	CourseSemester    string `json:"course_semester"`          // Học kỳ
+	SemesterID    int32 `json:"semester_id"`          // Học kỳ
 }
 
 type Courses []Course 
@@ -37,14 +45,14 @@ type Courses []Course
 type GetCourseByIdRes struct {
 	CourseID          int32  `json:"course_id"`            // ID của học phần
 	SubjectID         string `json:"subject_id"`           // ID của môn học
-	CourseSemester    string `json:"course_semester"`          // Học kỳ
+	SemesterID    int32 `json:"semester_id"`          // Học kỳ
 }
 
 
 type GetFullCourseInfoByIdRes struct {
 	CourseID          int32  `json:"course_id"`
 	SubjectID         string `json:"subject_id"`
-	CourseSemester    string `json:"course_semester"`
+	SemesterID    int32 `json:"semester_id"`
 	SubjectTitle      string `json:"subject_title"`
 	SubjectCredit     int32 `json:"subject_credit"`
 	SubjectNote       string `json:"subject_note"`
@@ -54,14 +62,14 @@ type GetFullCourseInfoByIdRes struct {
 type UpdateCourseReq struct {
 	CourseID          int32  `json:"course_id" validate:"required"`              // ID của học phần
 	SubjectID         string `json:"subject_id" validate:"required"`             // ID của môn học
-	CourseSemester    string `json:"course_semester" validate:"required"`            // Học kỳ
+	SemesterID    int32 `json:"semester_id" validate:"required"`            // Học kỳ
 }
 
 // UpdateCourseRes đại diện cho response sau khi cập nhật học phần thành công.
 type UpdateCourseRes struct {
 	CourseID          int32  `json:"course_id"`           // ID của học phần
 	SubjectID         string `json:"subject_id"`          // ID của môn học
-	CourseSemester    string `json:"course_semester"`         // Học kỳ
+	SemesterID    int32 `json:"semester_id"`         // Học kỳ
 }
 
 // DeleteCourseReq là request dùng để xóa một học phần theo CourseID.

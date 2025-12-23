@@ -30,7 +30,7 @@ func (q *Queries) CheckStudentTakeCourse(ctx context.Context, arg CheckStudentTa
 }
 
 const countStudentCreditsInSemester = `-- name: CountStudentCreditsInSemester :one
-SELECT COALESCE(SUM(CAST(credits_earned AS DECIMAL)), 0) as total_credits
+SELECT COALESCE(SUM(CAST(subject_credits AS DECIMAL)), 0) as total_credits
 FROM go_student_course_term
 WHERE student_id = $1 AND semester_id = $2 AND status = 'completed'
 `
@@ -50,7 +50,7 @@ func (q *Queries) CountStudentCreditsInSemester(ctx context.Context, arg CountSt
 const createStudentCourseTerm = `-- name: CreateStudentCourseTerm :exec
 INSERT INTO go_student_course_term (
     student_id, course_id, class_id, semester_id,
-    registration_date, grade, status, credits_earned
+    registration_date, grade, status, subject_credits 
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 )
@@ -64,7 +64,7 @@ type CreateStudentCourseTermParams struct {
 	RegistrationDate sql.NullTime
 	Grade            sql.NullString
 	Status           string
-	CreditsEarned    sql.NullString
+	SubjectCredits   int32
 }
 
 func (q *Queries) CreateStudentCourseTerm(ctx context.Context, arg CreateStudentCourseTermParams) error {
@@ -76,7 +76,7 @@ func (q *Queries) CreateStudentCourseTerm(ctx context.Context, arg CreateStudent
 		arg.RegistrationDate,
 		arg.Grade,
 		arg.Status,
-		arg.CreditsEarned,
+		arg.SubjectCredits,
 	)
 	return err
 }
@@ -91,7 +91,7 @@ func (q *Queries) DeleteStudentCourseTerm(ctx context.Context, id int32) error {
 }
 
 const getCourseStudents = `-- name: GetCourseStudents :many
-SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, credits_earned, created_at, updated_at FROM go_student_course_term
+SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, subject_credits, created_at, updated_at FROM go_student_course_term
 WHERE course_id = $1
 ORDER BY registration_date DESC
 `
@@ -115,7 +115,7 @@ func (q *Queries) GetCourseStudents(ctx context.Context, courseID int32) ([]GoSt
 			&i.RegistrationDate,
 			&i.Grade,
 			&i.Status,
-			&i.CreditsEarned,
+			&i.SubjectCredits,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -133,7 +133,7 @@ func (q *Queries) GetCourseStudents(ctx context.Context, courseID int32) ([]GoSt
 }
 
 const getStudentAccumulatedCredits = `-- name: GetStudentAccumulatedCredits :one
-SELECT COALESCE(SUM(CAST(credits_earned AS DECIMAL)), 0) as accumulated_credits
+SELECT COALESCE(SUM(CAST(subject_credits AS DECIMAL)), 0) as accumulated_credits
 FROM go_student_course_term
 WHERE student_id = $1 AND status = 'completed'
 `
@@ -146,7 +146,7 @@ func (q *Queries) GetStudentAccumulatedCredits(ctx context.Context, studentID st
 }
 
 const getStudentCourseHistory = `-- name: GetStudentCourseHistory :many
-SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, credits_earned, created_at, updated_at FROM go_student_course_term
+SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, subject_credits, created_at, updated_at FROM go_student_course_term
 WHERE student_id = $1
 ORDER BY semester_id DESC, registration_date DESC
 `
@@ -170,7 +170,7 @@ func (q *Queries) GetStudentCourseHistory(ctx context.Context, studentID string)
 			&i.RegistrationDate,
 			&i.Grade,
 			&i.Status,
-			&i.CreditsEarned,
+			&i.SubjectCredits,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -188,7 +188,7 @@ func (q *Queries) GetStudentCourseHistory(ctx context.Context, studentID string)
 }
 
 const getStudentCourseTermByID = `-- name: GetStudentCourseTermByID :one
-SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, credits_earned, created_at, updated_at FROM go_student_course_term WHERE id = $1
+SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, subject_credits, created_at, updated_at FROM go_student_course_term WHERE id = $1
 `
 
 func (q *Queries) GetStudentCourseTermByID(ctx context.Context, id int32) (GoStudentCourseTerm, error) {
@@ -204,7 +204,7 @@ func (q *Queries) GetStudentCourseTermByID(ctx context.Context, id int32) (GoStu
 		&i.RegistrationDate,
 		&i.Grade,
 		&i.Status,
-		&i.CreditsEarned,
+		&i.SubjectCredits,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -212,7 +212,7 @@ func (q *Queries) GetStudentCourseTermByID(ctx context.Context, id int32) (GoStu
 }
 
 const getStudentCourseTermByStudentAndCourse = `-- name: GetStudentCourseTermByStudentAndCourse :one
-SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, credits_earned, created_at, updated_at FROM go_student_course_term
+SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, subject_credits, created_at, updated_at FROM go_student_course_term
 WHERE student_id = $1 AND course_id = $2 AND semester_id = $3
 `
 
@@ -235,7 +235,7 @@ func (q *Queries) GetStudentCourseTermByStudentAndCourse(ctx context.Context, ar
 		&i.RegistrationDate,
 		&i.Grade,
 		&i.Status,
-		&i.CreditsEarned,
+		&i.SubjectCredits,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -243,7 +243,7 @@ func (q *Queries) GetStudentCourseTermByStudentAndCourse(ctx context.Context, ar
 }
 
 const getStudentCoursesInSemester = `-- name: GetStudentCoursesInSemester :many
-SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, credits_earned, created_at, updated_at FROM go_student_course_term
+SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, subject_credits, created_at, updated_at FROM go_student_course_term
 WHERE student_id = $1 AND semester_id = $2
 ORDER BY registration_date DESC
 `
@@ -272,7 +272,7 @@ func (q *Queries) GetStudentCoursesInSemester(ctx context.Context, arg GetStuden
 			&i.RegistrationDate,
 			&i.Grade,
 			&i.Status,
-			&i.CreditsEarned,
+			&i.SubjectCredits,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -290,7 +290,7 @@ func (q *Queries) GetStudentCoursesInSemester(ctx context.Context, arg GetStuden
 }
 
 const getStudentPassedCourses = `-- name: GetStudentPassedCourses :many
-SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, credits_earned, created_at, updated_at FROM go_student_course_term
+SELECT id, student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, subject_credits, created_at, updated_at FROM go_student_course_term
 WHERE student_id = $1 AND status = 'completed' AND grade >= 3.0
 ORDER BY semester_id DESC
 `
@@ -314,7 +314,7 @@ func (q *Queries) GetStudentPassedCourses(ctx context.Context, studentID string)
 			&i.RegistrationDate,
 			&i.Grade,
 			&i.Status,
-			&i.CreditsEarned,
+			&i.SubjectCredits,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -333,15 +333,15 @@ func (q *Queries) GetStudentPassedCourses(ctx context.Context, studentID string)
 
 const updateStudentCourseTerm = `-- name: UpdateStudentCourseTerm :exec
 UPDATE go_student_course_term
-SET grade = $2, status = $3, credits_earned = $4, updated_at = CURRENT_TIMESTAMP
+SET grade = $2, status = $3, subject_credits = $4, updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
 `
 
 type UpdateStudentCourseTermParams struct {
-	ID            int32
-	Grade         sql.NullString
-	Status        string
-	CreditsEarned sql.NullString
+	ID             int32
+	Grade          sql.NullString
+	Status         string
+	SubjectCredits int32
 }
 
 func (q *Queries) UpdateStudentCourseTerm(ctx context.Context, arg UpdateStudentCourseTermParams) error {
@@ -349,7 +349,7 @@ func (q *Queries) UpdateStudentCourseTerm(ctx context.Context, arg UpdateStudent
 		arg.ID,
 		arg.Grade,
 		arg.Status,
-		arg.CreditsEarned,
+		arg.SubjectCredits,
 	)
 	return err
 }

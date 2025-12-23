@@ -78,7 +78,7 @@ func (s *sCourseInfo) GetFullCourseInfoById(ctx context.Context, courseID int32)
 		courseDTO := &appdto.FullCourseInfo{
 			CourseID:                              course.CourseID,
 			SubjectID:                             course.SubjectID,
-			CourseSemester:                        course.CourseSemester,
+			SemesterID:                        course.SemesterID,
 			SubjectTitle:                          course.SubjectTitle,
 			SubjectCredit:                         course.SubjectCredit,
 			SubjectGraduationType:                 course.SubjectGraduationType,
@@ -171,7 +171,7 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *a
 		courseDTO := &appdto.Course{
 			CourseID:          course.CourseID,
 			SubjectID:         course.SubjectID,
-			CourseSemester:    course.CourseSemester,
+			SemesterID:    course.SemesterID,
 		}
 
 		// Convert to cache model (lightweight summary with subject title)
@@ -222,8 +222,8 @@ func (s *sCourseInfo) GetCourseById(ctx context.Context, courseID int32) (out *a
 	return out, nil
 }
 
-func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (out *appdto.Courses, err error) {
-	cacheKey := cache.BuildCourseBySubjectTermKey(subjectID, term)
+func (s *sCourseInfo) GetCourseBySubjectIdAndSemesterId(ctx context.Context, subjectID string, semesterID int32) (out *appdto.SearchCoursesBySubjectCodeAppDTOs, err error) {
+	cacheKey := cache.BuildCourseBySubjectSemesterKey(subjectID, semesterID)
 
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
@@ -232,12 +232,12 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 		}
 
 		// PERF: Use jsoniter decoder with bytes reader (faster than Unmarshal)
-		var cacheModels []cache.CacheableCourseSummary
+		var cacheModels []cache.CacheableSearchCourse
 		decoder := serialization.JSON.NewDecoder(bytes.NewReader(cachedData))
 		if decodeErr := decoder.Decode(&cacheModels); decodeErr == nil {
-			courses := make(appdto.Courses, len(cacheModels))
+			courses := make(appdto.SearchCoursesBySubjectCodeAppDTOs, len(cacheModels))
 			for i, model := range cacheModels {
-				courses[i] = *cache.MapCacheSummaryToCourse(&model)
+				courses[i] = *cache.MapCacheSearchCourseToDTO(&model)
 			}
 			return &courses, nil
 		}
@@ -247,8 +247,8 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 	}
 
 	// PERF: Use singleflight to prevent cache stampede on concurrent cache misses
-	result, err, _ := s.singleflight.Do(cacheKey, func() (interface{}, error) {
-		entityCourses, err := s.courseRepo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
+		result, err, _ := s.singleflight.Do(cacheKey, func() (interface{}, error) {
+			entityCourses, err := s.courseRepo.GetCourseBySubjectIdAndSemesterId(ctx, subjectID, semesterID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytes, 1*time.Minute).Err()
@@ -263,21 +263,25 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 		}
 
 		// Convert to cache models (lightweight summaries)
-		cacheModels := make([]cache.CacheableCourseSummary, 0, len(entityCourses))
+		cacheModels := make([]cache.CacheableSearchCourse, 0, len(entityCourses))
 		for _, ec := range entityCourses {
-			cacheModels = append(cacheModels, *cache.MapCourseToCacheSummary(&appdto.Course{
+			cacheModels = append(cacheModels, *cache.MapSearchCourseToCacheSummary(&appdto.SearchCoursesBySubjectCodeAppDTO{
 				CourseID:          ec.CourseID,
 				SubjectID:         ec.SubjectID,
-				CourseSemester:    ec.CourseSemester,
-			}, ""))
+				SemesterID:    ec.SemesterID,
+				SubjectTitle:      ec.SubjectTitle,
+				SubjectCredit:     ec.SubjectCredit,
+			}))
 		}
 
-		courses := make(appdto.Courses, 0, len(entityCourses))
+		courses := make(appdto.SearchCoursesBySubjectCodeAppDTOs, 0, len(entityCourses))
 		for _, ec := range entityCourses {
-			courses = append(courses, appdto.Course{
+			courses = append(courses, appdto.SearchCoursesBySubjectCodeAppDTO{
 				CourseID:          ec.CourseID,
 				SubjectID:         ec.SubjectID,
-				CourseSemester:    ec.CourseSemester,
+				SemesterID:    ec.SemesterID,
+				SubjectTitle:      ec.SubjectTitle,
+				SubjectCredit:     ec.SubjectCredit,
 			})
 		}
 
@@ -301,7 +305,7 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 		// Use buffer bytes for caching with course list TTL - async to reduce tail latency
 		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
 			if err := s.redisClient.Set(ctxAsync, cacheKey, cachedBytes, cache.CourseListTTL).Err(); err != nil {
-				cache.LogCacheError(s.logger, "set_courses_by_subject_term", err)
+				cache.LogCacheError(s.logger, "set_courses_by_subject_semester", err)
 			}
 			return nil
 		})
@@ -319,7 +323,7 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID
 	}
 
 	// Ép kiểu kết quả trả về
-	out, ok := result.(*appdto.Courses)
+	out, ok := result.(*appdto.SearchCoursesBySubjectCodeAppDTOs)
 	if !ok {
 		s.logger.Error("Invalid type assertion for GetCourseBySubjectIdAndTerm result")
 		return nil, response.NewInternalServerError(errors.New("type assertion failed"))

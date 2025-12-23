@@ -21,7 +21,7 @@ type (
 
 		GetFullCourseInfoById(ctx context.Context, courseID int32) (out *appdto.FullCourseInfo, err error)
 
-		GetCourseBySubjectIdAndTerm(ctx context.Context, subjectID string, term string) (out *appdto.Courses, err error)
+		GetCourseBySubjectIdAndSemesterId(ctx context.Context, subjectID string, semesterID int32) (out *appdto.SearchCoursesBySubjectCodeAppDTOs, err error)
 
 		SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*appdto.Subject, error)
 	}

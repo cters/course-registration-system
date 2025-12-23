@@ -1,7 +1,7 @@
 -- name: CreateStudentCourseTerm :exec
 INSERT INTO go_student_course_term (
     student_id, course_id, class_id, semester_id,
-    registration_date, grade, status, credits_earned
+    registration_date, grade, status, subject_credits 
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8
 );
@@ -35,7 +35,7 @@ ORDER BY semester_id DESC;
 
 -- name: UpdateStudentCourseTerm :exec
 UPDATE go_student_course_term
-SET grade = $2, status = $3, credits_earned = $4, updated_at = CURRENT_TIMESTAMP
+SET grade = $2, status = $3, subject_credits = $4, updated_at = CURRENT_TIMESTAMP
 WHERE id = $1;
 
 -- name: DeleteStudentCourseTerm :exec
@@ -48,11 +48,11 @@ SELECT EXISTS(
 ) AS taken;
 
 -- name: CountStudentCreditsInSemester :one
-SELECT COALESCE(SUM(CAST(credits_earned AS DECIMAL)), 0) as total_credits
+SELECT COALESCE(SUM(CAST(subject_credits AS DECIMAL)), 0) as total_credits
 FROM go_student_course_term
 WHERE student_id = $1 AND semester_id = $2 AND status = 'completed';
 
 -- name: GetStudentAccumulatedCredits :one
-SELECT COALESCE(SUM(CAST(credits_earned AS DECIMAL)), 0) as accumulated_credits
+SELECT COALESCE(SUM(CAST(subject_credits AS DECIMAL)), 0) as accumulated_credits
 FROM go_student_course_term
 WHERE student_id = $1 AND status = 'completed';

@@ -85,7 +85,7 @@ type GoStudentCourseTerm struct {
 	RegistrationDate sql.NullTime
 	Grade            sql.NullString
 	Status           string
-	CreditsEarned    sql.NullString
+	SubjectCredits   int32
 	CreatedAt        sql.NullTime
 	UpdatedAt        sql.NullTime
 }

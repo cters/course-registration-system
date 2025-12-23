@@ -8,7 +8,6 @@ import (
 	httpDto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	repo "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/valueobject"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/cache"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
@@ -48,7 +47,7 @@ func (s *sCourseAdmin) deleteCourseCache(ctx context.Context, course *entity.Cou
 	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
 		// Prepare keys using cache package builders
 		idKey := cache.BuildCourseByIDKey(course.CourseID)
-		subjectKey := cache.BuildCourseBySubjectTermKey(course.SubjectID, course.CourseSemester)
+		subjectKey := cache.BuildCourseBySubjectSemesterKey(course.SubjectID, course.SemesterID)
 
 		// Pipeline for atomic deletion
 		pipe := s.redisClient.Pipeline()
@@ -71,25 +70,25 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 		return nil, response.NewNotFoundError("subject")
 	}
 
-	courseFound, err := s.courseRepo.CheckCourseBySubjectIdAndTerm(ctx, in.SubjectID, in.CourseSemester)
+	courseFound, err := s.courseRepo.CheckCourseBySubjectIdAndSemesterId(ctx, in.SubjectID, in.SemesterID)
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("check course by subject/term: %w", err))
 	}
 	if courseFound {
 		return nil, response.NewConflictError(map[string]any{
 			"subject_id": in.SubjectID,
-			"term":       in.CourseSemester,
+			"semester_id":       in.SemesterID,
 			"reason":     "course already exists for subject & term",
 		})
 	}
 
 	// Domain validation with value objects
-	semesterVO, err := valueobject.NewSemester(in.CourseSemester)
-	if err != nil {
-		return nil, response.NewValidationError(err.Error())
-	}
+	// semesterVO, err := valueobject.NewSemester(in.CourseSemester)
+	// if err != nil {
+	// 	return nil, response.NewValidationError(err.Error())
+	// }
 
-	course, err := entity.NewCourse(in.SubjectID, semesterVO)
+	course, err := entity.NewCourse(in.SubjectID, in.SemesterID)
 	if err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
@@ -101,14 +100,14 @@ func (s *sCourseAdmin) CreateCourse(ctx context.Context, in *httpDto.CreateCours
 
 	// Async invalidate course cache after create
 	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-		cacheKey := cache.BuildCourseBySubjectTermKey(in.SubjectID, in.CourseSemester)
+		cacheKey := cache.BuildCourseBySubjectSemesterKey(in.SubjectID, in.SemesterID)
 		return s.redisClient.Del(ctxAsync, cacheKey).Err()
 	})
 
 	return &httpDto.CreateCourseRes{
 		CourseID:          created.CourseID,
 		SubjectID:         created.SubjectID,
-		CourseSemester:    created.CourseSemester,
+		SemesterID:        created.SemesterID,
 	}, nil
 }
 
@@ -122,12 +121,12 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 	}
 
 	// Domain validation for updated values
-	semesterVO, err := valueobject.NewSemester(in.CourseSemester)
-	if err != nil {
-		return nil, response.NewValidationError(err.Error())
-	}
+	// semesterVO, err := valueobject.NewSemester(in.CourseSemester)
+	// if err != nil {
+	// 	return nil, response.NewValidationError(err.Error())
+	// }
 
-	course, err := entity.NewCourse(in.SubjectID, semesterVO)
+	course, err := entity.NewCourse(in.SubjectID, in.SemesterID)
 	if err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
@@ -142,15 +141,15 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
 		// Prepare keys using cache package builders
 		idKey := cache.BuildCourseByIDKey(updatedCourse.CourseID)
-		newSubjectKey := cache.BuildCourseBySubjectTermKey(updatedCourse.SubjectID, updatedCourse.CourseSemester)
-		oldSubjectKey := cache.BuildCourseBySubjectTermKey(oldCourse.SubjectID, oldCourse.CourseSemester)
+		newSubjectKey := cache.BuildCourseBySubjectSemesterKey(updatedCourse.SubjectID, updatedCourse.SemesterID)
+		oldSubjectKey := cache.BuildCourseBySubjectSemesterKey(oldCourse.SubjectID, oldCourse.SemesterID)
 
 		// Pipeline for atomic deletion
 		pipe := s.redisClient.Pipeline()
 		pipe.Del(ctxAsync, idKey)
 
 		// Check if subject/term changed
-		if updatedCourse.SubjectID != oldCourse.SubjectID || updatedCourse.CourseSemester != oldCourse.CourseSemester {
+		if updatedCourse.SubjectID != oldCourse.SubjectID || updatedCourse.SemesterID != oldCourse.SemesterID {
 			// Delete old subject_term key
 			pipe.Del(ctxAsync, oldSubjectKey)
 			// Delete new subject_term key (will be regenerated on next read)
@@ -169,7 +168,7 @@ func (s *sCourseAdmin) UpdateCourse(ctx context.Context, in *httpDto.UpdateCours
 	out = &httpDto.UpdateCourseRes{
 		CourseID:          updatedCourse.CourseID,
 		SubjectID:         updatedCourse.SubjectID,
-		CourseSemester:    updatedCourse.CourseSemester,
+		SemesterID:        updatedCourse.SemesterID,
 	}
 
 	return out, nil

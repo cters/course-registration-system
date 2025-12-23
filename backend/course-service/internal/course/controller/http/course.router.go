@@ -14,7 +14,7 @@ func RegisterCourseRoutes(rg *gin.RouterGroup, handler *CourseHandler) {
 
 		// Lấy full thông tin 1 course (gọi service GetFullCourseInfoById)
 		courseGroupPublic.GET("/full/:course_id", response.Wrap(handler.GetFullCourseInfoById))
-		courseGroupPublic.GET("", response.Wrap(handler.GetCourseBySubjectIdAndTerm))
+		courseGroupPublic.GET("", response.Wrap(handler.GetCourseBySubjectIdAndSemesterId))
 	}
 	// Register the routes for subject
 	subjectGroupPublic := rg.Group("/subject")

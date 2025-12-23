@@ -11,9 +11,18 @@ package cache
 type CacheableCourseSummary struct {
 	CourseID          int32  `json:"course_id"`
 	SubjectID         string `json:"subject_id"`
-	CourseSemester    string `json:"course_semester"`
+	SemesterID    int32 `json:"semester_id"`
 	// Denormalized: helps avoid JOIN with subject table
 	SubjectTitle string `json:"subject_title"`
+}
+
+type CacheableSearchCourse struct {
+	CourseID          int32  `json:"course_id"`
+	SubjectID         string `json:"subject_id"`
+	SemesterID    int32 `json:"semester_id"`
+	// Denormalized: helps avoid JOIN with subject table
+	SubjectTitle string `json:"subject_title"`
+	SubjectCredit int32 `json:"subject_credit"`
 }
 
 // CacheableCourseList wraps multiple summaries for bulk cache hit
@@ -31,7 +40,7 @@ type CacheableCourseSummary struct {
 type CacheableFullCourseInfo struct {
 	CourseID                              int32   `json:"course_id"`
 	SubjectID                             string  `json:"subject_id"`
-	CourseSemester                        string  `json:"course_semester"`
+	SemesterID                        int32   `json:"semester_id"`
 	SubjectTitle                          string  `json:"subject_title"`
 	SubjectCredit                         int32   `json:"subject_credit"`
 	SubjectGraduationType                 string  `json:"subject_graduation_type"`

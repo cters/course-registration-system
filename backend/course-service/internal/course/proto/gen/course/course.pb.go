@@ -622,16 +622,16 @@ func (x *GetClassesByIdsResponse) GetClasses() []*Class {
 }
 
 type Course struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	CourseID       int32                  `protobuf:"varint,1,opt,name=CourseID,proto3" json:"CourseID,omitempty"`
-	SubjectID      string                 `protobuf:"bytes,2,opt,name=SubjectID,proto3" json:"SubjectID,omitempty"`
-	CourseSemester string                 `protobuf:"bytes,3,opt,name=CourseSemester,proto3" json:"CourseSemester,omitempty"`
-	SubjectTitle   string                 `protobuf:"bytes,6,opt,name=SubjectTitle,proto3" json:"SubjectTitle,omitempty"`
-	SubjectCredit  int32                  `protobuf:"varint,7,opt,name=SubjectCredit,proto3" json:"SubjectCredit,omitempty"`
-	SubjectNote    string                 `protobuf:"bytes,8,opt,name=SubjectNote,proto3" json:"SubjectNote,omitempty"`
-	SubjectLevel   int32                  `protobuf:"varint,9,opt,name=SubjectLevel,proto3" json:"SubjectLevel,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CourseID      int32                  `protobuf:"varint,1,opt,name=CourseID,proto3" json:"CourseID,omitempty"`
+	SubjectID     string                 `protobuf:"bytes,2,opt,name=SubjectID,proto3" json:"SubjectID,omitempty"`
+	SemesterID    int32                  `protobuf:"varint,3,opt,name=SemesterID,proto3" json:"SemesterID,omitempty"`
+	SubjectTitle  string                 `protobuf:"bytes,6,opt,name=SubjectTitle,proto3" json:"SubjectTitle,omitempty"`
+	SubjectCredit int32                  `protobuf:"varint,7,opt,name=SubjectCredit,proto3" json:"SubjectCredit,omitempty"`
+	SubjectNote   string                 `protobuf:"bytes,8,opt,name=SubjectNote,proto3" json:"SubjectNote,omitempty"`
+	SubjectLevel  int32                  `protobuf:"varint,9,opt,name=SubjectLevel,proto3" json:"SubjectLevel,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Course) Reset() {
@@ -678,11 +678,11 @@ func (x *Course) GetSubjectID() string {
 	return ""
 }
 
-func (x *Course) GetCourseSemester() string {
+func (x *Course) GetSemesterID() int32 {
 	if x != nil {
-		return x.CourseSemester
+		return x.SemesterID
 	}
-	return ""
+	return 0
 }
 
 func (x *Course) GetSubjectTitle() string {
@@ -1640,11 +1640,13 @@ const file_internal_course_proto_course_proto_rawDesc = "" +
 	"\x16GetClassesByIdsRequest\x12\x1a\n" +
 	"\bClassIds\x18\x01 \x03(\x05R\bClassIds\"B\n" +
 	"\x17GetClassesByIdsResponse\x12'\n" +
-	"\aClasses\x18\x01 \x03(\v2\r.course.ClassR\aClasses\"\xfa\x01\n" +
+	"\aClasses\x18\x01 \x03(\v2\r.course.ClassR\aClasses\"\xf2\x01\n" +
 	"\x06Course\x12\x1a\n" +
 	"\bCourseID\x18\x01 \x01(\x05R\bCourseID\x12\x1c\n" +
-	"\tSubjectID\x18\x02 \x01(\tR\tSubjectID\x12&\n" +
-	"\x0eCourseSemester\x18\x03 \x01(\tR\x0eCourseSemester\x12\"\n" +
+	"\tSubjectID\x18\x02 \x01(\tR\tSubjectID\x12\x1e\n" +
+	"\n" +
+	"SemesterID\x18\x03 \x01(\x05R\n" +
+	"SemesterID\x12\"\n" +
 	"\fSubjectTitle\x18\x06 \x01(\tR\fSubjectTitle\x12$\n" +
 	"\rSubjectCredit\x18\a \x01(\x05R\rSubjectCredit\x12 \n" +
 	"\vSubjectNote\x18\b \x01(\tR\vSubjectNote\x12\"\n" +

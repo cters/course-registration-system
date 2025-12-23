@@ -18,15 +18,17 @@ JOIN go_subject s ON c.subject_id = s.subject_id
 WHERE c.course_id = $1;
 
 -- name: GetCourseBySubjectIdAndTerm :many
-SELECT course_id, subject_id, semester_id 
-FROM go_course 
-WHERE subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
-AND semester_id = $2;
-
--- name: ListCoursesByTerm :many
-SELECT * FROM go_course 
-WHERE semester_id = $1
-ORDER BY subject_id;
+SELECT
+    c.course_id,
+    c.subject_id,
+    c.semester_id,
+    s.subject_title,
+    s.subject_credit
+FROM go_course c
+JOIN go_subject s
+    ON c.subject_id = s.subject_id
+WHERE c.subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
+  AND c.semester_id = $2;
 
 -- name: UpdateCourseById :one
 UPDATE go_course

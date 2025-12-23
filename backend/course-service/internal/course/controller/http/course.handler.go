@@ -89,34 +89,33 @@ func (ch *CourseHandler) GetFullCourseInfoById(ctx *gin.Context) (res interface{
 	return mapAppFullCourseToHTTP(out), nil
 }
 
-// GetCourseBySubjectIdAndTerm godoc
+// GetCourseBySubjectIdAndSemesterId godoc
 // @Summary Tìm danh sách khóa học theo môn học và học kỳ
 // @Description Trả về danh sách các khóa học dựa trên subject_id và term
 // @Tags Course
 // @Accept json
 // @Produce json
 // @Param subject_id query string false "ID môn học"
-// @Param semester query string true "Học kỳ (term)"
+// @Param semester_id query int true "Học kỳ (term)"
 // @Success 200 {object} response.StatusResponse{data=dto.GetCourseBySubjectIdAndTermRes}
 // @Failure 400 {object} response.APIError
 // @Failure 404 {object} response.APIError
 // @Failure 500 {object} response.APIError
 // @Router /course [get]
-func (ch *CourseHandler) GetCourseBySubjectIdAndTerm(ctx *gin.Context) (res interface{}, err error) {
-	// var req dto.GetCourseBySubjectIdAndTermReq
-	// if err := ctx.ShouldBindJSON(&req); err != nil {
-	// 	return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request data", err.Error())
-	// }
+func (ch *CourseHandler) GetCourseBySubjectIdAndSemesterId(ctx *gin.Context) (res interface{}, err error) {
 	subjectID := ctx.Query("subject_id")
-	term := ctx.Query("semester")
+	semesterID, err := strconv.Atoi(ctx.Query("semester_id"))
+	if err != nil {
+		return nil, response.NewValidationError("semester_id must be a valid integer")
+	}
 
-	out, err := ch.courseInfo.GetCourseBySubjectIdAndTerm(ctx, subjectID, term)
+	out, err := ch.courseInfo.GetCourseBySubjectIdAndSemesterId(ctx, subjectID, int32(semesterID))
 	if err != nil {
 		return nil, err
 	}
 
 	// Return the list of courses in the response
-	return mapAppCoursesToHTTP(out), nil
+	return mapSearchCoursesToHTTP(out), nil
 }
 
 // CreateCourse godoc
@@ -240,6 +239,25 @@ func NewCourseHandler(
 	}
 }
 
+func mapSearchCoursesToHTTP(appCourses *appdto.SearchCoursesBySubjectCodeAppDTOs) *dto.GetCourseBySubjectIdAndTermRes {
+	if appCourses == nil {
+		return nil
+	}
+	out := make([]dto.SearchCourseBySubjectIdAndTerm, 0, len(*appCourses))
+	for _, course := range *appCourses {
+		out = append(out, dto.SearchCourseBySubjectIdAndTerm{
+			CourseID:          course.CourseID,
+			SubjectID:         course.SubjectID,
+			SemesterID:    course.SemesterID,
+			SubjectTitle:      course.SubjectTitle,
+			SubjectCredit:     course.SubjectCredit,
+		})
+	}
+	return &dto.GetCourseBySubjectIdAndTermRes{
+		Courses: out,
+	}
+}
+
 func mapAppCourseToHTTP(appCourse *appdto.Course) *dto.GetCourseByIdRes {
 	if appCourse == nil {
 		return nil
@@ -247,7 +265,7 @@ func mapAppCourseToHTTP(appCourse *appdto.Course) *dto.GetCourseByIdRes {
 	return &dto.GetCourseByIdRes{
 		CourseID:          appCourse.CourseID,
 		SubjectID:         appCourse.SubjectID,
-		CourseSemester:    appCourse.CourseSemester,
+		SemesterID:    appCourse.SemesterID,
 	}
 }
 
@@ -258,7 +276,7 @@ func mapAppFullCourseToHTTP(appCourse *appdto.FullCourseInfo) *dto.GetFullCourse
 	return &dto.GetFullCourseInfoByIdRes{
 		CourseID:          appCourse.CourseID,
 		SubjectID:         appCourse.SubjectID,
-		CourseSemester:    appCourse.CourseSemester,
+		SemesterID:    appCourse.SemesterID,
 		SubjectTitle:      appCourse.SubjectTitle,
 		SubjectCredit:     appCourse.SubjectCredit,
 		SubjectNote:       appCourse.SubjectNote,
@@ -274,7 +292,7 @@ func mapAppCoursesToHTTP(appCourses *appdto.Courses) *dto.Courses {
 		out = append(out, dto.Course{
 			CourseID:          course.CourseID,
 			SubjectID:         course.SubjectID,
-			CourseSemester:    course.CourseSemester,
+			SemesterID:    course.SemesterID,
 		})
 	}
 	result := dto.Courses(out)

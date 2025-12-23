@@ -45,14 +45,14 @@ func BuildCourseByIDKey(courseID int32) string {
 
 // BuildCourseBySubjectTermKey creates cache key for courses by subject and term
 // PERF: Pre-allocates to avoid fmt.Sprintf overhead (estimated at ~50 chars)
-func BuildCourseBySubjectTermKey(subjectID, term string) string {
-	// Estimate: "course:subject_term:" (19) + len(subjectID) + ":" (1) + len(term)
-	estimatedCap := 19 + len(subjectID) + 1 + len(term)
+func BuildCourseBySubjectSemesterKey(subjectID string, semesterID int32) string {
+	// Estimate: "course:subject_semester:" (27) + len(subjectID) + ":" (1) + len(term)
+	estimatedCap := 27 + len(subjectID) + 1 + 10
 	b := make([]byte, 0, estimatedCap)
 	b = append(b, courseBySubjectTermPrefix...)
 	b = append(b, subjectID...)
 	b = append(b, ':')
-	b = append(b, term...)
+	b = strconv.AppendInt(b, int64(semesterID), 10)
 	return string(b)
 }
 
