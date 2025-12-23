@@ -9,7 +9,7 @@ export function CourseBaseCells({ course }: { course: Course }) {
         <IdChip text={course.code} />
       </td>
       <td colSpan={3}>
-        <strong>{course.name}</strong>
+        <strong>{course.name ?? "Unknown"}</strong>
       </td>
       <td className="text-center">
         <CreditChip credits={course.credits} />

@@ -1,5 +1,5 @@
 export type Course = {
-  id: number;
+  id: string;
   code: string;
   name: string;
   credits: number;

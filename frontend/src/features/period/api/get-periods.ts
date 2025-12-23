@@ -1,4 +1,4 @@
-import { api } from "@shared/lib/api-client";
+import { api } from "@shared/api/api-client";
 import type { Period, PeriodRaw } from "../model/types";
 import { isOk, type APIResponse } from "@shared/api/types";
 import { env, isDev } from "@shared/config/env";

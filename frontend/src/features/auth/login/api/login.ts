@@ -1,5 +1,5 @@
 import { APIResponse } from "@shared/api/types";
-import { api } from "@shared/lib/api-client";
+import { api } from "@shared/api/api-client";
 import type { AuthResponse } from "./types";
 import type { LoginInput } from "../model/schema";
 

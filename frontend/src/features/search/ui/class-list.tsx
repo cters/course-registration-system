@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { ClassCard } from "@entities/course-class/ui/class-card";
 import { BASE_CLASS_COLUMNS, SCHEDULE_COLUMNS } from "@entities/course-class";
 
-export function ClassList({ courseId }: { courseId: number }) {
+export function ClassList({ courseId }: { courseId: string }) {
   const classColumns = [
     ...BASE_CLASS_COLUMNS,
     {

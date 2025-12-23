@@ -3,31 +3,34 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { registerClass } from "../api/register-class";
 import { getUserIdClient } from "@shared/lib/auth/get-user-id";
-import { RegisterClassReq } from "../api/types";
+import { RegisterClassInput } from "../api/types";
 import { showToast } from "@shared/lib/toast";
-
-type RegisterClassInput = Omit<
-  RegisterClassReq,
-  "student_id" | "registration_date"
-> & {
-  subject_code: string;
-  subject_name: string;
-
-  group_class: string;
-};
+import { isOk } from "@shared/api/types";
+import { viMessageFromHttpStatus } from "@shared/api/regis/http-vi";
 
 export function useRegisterClass(courseID: string, classID: string) {
   return useMutation({
     mutationKey: ["register-class", courseID, classID],
     mutationFn: async (vars: RegisterClassInput) => {
       const userId = getUserIdClient();
-      if (!userId) throw new Error("Not authenticated");
+      if (!userId)
+        throw new Error("Chưa xác thực người dùng! Vui lòng đăng nhập.");
 
-      return registerClass({
+      const res = await registerClass({
         ...vars,
         student_id: userId!,
         registration_date: new Date().toISOString(),
       });
+      if (!isOk(res)) {
+        const httpStatus = res.metadata?.http_status;
+        const message = viMessageFromHttpStatus(
+          httpStatus ?? 0,
+          res.error?.message
+        );
+        throw new Error(message || "Register class failed");
+      }
+
+      return res.data;
     },
     onError: (error, vars) => {
       showToast("error", {

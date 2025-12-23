@@ -8,6 +8,7 @@ import { showToast } from "@shared/lib/toast";
 import { getQueryClient } from "@shared/lib/get-query-client";
 import { classQueryKeys } from "@entities/course-class/model/use-get-classes";
 import { isOk } from "@shared/api/types";
+import { viMessageFromHttpStatus } from "@shared/api/regis/http-vi";
 
 export type SwapClassInput = Omit<
   SwapClassReq,
@@ -26,7 +27,8 @@ export function useSwapClass(classID: string) {
     mutationKey: ["swap-class", classID],
     mutationFn: async (vars: SwapClassInput) => {
       const userId = getUserIdClient();
-      if (!userId) throw new Error("Not authenticated");
+      if (!userId)
+        throw new Error("Chưa xác thực người dùng! Vui lòng đăng nhập.");
 
       const res = await swapClass(classID, {
         new_class_id: vars.new_class_id,
@@ -34,7 +36,12 @@ export function useSwapClass(classID: string) {
       });
 
       if (!isOk(res)) {
-        throw new Error(res.error?.message || "Swap class failed");
+        const httpStatus = res.metadata?.http_status;
+        const message = viMessageFromHttpStatus(
+          httpStatus ?? 0,
+          res.error?.message
+        );
+        throw new Error(message || "Swap class failed");
       }
       return res;
     },

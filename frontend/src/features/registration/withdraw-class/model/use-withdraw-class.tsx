@@ -8,6 +8,7 @@ import { withdrawClass } from "../api/withdraw-class";
 import type { WithdrawClassResponse } from "../api/types";
 import { showToast } from "@shared/lib/toast";
 import { getUserIdClient } from "@shared/lib/auth/get-user-id";
+import { viWithdrawMessageFromHttpStatus } from "../lib/http-vi";
 
 type WithdrawClassVars = {
   classID: string;
@@ -16,7 +17,7 @@ type WithdrawClassVars = {
 
 type WithdrawClassError = Error;
 
-export function UseWithdrawClass(
+export function useWithdrawClass(
   // options?: UseMutationOptions<
   //   APIResponse<WithdrawClassResponse>,
   //   WithdrawClassError,
@@ -36,11 +37,11 @@ export function UseWithdrawClass(
       const res = await withdrawClass(classID, userId);
 
       if (!isOk(res)) {
-        console.log("Withdraw class error response:", res);
-        const message =
-          (res as any)?.message ??
-          (res as any)?.error?.message ??
-          "Withdraw class failed";
+        const httpStatus = res.metadata?.http_status;
+        const message = viWithdrawMessageFromHttpStatus(
+          httpStatus ?? 0,
+          res.error?.message
+        );
         throw new Error(message);
       }
 

@@ -1,4 +1,4 @@
-import { APIResponse } from "../api/types";
+import { APIResponse } from "./types";
 
 type RequestOptions = {
   method?: string;
@@ -43,6 +43,9 @@ export async function fetchApi<T>(
       credentials: "include",
       ...(hasRevalidate ? { next } : { cache: cache ?? "no-store", next }),
     });
+
+    const httpStatus = res.status;
+
     let json: any = null;
     let text: string | null = null;
 
@@ -57,7 +60,9 @@ export async function fetchApi<T>(
     }
 
     if (json && isApiEnvelope(json)) {
-      return json as APIResponse<T>;
+      const meta = { ...(json.metadata ?? {}), http_status: httpStatus };
+
+      return { ...json, metadata: meta } as APIResponse<T>;
     }
 
     if (!res.ok) {
@@ -71,6 +76,7 @@ export async function fetchApi<T>(
 
       return {
         success: false,
+        metadata: { http_status: httpStatus },
         error: {
           code: "HTTP_ERROR",
           message,
@@ -89,7 +95,9 @@ export async function fetchApi<T>(
       success: false,
       error: {
         code: "NETWORK_ERROR",
-        message: e?.message ?? "Network error",
+        message:
+          e?.message ??
+          "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.",
         details: e,
       },
     };

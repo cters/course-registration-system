@@ -18,6 +18,8 @@ export type ApiMetadata = {
   service?: string;
   timestamp?: string;
   version?: string;
+
+  http_status?: number;
 };
 
 export type ApiOk<T> = {
