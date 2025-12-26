@@ -32,6 +32,8 @@ CREATE TABLE
             CHECK (user_phone ~ '^[0-9]{10}$')
     );
 
+CREATE UNIQUE INDEX idx_user_email ON go_user (user_email);
+
 -- +goose StatementEnd
 -- +goose StatementBegin
 CREATE TABLE
