@@ -24,6 +24,8 @@ type (
 
 		UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (err error)
 
+		UpdateClassRemoveOneEnrollment(ctx context.Context, classID int32) (err error)
+
 		GetClassFact(ctx context.Context, classID int32) (output *httpDto.ClassFactRes, err error)
 	}
 )

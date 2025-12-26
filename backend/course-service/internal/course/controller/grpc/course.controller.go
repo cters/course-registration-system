@@ -173,6 +173,15 @@ func (s *CourseServer) UpdateClassAddOneEnrollment(ctx context.Context, req *cou
 	return &course.UpdateClassAddOneEnrollmentResponse{}, nil
 }
 
+func (s *CourseServer) UpdateClassRemoveOneEnrollment(ctx context.Context, req *course.UpdateClassRemoveOneEnrollmentRequest) (res *course.UpdateClassRemoveOneEnrollmentResponse, err error) {
+	err = s.classService.UpdateClassRemoveOneEnrollment(ctx, req.ClassID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to remove class enrollment: %v", err)
+	}
+
+	return &course.UpdateClassRemoveOneEnrollmentResponse{}, nil
+}
+
 func (s *CourseServer) GetSchedulesByClassIDs(ctx context.Context, req *course.GetSchedulesByClassIDsRequest) (resp *course.GetSchedulesByClassIDsResponse, err error) {
 	out, err := s.scheduleService.GetSchedulesByClassIDs(ctx, req.ClassIDs)
 	if err != nil {

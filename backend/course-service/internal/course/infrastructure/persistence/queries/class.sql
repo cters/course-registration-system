@@ -40,14 +40,21 @@ SET
 WHERE class_id = $1
 RETURNING class_id, semester_id, course_id, subject_id, class_semester, group_class, room_id, class_enrollment, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at;
 
--- name: UpdateClassAddOneEnrollment :one
+-- name: UpdateClassAddOneEnrollment :execrows
 UPDATE go_class
 SET 
     class_enrollment = class_enrollment + 1,
     updated_at = CURRENT_TIMESTAMP
 WHERE class_id = $1
-  AND class_enrollment < theory_capacity
-RETURNING class_id, semester_id, course_id, subject_id, class_semester, group_class, room_id, class_enrollment, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at;
+  AND class_enrollment < theory_capacity;
+
+-- name: UpdateClassRemoveOneEnrollment :execrows
+UPDATE go_class
+SET 
+    class_enrollment = class_enrollment - 1,
+    updated_at = CURRENT_TIMESTAMP
+WHERE class_id = $1
+AND class_enrollment > 0;
 
 -- name: DeleteClass :exec
 DELETE FROM go_class

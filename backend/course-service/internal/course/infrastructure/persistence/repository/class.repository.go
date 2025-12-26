@@ -205,32 +205,22 @@ func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, er
 	return classes, nil
 }
 
-func (cr *classRepository) UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (*entity.Class, error) {
+func (cr *classRepository) UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (int64, error) {
 	result, err := cr.writeQueries.UpdateClassAddOneEnrollment(ctx, classID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to update practice capacity for class %d: %w", classID, err)
+		return 0, fmt.Errorf("failed to update practice capacity for class %d: %w", classID, err)
 	}
 
-	return &entity.Class{
-		ClassID:              result.ClassID,
-		SemesterID:           result.SemesterID,
-		CourseID:             result.CourseID,
-		ClassSemester:        result.ClassSemester,
-		GroupClass:           result.GroupClass,
-		RoomID:               utils.NullInt32WithDefault(result.RoomID, 0),
-		Language:             utils.NullStringWithDefault(result.Language, "Vietnamese"),
-		ClassEnrollment:      result.ClassEnrollment,
-		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
-		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
-		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
-		TheoryCapacity:       result.TheoryCapacity,
-		PracticeCapacity:     result.PracticeCapacity,
-		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
-		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
-		Version:              result.Version,
-		CreatedAt:            utils.NullTimeWithDefault(result.CreatedAt, time.Now()),
-		UpdatedAt:            utils.NullTimeWithDefault(result.UpdatedAt, time.Now()),
-	}, nil
+	return result, nil
+}
+
+func (cr *classRepository) UpdateClassRemoveOneEnrollment(ctx context.Context, classID int32) (int64, error) {
+	result, err := cr.writeQueries.UpdateClassRemoveOneEnrollment(ctx, classID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to remove one enrollment from class %d: %w", classID, err)
+	}
+
+	return result, nil
 }
 
 // UpdateClass implements repository.ClassRepository.

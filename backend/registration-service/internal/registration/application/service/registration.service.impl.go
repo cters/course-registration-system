@@ -2,13 +2,16 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/saga"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
+	domainerrors "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/errors"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
@@ -18,6 +21,8 @@ import (
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"go.uber.org/zap"
+	"golang.org/x/sync/errgroup"
+	"golang.org/x/sync/singleflight"
 )
 
 type registrationService struct {
@@ -32,6 +37,8 @@ type registrationService struct {
 	validationService service.RegistrationValidationService
 	dmnService        infraService.RegistrationDMNService
 }
+
+var requestGroup singleflight.Group
 
 // GetRegistrationResults implements RegistrationService.
 func (r *registrationService) GetRegistrationResults(ctx context.Context, periodID int32) ([]*dto.RegistrationResult, error) {
@@ -109,71 +116,27 @@ func (r *registrationService) getClassInfo(ctx context.Context, regisReq *dto.Re
 }
 
 // Enroll đăng ký một sinh viên vào một lớp học.
-//
-// Quy trình:
-//  1. Kiểm tra input không null
-//  2. Kiểm tra ngày đăng ký trong khoảng thời gian cho phép (validation cơ bản)
-//  3. Lấy dữ liệu từ các service bên ngoài (Auth, Course) - gRPC calls
-//  4. Đánh giá quy tắc kinh doanh phức tạp bằng DMN (Decision Model)
-//  5. Lưu dữ liệu vào database (transaction)
-//  6. Ghi log
-//
-// Tham số:
-//   - ctx: Context để cancel và timeout
-//   - regisReq: Thông tin đăng ký (ClassId, StudentId, PeriodId, CourseId, etc.)
-//
-// Trả về:
-//   - error: nil nếu thành công, error code khác nếu có lỗi
-//
-// Lưu ý:
-//   - Hàm này được gọi trong goroutine (async processing)
-//   - Nếu có lỗi ở PHASE 3-6, event ENROLL_FAILED được gửi tới client
-//   - PHASE 5 (persistence) chỉ được thực hiện nếu tất cả validation passed
 func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.RegisterClassReq) error {
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 1: INPUT VALIDATION - Kiểm tra dữ liệu đầu vào
+	// PHASE 1: INPUT VALIDATION
 	// ════════════════════════════════════════════════════════════════════════
-	// Mục đích: Đảm bảo payload không null và đúng format
-	// Tác động: Nếu fail → trả về lỗi ngay
-
 	if regisReq == nil {
 		return response.NewValidationError("payload are required")
 	}
 
-	// Nếu RegistrationDate không được set, sử dụng thời gian hiện tại
-	// Điều này giúp log và audit track thời gian đăng ký chính xác
 	if regisReq.RegistrationDate.IsZero() {
 		regisReq.RegistrationDate = time.Now()
 	}
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 2: BASIC VALIDATIONS - Kiểm tra quy tắc cơ bản
+	// PHASE 2: PARALLEL DATA FETCHING (Period & Class Info)
 	// ════════════════════════════════════════════════════════════════════════
-	// Mục đích: Kiểm tra nhanh, không gọi external services
-	// Kiểm tra: Ngày đăng ký có nằm trong khoảng thời gian đăng ký của kì học không?
-	// Tác động: Nếu fail → trả về lỗi, không tiếp tục
-	// Ưu điểm: Lọc ngay các request không hợp lệ trước khi gọi gRPC
-
-	if err := r.validationService.ValidateRegistrationDateInPeriod(
-		ctx, 
-		regisReq.PeriodId, 
-		regisReq.RegistrationDate,
-	); err != nil {
-		return err
-	}
-
-	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 3: GET EXTERNAL DATA - Lấy dữ liệu từ các service bên ngoài
-	// ════════════════════════════════════════════════════════════════════════
-	// Mục đích: Gọi các service khác để lấy dữ liệu cần thiết cho PHASE 4 (DMN)
-	// Các gRPC calls:
-	//   1. Auth Service: Thông tin enroll của sinh viên (level, type, credits, language)
-	//   2. Registration Repo: Danh sách class đã đăng ký thành công
-	//   3. Course Service: Kiểm tra class còn chỗ + kiểm tra xung đột lịch
-	//   4. Course Service: Lấy tiên quyết học phần
-	//   5. Course Service: Thông tin chi tiết các class đã đăng ký (tính total credits)
-	//
-	// Note: Các calls này có thể gọi song song (parallel) để tối ưu latency
+	var (
+		periodInfo *entity.RegistrationPeriods
+		// registeredClassIDs []int32
+		classResp *course.GetClassFactResponse
+		// currentRegsSemester []*entity.Registration // dùng cho credit check
+	)
 
 	// 📞 Call 1: Lấy thông tin enrollment của sinh viên từ Auth Service
 	// Dữ liệu cần thiết: academic year, student type, max credits, English certificate
@@ -193,48 +156,75 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// hasEnglishCertificate := enrollmentFacts.Facts.HasEnglishCertificate
 	// studentAcademicYear := enrollmentFacts.Facts.AcademicYear
 	// studentType := enrollmentFacts.Facts.StudentType
-	// studentMaxCredits := enrollmentFacts.Facts.MaxCredits // Reserved for future use in credit validation
+	// studentMaxCredits := enrollmentFacts.Facts.MaxCredits // Reserved for future use in credit validatio
 
-	registeredClassIDs, err := r.regisRepo.GetSuccessfulRegistrationsClassIdsByStudentId(
-		ctx, 
-		regisReq.StudentId,
-	)
-	if err != nil {
-		return response.NewNotFoundError("failed to get student registrations")
-	}
+	// Use singleflight to deduplicate requests
+	requestGroup := &singleflight.Group{}
 
-	// Get class details and snapshot subject_credits NOW (before lock)
-	classResp, err := r.courseClient.GetClassFact(ctx, &course.GetClassFactRequest{
-		ClassID: regisReq.ClassId,
+	// Khởi tạo Error group
+	g, gCtx := errgroup.WithContext(ctx)
+
+	g.Go(func() error {
+		v, err, _ := requestGroup.Do(fmt.Sprintf("period: %d", regisReq.PeriodId), func() (interface{}, error) {
+			periodInfo, err := r.periodRepo.GetRegistrationPeriodById(gCtx, regisReq.PeriodId)
+			if err != nil {
+				return nil, fmt.Errorf("get period failed: %w", err)
+			}
+			return periodInfo, nil
+		})
+		if err != nil {
+			return err
+		}
+		if v == nil {
+			return fmt.Errorf("period info response is nil")
+		}
+		var ok bool
+		periodInfo, ok = v.(*entity.RegistrationPeriods)
+		if !ok {
+			return fmt.Errorf("invalid period info response type: expected *entity.RegistrationPeriods, got %T", v)
+		}
+		return nil
 	})
-	if err != nil {
-		return response.NewInternalServerError(fmt.Errorf("get class details: %w", err))
+
+	g.Go(func() error {
+		v, err, _ := requestGroup.Do(fmt.Sprintf("class:%d", regisReq.ClassId), func() (interface{}, error) {
+			if r.courseClient == nil {
+				return nil, fmt.Errorf("course client is not initialized")
+			}
+			classResp, err := r.courseClient.GetClassFact(gCtx, &course.GetClassFactRequest{ClassID: regisReq.ClassId})
+			if err != nil {
+				return nil, fmt.Errorf("get class fact failed: %w", err)
+			}
+			return classResp, nil
+		})
+		if err != nil {
+			return fmt.Errorf("get class fact: %w", err)
+		}
+		if v == nil {
+			return fmt.Errorf("class fact response is nil")
+		}
+		var ok bool
+		classResp, ok = v.(*course.GetClassFactResponse)
+		if !ok {
+			return fmt.Errorf("invalid class fact response type: expected *course.GetClassFactResponse, got %T", v)
+		}
+		return nil
+	})
+
+	if err := g.Wait(); err != nil {
+		return err
 	}
 
 	if classResp == nil {
-		return response.NewNotFoundError("class details not found")
+		return response.NewInternalServerError(fmt.Errorf("class information not available"))
+	}
+	if periodInfo == nil {
+		return response.NewInternalServerError(fmt.Errorf("registration period not available"))
 	}
 
-	subjectCredits := int32(classResp.SubjectCredits) // 📍 Snapshot credit HERE
+	subjectCredits := int32(classResp.SubjectCredits)
 	subjectID := classResp.SubjectID
 	// subjectLevel := classResp.SubjectLevel
-
-	res, err := r.courseClient.ValidateClassAvailabilityAndGetVersion(ctx,
-		&course.ValidateClassAvailabilityAndGetVersionRequest{
-			NewClassID:         regisReq.ClassId,
-			RegisteredClassIDs: registeredClassIDs,
-			HasSchedules:       regisReq.HasSchedules,
-		})
-
-	if err != nil {
-		return response.NewConflictError(fmt.Sprintf("validate class availability: %s", err))
-	}
-
-	if !res.IsAvailable {
-		return response.NewConflictError("class is not available for registration")
-	}
-
-	// classVersion := res.Version
 
 	// Get course prerequisite information via batch call to course service
 	// prerequisiteInfo, err := r.courseClient.GetStudentPrerequisiteInfo(ctx, &course.GetStudentPrerequisiteInfoRequest{
@@ -253,7 +243,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// enrollSameTerm := calculateEnrollSameTerm(prerequisiteInfo, registeredClassIDs)
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 4: ADVANCED BUSINESS RULES - Đánh giá quy tắc kinh doanh phức tạp
+	// PHASE 3: SAGA ORCHESTRATION
 	// ════════════════════════════════════════════════════════════════════════
 	// Mục đích: Sử dụng DMN (Decision Model Notation) để đánh giá việc đăng ký
 	// có phù hợp với các quy tắc kinh doanh không
@@ -362,182 +352,80 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// 	zap.String("student_id", regisReq.StudentId),
 	// )
 
-//====================================================================================================
-	// CREDIT VALIDATION: Refactored từ period-level sang semester-level
-	// Logic: Tính tín chỉ riêng biệt theo semester, không phụ thuộc period
-	// Rule: Mỗi subject chỉ tính tín chỉ 1 lần / semester
-
-	// Bước 1: Lấy semester_id từ period
-	periodInfo, err := r.periodRepo.GetRegistrationPeriodById(ctx, regisReq.PeriodId)
-	if err != nil || periodInfo == nil {
-		return response.NewNotFoundError("registration period not found")
-	}
-	semesterID := periodInfo.SemesterID
-
-	// Bước 2: Lock aggregate row ở mức SEMESTER (không phải period)
-	// Lấy tất cả đăng ký thành công của student trong semester này
-	currentRegistrations, err := r.regisRepo.GetSuccessfulRegistrationsByStudentAndSemester(
-		ctx,
-		regisReq.StudentId,
-		semesterID,
-	)
-	if err != nil {
-		return response.NewInternalServerError(fmt.Errorf("get current registrations: %w", err))
-	}
-
-	// Bước 3: Tính tín chỉ DISTINCT theo subject
-	// Giả lập: tất cả subject đã đăng ký (không phải duplicate subject)
-	
-	// Kiểm tra: subject này đã được đăng ký trong semester chưa?
-	subjectAlreadyRegistered := false
-	for _, currReg := range currentRegistrations {
-		if currReg.SubjectID == subjectID {
-			subjectAlreadyRegistered = true
-			break
-		}
-	}
-	
-	// Tính tổng tín chỉ riêng biệt (DISTINCT):
-	// Collect all distinct subjects từ current registrations + class mới
-	distinctSubjects := make(map[string]int32) // subject_id -> credits
-	
-	// Add existing registrations
-	for _, currReg := range currentRegistrations {
-		distinctSubjects[currReg.SubjectID] = currReg.SubjectCredits
-	}
-	
-	// Add new class (nếu chưa tồn tại)
-	if !subjectAlreadyRegistered {
-		distinctSubjects[subjectID] = subjectCredits
-	}
-	// Nếu đã tồn tại (subjectAlreadyRegistered=true), bỏ qua (DISTINCT rule)
-	
-	// Sum all distinct credits
-	totalCreditsWithNewClass := int32(0)
-	for _, credits := range distinctSubjects {
-		totalCreditsWithNewClass += credits
-	}
-
-	// Bước 4: Validate credit limit
 	maxCredits := int32(21) // Default max credits / semester
 	
 	// TODO: Get max_credits from student profile (ví dụ: SV xuất sắc 25 tín chỉ)
 	// maxCredits = r.getStudentMaxCredits(ctx, regisReq.StudentId)
-
-	if totalCreditsWithNewClass > maxCredits {
-		return response.NewConflictError(fmt.Sprintf(
-			"credit limit exceeded: total %d > max %d (semester %d)",
-			totalCreditsWithNewClass,
-			maxCredits,
-			semesterID,
-		))
-	}
-
-	// Bước 5: Update hoặc tạo record `go_student_semester_credit`
-	// Lưu ý: Dùng repository method để update aggregate
-	// (Logic này sẽ được call sau khi registration insert thành công)
-
-//=====================================================================================================
-
-	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 5: PERSISTENCE - Lưu dữ liệu vào database
-	// ════════════════════════════════════════════════════════════════════════
-	// Mục đích: Lưu trữ registration record
-	// Điều kiện: Chỉ thực hiện nếu tất cả validation & DMN checks passed
-	//
-	// Các bước:
-	//   1. Update class: Tăng enrollment count
-	//   2. Create registration: Lưu registration record (transaction)
-	//
-	// Transaction: Đảm bảo atomic operation - cả hai hoặc không cái nào
-
-	// Tăng enrollment count của class
-	// Nếu class đầy → error returned
-	// Lỗi này bắt được ở đây để tránh insert registration thất bại sau
-	_, err = r.courseClient.UpdateClassAddOneEnrollment(ctx, &course.UpdateClassAddOneEnrollmentRequest{
-		ClassID: regisReq.ClassId,
-	})
-	if err != nil {
-		// Class is likely full hoặc lỗi khác
-		return response.NewConflictError(fmt.Sprintf("update class enrollment: %s", err))
-	}
-
-	// Tạo registration record
-	// Database transaction: Đảm bảo nếu fail → rollback toàn bộ
-	// Insert: RegistrationID, StudentID, ClassID, PeriodID, CourseID, GroupClass
-	registrationID, err := r.regisRepo.CreateRegistrationWithTx(
-		ctx, &entity.Registration{
-			StudentID: regisReq.StudentId,
-			ClassID:   regisReq.ClassId,
-			PeriodID:  regisReq.PeriodId,
-			CourseID:  regisReq.CourseId,
-			GroupClass: regisReq.GroupClass,
-			RegistrationStatus: valueobject.StatusApproved,
-			RegistrationDate:   regisReq.RegistrationDate,
-			SubjectID: subjectID,	
-			SubjectCredits: subjectCredits,
-			Version: 0,
-		},
-	)
-	if err != nil {
-		// ❌ Nếu create registration fail → trả về error
-		return response.NewInternalServerError(fmt.Errorf("create registration: %w", err))
-	}
-
-	// PHASE 5.2: Update aggregate credits (AFTER registration inserted)
-	// Lý do: Recalculate tín chỉ dựa trên toàn bộ registrations trong semester
-	// (Không cộng trực tiếp, mà recalc toàn bộ để đảm bảo DISTINCT rule)
 	
-	// Lấy lại tất cả registrations sau khi insert (include class mới)
-	allRegistrations, err := r.regisRepo.GetSuccessfulRegistrationsByStudentAndSemester(
-		ctx,
-		regisReq.StudentId,
-		semesterID,
-	)
-	if err != nil {
-		return response.NewInternalServerError(fmt.Errorf("recalculate credits: %w", err))
+	// Create saga input
+	sagaInput := &saga.EnrollSagaInput{
+		StudentID:        regisReq.StudentId,
+		ClassID:          regisReq.ClassId,
+		CourseID:         regisReq.CourseId,
+		PeriodID:         regisReq.PeriodId,
+		SemesterID:       periodInfo.SemesterID,
+		SubjectID:        subjectID,
+		SubjectCredits:   subjectCredits,
+		MaxCredits:       maxCredits,
+		GroupClass:       regisReq.GroupClass,
+		RegistrationDate: regisReq.RegistrationDate,
 	}
 
-	// Recalculate DISTINCT credits with all registrations (including the new one)
-	// (This should match the logic in Phase 3, but now with complete data)
-	distinctSubjectsAfterInsert := make(map[string]int32) // subject_id -> credits
-	for _, reg := range allRegistrations {
-		if _, exists := distinctSubjectsAfterInsert[reg.SubjectID]; !exists {
-			// Lần đầu tiên thấy subject này → thêm credits
-			distinctSubjectsAfterInsert[reg.SubjectID] = reg.SubjectCredits
-		}
-		// Nếu đã tồn tại → bỏ qua (DISTINCT rule)
-	}
+	// Create and execute saga
+	enrollSaga := saga.NewEnrollSaga(r.logger, r.regisRepo, r.courseClient)
+	sagaResult := enrollSaga.Execute(ctx, sagaInput)
 
-	// Cộng lại tất cả credits riêng biệt
-	totalCreditsRecalc := int32(0)
-	for _, credits := range distinctSubjectsAfterInsert {
-		totalCreditsRecalc += credits
-	}
-
-	// PERSIST: Update semester credit aggregate in database
-	err = r.regisRepo.RecalculateStudentSemesterCredit(ctx, regisReq.StudentId, semesterID)
-	if err != nil {
-		r.logger.Warn("failed to recalculate semester credits", zap.Error(err))
-		// Don't fail the enrollment - credit recalculation is not critical
-		// Can be retried via background job or read-time calculation
-	} else {
-		r.logger.Debug(
-			"semester credit aggregate updated successfully",
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 4: HANDLE SAGA RESULT
+	// ════════════════════════════════════════════════════════════════════════
+	if !sagaResult.Success {
+		// Saga failed - all completed steps were rolled back
+		r.logger.Error(
+			"Enrollment saga failed",
 			zap.String("student_id", regisReq.StudentId),
-			zap.Int32("semester_id", semesterID),
-			zap.Int32("calculated_total_credits", totalCreditsRecalc),
+			zap.String("failed_step", sagaResult.FailedStep.Name()),
+			zap.Error(sagaResult.Error),
 		)
+
+		// Check for business logic errors
+		if errors.Is(sagaResult.Error, domainerrors.ErrCreditLimitExceeded) {
+			return response.NewConflictError("Student credit limit exceeded")
+		}
+		if errors.Is(sagaResult.Error, domainerrors.ErrClassFull) {
+			return response.NewConflictError("Class is full or unavailable")
+		}
+
+		// Check if any compensation failed (system may be inconsistent)
+		if len(sagaResult.RollbackErrors) > 0 {
+			r.logger.Error(
+				"Saga rollback incomplete - system may be in inconsistent state",
+				zap.String("student_id", regisReq.StudentId),
+				zap.Int("compensation_errors", len(sagaResult.RollbackErrors)),
+			)
+			return response.NewInternalServerError(
+				fmt.Errorf("enrollment failed and rollback was incomplete: %w", sagaResult.Error),
+			)
+		}
+
+		// All compensations succeeded - saga is consistent but enrollment failed
+		return response.NewInternalServerError(fmt.Errorf("enrollment failed: %w", sagaResult.Error))
 	}
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 6: LOGGING - Ghi log action
+	// PHASE 5: SUCCESS - LOGGING
 	// ════════════════════════════════════════════════════════════════════════
-	// Mục đích: Audit trail - track lại tất cả actions
-	// Loại: Non-blocking - nếu fail logging không ảnh hưởng kết quả chính
+	// Extract the registration ID from the last step's state
+	var registrationID int32
+	if lastStepName := "CreateRegistration"; lastStepName != "" {
+		if state, ok := sagaResult.CompletedStates[lastStepName]; ok {
+			if id, ok := state["registration_id"].(int32); ok {
+				registrationID = id
+			}
+		}
+	}
 
+	// Non-blocking audit log
 	go func() {
-
 		action := fmt.Sprintf(
 			"Enroll %s (%d credits) - Class %d, Group %s",
 			subjectID,
@@ -545,15 +433,143 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 			regisReq.ClassId,
 			regisReq.GroupClass,
 		)
-		if _, err := r.logRepo.CreateRegistrationLog(context.Background(), &entity.RegistrationLog{
+		_, _ = r.logRepo.CreateRegistrationLog(context.Background(), &entity.RegistrationLog{
 			RegistrationID: registrationID,
 			Action:         action,
-		}); err != nil {
-			r.logger.Warn("create registration log failed", zap.Error(err))
-		}
-	}()	
+		})
+	}()
 
-	// SUCCESS: Tất cả phases hoàn thành thành công
+	r.logger.Info(
+		"Enrollment completed successfully via saga",
+		zap.String("student_id", regisReq.StudentId),
+		zap.Int32("class_id", regisReq.ClassId),
+		zap.Int32("registration_id", registrationID),
+	)
+
+	return nil
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+
+func (r *registrationService) enrollLegacy(ctx context.Context, regisReq *dto.RegisterClassReq) error {
+	// Legacy implementation kept for reference / migration purposes
+	// DO NOT USE - maintained only for backward compatibility during gradual rollout
+
+	if regisReq == nil {
+		return response.NewValidationError("payload are required")
+	}
+
+	if regisReq.RegistrationDate.IsZero() {
+		regisReq.RegistrationDate = time.Now()
+	}
+
+	var (
+		periodInfo *entity.RegistrationPeriods
+		classResp  *course.GetClassFactResponse
+	)
+
+	g, gCtx := errgroup.WithContext(ctx)
+
+	g.Go(func() error {
+		v, err, _ := requestGroup.Do(fmt.Sprintf("period: %d", regisReq.PeriodId), func() (interface{}, error) {
+			return r.periodRepo.GetRegistrationPeriodById(gCtx, regisReq.PeriodId)
+		})
+		if err != nil {
+			return err
+		}
+		periodInfo = v.(*entity.RegistrationPeriods)
+		return nil
+	})
+
+	g.Go(func() error {
+		v, err, _ := requestGroup.Do(fmt.Sprintf("class:%d", regisReq.ClassId), func() (interface{}, error) {
+			return r.courseClient.GetClassFact(gCtx, &course.GetClassFactRequest{ClassID: regisReq.ClassId})
+		})
+		if err != nil {
+			return fmt.Errorf("get class fact: %w", err)
+		}
+		classResp = v.(*course.GetClassFactResponse)
+		return nil
+	})
+
+	if err := g.Wait(); err != nil {
+		return err
+	}
+
+	subjectCredits := int32(classResp.SubjectCredits)
+	subjectID := classResp.SubjectID
+
+	maxCredits := int32(21)
+
+	// TODO: Get max_credits from student profile (ví dụ: SV xuất sắc 25 tín chỉ)
+	// maxCredits = r.getStudentMaxCredits(ctx, regisReq.StudentId)
+	rowsAffected, err := r.regisRepo.AtomicIncrementStudentCredits(
+        ctx, 
+        regisReq.StudentId, 
+        periodInfo.SemesterID, 
+        int32(classResp.SubjectCredits),
+        maxCredits,
+    )
+
+	if err != nil {
+		return response.NewInternalServerError(err)
+	}
+
+	if rowsAffected == 0 {
+		return response.NewConflictError("Credit limit exceeded")
+	}
+
+	_, err = r.courseClient.UpdateClassAddOneEnrollment(ctx, &course.UpdateClassAddOneEnrollmentRequest{
+		ClassID: regisReq.ClassId,
+	})
+	if err != nil {
+		_, _ = r.regisRepo.AtomicDecrementStudentCredits(
+			context.Background(),
+			regisReq.StudentId,
+			periodInfo.SemesterID,
+			int32(classResp.SubjectCredits),
+		)
+		return response.NewConflictError(fmt.Sprintf("Class full or unavailable: %s", err))
+	}
+
+	registrationID, err := r.regisRepo.CreateRegistrationWithTx(
+		ctx, &entity.Registration{
+			StudentID:          regisReq.StudentId,
+			ClassID:            regisReq.ClassId,
+			PeriodID:           regisReq.PeriodId,
+			CourseID:           regisReq.CourseId,
+			GroupClass:         regisReq.GroupClass,
+			RegistrationStatus: valueobject.StatusApproved,
+			RegistrationDate:   regisReq.RegistrationDate,
+			SubjectID:          subjectID,
+			SubjectCredits:     subjectCredits,
+			Version:            0,
+		},
+	)
+	if err != nil {
+		ctxRollback, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, _ = r.regisRepo.AtomicDecrementStudentCredits(ctxRollback, regisReq.StudentId, periodInfo.SemesterID, subjectCredits)
+		_, _ = r.courseClient.UpdateClassRemoveOneEnrollment(ctxRollback, &course.UpdateClassRemoveOneEnrollmentRequest{ClassID: regisReq.ClassId})
+
+		return response.NewInternalServerError(fmt.Errorf("failed to create registration record: %w", err))
+	}
+
+	go func() {
+		action := fmt.Sprintf(
+			"Enroll %s (%d credits) - Class %d, Group %s",
+			subjectID,
+			subjectCredits,
+			regisReq.ClassId,
+			regisReq.GroupClass,
+		)
+
+		r.logRepo.CreateRegistrationLog(context.Background(), &entity.RegistrationLog{
+			RegistrationID: registrationID,
+			Action:         action,
+		})
+	}()
+
 	return nil
 }
 

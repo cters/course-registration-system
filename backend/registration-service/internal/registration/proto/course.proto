@@ -16,6 +16,8 @@ service CourseService {
       returns (ValidateClassAvailabilityAndGetVersionResponse);
   rpc UpdateClassAddOneEnrollment(UpdateClassAddOneEnrollmentRequest)
       returns (UpdateClassAddOneEnrollmentResponse);
+  rpc UpdateClassRemoveOneEnrollment(UpdateClassRemoveOneEnrollmentRequest)
+      returns (UpdateClassRemoveOneEnrollmentResponse);
   rpc GetStudentPrerequisiteInfo(GetStudentPrerequisiteInfoRequest)
       returns (GetStudentPrerequisiteInfoResponse);
   rpc GetClassFact(GetClassFactRequest) returns (GetClassFactResponse);
@@ -37,6 +39,10 @@ message GetClassFactResponse {
 message UpdateClassAddOneEnrollmentRequest { int32 ClassID = 1; }
 
 message UpdateClassAddOneEnrollmentResponse {}
+
+message UpdateClassRemoveOneEnrollmentRequest { int32 ClassID = 1; }
+
+message UpdateClassRemoveOneEnrollmentResponse {}
 
 message ValidateClassAvailabilityAndGetVersionRequest {
   int32 NewClassID = 1;

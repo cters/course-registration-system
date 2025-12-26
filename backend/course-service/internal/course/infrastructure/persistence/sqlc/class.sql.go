@@ -621,61 +621,36 @@ func (q *Queries) UpdateClass(ctx context.Context, arg UpdateClassParams) (Updat
 	return i, err
 }
 
-const updateClassAddOneEnrollment = `-- name: UpdateClassAddOneEnrollment :one
+const updateClassAddOneEnrollment = `-- name: UpdateClassAddOneEnrollment :execrows
 UPDATE go_class
 SET 
     class_enrollment = class_enrollment + 1,
     updated_at = CURRENT_TIMESTAMP
 WHERE class_id = $1
   AND class_enrollment < theory_capacity
-RETURNING class_id, semester_id, course_id, subject_id, class_semester, group_class, room_id, class_enrollment, language, theory_lecturer, practice_lecturer, practice_room_id, theory_capacity, practice_capacity, theory_instructor_id, practice_instructor_id, version, created_at, updated_at
 `
 
-type UpdateClassAddOneEnrollmentRow struct {
-	ClassID              int32
-	SemesterID           int32
-	CourseID             int32
-	SubjectID            string
-	ClassSemester        string
-	GroupClass           string
-	RoomID               sql.NullInt32
-	ClassEnrollment      int32
-	Language             sql.NullString
-	TheoryLecturer       sql.NullString
-	PracticeLecturer     sql.NullString
-	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       int32
-	PracticeCapacity     int32
-	TheoryInstructorID   sql.NullString
-	PracticeInstructorID sql.NullString
-	Version              int32
-	CreatedAt            sql.NullTime
-	UpdatedAt            sql.NullTime
+func (q *Queries) UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateClassAddOneEnrollment, classID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
-func (q *Queries) UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (UpdateClassAddOneEnrollmentRow, error) {
-	row := q.db.QueryRowContext(ctx, updateClassAddOneEnrollment, classID)
-	var i UpdateClassAddOneEnrollmentRow
-	err := row.Scan(
-		&i.ClassID,
-		&i.SemesterID,
-		&i.CourseID,
-		&i.SubjectID,
-		&i.ClassSemester,
-		&i.GroupClass,
-		&i.RoomID,
-		&i.ClassEnrollment,
-		&i.Language,
-		&i.TheoryLecturer,
-		&i.PracticeLecturer,
-		&i.PracticeRoomID,
-		&i.TheoryCapacity,
-		&i.PracticeCapacity,
-		&i.TheoryInstructorID,
-		&i.PracticeInstructorID,
-		&i.Version,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+const updateClassRemoveOneEnrollment = `-- name: UpdateClassRemoveOneEnrollment :execrows
+UPDATE go_class
+SET 
+    class_enrollment = class_enrollment - 1,
+    updated_at = CURRENT_TIMESTAMP
+WHERE class_id = $1
+AND class_enrollment > 0
+`
+
+func (q *Queries) UpdateClassRemoveOneEnrollment(ctx context.Context, classID int32) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateClassRemoveOneEnrollment, classID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

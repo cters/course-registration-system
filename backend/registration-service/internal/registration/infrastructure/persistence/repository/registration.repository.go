@@ -400,6 +400,46 @@ func (rr *registrationRepository) RecalculateStudentSemesterCredit(
 	)
 }
 
+func (rr *registrationRepository) GetStudentSemesterTotalCredits(ctx context.Context, studentID string, semesterID int32) (int32, error) {
+	totalCredits, err := rr.readQueries.GetStudentSemesterCredit(ctx, sqlc.GetStudentSemesterCreditParams{
+		StudentID:  studentID,
+		SemesterID: semesterID,
+	})
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, nil // No credits yet
+		}
+		return 0, fmt.Errorf("failed to get student semester total credits: %w", err)
+	}
+	return int32(totalCredits), nil
+}
+
+func (rr *registrationRepository) AtomicIncrementStudentCredits(ctx context.Context, studentID string, semesterID int32, classCredits int32, studentMaxCredits int32) (int64, error) {
+	result, err := rr.writeQueries.AtomicIncrementStudentCredits(ctx, sqlc.AtomicIncrementStudentCreditsParams{
+		StudentID:        studentID,
+		SemesterID:       semesterID,
+		TotalCredits:     classCredits,
+		MaxCredits:       studentMaxCredits,
+	})
+	if err != nil {
+        return 0, err
+    }
+
+	return result, nil
+}
+
+func (rr *registrationRepository) AtomicDecrementStudentCredits(ctx context.Context, studentID string, semesterID int32, classCredits int32) (int64, error) {
+	result, err := rr.writeQueries.AtomicDecrementStudentCredits(ctx, sqlc.AtomicDecrementStudentCreditsParams{
+		StudentID:    studentID,
+		SemesterID:   semesterID,
+		TotalCredits: classCredits,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return result, nil
+}
+
 func NewRegistrationRepository(writeDB, readDB *sql.DB) repository.RegistrationRepository {
 	return &registrationRepository{
 		writeQueries: sqlc.New(writeDB),

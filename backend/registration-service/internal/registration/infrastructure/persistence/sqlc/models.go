@@ -54,15 +54,6 @@ type GoSemester struct {
 	UpdatedAt    time.Time
 }
 
-type GoStudentPeriodCredit struct {
-	StudentID    string
-	PeriodID     int32
-	TotalCredits int32
-	MaxCredits   int32
-	UpdatedAt    time.Time
-	CreatedAt    time.Time
-}
-
 type GoStudentSemesterCredit struct {
 	StudentID    string
 	SemesterID   int32

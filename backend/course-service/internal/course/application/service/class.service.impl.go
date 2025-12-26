@@ -845,7 +845,7 @@ func (s *sClassService) ValidateClassAvailabilityAndGetVersion(ctx context.Conte
 
 func (s *sClassService) UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (err error) {
 	// Verify class exists first
-	_, err = s.classRepo.GetClassById(ctx, classID)
+	class, err := s.classRepo.GetClassById(ctx, classID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return response.NewAPIError(
@@ -856,16 +856,7 @@ func (s *sClassService) UpdateClassAddOneEnrollment(ctx context.Context, classID
 		return response.NewInternalServerError(fmt.Errorf("get class before enrollment update: %w", err))
 	}
 
-	result, err := s.classRepo.UpdateClassAddOneEnrollment(ctx, classID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return response.NewAPIError(
-				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
-				map[string]any{"class_id": classID},
-			)
-		}
-		return response.NewInternalServerError(fmt.Errorf("update class add one enrollment: %w", err))
-	}
+	_, err = s.classRepo.UpdateClassAddOneEnrollment(ctx, classID)
 
 	// INVALIDATE CACHE: enrollment count changed, affects all 3 use-case caches
 	// Cache Keys Invalidated:
@@ -882,7 +873,45 @@ func (s *sClassService) UpdateClassAddOneEnrollment(ctx context.Context, classID
 		_, err := s.redisClient.Eval(ctxAsync, script, []string{
 			cache.BuildClassSummaryKey(classID),           // Use-case 1: GetClassById
 			cache.BuildClassDetailsKey(classID),           // Use-case 2: GetClassDetails
-			cache.BuildClassesListKey(result.CourseID),   // Use-case 3: GetClassesByCourseID
+			cache.BuildClassesListKey(class.CourseID),   // Use-case 3: GetClassesByCourseID
+		}).Result()
+		return err
+	})
+
+	return nil
+}
+
+func (s *sClassService) UpdateClassRemoveOneEnrollment(ctx context.Context, classID int32) (err error) {
+	// Verify class exists first
+	class, err := s.classRepo.GetClassById(ctx, classID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return response.NewAPIError(
+				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
+				map[string]any{"class_id": classID},
+			)
+		}
+		return response.NewInternalServerError(fmt.Errorf("get class before enrollment removal: %w", err))
+	}
+
+	_, err = s.classRepo.UpdateClassRemoveOneEnrollment(ctx, classID)
+
+	// INVALIDATE CACHE: enrollment count changed, affects all 3 use-case caches
+	// Cache Keys Invalidated:
+	//   - class:summary:{classID} (summary changes)
+	//   - class:details:{classID} (details change - no ClassEnrollment field but full representation affected)
+	//   - classes:course:list:{courseID} (list shows updated class)
+	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+		script := `
+			redis.call('DEL', KEYS[1])  -- class:summary:{id}
+			redis.call('DEL', KEYS[2])  -- class:details:{id}
+			redis.call('DEL', KEYS[3])  -- classes:course:list:{courseId}
+			return 1
+		`
+		_, err := s.redisClient.Eval(ctxAsync, script, []string{
+			cache.BuildClassSummaryKey(classID),           // Use-case 1: GetClassById
+			cache.BuildClassDetailsKey(classID),           // Use-case 2: GetClassDetails
+			cache.BuildClassesListKey(class.CourseID),   // Use-case 3: GetClassesByCourseID
 		}).Result()
 		return err
 	})

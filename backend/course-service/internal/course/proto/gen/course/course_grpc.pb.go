@@ -25,6 +25,7 @@ const (
 	CourseService_GetSchedulesByClassIDs_FullMethodName                 = "/course.CourseService/GetSchedulesByClassIDs"
 	CourseService_ValidateClassAvailabilityAndGetVersion_FullMethodName = "/course.CourseService/ValidateClassAvailabilityAndGetVersion"
 	CourseService_UpdateClassAddOneEnrollment_FullMethodName            = "/course.CourseService/UpdateClassAddOneEnrollment"
+	CourseService_UpdateClassRemoveOneEnrollment_FullMethodName         = "/course.CourseService/UpdateClassRemoveOneEnrollment"
 	CourseService_GetStudentCourseHistoryByCourse_FullMethodName        = "/course.CourseService/GetStudentCourseHistoryByCourse"
 	CourseService_CheckIfStudentTakesSubject_FullMethodName             = "/course.CourseService/CheckIfStudentTakesSubject"
 	CourseService_GetStudentPrerequisiteInfo_FullMethodName             = "/course.CourseService/GetStudentPrerequisiteInfo"
@@ -41,6 +42,7 @@ type CourseServiceClient interface {
 	GetSchedulesByClassIDs(ctx context.Context, in *GetSchedulesByClassIDsRequest, opts ...grpc.CallOption) (*GetSchedulesByClassIDsResponse, error)
 	ValidateClassAvailabilityAndGetVersion(ctx context.Context, in *ValidateClassAvailabilityAndGetVersionRequest, opts ...grpc.CallOption) (*ValidateClassAvailabilityAndGetVersionResponse, error)
 	UpdateClassAddOneEnrollment(ctx context.Context, in *UpdateClassAddOneEnrollmentRequest, opts ...grpc.CallOption) (*UpdateClassAddOneEnrollmentResponse, error)
+	UpdateClassRemoveOneEnrollment(ctx context.Context, in *UpdateClassRemoveOneEnrollmentRequest, opts ...grpc.CallOption) (*UpdateClassRemoveOneEnrollmentResponse, error)
 	GetStudentCourseHistoryByCourse(ctx context.Context, in *GetStudentCourseHistoryRequest, opts ...grpc.CallOption) (*GetStudentCourseHistoryResponse, error)
 	CheckIfStudentTakesSubject(ctx context.Context, in *CheckIfStudentTakesSubjectRequest, opts ...grpc.CallOption) (*CheckIfStudentTakesSubjectResponse, error)
 	GetStudentPrerequisiteInfo(ctx context.Context, in *GetStudentPrerequisiteInfoRequest, opts ...grpc.CallOption) (*GetStudentPrerequisiteInfoResponse, error)
@@ -115,6 +117,16 @@ func (c *courseServiceClient) UpdateClassAddOneEnrollment(ctx context.Context, i
 	return out, nil
 }
 
+func (c *courseServiceClient) UpdateClassRemoveOneEnrollment(ctx context.Context, in *UpdateClassRemoveOneEnrollmentRequest, opts ...grpc.CallOption) (*UpdateClassRemoveOneEnrollmentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateClassRemoveOneEnrollmentResponse)
+	err := c.cc.Invoke(ctx, CourseService_UpdateClassRemoveOneEnrollment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *courseServiceClient) GetStudentCourseHistoryByCourse(ctx context.Context, in *GetStudentCourseHistoryRequest, opts ...grpc.CallOption) (*GetStudentCourseHistoryResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetStudentCourseHistoryResponse)
@@ -165,6 +177,7 @@ type CourseServiceServer interface {
 	GetSchedulesByClassIDs(context.Context, *GetSchedulesByClassIDsRequest) (*GetSchedulesByClassIDsResponse, error)
 	ValidateClassAvailabilityAndGetVersion(context.Context, *ValidateClassAvailabilityAndGetVersionRequest) (*ValidateClassAvailabilityAndGetVersionResponse, error)
 	UpdateClassAddOneEnrollment(context.Context, *UpdateClassAddOneEnrollmentRequest) (*UpdateClassAddOneEnrollmentResponse, error)
+	UpdateClassRemoveOneEnrollment(context.Context, *UpdateClassRemoveOneEnrollmentRequest) (*UpdateClassRemoveOneEnrollmentResponse, error)
 	GetStudentCourseHistoryByCourse(context.Context, *GetStudentCourseHistoryRequest) (*GetStudentCourseHistoryResponse, error)
 	CheckIfStudentTakesSubject(context.Context, *CheckIfStudentTakesSubjectRequest) (*CheckIfStudentTakesSubjectResponse, error)
 	GetStudentPrerequisiteInfo(context.Context, *GetStudentPrerequisiteInfoRequest) (*GetStudentPrerequisiteInfoResponse, error)
@@ -196,6 +209,9 @@ func (UnimplementedCourseServiceServer) ValidateClassAvailabilityAndGetVersion(c
 }
 func (UnimplementedCourseServiceServer) UpdateClassAddOneEnrollment(context.Context, *UpdateClassAddOneEnrollmentRequest) (*UpdateClassAddOneEnrollmentResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateClassAddOneEnrollment not implemented")
+}
+func (UnimplementedCourseServiceServer) UpdateClassRemoveOneEnrollment(context.Context, *UpdateClassRemoveOneEnrollmentRequest) (*UpdateClassRemoveOneEnrollmentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateClassRemoveOneEnrollment not implemented")
 }
 func (UnimplementedCourseServiceServer) GetStudentCourseHistoryByCourse(context.Context, *GetStudentCourseHistoryRequest) (*GetStudentCourseHistoryResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetStudentCourseHistoryByCourse not implemented")
@@ -338,6 +354,24 @@ func _CourseService_UpdateClassAddOneEnrollment_Handler(srv interface{}, ctx con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CourseService_UpdateClassRemoveOneEnrollment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateClassRemoveOneEnrollmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CourseServiceServer).UpdateClassRemoveOneEnrollment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CourseService_UpdateClassRemoveOneEnrollment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CourseServiceServer).UpdateClassRemoveOneEnrollment(ctx, req.(*UpdateClassRemoveOneEnrollmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _CourseService_GetStudentCourseHistoryByCourse_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetStudentCourseHistoryRequest)
 	if err := dec(in); err != nil {
@@ -440,6 +474,10 @@ var CourseService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateClassAddOneEnrollment",
 			Handler:    _CourseService_UpdateClassAddOneEnrollment_Handler,
+		},
+		{
+			MethodName: "UpdateClassRemoveOneEnrollment",
+			Handler:    _CourseService_UpdateClassRemoveOneEnrollment_Handler,
 		},
 		{
 			MethodName: "GetStudentCourseHistoryByCourse",
