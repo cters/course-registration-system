@@ -7,7 +7,7 @@ CREATE TABLE
         semester_id INT NOT NULL,
         course_created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         course_updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        CONSTRAINT fk_go_cousre_go_subject FOREIGN KEY (subject_id) REFERENCES go_subject (subject_id) ON DELETE CASCADE
+        CONSTRAINT fk_go_course_go_subject FOREIGN KEY (subject_id) REFERENCES go_subject (subject_id) ON DELETE CASCADE
     );
 
 -- +goose StatementEnd
