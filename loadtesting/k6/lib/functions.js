@@ -48,7 +48,7 @@ export function getRegistrationPeriods(registration_base_url, token, registratio
 }
 
 export function searchCourse(course_base_url, token, subjectId, semesterId, searchCourseTrend, searchCourseSuccessTrend) {
-  const searchUrl = `${course_base_url}/course?subject_id=${subjectId}&semester=${semesterId}`;
+  const searchUrl = `${course_base_url}/course?subject_id=${subjectId}&semester_id=${semesterId}`;
   const params = {
   };
 
