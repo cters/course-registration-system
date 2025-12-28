@@ -246,6 +246,7 @@ type CacheableClassFullDetails struct {
 	PracticeRoomID       int32                      `json:"practice_room_id"`
 	TheoryCapacity       int32                      `json:"theory_capacity"`
 	PracticeCapacity     int32                      `json:"practice_capacity"`
+	EnrollmentCount      int32                      `json:"enrollment_count"`      // Cached enrollment count
 	TheoryInstructorID   string                     `json:"theory_instructor_id"`
 	PracticeInstructorID string                     `json:"practice_instructor_id"`
 	CreatedAt            string                     `json:"created_at"` // ISO 8601

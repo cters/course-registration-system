@@ -19,12 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CourseService_GetFullCourseInfoById_FullMethodName      = "/course.CourseService/GetFullCourseInfoById"
-	CourseService_GetClassDetails_FullMethodName            = "/course.CourseService/GetClassDetails"
-	CourseService_GetClassesByIds_FullMethodName            = "/course.CourseService/GetClassesByIds"
-	CourseService_GetSchedulesByClassIDs_FullMethodName     = "/course.CourseService/GetSchedulesByClassIDs"
-	CourseService_GetStudentPrerequisiteInfo_FullMethodName = "/course.CourseService/GetStudentPrerequisiteInfo"
-	CourseService_GetClassFact_FullMethodName               = "/course.CourseService/GetClassFact"
+	CourseService_GetFullCourseInfoById_FullMethodName           = "/course.CourseService/GetFullCourseInfoById"
+	CourseService_GetClassDetails_FullMethodName                 = "/course.CourseService/GetClassDetails"
+	CourseService_GetClassesByIds_FullMethodName                 = "/course.CourseService/GetClassesByIds"
+	CourseService_GetSchedulesByClassIDs_FullMethodName          = "/course.CourseService/GetSchedulesByClassIDs"
+	CourseService_GetStudentCourseHistoryByCourse_FullMethodName = "/course.CourseService/GetStudentCourseHistoryByCourse"
+	CourseService_CheckIfStudentTakesSubject_FullMethodName      = "/course.CourseService/CheckIfStudentTakesSubject"
+	CourseService_GetStudentPrerequisiteInfo_FullMethodName      = "/course.CourseService/GetStudentPrerequisiteInfo"
+	CourseService_GetClassFact_FullMethodName                    = "/course.CourseService/GetClassFact"
 )
 
 // CourseServiceClient is the client API for CourseService service.
@@ -35,6 +37,8 @@ type CourseServiceClient interface {
 	GetClassDetails(ctx context.Context, in *GetClassDetailsRequest, opts ...grpc.CallOption) (*GetClassDetailsResponse, error)
 	GetClassesByIds(ctx context.Context, in *GetClassesByIdsRequest, opts ...grpc.CallOption) (*GetClassesByIdsResponse, error)
 	GetSchedulesByClassIDs(ctx context.Context, in *GetSchedulesByClassIDsRequest, opts ...grpc.CallOption) (*GetSchedulesByClassIDsResponse, error)
+	GetStudentCourseHistoryByCourse(ctx context.Context, in *GetStudentCourseHistoryRequest, opts ...grpc.CallOption) (*GetStudentCourseHistoryResponse, error)
+	CheckIfStudentTakesSubject(ctx context.Context, in *CheckIfStudentTakesSubjectRequest, opts ...grpc.CallOption) (*CheckIfStudentTakesSubjectResponse, error)
 	GetStudentPrerequisiteInfo(ctx context.Context, in *GetStudentPrerequisiteInfoRequest, opts ...grpc.CallOption) (*GetStudentPrerequisiteInfoResponse, error)
 	GetClassFact(ctx context.Context, in *GetClassFactRequest, opts ...grpc.CallOption) (*GetClassFactResponse, error)
 }
@@ -87,6 +91,26 @@ func (c *courseServiceClient) GetSchedulesByClassIDs(ctx context.Context, in *Ge
 	return out, nil
 }
 
+func (c *courseServiceClient) GetStudentCourseHistoryByCourse(ctx context.Context, in *GetStudentCourseHistoryRequest, opts ...grpc.CallOption) (*GetStudentCourseHistoryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetStudentCourseHistoryResponse)
+	err := c.cc.Invoke(ctx, CourseService_GetStudentCourseHistoryByCourse_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *courseServiceClient) CheckIfStudentTakesSubject(ctx context.Context, in *CheckIfStudentTakesSubjectRequest, opts ...grpc.CallOption) (*CheckIfStudentTakesSubjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckIfStudentTakesSubjectResponse)
+	err := c.cc.Invoke(ctx, CourseService_CheckIfStudentTakesSubject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *courseServiceClient) GetStudentPrerequisiteInfo(ctx context.Context, in *GetStudentPrerequisiteInfoRequest, opts ...grpc.CallOption) (*GetStudentPrerequisiteInfoResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetStudentPrerequisiteInfoResponse)
@@ -115,6 +139,8 @@ type CourseServiceServer interface {
 	GetClassDetails(context.Context, *GetClassDetailsRequest) (*GetClassDetailsResponse, error)
 	GetClassesByIds(context.Context, *GetClassesByIdsRequest) (*GetClassesByIdsResponse, error)
 	GetSchedulesByClassIDs(context.Context, *GetSchedulesByClassIDsRequest) (*GetSchedulesByClassIDsResponse, error)
+	GetStudentCourseHistoryByCourse(context.Context, *GetStudentCourseHistoryRequest) (*GetStudentCourseHistoryResponse, error)
+	CheckIfStudentTakesSubject(context.Context, *CheckIfStudentTakesSubjectRequest) (*CheckIfStudentTakesSubjectResponse, error)
 	GetStudentPrerequisiteInfo(context.Context, *GetStudentPrerequisiteInfoRequest) (*GetStudentPrerequisiteInfoResponse, error)
 	GetClassFact(context.Context, *GetClassFactRequest) (*GetClassFactResponse, error)
 	mustEmbedUnimplementedCourseServiceServer()
@@ -138,6 +164,12 @@ func (UnimplementedCourseServiceServer) GetClassesByIds(context.Context, *GetCla
 }
 func (UnimplementedCourseServiceServer) GetSchedulesByClassIDs(context.Context, *GetSchedulesByClassIDsRequest) (*GetSchedulesByClassIDsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetSchedulesByClassIDs not implemented")
+}
+func (UnimplementedCourseServiceServer) GetStudentCourseHistoryByCourse(context.Context, *GetStudentCourseHistoryRequest) (*GetStudentCourseHistoryResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetStudentCourseHistoryByCourse not implemented")
+}
+func (UnimplementedCourseServiceServer) CheckIfStudentTakesSubject(context.Context, *CheckIfStudentTakesSubjectRequest) (*CheckIfStudentTakesSubjectResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CheckIfStudentTakesSubject not implemented")
 }
 func (UnimplementedCourseServiceServer) GetStudentPrerequisiteInfo(context.Context, *GetStudentPrerequisiteInfoRequest) (*GetStudentPrerequisiteInfoResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetStudentPrerequisiteInfo not implemented")
@@ -238,6 +270,42 @@ func _CourseService_GetSchedulesByClassIDs_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CourseService_GetStudentCourseHistoryByCourse_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetStudentCourseHistoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CourseServiceServer).GetStudentCourseHistoryByCourse(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CourseService_GetStudentCourseHistoryByCourse_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CourseServiceServer).GetStudentCourseHistoryByCourse(ctx, req.(*GetStudentCourseHistoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CourseService_CheckIfStudentTakesSubject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckIfStudentTakesSubjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CourseServiceServer).CheckIfStudentTakesSubject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CourseService_CheckIfStudentTakesSubject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CourseServiceServer).CheckIfStudentTakesSubject(ctx, req.(*CheckIfStudentTakesSubjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _CourseService_GetStudentPrerequisiteInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetStudentPrerequisiteInfoRequest)
 	if err := dec(in); err != nil {
@@ -296,6 +364,14 @@ var CourseService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSchedulesByClassIDs",
 			Handler:    _CourseService_GetSchedulesByClassIDs_Handler,
+		},
+		{
+			MethodName: "GetStudentCourseHistoryByCourse",
+			Handler:    _CourseService_GetStudentCourseHistoryByCourse_Handler,
+		},
+		{
+			MethodName: "CheckIfStudentTakesSubject",
+			Handler:    _CourseService_CheckIfStudentTakesSubject_Handler,
 		},
 		{
 			MethodName: "GetStudentPrerequisiteInfo",

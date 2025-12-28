@@ -129,8 +129,23 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 		decoder := serialization.JSON.NewDecoder(bytes.NewReader(cachedData))
 		decodeErr := decoder.Decode(&cachedModel)
 		if decodeErr == nil {
-			// Convert cache model directly to DTO (all data present from single cache hit)
-			return buildGetClassResFromCache(&cachedModel), nil
+			// Fetch enrollment count from registration service (not cached - hot row)
+			enrollmentCount := int32(0)
+			enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
+				ClassIDs: []int32{classID},
+			})
+			if err == nil && enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+				if count, exists := enrollmentCounts.Enrollments[classID]; exists {
+					enrollmentCount = count
+				}
+			} else if err != nil {
+				s.logger.Warn("Failed to fetch enrollment count from registration service", zap.Int32("class_id", classID), zap.Error(err))
+			}
+
+			// Build DTO from cache but with fresh enrollment count
+			classRes := buildGetClassResFromCache(&cachedModel)
+			classRes.ClassEnrollment = enrollmentCount
+			return classRes, nil
 		}
 		// Corrupted entry - delete and proceed to singleflight
 		s.logger.Warn("Failed to unmarshal cached class summary", 
@@ -170,7 +185,7 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 			schedules = make([]dto.GetScheduleRes, 0)
 		}
 
-		// Build DTO with schedules
+		// Build DTO with schedules (enrollment will be fetched separately, not cached)
 		classRes := &dto.GetClassRes{
 			ClassID:              classEntity.ClassID,
 			SemesterID:           classEntity.SemesterID,
@@ -184,6 +199,7 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 			PracticeRoomID:       classEntity.PracticeRoomID,
 			TheoryCapacity:       classEntity.TheoryCapacity,
 			PracticeCapacity:     classEntity.PracticeCapacity,
+			ClassEnrollment:      0, // Will be filled by caller from registration service
 			TheoryInstructorID:   classEntity.TheoryInstructorID,
 			PracticeInstructorID: classEntity.PracticeInstructorID,
 			// CreatedAt:            classEntity.CreatedAt,
@@ -191,7 +207,7 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 			Schedules:            schedules,
 		}
 
-		// Build cache model with embedded schedules
+		// Build cache model with embedded schedules (enrollment NOT cached - hot row)
 		cacheModel := convertDTOToCacheSummary(classRes)
 
 		// ASYNC CACHE WRITE: Non-blocking, no TTL failure affects response
@@ -234,6 +250,20 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 	if !ok {
 		return nil, response.NewInternalServerError(errors.New("type assertion failed for GetClassRes"))
 	}
+
+	// Fetch enrollment count from registration service (not cached - hot row)
+	enrollmentCount := int32(0)
+	enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
+		ClassIDs: []int32{classID},
+	})
+	if err == nil && enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+		if count, exists := enrollmentCounts.Enrollments[classID]; exists {
+			enrollmentCount = count
+		}
+	} else if err != nil {
+		s.logger.Warn("Failed to fetch enrollment count from registration service", zap.Int32("class_id", classID), zap.Error(err))
+	}
+	out.ClassEnrollment = enrollmentCount
 
 	return out, nil
 }
@@ -400,6 +430,29 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 			s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
 				return s.redisClient.Expire(ctxAsync, redisCacheKey, cache.ClassesListTTL).Err()
 			})
+			
+			// Fetch enrollment counts from Registration Service (not cached - hot row)
+			if len(dtoClasses) > 0 {
+				classIDs := make([]int32, 0, len(dtoClasses))
+				for _, class := range dtoClasses {
+					classIDs = append(classIDs, class.ClassID)
+				}
+				
+				enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
+					ClassIDs: classIDs,
+				})
+				if err != nil {
+					s.logger.Warn("Failed to fetch enrollment counts from registration service", zap.Error(err))
+					// Continue with cached enrollment counts (default 0 if not present)
+				} else if enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+					for _, class := range dtoClasses {
+						if count, exists := enrollmentCounts.Enrollments[class.ClassID]; exists {
+							class.ClassEnrollment = count
+						}
+					}
+				}
+			}
+			
 			return dtoClasses, nil
 		}
 
@@ -623,7 +676,24 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 		decoder := serialization.JSON.NewDecoder(bytes.NewReader(cachedData))
 		decodeErr := decoder.Decode(&cachedModel)
 		if decodeErr == nil {
-			return buildClassDetailsResFromCache(&cachedModel), nil
+			// Build response from cache
+			classRes := buildClassDetailsResFromCache(&cachedModel)
+			
+			// Fetch enrollment count from registration service (not cached - hot row)
+			enrollmentCount := int32(0)
+			enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
+				ClassIDs: []int32{classID},
+			})
+			if err == nil && enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+				if count, exists := enrollmentCounts.Enrollments[classID]; exists {
+					enrollmentCount = count
+				}
+			} else if err != nil {
+				s.logger.Warn("Failed to fetch enrollment count from registration service", zap.Int32("class_id", classID), zap.Error(err))
+			}
+			classRes.ClassEnrollment = enrollmentCount
+			
+			return classRes, nil
 		}
 		// Corrupted entry - delete and proceed to singleflight
 		s.logger.Warn("Failed to unmarshal cached class details", 
@@ -651,30 +721,67 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 			return nil, nil
 		}
 
-		// Get instructor information from auth service (optional enrichment)
-		if classEntity.TheoryInstructorID != "" {
-			if _, err := s.authClient.GetInstructorById(ctx, classEntity.TheoryInstructorID); err != nil {
-				s.logger.Warn("Failed to get theory instructor info", zap.Error(err))
-			}
-		}
+		// ========== OPTIMIZATION: Parallel fetch schedules + enrollment count ==========
+		// Avoid sequential RPC calls; use goroutines to fetch in parallel
+		var scheduleRes []dto.GetScheduleRes
+		var enrollmentCount int32
 
-		if classEntity.PracticeInstructorID != "" {
-			if _, err := s.authClient.GetInstructorById(ctx, classEntity.PracticeInstructorID); err != nil {
-				s.logger.Warn("Failed to get practice instructor info", zap.Error(err))
-			}
+		// Channel to collect results from goroutines
+		type parallelResult struct {
+			schedules []*entity.Schedule
+			enrollment int32
+			schedErr  error
+			enrollErr error
 		}
+		resultChan := make(chan parallelResult, 1)
 
-		// Get schedules for the class
-		schedulesPtr, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{classID})
-		if err != nil {
-			s.logger.Warn("Failed to get schedules for class", zap.Int32("class_id", classID), zap.Error(err))
-			// Continue without schedules rather than failing the entire request
+		// Launch parallel goroutines
+		go func() {
+			var schedules []*entity.Schedule
+			var enrollment int32
+			var schedErr, enrollErr error
+
+			// Fetch schedules
+			schedulesPtr, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{classID})
+			schedErr = err
+			if schedulesPtr != nil {
+				// Convert []entity.Schedule to []*entity.Schedule
+				for _, schedule := range *schedulesPtr {
+					schedules = append(schedules, &schedule)
+				}
+			}
+
+			// Fetch enrollment count
+			enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
+				ClassIDs: []int32{classID},
+			})
+			enrollErr = err
+			if enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+				if count, exists := enrollmentCounts.Enrollments[classID]; exists {
+					enrollment = count
+				}
+			}
+
+			resultChan <- parallelResult{
+				schedules:  schedules,
+				enrollment: enrollment,
+				schedErr:   schedErr,
+				enrollErr:  enrollErr,
+			}
+		}()
+
+		// Wait for parallel results
+		result := <-resultChan
+		if result.schedErr != nil {
+			s.logger.Warn("Failed to get schedules for class", zap.Int32("class_id", classID), zap.Error(result.schedErr))
+		}
+		if result.enrollErr != nil {
+			s.logger.Warn("Failed to fetch enrollment count", zap.Int32("class_id", classID), zap.Error(result.enrollErr))
 		}
 
 		// Convert schedules to DTO
-		var scheduleRes []dto.GetScheduleRes
-		if schedulesPtr != nil {
-			for _, schedule := range *schedulesPtr {
+		if result.schedules != nil {
+			for _, schedule := range result.schedules {
 				scheduleRes = append(scheduleRes, dto.GetScheduleRes{
 					ScheduleID:    schedule.ScheduleID,
 					ClassID:       schedule.ClassID,
@@ -692,6 +799,7 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 				})
 			}
 		}
+		enrollmentCount = result.enrollment
 
 		// Build DTO response
 		classRes := &dto.ClassDetailsRes{
@@ -704,13 +812,14 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 			PracticeLecturer:     classEntity.PracticeLecturer,
 			TheoryCapacity:       classEntity.TheoryCapacity,
 			PracticeCapacity:     classEntity.PracticeCapacity,
+			ClassEnrollment:      enrollmentCount,
 			TheoryInstructorID:   classEntity.TheoryInstructorID,
 			PracticeInstructorID: classEntity.PracticeInstructorID,
 			Schedules:            scheduleRes,
 		}
 
 		// Build cache model with subject denormalization
-		cacheModel := convertClassDetailsToCache(classEntity)
+		cacheModel := convertClassDetailsToCacheWithEnrollment(classEntity, enrollmentCount)
 
 		// ASYNC CACHE WRITE: Non-blocking, no TTL failure affects response
 		buf := cache.AcquireBuffer()
@@ -756,8 +865,14 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 	return out, nil
 }
 
-// convertClassDetailsToCache converts entity.ClassDetails to CacheableClassFullDetails
+// convertClassDetailsToCache converts entity.ClassDetails to CacheableClassFullDetails (deprecated)
+// Use convertClassDetailsToCacheWithEnrollment instead to include enrollment count
 func convertClassDetailsToCache(entity *entity.ClassDetails) *cache.CacheableClassFullDetails {
+	return convertClassDetailsToCacheWithEnrollment(entity, 0)
+}
+
+// convertClassDetailsToCacheWithEnrollment converts entity.ClassDetails + enrollment count to CacheableClassFullDetails
+func convertClassDetailsToCacheWithEnrollment(entity *entity.ClassDetails, enrollmentCount int32) *cache.CacheableClassFullDetails {
 	if entity == nil {
 		return nil
 	}
@@ -775,6 +890,7 @@ func convertClassDetailsToCache(entity *entity.ClassDetails) *cache.CacheableCla
 		PracticeRoomID:       entity.PracticeRoomID,
 		TheoryCapacity:       entity.TheoryCapacity,
 		PracticeCapacity:     entity.PracticeCapacity,
+		EnrollmentCount:      enrollmentCount,
 		TheoryInstructorID:   entity.TheoryInstructorID,
 		PracticeInstructorID: entity.PracticeInstructorID,
 		CreatedAt:            entity.CreatedAt.Format(time.RFC3339),
@@ -800,6 +916,7 @@ func buildClassDetailsResFromCache(cached *cache.CacheableClassFullDetails) *dto
 		PracticeLecturer:     cached.PracticeLecturer,
 		TheoryCapacity:       cached.TheoryCapacity,
 		PracticeCapacity:     cached.PracticeCapacity,
+		ClassEnrollment:      cached.EnrollmentCount,  // Use cached enrollment count
 		TheoryInstructorID:   cached.TheoryInstructorID,
 		PracticeInstructorID: cached.PracticeInstructorID,
 		Schedules:            nil, // Schedules are not cached, will be fetched separately

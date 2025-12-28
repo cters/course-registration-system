@@ -443,7 +443,7 @@ func (x *GetClassDetailsRequest) GetClassId() int32 {
 
 type GetClassDetailsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Class         *Class                 `protobuf:"bytes,1,opt,name=Class,proto3" json:"Class,omitempty"`
+	Class         *ClassDetails          `protobuf:"bytes,1,opt,name=Class,proto3" json:"Class,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -478,7 +478,7 @@ func (*GetClassDetailsResponse) Descriptor() ([]byte, []int) {
 	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *GetClassDetailsResponse) GetClass() *Class {
+func (x *GetClassDetailsResponse) GetClass() *ClassDetails {
 	if x != nil {
 		return x.Class
 	}
@@ -668,7 +668,6 @@ func (x *Course) GetSubjectLevel() int32 {
 type Class struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	ClassId          int32                  `protobuf:"varint,1,opt,name=ClassId,proto3" json:"ClassId,omitempty"`
-	SubjectCode      string                 `protobuf:"bytes,2,opt,name=SubjectCode,proto3" json:"SubjectCode,omitempty"`
 	SubjectName      string                 `protobuf:"bytes,3,opt,name=SubjectName,proto3" json:"SubjectName,omitempty"`
 	SubjectId        string                 `protobuf:"bytes,4,opt,name=SubjectId,proto3" json:"SubjectId,omitempty"`
 	Language         string                 `protobuf:"bytes,5,opt,name=Language,proto3" json:"Language,omitempty"`
@@ -717,13 +716,6 @@ func (x *Class) GetClassId() int32 {
 		return x.ClassId
 	}
 	return 0
-}
-
-func (x *Class) GetSubjectCode() string {
-	if x != nil {
-		return x.SubjectCode
-	}
-	return ""
 }
 
 func (x *Class) GetSubjectName() string {
@@ -789,6 +781,122 @@ func (x *Class) GetSchedules() []*Schedule {
 	return nil
 }
 
+type ClassDetails struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ClassId          int32                  `protobuf:"varint,1,opt,name=ClassId,proto3" json:"ClassId,omitempty"`
+	SubjectName      string                 `protobuf:"bytes,3,opt,name=SubjectName,proto3" json:"SubjectName,omitempty"`
+	SubjectId        string                 `protobuf:"bytes,4,opt,name=SubjectId,proto3" json:"SubjectId,omitempty"`
+	Language         string                 `protobuf:"bytes,5,opt,name=Language,proto3" json:"Language,omitempty"`
+	GroupClass       string                 `protobuf:"bytes,6,opt,name=GroupClass,proto3" json:"GroupClass,omitempty"`
+	TheoryLecturer   string                 `protobuf:"bytes,7,opt,name=TheoryLecturer,proto3" json:"TheoryLecturer,omitempty"`
+	PracticeLecturer string                 `protobuf:"bytes,8,opt,name=PracticeLecturer,proto3" json:"PracticeLecturer,omitempty"`
+	TheoryCapacity   int32                  `protobuf:"varint,9,opt,name=TheoryCapacity,proto3" json:"TheoryCapacity,omitempty"`
+	PracticeCapacity int32                  `protobuf:"varint,10,opt,name=PracticeCapacity,proto3" json:"PracticeCapacity,omitempty"`
+	Schedules        []*Schedule            `protobuf:"bytes,11,rep,name=Schedules,proto3" json:"Schedules,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ClassDetails) Reset() {
+	*x = ClassDetails{}
+	mi := &file_internal_course_proto_course_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClassDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClassDetails) ProtoMessage() {}
+
+func (x *ClassDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_course_proto_course_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClassDetails.ProtoReflect.Descriptor instead.
+func (*ClassDetails) Descriptor() ([]byte, []int) {
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ClassDetails) GetClassId() int32 {
+	if x != nil {
+		return x.ClassId
+	}
+	return 0
+}
+
+func (x *ClassDetails) GetSubjectName() string {
+	if x != nil {
+		return x.SubjectName
+	}
+	return ""
+}
+
+func (x *ClassDetails) GetSubjectId() string {
+	if x != nil {
+		return x.SubjectId
+	}
+	return ""
+}
+
+func (x *ClassDetails) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *ClassDetails) GetGroupClass() string {
+	if x != nil {
+		return x.GroupClass
+	}
+	return ""
+}
+
+func (x *ClassDetails) GetTheoryLecturer() string {
+	if x != nil {
+		return x.TheoryLecturer
+	}
+	return ""
+}
+
+func (x *ClassDetails) GetPracticeLecturer() string {
+	if x != nil {
+		return x.PracticeLecturer
+	}
+	return ""
+}
+
+func (x *ClassDetails) GetTheoryCapacity() int32 {
+	if x != nil {
+		return x.TheoryCapacity
+	}
+	return 0
+}
+
+func (x *ClassDetails) GetPracticeCapacity() int32 {
+	if x != nil {
+		return x.PracticeCapacity
+	}
+	return 0
+}
+
+func (x *ClassDetails) GetSchedules() []*Schedule {
+	if x != nil {
+		return x.Schedules
+	}
+	return nil
+}
+
 type GetSchedulesByClassIDsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ClassIDs      []int32                `protobuf:"varint,1,rep,packed,name=ClassIDs,proto3" json:"ClassIDs,omitempty"`
@@ -798,7 +906,7 @@ type GetSchedulesByClassIDsRequest struct {
 
 func (x *GetSchedulesByClassIDsRequest) Reset() {
 	*x = GetSchedulesByClassIDsRequest{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[14]
+	mi := &file_internal_course_proto_course_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -810,7 +918,7 @@ func (x *GetSchedulesByClassIDsRequest) String() string {
 func (*GetSchedulesByClassIDsRequest) ProtoMessage() {}
 
 func (x *GetSchedulesByClassIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[14]
+	mi := &file_internal_course_proto_course_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -823,7 +931,7 @@ func (x *GetSchedulesByClassIDsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSchedulesByClassIDsRequest.ProtoReflect.Descriptor instead.
 func (*GetSchedulesByClassIDsRequest) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{14}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetSchedulesByClassIDsRequest) GetClassIDs() []int32 {
@@ -851,7 +959,7 @@ type Schedule struct {
 
 func (x *Schedule) Reset() {
 	*x = Schedule{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[15]
+	mi := &file_internal_course_proto_course_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -863,7 +971,7 @@ func (x *Schedule) String() string {
 func (*Schedule) ProtoMessage() {}
 
 func (x *Schedule) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[15]
+	mi := &file_internal_course_proto_course_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -876,7 +984,7 @@ func (x *Schedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Schedule.ProtoReflect.Descriptor instead.
 func (*Schedule) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{15}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Schedule) GetScheduleID() int32 {
@@ -958,7 +1066,7 @@ type GetSchedulesByClassIDsResponse struct {
 
 func (x *GetSchedulesByClassIDsResponse) Reset() {
 	*x = GetSchedulesByClassIDsResponse{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[16]
+	mi := &file_internal_course_proto_course_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -970,7 +1078,7 @@ func (x *GetSchedulesByClassIDsResponse) String() string {
 func (*GetSchedulesByClassIDsResponse) ProtoMessage() {}
 
 func (x *GetSchedulesByClassIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[16]
+	mi := &file_internal_course_proto_course_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -983,7 +1091,7 @@ func (x *GetSchedulesByClassIDsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSchedulesByClassIDsResponse.ProtoReflect.Descriptor instead.
 func (*GetSchedulesByClassIDsResponse) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{16}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetSchedulesByClassIDsResponse) GetSchedules() []*Schedule {
@@ -1003,7 +1111,7 @@ type GetStudentCourseHistoryRequest struct {
 
 func (x *GetStudentCourseHistoryRequest) Reset() {
 	*x = GetStudentCourseHistoryRequest{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[17]
+	mi := &file_internal_course_proto_course_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1015,7 +1123,7 @@ func (x *GetStudentCourseHistoryRequest) String() string {
 func (*GetStudentCourseHistoryRequest) ProtoMessage() {}
 
 func (x *GetStudentCourseHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[17]
+	mi := &file_internal_course_proto_course_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1028,7 +1136,7 @@ func (x *GetStudentCourseHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStudentCourseHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetStudentCourseHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{17}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetStudentCourseHistoryRequest) GetStudentId() string {
@@ -1063,7 +1171,7 @@ type StudentCourseRecord struct {
 
 func (x *StudentCourseRecord) Reset() {
 	*x = StudentCourseRecord{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[18]
+	mi := &file_internal_course_proto_course_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1075,7 +1183,7 @@ func (x *StudentCourseRecord) String() string {
 func (*StudentCourseRecord) ProtoMessage() {}
 
 func (x *StudentCourseRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[18]
+	mi := &file_internal_course_proto_course_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1088,7 +1196,7 @@ func (x *StudentCourseRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StudentCourseRecord.ProtoReflect.Descriptor instead.
 func (*StudentCourseRecord) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{18}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *StudentCourseRecord) GetId() int32 {
@@ -1170,7 +1278,7 @@ type GetStudentCourseHistoryResponse struct {
 
 func (x *GetStudentCourseHistoryResponse) Reset() {
 	*x = GetStudentCourseHistoryResponse{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[19]
+	mi := &file_internal_course_proto_course_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1182,7 +1290,7 @@ func (x *GetStudentCourseHistoryResponse) String() string {
 func (*GetStudentCourseHistoryResponse) ProtoMessage() {}
 
 func (x *GetStudentCourseHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[19]
+	mi := &file_internal_course_proto_course_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1195,7 +1303,7 @@ func (x *GetStudentCourseHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStudentCourseHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetStudentCourseHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{19}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetStudentCourseHistoryResponse) GetRecords() []*StudentCourseRecord {
@@ -1215,7 +1323,7 @@ type CheckIfStudentTakesSubjectRequest struct {
 
 func (x *CheckIfStudentTakesSubjectRequest) Reset() {
 	*x = CheckIfStudentTakesSubjectRequest{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[20]
+	mi := &file_internal_course_proto_course_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1227,7 +1335,7 @@ func (x *CheckIfStudentTakesSubjectRequest) String() string {
 func (*CheckIfStudentTakesSubjectRequest) ProtoMessage() {}
 
 func (x *CheckIfStudentTakesSubjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[20]
+	mi := &file_internal_course_proto_course_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1240,7 +1348,7 @@ func (x *CheckIfStudentTakesSubjectRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CheckIfStudentTakesSubjectRequest.ProtoReflect.Descriptor instead.
 func (*CheckIfStudentTakesSubjectRequest) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{20}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CheckIfStudentTakesSubjectRequest) GetStudentId() string {
@@ -1266,7 +1374,7 @@ type CheckIfStudentTakesSubjectResponse struct {
 
 func (x *CheckIfStudentTakesSubjectResponse) Reset() {
 	*x = CheckIfStudentTakesSubjectResponse{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[21]
+	mi := &file_internal_course_proto_course_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1278,7 +1386,7 @@ func (x *CheckIfStudentTakesSubjectResponse) String() string {
 func (*CheckIfStudentTakesSubjectResponse) ProtoMessage() {}
 
 func (x *CheckIfStudentTakesSubjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[21]
+	mi := &file_internal_course_proto_course_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1399,7 @@ func (x *CheckIfStudentTakesSubjectResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use CheckIfStudentTakesSubjectResponse.ProtoReflect.Descriptor instead.
 func (*CheckIfStudentTakesSubjectResponse) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{21}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CheckIfStudentTakesSubjectResponse) GetHasTaken() bool {
@@ -1317,7 +1425,7 @@ type PrerequisiteSubjectInfo struct {
 
 func (x *PrerequisiteSubjectInfo) Reset() {
 	*x = PrerequisiteSubjectInfo{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[22]
+	mi := &file_internal_course_proto_course_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +1437,7 @@ func (x *PrerequisiteSubjectInfo) String() string {
 func (*PrerequisiteSubjectInfo) ProtoMessage() {}
 
 func (x *PrerequisiteSubjectInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[22]
+	mi := &file_internal_course_proto_course_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +1450,7 @@ func (x *PrerequisiteSubjectInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrerequisiteSubjectInfo.ProtoReflect.Descriptor instead.
 func (*PrerequisiteSubjectInfo) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{22}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PrerequisiteSubjectInfo) GetSubjectId() string {
@@ -1411,7 +1519,7 @@ type GetStudentPrerequisiteInfoRequest struct {
 
 func (x *GetStudentPrerequisiteInfoRequest) Reset() {
 	*x = GetStudentPrerequisiteInfoRequest{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[23]
+	mi := &file_internal_course_proto_course_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +1531,7 @@ func (x *GetStudentPrerequisiteInfoRequest) String() string {
 func (*GetStudentPrerequisiteInfoRequest) ProtoMessage() {}
 
 func (x *GetStudentPrerequisiteInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[23]
+	mi := &file_internal_course_proto_course_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +1544,7 @@ func (x *GetStudentPrerequisiteInfoRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetStudentPrerequisiteInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetStudentPrerequisiteInfoRequest) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{23}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetStudentPrerequisiteInfoRequest) GetStudentId() string {
@@ -1467,7 +1575,7 @@ type GetStudentPrerequisiteInfoResponse struct {
 
 func (x *GetStudentPrerequisiteInfoResponse) Reset() {
 	*x = GetStudentPrerequisiteInfoResponse{}
-	mi := &file_internal_course_proto_course_proto_msgTypes[24]
+	mi := &file_internal_course_proto_course_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1479,7 +1587,7 @@ func (x *GetStudentPrerequisiteInfoResponse) String() string {
 func (*GetStudentPrerequisiteInfoResponse) ProtoMessage() {}
 
 func (x *GetStudentPrerequisiteInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_course_proto_course_proto_msgTypes[24]
+	mi := &file_internal_course_proto_course_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1492,7 +1600,7 @@ func (x *GetStudentPrerequisiteInfoResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use GetStudentPrerequisiteInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetStudentPrerequisiteInfoResponse) Descriptor() ([]byte, []int) {
-	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{24}
+	return file_internal_course_proto_course_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetStudentPrerequisiteInfoResponse) GetTotalCreditsEarned() float64 {
@@ -1562,9 +1670,9 @@ const file_internal_course_proto_course_proto_rawDesc = "" +
 	"\x15GetCourseByIdResponse\x12&\n" +
 	"\x06course\x18\x01 \x01(\v2\x0e.course.CourseR\x06course\"2\n" +
 	"\x16GetClassDetailsRequest\x12\x18\n" +
-	"\aClassId\x18\x01 \x01(\x05R\aClassId\">\n" +
-	"\x17GetClassDetailsResponse\x12#\n" +
-	"\x05Class\x18\x01 \x01(\v2\r.course.ClassR\x05Class\"4\n" +
+	"\aClassId\x18\x01 \x01(\x05R\aClassId\"E\n" +
+	"\x17GetClassDetailsResponse\x12*\n" +
+	"\x05Class\x18\x01 \x01(\v2\x14.course.ClassDetailsR\x05Class\"4\n" +
 	"\x16GetClassesByIdsRequest\x12\x1a\n" +
 	"\bClassIds\x18\x01 \x03(\x05R\bClassIds\"B\n" +
 	"\x17GetClassesByIdsResponse\x12'\n" +
@@ -1578,10 +1686,23 @@ const file_internal_course_proto_course_proto_rawDesc = "" +
 	"\fSubjectTitle\x18\x06 \x01(\tR\fSubjectTitle\x12$\n" +
 	"\rSubjectCredit\x18\a \x01(\x05R\rSubjectCredit\x12 \n" +
 	"\vSubjectNote\x18\b \x01(\tR\vSubjectNote\x12\"\n" +
-	"\fSubjectLevel\x18\t \x01(\x05R\fSubjectLevel\"\x97\x03\n" +
+	"\fSubjectLevel\x18\t \x01(\x05R\fSubjectLevel\"\xf5\x02\n" +
 	"\x05Class\x12\x18\n" +
 	"\aClassId\x18\x01 \x01(\x05R\aClassId\x12 \n" +
-	"\vSubjectCode\x18\x02 \x01(\tR\vSubjectCode\x12 \n" +
+	"\vSubjectName\x18\x03 \x01(\tR\vSubjectName\x12\x1c\n" +
+	"\tSubjectId\x18\x04 \x01(\tR\tSubjectId\x12\x1a\n" +
+	"\bLanguage\x18\x05 \x01(\tR\bLanguage\x12\x1e\n" +
+	"\n" +
+	"GroupClass\x18\x06 \x01(\tR\n" +
+	"GroupClass\x12&\n" +
+	"\x0eTheoryLecturer\x18\a \x01(\tR\x0eTheoryLecturer\x12*\n" +
+	"\x10PracticeLecturer\x18\b \x01(\tR\x10PracticeLecturer\x12&\n" +
+	"\x0eTheoryCapacity\x18\t \x01(\x05R\x0eTheoryCapacity\x12*\n" +
+	"\x10PracticeCapacity\x18\n" +
+	" \x01(\x05R\x10PracticeCapacity\x12.\n" +
+	"\tSchedules\x18\v \x03(\v2\x10.course.ScheduleR\tSchedules\"\xfc\x02\n" +
+	"\fClassDetails\x12\x18\n" +
+	"\aClassId\x18\x01 \x01(\x05R\aClassId\x12 \n" +
 	"\vSubjectName\x18\x03 \x01(\tR\vSubjectName\x12\x1c\n" +
 	"\tSubjectId\x18\x04 \x01(\tR\tSubjectId\x12\x1a\n" +
 	"\bLanguage\x18\x05 \x01(\tR\bLanguage\x12\x1e\n" +
@@ -1686,7 +1807,7 @@ func file_internal_course_proto_course_proto_rawDescGZIP() []byte {
 	return file_internal_course_proto_course_proto_rawDescData
 }
 
-var file_internal_course_proto_course_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_internal_course_proto_course_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_internal_course_proto_course_proto_goTypes = []any{
 	(*GetClassFactRequest)(nil),                    // 0: course.GetClassFactRequest
 	(*GetClassFactResponse)(nil),                   // 1: course.GetClassFactResponse
@@ -1702,49 +1823,51 @@ var file_internal_course_proto_course_proto_goTypes = []any{
 	(*GetClassesByIdsResponse)(nil),                // 11: course.GetClassesByIdsResponse
 	(*Course)(nil),                                 // 12: course.Course
 	(*Class)(nil),                                  // 13: course.Class
-	(*GetSchedulesByClassIDsRequest)(nil),          // 14: course.GetSchedulesByClassIDsRequest
-	(*Schedule)(nil),                               // 15: course.Schedule
-	(*GetSchedulesByClassIDsResponse)(nil),         // 16: course.GetSchedulesByClassIDsResponse
-	(*GetStudentCourseHistoryRequest)(nil),         // 17: course.GetStudentCourseHistoryRequest
-	(*StudentCourseRecord)(nil),                    // 18: course.StudentCourseRecord
-	(*GetStudentCourseHistoryResponse)(nil),        // 19: course.GetStudentCourseHistoryResponse
-	(*CheckIfStudentTakesSubjectRequest)(nil),      // 20: course.CheckIfStudentTakesSubjectRequest
-	(*CheckIfStudentTakesSubjectResponse)(nil),     // 21: course.CheckIfStudentTakesSubjectResponse
-	(*PrerequisiteSubjectInfo)(nil),                // 22: course.PrerequisiteSubjectInfo
-	(*GetStudentPrerequisiteInfoRequest)(nil),      // 23: course.GetStudentPrerequisiteInfoRequest
-	(*GetStudentPrerequisiteInfoResponse)(nil),     // 24: course.GetStudentPrerequisiteInfoResponse
+	(*ClassDetails)(nil),                           // 14: course.ClassDetails
+	(*GetSchedulesByClassIDsRequest)(nil),          // 15: course.GetSchedulesByClassIDsRequest
+	(*Schedule)(nil),                               // 16: course.Schedule
+	(*GetSchedulesByClassIDsResponse)(nil),         // 17: course.GetSchedulesByClassIDsResponse
+	(*GetStudentCourseHistoryRequest)(nil),         // 18: course.GetStudentCourseHistoryRequest
+	(*StudentCourseRecord)(nil),                    // 19: course.StudentCourseRecord
+	(*GetStudentCourseHistoryResponse)(nil),        // 20: course.GetStudentCourseHistoryResponse
+	(*CheckIfStudentTakesSubjectRequest)(nil),      // 21: course.CheckIfStudentTakesSubjectRequest
+	(*CheckIfStudentTakesSubjectResponse)(nil),     // 22: course.CheckIfStudentTakesSubjectResponse
+	(*PrerequisiteSubjectInfo)(nil),                // 23: course.PrerequisiteSubjectInfo
+	(*GetStudentPrerequisiteInfoRequest)(nil),      // 24: course.GetStudentPrerequisiteInfoRequest
+	(*GetStudentPrerequisiteInfoResponse)(nil),     // 25: course.GetStudentPrerequisiteInfoResponse
 }
 var file_internal_course_proto_course_proto_depIdxs = []int32{
 	12, // 0: course.GetCourseByIdResponse.course:type_name -> course.Course
-	13, // 1: course.GetClassDetailsResponse.Class:type_name -> course.Class
+	14, // 1: course.GetClassDetailsResponse.Class:type_name -> course.ClassDetails
 	13, // 2: course.GetClassesByIdsResponse.Classes:type_name -> course.Class
-	15, // 3: course.Class.Schedules:type_name -> course.Schedule
-	15, // 4: course.GetSchedulesByClassIDsResponse.Schedules:type_name -> course.Schedule
-	18, // 5: course.GetStudentCourseHistoryResponse.records:type_name -> course.StudentCourseRecord
-	22, // 6: course.GetStudentPrerequisiteInfoResponse.prerequisite_subjects:type_name -> course.PrerequisiteSubjectInfo
-	22, // 7: course.GetStudentPrerequisiteInfoResponse.corequisite_subjects:type_name -> course.PrerequisiteSubjectInfo
-	22, // 8: course.GetStudentPrerequisiteInfoResponse.recommended_subjects:type_name -> course.PrerequisiteSubjectInfo
-	6,  // 9: course.CourseService.GetFullCourseInfoById:input_type -> course.GetCourseByIdRequest
-	8,  // 10: course.CourseService.GetClassDetails:input_type -> course.GetClassDetailsRequest
-	10, // 11: course.CourseService.GetClassesByIds:input_type -> course.GetClassesByIdsRequest
-	14, // 12: course.CourseService.GetSchedulesByClassIDs:input_type -> course.GetSchedulesByClassIDsRequest
-	17, // 13: course.CourseService.GetStudentCourseHistoryByCourse:input_type -> course.GetStudentCourseHistoryRequest
-	20, // 14: course.CourseService.CheckIfStudentTakesSubject:input_type -> course.CheckIfStudentTakesSubjectRequest
-	23, // 15: course.CourseService.GetStudentPrerequisiteInfo:input_type -> course.GetStudentPrerequisiteInfoRequest
-	0,  // 16: course.CourseService.GetClassFact:input_type -> course.GetClassFactRequest
-	7,  // 17: course.CourseService.GetFullCourseInfoById:output_type -> course.GetCourseByIdResponse
-	9,  // 18: course.CourseService.GetClassDetails:output_type -> course.GetClassDetailsResponse
-	11, // 19: course.CourseService.GetClassesByIds:output_type -> course.GetClassesByIdsResponse
-	16, // 20: course.CourseService.GetSchedulesByClassIDs:output_type -> course.GetSchedulesByClassIDsResponse
-	19, // 21: course.CourseService.GetStudentCourseHistoryByCourse:output_type -> course.GetStudentCourseHistoryResponse
-	21, // 22: course.CourseService.CheckIfStudentTakesSubject:output_type -> course.CheckIfStudentTakesSubjectResponse
-	24, // 23: course.CourseService.GetStudentPrerequisiteInfo:output_type -> course.GetStudentPrerequisiteInfoResponse
-	1,  // 24: course.CourseService.GetClassFact:output_type -> course.GetClassFactResponse
-	17, // [17:25] is the sub-list for method output_type
-	9,  // [9:17] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	16, // 3: course.Class.Schedules:type_name -> course.Schedule
+	16, // 4: course.ClassDetails.Schedules:type_name -> course.Schedule
+	16, // 5: course.GetSchedulesByClassIDsResponse.Schedules:type_name -> course.Schedule
+	19, // 6: course.GetStudentCourseHistoryResponse.records:type_name -> course.StudentCourseRecord
+	23, // 7: course.GetStudentPrerequisiteInfoResponse.prerequisite_subjects:type_name -> course.PrerequisiteSubjectInfo
+	23, // 8: course.GetStudentPrerequisiteInfoResponse.corequisite_subjects:type_name -> course.PrerequisiteSubjectInfo
+	23, // 9: course.GetStudentPrerequisiteInfoResponse.recommended_subjects:type_name -> course.PrerequisiteSubjectInfo
+	6,  // 10: course.CourseService.GetFullCourseInfoById:input_type -> course.GetCourseByIdRequest
+	8,  // 11: course.CourseService.GetClassDetails:input_type -> course.GetClassDetailsRequest
+	10, // 12: course.CourseService.GetClassesByIds:input_type -> course.GetClassesByIdsRequest
+	15, // 13: course.CourseService.GetSchedulesByClassIDs:input_type -> course.GetSchedulesByClassIDsRequest
+	18, // 14: course.CourseService.GetStudentCourseHistoryByCourse:input_type -> course.GetStudentCourseHistoryRequest
+	21, // 15: course.CourseService.CheckIfStudentTakesSubject:input_type -> course.CheckIfStudentTakesSubjectRequest
+	24, // 16: course.CourseService.GetStudentPrerequisiteInfo:input_type -> course.GetStudentPrerequisiteInfoRequest
+	0,  // 17: course.CourseService.GetClassFact:input_type -> course.GetClassFactRequest
+	7,  // 18: course.CourseService.GetFullCourseInfoById:output_type -> course.GetCourseByIdResponse
+	9,  // 19: course.CourseService.GetClassDetails:output_type -> course.GetClassDetailsResponse
+	11, // 20: course.CourseService.GetClassesByIds:output_type -> course.GetClassesByIdsResponse
+	17, // 21: course.CourseService.GetSchedulesByClassIDs:output_type -> course.GetSchedulesByClassIDsResponse
+	20, // 22: course.CourseService.GetStudentCourseHistoryByCourse:output_type -> course.GetStudentCourseHistoryResponse
+	22, // 23: course.CourseService.CheckIfStudentTakesSubject:output_type -> course.CheckIfStudentTakesSubjectResponse
+	25, // 24: course.CourseService.GetStudentPrerequisiteInfo:output_type -> course.GetStudentPrerequisiteInfoResponse
+	1,  // 25: course.CourseService.GetClassFact:output_type -> course.GetClassFactResponse
+	18, // [18:26] is the sub-list for method output_type
+	10, // [10:18] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_internal_course_proto_course_proto_init() }
@@ -1758,7 +1881,7 @@ func file_internal_course_proto_course_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_course_proto_course_proto_rawDesc), len(file_internal_course_proto_course_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

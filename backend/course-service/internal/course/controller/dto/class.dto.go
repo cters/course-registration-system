@@ -102,7 +102,6 @@ type DeleteClassReq struct {
 
 type ClassDetailsRes struct {
 	ClassId              int32   `json:"class_id"`
-	SubjectCode          string  `json:"subject_code"`
 	SubjectName          string  `json:"subject_name"`
 	SubjectId            string  `json:"subject_id"`
 	Language             string  `json:"language"`
@@ -112,6 +111,7 @@ type ClassDetailsRes struct {
 	PracticeLecturer     string `json:"practice_lecturer"`
 	TheoryCapacity       int32   `json:"theory_capacity"`
 	PracticeCapacity     int32   `json:"practice_capacity"`
+	ClassEnrollment      int32   `json:"class_enrollment"`        // Số lượng sinh viên đã đăng ký
 	TheoryInstructorID   string  `json:"theory_instructor_id"`
 	PracticeInstructorID string  `json:"practice_instructor_id"`
 	Schedules            []GetScheduleRes `json:"schedules,omitempty"`   // Lịch học của lớp

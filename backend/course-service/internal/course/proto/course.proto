@@ -45,7 +45,7 @@ message GetCourseByIdResponse { Course course = 1; }
 
 message GetClassDetailsRequest { int32 ClassId = 1; }
 
-message GetClassDetailsResponse { Class Class = 1; }
+message GetClassDetailsResponse { ClassDetails Class = 1; }
 
 message GetClassesByIdsRequest {
   repeated int32 ClassIds = 1;
@@ -67,7 +67,19 @@ message Course {
 
 message Class {
   int32 ClassId = 1;
-  string SubjectCode = 2;
+  string SubjectName = 3;
+  string SubjectId = 4;
+  string Language = 5;
+  string GroupClass = 6;
+  string TheoryLecturer = 7;
+  string PracticeLecturer = 8;
+  int32 TheoryCapacity = 9;
+  int32 PracticeCapacity = 10;
+  repeated Schedule Schedules = 11;
+}
+
+message ClassDetails {
+  int32 ClassId = 1;
   string SubjectName = 3;
   string SubjectId = 4;
   string Language = 5;

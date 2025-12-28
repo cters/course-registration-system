@@ -544,10 +544,24 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 		return nil, response.NewNotFoundError("registration period")
 	}
 
-	// Extract class IDs to fetch schedules
+	// Extract class IDs to fetch schedules and enrollment counts
 	classIDs := make([]int32, 0, len(registrations))
 	for _, reg := range registrations {
 		classIDs = append(classIDs, reg.ClassID)
+	}
+
+	// Get enrollment counts from registration repository (database)
+	var enrollmentCountsByClassID map[int32]int32
+	if len(classIDs) > 0 {
+		counts, err := r.regisRepo.GetRegistrationCounts(ctx, classIDs)
+		if err != nil {
+			r.logger.Warn("GetRegistrationCounts failed", zap.Error(err))
+			enrollmentCountsByClassID = make(map[int32]int32)
+		} else {
+			enrollmentCountsByClassID = counts
+		}
+	} else {
+		enrollmentCountsByClassID = make(map[int32]int32)
 	}
 
 	// Get schedules for all classes
@@ -610,7 +624,7 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 
 		// Enrich: gọi gRPC với timeout ngắn; thất bại thì giữ dữ liệu base
 		if r.courseClient != nil {
-			qctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
+			qctx, cancel := context.WithTimeout(ctx, 1*time.Second)
 			resp, e := r.courseClient.GetClassDetails(qctx, &course.GetClassDetailsRequest{
 				ClassId: reg.ClassID,
 			})
@@ -622,18 +636,18 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 					zap.Error(e))
 			} else if resp != nil && resp.Class != nil {
 				cls := resp.Class
-				item.SubjectCode = cls.SubjectCode
-				item.SubjectName = cls.SubjectName
-				item.Language = cls.Language
-				item.GroupClass = cls.GroupClass
-				item.TheoryLecturer = cls.TheoryLecturer
-				item.PracticeLecturer = cls.PracticeLecturer
-				item.TheoryCapacity = cls.TheoryCapacity
-				item.PracticeCapacity = cls.PracticeCapacity
-				// Note: CurrentEnrollment has been removed from class
-				// Use registration_count from registration service instead
-				
-				// Update schedules from gRPC response if available
+			item.SubjectCode = cls.SubjectId
+			item.SubjectName = cls.SubjectName
+			item.Language = cls.Language
+			item.GroupClass = cls.GroupClass
+			item.TheoryLecturer = cls.TheoryLecturer
+			item.PracticeLecturer = cls.PracticeLecturer
+			item.TheoryCapacity = cls.TheoryCapacity
+			item.PracticeCapacity = cls.PracticeCapacity
+			// Get enrollment count from database (pre-fetched above)
+			item.CurrentEnrollment = enrollmentCountsByClassID[reg.ClassID]
+			
+			// Update schedules from gRPC response if available
 				if len(cls.Schedules) > 0 {
 					schedules := make([]dto.ScheduleInfo, 0, len(cls.Schedules))
 					for _, sched := range cls.Schedules {
@@ -717,7 +731,6 @@ func NewRegistrationService(
 	return svc
 }
 
-// calculateEnrollSameTerm checks if student needs to enroll corequisite courses in the same term
 // Logic:
 // - If there are corequisite subjects, check if student has already taken/registered them
 // - Returns true if student must enroll corequisites in the same term (not yet completed)

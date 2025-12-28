@@ -80,11 +80,10 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 	}
 
 	resp = &course.GetClassDetailsResponse{
-		Class: &course.Class{
+		Class: &course.ClassDetails{
 			ClassId:          out.ClassId,
-			SubjectCode:      out.SubjectId,
 			SubjectName:      out.SubjectName,
-			SubjectId:        out.SubjectId,
+			SubjectId: 		  out.SubjectId,
 			Language:         out.Language,
 			GroupClass:       out.GroupClass,
 			TheoryLecturer:   out.TheoryLecturer,
@@ -132,7 +131,6 @@ func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClass
 		
 		classes = append(classes, &course.Class{
 			ClassId:          out.ClassId,
-			SubjectCode:      out.SubjectCode,
 			SubjectName:      out.SubjectName,
 			SubjectId:        out.SubjectId,
 			Language:         out.Language,

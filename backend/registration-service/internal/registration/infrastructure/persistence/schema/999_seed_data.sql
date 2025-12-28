@@ -99,24 +99,32 @@ FROM registration_data AS seed(
 JOIN period_ids p ON p.semester_code = seed.semester_code AND p.period_name = seed.period_name
 ON CONFLICT DO NOTHING;
 
--- Registration Count (Initialize for atomic increment/decrement operations)
--- Class IDs 1-8 from course-service seed data
+-- Registration Count (Calculate from actual successful registrations)
+-- Count successful registrations per class_id
+WITH registration_counts AS (
+  SELECT 
+    class_id,
+    COUNT(*) as count
+  FROM go_registration
+  WHERE registration_status = 'success'
+  GROUP BY class_id
+),
+all_classes AS (
+  SELECT class_id FROM (
+    VALUES (1), (2), (3), (4), (5), (6), (7), (8)
+  ) AS t(class_id)
+)
 INSERT INTO go_registration_count (class_id, registration_count, created_at, updated_at)
-VALUES
-  -- Course 1 (MT1003) - Classes 1, 4, 7
-  (1, 0, NOW(), NOW()),   -- MT1003 L01 - capacity 50
-  (4, 0, NOW(), NOW()),   -- MT1003 L02 - capacity 50
-  (7, 0, NOW(), NOW()),   -- MT1003 L03 - capacity 50
-  
-  -- Course 2 (CO1007) - Classes 2, 5, 8
-  (2, 0, NOW(), NOW()),   -- CO1007 L01 - capacity 45
-  (5, 0, NOW(), NOW()),   -- CO1007 L02 - capacity 45
-  (8, 0, NOW(), NOW()),   -- CO1007 L03 - capacity 45
-  
-  -- Course 3 (SP1031) - Classes 3, 6
-  (3, 0, NOW(), NOW()),   -- SP1031 L01 - capacity 40
-  (6, 0, NOW(), NOW())    -- SP1031 L02 - capacity 40
-ON CONFLICT (class_id) DO NOTHING;
+SELECT 
+  ac.class_id,
+  COALESCE(rc.count, 0) as registration_count,
+  NOW(),
+  NOW()
+FROM all_classes ac
+LEFT JOIN registration_counts rc ON ac.class_id = rc.class_id
+ON CONFLICT (class_id) DO UPDATE
+SET registration_count = EXCLUDED.registration_count,
+    updated_at = NOW();
 
 -- Student Semester Credits (tính toán DISTINCT subject per semester)
 -- Rule: Mỗi subject chỉ tính 1 lần / semester, không phụ thuộc period

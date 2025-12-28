@@ -11,6 +11,10 @@ service CourseService {
   rpc GetClassesByIds(GetClassesByIdsRequest) returns (GetClassesByIdsResponse);
   rpc GetSchedulesByClassIDs(GetSchedulesByClassIDsRequest)
       returns (GetSchedulesByClassIDsResponse);
+  rpc GetStudentCourseHistoryByCourse(GetStudentCourseHistoryRequest)
+      returns (GetStudentCourseHistoryResponse);
+  rpc CheckIfStudentTakesSubject(CheckIfStudentTakesSubjectRequest)
+      returns (CheckIfStudentTakesSubjectResponse);
   rpc GetStudentPrerequisiteInfo(GetStudentPrerequisiteInfoRequest)
       returns (GetStudentPrerequisiteInfoResponse);
   rpc GetClassFact(GetClassFactRequest) returns (GetClassFactResponse);
@@ -41,7 +45,7 @@ message GetCourseByIdResponse { Course course = 1; }
 
 message GetClassDetailsRequest { int32 ClassId = 1; }
 
-message GetClassDetailsResponse { Class Class = 1; }
+message GetClassDetailsResponse { ClassDetails Class = 1; }
 
 message GetClassesByIdsRequest {
   repeated int32 ClassIds = 1;
@@ -63,7 +67,19 @@ message Course {
 
 message Class {
   int32 ClassId = 1;
-  string SubjectCode = 2;
+  string SubjectName = 3;
+  string SubjectId = 4;
+  string Language = 5;
+  string GroupClass = 6;
+  string TheoryLecturer = 7;
+  string PracticeLecturer = 8;
+  int32 TheoryCapacity = 9;
+  int32 PracticeCapacity = 10;
+  repeated Schedule Schedules = 11;
+}
+
+message ClassDetails {
+  int32 ClassId = 1;
   string SubjectName = 3;
   string SubjectId = 4;
   string Language = 5;
@@ -96,9 +112,35 @@ message GetSchedulesByClassIDsResponse {
   repeated Schedule Schedules = 1;
 }
 
-message GetStudentPrerequisiteInfoRequest {
+message GetStudentCourseHistoryRequest {
+  string student_id = 1;
+  int32 course_id = 2;
+}
+
+message StudentCourseRecord {
+  int32 id = 1;
+  string student_id = 2;
+  int32 course_id = 3;
+  string subject_id = 4;
+  int32 class_id = 5;
+  int32 semester_id = 6;
+  string registration_date = 7;
+  double grade = 8;
+  string status = 9;
+  double credits_earned = 10;
+}
+
+message GetStudentCourseHistoryResponse {
+  repeated StudentCourseRecord records = 1;
+}
+
+message CheckIfStudentTakesSubjectRequest {
   string student_id = 1;
   string subject_id = 2;
+}
+
+message CheckIfStudentTakesSubjectResponse {
+  bool has_taken = 1;
 }
 
 message PrerequisiteSubjectInfo {
@@ -109,7 +151,12 @@ message PrerequisiteSubjectInfo {
   bool has_taken = 5;
   bool has_passed = 6;
   double grade = 7;
-  string subject_type = 8;
+  string subject_type = 8;  // NORMAL, GRADUATION, INTERSHIP, THESIS
+}
+
+message GetStudentPrerequisiteInfoRequest {
+  string student_id = 1;
+  string subject_id = 2;
 }
 
 message GetStudentPrerequisiteInfoResponse {
