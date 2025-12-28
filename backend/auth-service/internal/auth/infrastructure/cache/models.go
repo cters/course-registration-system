@@ -12,6 +12,18 @@ type UserSessionData struct {
 	CreatedAt    int64
 }
 
+type CacheableUserLoginInfo struct {
+	UserID           int32  `json:"user_id"`
+	UserAccount      string `json:"user_account"`
+	UserEmail        string `json:"user_email"`
+	UserName         string `json:"user_name"`
+	UserPhone        string `json:"user_phone"`
+	UserPassword     string `json:"user_password"`
+	UserSalt         string `json:"user_salt"`
+	UserStatus       string `json:"user_status"`
+	StudentID        string `json:"student_id"`
+}
+
 type CacheableUserProfile struct {
 	UserID           int32  `json:"user_id"`
 	UserAccount      string `json:"user_account"`
