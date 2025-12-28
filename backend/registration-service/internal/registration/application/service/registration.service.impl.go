@@ -36,9 +36,10 @@ type registrationService struct {
 	authClient        authproto.AuthServiceClient
 	validationService service.RegistrationValidationService
 	dmnService        infraService.RegistrationDMNService
+	cacheService      service.CacheService
+	singleflightGroup singleflight.Group
+	logChan           chan *entity.RegistrationLog
 }
-
-var requestGroup singleflight.Group
 
 // GetRegistrationResults implements RegistrationService.
 func (r *registrationService) GetRegistrationResults(ctx context.Context, periodID int32) ([]*dto.RegistrationResult, error) {
@@ -68,51 +69,9 @@ func (r *registrationService) CheckUserRegisteredClass(ctx context.Context, clas
 		return http.StatusInternalServerError, response.NewInternalServerError(fmt.Errorf("check registration: %w", err))
 	}
 	if regisFound {
-		// return http.StatusConflict, response.NewConflictError(map[string]any{
-		// 	"class_id":   classId,
-		// 	"student_id": studentId,
-		// 	"reason":     "already registered",
-		// })
 		return http.StatusConflict, response.NewConflictError(fmt.Sprintf("student %s already registered class %d", studentId, classId))
 	}
 	return http.StatusOK, nil
-}
-
-func (r *registrationService) getClassInfo(ctx context.Context, regisReq *dto.RegisterClassReq) (*course.Class, int32, string, string, error) {
-	if r.courseClient == nil {
-		return nil, 0, "", "", response.NewInternalServerError(
-			fmt.Errorf("course client is not initialized"))
-	}
-
-	var subjectID, subjectTitle string
-	var subjectLevel int32
-
-	// Get course info
-	respCourse, err := r.courseClient.GetFullCourseInfoById(ctx, &course.GetCourseByIdRequest{
-		Id: fmt.Sprintf("%d", regisReq.CourseId),
-	})
-	if err != nil {
-		r.logger.Warn("get course info failed", zap.Error(err))
-	} else if respCourse != nil && respCourse.Course != nil {
-		subjectID = respCourse.Course.SubjectID
-		subjectTitle = respCourse.Course.SubjectTitle
-		subjectLevel = respCourse.Course.SubjectLevel
-	}
-
-	// Get class info
-	respClass, err := r.courseClient.GetClassDetails(ctx, &course.GetClassDetailsRequest{
-		ClassId: regisReq.ClassId,
-	})
-	if err != nil {
-		return nil, 0, "", "", response.NewInternalServerError(
-			fmt.Errorf("get class details: %w", err))
-	}
-
-	if respClass == nil || respClass.Class == nil {
-		return nil, 0, "", "", response.NewNotFoundError("class details not found")
-	}
-
-	return respClass.Class, subjectLevel, subjectID, subjectTitle, nil
 }
 
 // Enroll đăng ký một sinh viên vào một lớp học.
@@ -159,14 +118,15 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// studentMaxCredits := enrollmentFacts.Facts.MaxCredits // Reserved for future use in credit validatio
 
 	// Use singleflight to deduplicate requests
-	requestGroup := &singleflight.Group{}
+	// requestGroup := &singleflight.Group{}
 
 	// Khởi tạo Error group
 	g, gCtx := errgroup.WithContext(ctx)
 
 	g.Go(func() error {
-		v, err, _ := requestGroup.Do(fmt.Sprintf("period: %d", regisReq.PeriodId), func() (interface{}, error) {
-			periodInfo, err := r.periodRepo.GetRegistrationPeriodById(gCtx, regisReq.PeriodId)
+		v, err, _ := r.singleflightGroup.Do(fmt.Sprintf("period: %d", regisReq.PeriodId), func() (interface{}, error) {
+			// Use cache service to get period info with caching
+			periodInfo, err := r.cacheService.GetPeriodInfo(gCtx, regisReq.PeriodId)
 			if err != nil {
 				return nil, fmt.Errorf("get period failed: %w", err)
 			}
@@ -187,11 +147,9 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	})
 
 	g.Go(func() error {
-		v, err, _ := requestGroup.Do(fmt.Sprintf("class:%d", regisReq.ClassId), func() (interface{}, error) {
-			if r.courseClient == nil {
-				return nil, fmt.Errorf("course client is not initialized")
-			}
-			classResp, err := r.courseClient.GetClassFact(gCtx, &course.GetClassFactRequest{ClassID: regisReq.ClassId})
+		v, err, _ := r.singleflightGroup.Do(fmt.Sprintf("class:%d", regisReq.ClassId), func() (interface{}, error) {
+			// Use cache service to get class fact with caching
+			classResp, err := r.cacheService.GetClassFact(gCtx, regisReq.ClassId)
 			if err != nil {
 				return nil, fmt.Errorf("get class fact failed: %w", err)
 			}
@@ -243,19 +201,8 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// enrollSameTerm := calculateEnrollSameTerm(prerequisiteInfo, registeredClassIDs)
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 3: SAGA ORCHESTRATION
+	// PHASE 3: DMN
 	// ════════════════════════════════════════════════════════════════════════
-	// Mục đích: Sử dụng DMN (Decision Model Notation) để đánh giá việc đăng ký
-	// có phù hợp với các quy tắc kinh doanh không
-	//
-	// DMN evaluation bao gồm:
-	//   - Kiểm tra tiên quyết (prerequisites): tất cả phải pass (AND logic)
-	//   - Kiểm tra các điều kiện khác: academic status, credit limit, etc.
-	//
-	// Logic:
-	//   - Nếu có tiên quyết: Evaluate từng cái, tất cả phải approved
-	//   - Nếu không tiên quyết: Evaluate một lần
-
 	// // Xây dựng DMN input template cơ bản
 	// // Các trường này sẽ được điền vào DMN decision model
 	// dmnInputBase := &infraService.EnrollmentDecisionInput{
@@ -355,9 +302,8 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	maxCredits := int32(21) // Default max credits / semester
 	
 	// TODO: Get max_credits from student profile (ví dụ: SV xuất sắc 25 tín chỉ)
-	// maxCredits = r.getStudentMaxCredits(ctx, regisReq.StudentId)
 	
-	// Create saga input
+	// Create saga input with capacity constraints from class fact
 	sagaInput := &saga.EnrollSagaInput{
 		StudentID:        regisReq.StudentId,
 		ClassID:          regisReq.ClassId,
@@ -369,10 +315,12 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 		MaxCredits:       maxCredits,
 		GroupClass:       regisReq.GroupClass,
 		RegistrationDate: regisReq.RegistrationDate,
+		TheoryCapacity:   int32(classResp.TheoryCapacity),
+		PracticeCapacity: int32(classResp.PracticeCapacity),
 	}
 
 	// Create and execute saga
-	enrollSaga := saga.NewEnrollSaga(r.logger, r.regisRepo, r.courseClient)
+	enrollSaga := saga.NewEnrollSaga(r.logger, r.regisRepo, r.cacheService)
 	sagaResult := enrollSaga.Execute(ctx, sagaInput)
 
 	// ════════════════════════════════════════════════════════════════════════
@@ -425,152 +373,59 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	}
 
 	// Non-blocking audit log
-	go func() {
-		action := fmt.Sprintf(
-			"Enroll %s (%d credits) - Class %d, Group %s",
-			subjectID,
-			subjectCredits,
-			regisReq.ClassId,
-			regisReq.GroupClass,
-		)
-		_, _ = r.logRepo.CreateRegistrationLog(context.Background(), &entity.RegistrationLog{
-			RegistrationID: registrationID,
-			Action:         action,
-		})
-	}()
-
-	r.logger.Info(
-		"Enrollment completed successfully via saga",
-		zap.String("student_id", regisReq.StudentId),
-		zap.Int32("class_id", regisReq.ClassId),
-		zap.Int32("registration_id", registrationID),
-	)
+	select {
+	case r.logChan <- &entity.RegistrationLog{
+		RegistrationID: registrationID,
+		Action:         fmt.Sprintf("Enroll %s (%d credits) - Class %d, Group %s", subjectID, subjectCredits, regisReq.ClassId, regisReq.GroupClass),
+	}:
+	default:
+		// Drop log if channel is full to prevent blocking
+		r.logger.Warn("Log channel full, dropping log", zap.Int32("registration_id", registrationID))
+	}
 
 	return nil
 }
 
-// ════════════════════════════════════════════════════════════════════════════
+func (r *registrationService) startLogWorker() {
+	const batchSize = 100
+	const flushInterval = 1 * time.Second
 
-func (r *registrationService) enrollLegacy(ctx context.Context, regisReq *dto.RegisterClassReq) error {
-	// Legacy implementation kept for reference / migration purposes
-	// DO NOT USE - maintained only for backward compatibility during gradual rollout
+	batch := make([]*entity.RegistrationLog, 0, batchSize)
+	ticker := time.NewTicker(flushInterval)
+	defer ticker.Stop()
 
-	if regisReq == nil {
-		return response.NewValidationError("payload are required")
-	}
-
-	if regisReq.RegistrationDate.IsZero() {
-		regisReq.RegistrationDate = time.Now()
-	}
-
-	var (
-		periodInfo *entity.RegistrationPeriods
-		classResp  *course.GetClassFactResponse
-	)
-
-	g, gCtx := errgroup.WithContext(ctx)
-
-	g.Go(func() error {
-		v, err, _ := requestGroup.Do(fmt.Sprintf("period: %d", regisReq.PeriodId), func() (interface{}, error) {
-			return r.periodRepo.GetRegistrationPeriodById(gCtx, regisReq.PeriodId)
-		})
-		if err != nil {
-			return err
+	for {
+		select {
+		case log := <-r.logChan:
+			batch = append(batch, log)
+			if len(batch) >= batchSize {
+				r.flushLogs(batch)
+				batch = make([]*entity.RegistrationLog, 0, batchSize)
+			}
+		case <-ticker.C:
+			if len(batch) > 0 {
+				r.flushLogs(batch)
+				batch = make([]*entity.RegistrationLog, 0, batchSize)
+			}
 		}
-		periodInfo = v.(*entity.RegistrationPeriods)
-		return nil
-	})
+	}
+}
 
-	g.Go(func() error {
-		v, err, _ := requestGroup.Do(fmt.Sprintf("class:%d", regisReq.ClassId), func() (interface{}, error) {
-			return r.courseClient.GetClassFact(gCtx, &course.GetClassFactRequest{ClassID: regisReq.ClassId})
-		})
+func (r *registrationService) flushLogs(logs []*entity.RegistrationLog) {
+	if len(logs) == 0 {
+		return
+	}
+
+	// Since we don't have a batch insert query, we loop.
+	// But we do it in a single goroutine, saving connections.
+	// Ideally, we should use a transaction here.
+	ctx := context.Background()
+	for _, log := range logs {
+		_, err := r.logRepo.CreateRegistrationLog(ctx, log)
 		if err != nil {
-			return fmt.Errorf("get class fact: %w", err)
+			r.logger.Error("Failed to create registration log", zap.Error(err))
 		}
-		classResp = v.(*course.GetClassFactResponse)
-		return nil
-	})
-
-	if err := g.Wait(); err != nil {
-		return err
 	}
-
-	subjectCredits := int32(classResp.SubjectCredits)
-	subjectID := classResp.SubjectID
-
-	maxCredits := int32(21)
-
-	// TODO: Get max_credits from student profile (ví dụ: SV xuất sắc 25 tín chỉ)
-	// maxCredits = r.getStudentMaxCredits(ctx, regisReq.StudentId)
-	rowsAffected, err := r.regisRepo.AtomicIncrementStudentCredits(
-        ctx, 
-        regisReq.StudentId, 
-        periodInfo.SemesterID, 
-        int32(classResp.SubjectCredits),
-        maxCredits,
-    )
-
-	if err != nil {
-		return response.NewInternalServerError(err)
-	}
-
-	if rowsAffected == 0 {
-		return response.NewConflictError("Credit limit exceeded")
-	}
-
-	_, err = r.courseClient.UpdateClassAddOneEnrollment(ctx, &course.UpdateClassAddOneEnrollmentRequest{
-		ClassID: regisReq.ClassId,
-	})
-	if err != nil {
-		_, _ = r.regisRepo.AtomicDecrementStudentCredits(
-			context.Background(),
-			regisReq.StudentId,
-			periodInfo.SemesterID,
-			int32(classResp.SubjectCredits),
-		)
-		return response.NewConflictError(fmt.Sprintf("Class full or unavailable: %s", err))
-	}
-
-	registrationID, err := r.regisRepo.CreateRegistrationWithTx(
-		ctx, &entity.Registration{
-			StudentID:          regisReq.StudentId,
-			ClassID:            regisReq.ClassId,
-			PeriodID:           regisReq.PeriodId,
-			CourseID:           regisReq.CourseId,
-			GroupClass:         regisReq.GroupClass,
-			RegistrationStatus: valueobject.StatusApproved,
-			RegistrationDate:   regisReq.RegistrationDate,
-			SubjectID:          subjectID,
-			SubjectCredits:     subjectCredits,
-			Version:            0,
-		},
-	)
-	if err != nil {
-		ctxRollback, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_, _ = r.regisRepo.AtomicDecrementStudentCredits(ctxRollback, regisReq.StudentId, periodInfo.SemesterID, subjectCredits)
-		_, _ = r.courseClient.UpdateClassRemoveOneEnrollment(ctxRollback, &course.UpdateClassRemoveOneEnrollmentRequest{ClassID: regisReq.ClassId})
-
-		return response.NewInternalServerError(fmt.Errorf("failed to create registration record: %w", err))
-	}
-
-	go func() {
-		action := fmt.Sprintf(
-			"Enroll %s (%d credits) - Class %d, Group %s",
-			subjectID,
-			subjectCredits,
-			regisReq.ClassId,
-			regisReq.GroupClass,
-		)
-
-		r.logRepo.CreateRegistrationLog(context.Background(), &entity.RegistrationLog{
-			RegistrationID: registrationID,
-			Action:         action,
-		})
-	}()
-
-	return nil
 }
 
 func (r *registrationService) Withdraw(ctx context.Context, classID int32, studentID string) error {
@@ -775,7 +630,8 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 				item.PracticeLecturer = cls.PracticeLecturer
 				item.TheoryCapacity = cls.TheoryCapacity
 				item.PracticeCapacity = cls.PracticeCapacity
-				item.CurrentEnrollment = int32(cls.CurrentEnrollment)
+				// Note: CurrentEnrollment has been removed from class
+				// Use registration_count from registration service instead
 				
 				// Update schedules from gRPC response if available
 				if len(cls.Schedules) > 0 {
@@ -830,8 +686,9 @@ func NewRegistrationService(
 	authClient authproto.AuthServiceClient,
 	validationService service.RegistrationValidationService,
 	dmnService infraService.RegistrationDMNService,
+	cacheService service.CacheService,
 ) RegistrationService {
-	return &registrationService{
+	svc := &registrationService{
 		regisRepo:         regisRepo,
 		logRepo:           logRepo,
 		periodRepo:        periodRepo,
@@ -842,7 +699,14 @@ func NewRegistrationService(
 		authClient:        authClient,
 		validationService: validationService,
 		dmnService:        dmnService,
+		cacheService:      cacheService,
+		logChan:           make(chan *entity.RegistrationLog, 1000), // Buffer 1000 logs
 	}
+
+	// Start log worker
+	go svc.startLogWorker()
+
+	return svc
 }
 
 // calculateEnrollSameTerm checks if student needs to enroll corequisite courses in the same term

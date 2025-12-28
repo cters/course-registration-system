@@ -15,6 +15,8 @@ CREATE TABLE
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW() 
     );
+
+CREATE INDEX IF NOT EXISTS idx_registration_periods_semester_id ON go_registration_periods(semester_id);
 -- +goose StatementEnd
 
 -- +goose Down

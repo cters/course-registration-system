@@ -56,6 +56,16 @@ type RegistrationRepository interface {
 	AtomicIncrementStudentCredits(ctx context.Context, studentID string, semesterID int32, classCredits int32, studentMaxCredits int32) (int64, error)
 
 	AtomicDecrementStudentCredits(ctx context.Context, studentID string, semesterID int32, classCredits int32) (int64, error)
+
+	// Registration count methods (atomic operations on go_registration_count table)
+	// These ensure atomic increment/decrement of enrollment slots per class
+	AtomicIncrementRegistrationCount(ctx context.Context, classID int32, theoryCapacity int32) (int64, error)
+
+	AtomicDecrementRegistrationCount(ctx context.Context, classID int32) (int64, error)
+
+	GetRegistrationCount(ctx context.Context, classID int32) (int32, error)
+
+	UpsertRegistrationCount(ctx context.Context, classID int32) (int32, error)
 }
 
 // RegistrationChangeClassRequest holds parameters for optimistic locking update

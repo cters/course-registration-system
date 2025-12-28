@@ -1,0 +1,536 @@
+package cache
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
+	"go.uber.org/zap"
+)
+
+const (
+	// ClassFactCacheTTL: 1 hour for class fact (changes rarely)
+	ClassFactCacheTTL = 1 * time.Hour
+	classFactKeyPrefix = "class_fact:"
+
+	// PeriodInfoCacheTTL: 24 hours for period info (changes once per period)
+	PeriodInfoCacheTTL = 24 * time.Hour
+	periodInfoKeyPrefix = "period_info:"
+
+	// RegistrationPeriodsCacheTTL: 24 hours for registration periods list (changes rarely)
+	RegistrationPeriodsCacheTTL = 24 * time.Hour
+	registrationPeriodsKey      = "registration_periods"
+
+	// SemesterInfoCacheTTL: 24 hours for semester info (static data, rarely changes)
+	SemesterInfoCacheTTL = 24 * time.Hour
+	semesterInfoKeyPrefix = "semester_info:"
+
+	// ClassRemainingSlotsKeyPrefix: Key for remaining slots
+	ClassRemainingSlotsKeyPrefix = "class:remaining_slots:%d"
+)
+
+type cacheService struct {
+	redisClient  *redis.Client
+	courseClient course.CourseServiceClient
+	periodRepo   repository.RegistrationPeriodRepository
+	semesterRepo repository.SemesterRepository
+	regisRepo    repository.RegistrationRepository // Added for slot reservation fallback
+	logger       *zap.Logger
+}
+
+// NewCacheService creates a new cache service
+func NewCacheService(
+	redisClient *redis.Client,
+	courseClient course.CourseServiceClient,
+	periodRepo repository.RegistrationPeriodRepository,
+	semesterRepo repository.SemesterRepository,
+	regisRepo repository.RegistrationRepository, // Added parameter
+	logger *zap.Logger,
+) service.CacheService {
+	return &cacheService{
+		redisClient:  redisClient,
+		courseClient: courseClient,
+		periodRepo:   periodRepo,
+		semesterRepo: semesterRepo,
+		regisRepo:    regisRepo,
+		logger:       logger,
+	}
+}
+
+// Lua script for reserving a slot
+// KEYS[1]: class remaining slots key
+// ARGV[1]: capacity (not used if key exists, but good for context)
+// Returns:
+// 1: Success
+// 0: Full
+// -1: Key missing
+var reserveSlotScript = redis.NewScript(`
+local key = KEYS[1]
+if redis.call("EXISTS", key) == 1 then
+	local current = tonumber(redis.call("GET", key))
+	if current > 0 then
+		redis.call("DECR", key)
+		return 1 -- Success
+	else
+		return 0 -- Full
+	end
+else
+	return -1 -- Missing
+end
+`)
+
+// ReserveSlot decrements the available slots for a class in Redis
+func (cs *cacheService) ReserveSlot(ctx context.Context, classID int32, capacity int32) error {
+	if cs.redisClient == nil {
+		return fmt.Errorf("redis client not available")
+	}
+
+	key := fmt.Sprintf(ClassRemainingSlotsKeyPrefix, classID)
+
+	// Try to reserve using Lua script
+	result, err := reserveSlotScript.Run(ctx, cs.redisClient, []string{key}).Int()
+	if err != nil {
+		return fmt.Errorf("redis script failed: %w", err)
+	}
+
+	if result == 1 {
+		return nil // Success
+	}
+
+	if result == 0 {
+		return fmt.Errorf("class is full")
+	}
+
+	// Result == -1: Key missing, need to load from DB
+	// Use a lock or just optimistic concurrency?
+	// Since we are in a high concurrency scenario, we should try to load it.
+	// To avoid thundering herd, we could use a distributed lock, but for now let's try simple SETNX.
+	
+	// 1. Get current registration count from DB
+	currentCount, err := cs.regisRepo.GetRegistrationCount(ctx, classID)
+	if err != nil {
+		return fmt.Errorf("failed to get registration count from db: %w", err)
+	}
+
+	remaining := capacity - currentCount
+	if remaining < 0 {
+		remaining = 0
+	}
+
+	// 2. Set NX (only if not exists)
+	// We use SETNX to avoid overwriting if someone else just set it
+	_, err = cs.redisClient.SetNX(ctx, key, remaining, 24*time.Hour).Result()
+	if err != nil {
+		return fmt.Errorf("redis setnx failed: %w", err)
+	}
+
+	// If we successfully set it, or if someone else set it, we retry the reservation
+	// If we set it, we still need to decrement it for OUR request.
+	// But wait, if we set it to `remaining`, does that include our current request? No.
+	// So we need to decrement after setting.
+	
+	// Retry the script
+	result, err = reserveSlotScript.Run(ctx, cs.redisClient, []string{key}).Int()
+	if err != nil {
+		return fmt.Errorf("redis script retry failed: %w", err)
+	}
+
+	if result == 1 {
+		return nil
+	}
+	
+	return fmt.Errorf("class is full")
+}
+
+// ReleaseSlot increments the available slots for a class in Redis
+func (cs *cacheService) ReleaseSlot(ctx context.Context, classID int32) error {
+	if cs.redisClient == nil {
+		return nil
+	}
+	key := fmt.Sprintf(ClassRemainingSlotsKeyPrefix, classID)
+	// Simply increment. If key doesn't exist, it's fine (will be reloaded next time)
+	// But if we increment a non-existent key, Redis creates it with value 1.
+	// We should only increment if it exists.
+	
+	script := redis.NewScript(`
+		if redis.call("EXISTS", KEYS[1]) == 1 then
+			return redis.call("INCR", KEYS[1])
+		else
+			return 0
+		end
+	`)
+	
+	_, err := script.Run(ctx, cs.redisClient, []string{key}).Result()
+	return err
+}
+
+// GetClassFact retrieves class fact from cache or fetches from course service
+func (cs *cacheService) GetClassFact(ctx context.Context, classID int32) (*course.GetClassFactResponse, error) {
+	if cs.redisClient == nil {
+		// If redis is not available, fetch directly from course service
+		cs.logger.Warn("Redis client not available, fetching from course service directly")
+		return cs.courseClient.GetClassFact(ctx, &course.GetClassFactRequest{ClassID: classID})
+	}
+
+	cacheKey := fmt.Sprintf("%s%d", classFactKeyPrefix, classID)
+
+	// Try to get from cache
+	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+	if err == nil {
+		// Cache hit
+		var classFact course.GetClassFactResponse
+		if err := json.Unmarshal([]byte(cachedData), &classFact); err != nil {
+			cs.logger.Warn(
+				"Failed to unmarshal cached class fact",
+				zap.Int32("class_id", classID),
+				zap.Error(err),
+			)
+			// Continue to fetch from source on unmarshal error
+		} else {
+			return &classFact, nil
+		}
+	} else if err != redis.Nil {
+		// Redis error (not miss), log but continue
+		cs.logger.Warn(
+			"Redis get failed",
+			zap.Int32("class_id", classID),
+			zap.Error(err),
+		)
+	}
+
+	// Cache miss or error - fetch from course service
+	classFact, err := cs.courseClient.GetClassFact(ctx, &course.GetClassFactRequest{ClassID: classID})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get class fact from course service: %w", err)
+	}
+
+	// Store in cache with TTL
+	data, err := json.Marshal(classFact)
+	if err != nil {
+		cs.logger.Warn(
+			"Failed to marshal class fact for caching",
+			zap.Int32("class_id", classID),
+			zap.Error(err),
+		)
+		// Return the data even if caching fails
+		return classFact, nil
+	}
+
+	if err := cs.redisClient.Set(ctx, cacheKey, data, ClassFactCacheTTL).Err(); err != nil {
+		// cs.logger.Warn(
+		// 	"Failed to cache class fact",
+		// 	zap.Int32("class_id", classID),
+		// 	zap.Error(err),
+		// )
+		// Don't fail the request if caching fails
+	} else {
+		// cs.logger.Debug(
+		// 	"Class fact cached successfully",
+		// 	zap.Int32("class_id", classID),
+		// 	zap.Duration("ttl", ClassFactCacheTTL),
+		// )
+	}
+
+	return classFact, nil
+}
+
+// InvalidateClassFact removes class fact from cache
+func (cs *cacheService) InvalidateClassFact(ctx context.Context, classID int32) error {
+	if cs.redisClient == nil {
+		return nil
+	}
+
+	cacheKey := fmt.Sprintf("%s%d", classFactKeyPrefix, classID)
+	if err := cs.redisClient.Del(ctx, cacheKey).Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to invalidate class fact cache",
+			zap.Int32("class_id", classID),
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("failed to invalidate cache: %w", err))
+	}
+
+	// cs.logger.Debug(
+	// 	"Class fact cache invalidated",
+	// 	zap.Int32("class_id", classID),
+	// )
+	return nil
+}
+
+// GetPeriodInfo retrieves period info from cache or fetches from repository
+func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*entity.RegistrationPeriods, error) {
+	if cs.redisClient == nil {
+		// If redis is not available, fetch directly from repository
+		cs.logger.Warn("Redis client not available, fetching from repository directly")
+		return cs.periodRepo.GetRegistrationPeriodById(ctx, periodID)
+	}
+
+	cacheKey := fmt.Sprintf("%s%d", periodInfoKeyPrefix, periodID)
+
+	// Try to get from cache
+	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+	if err == nil {
+		// Cache hit
+		var periodInfo entity.RegistrationPeriods
+		if err := json.Unmarshal([]byte(cachedData), &periodInfo); err != nil {
+			cs.logger.Warn(
+				"Failed to unmarshal cached period info",
+				zap.Int32("period_id", periodID),
+				zap.Error(err),
+			)
+			// Continue to fetch from source on unmarshal error
+		} else {
+			// cs.logger.Debug(
+			// 	"Period info cache hit",
+			// 	zap.Int32("period_id", periodID),
+			// )
+			return &periodInfo, nil
+		}
+	} else if err != redis.Nil {
+		// Redis error (not miss), log but continue
+		cs.logger.Warn(
+			"Redis get failed",
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+	}
+
+	// Cache miss or error - fetch from repository
+	periodInfo, err := cs.periodRepo.GetRegistrationPeriodById(ctx, periodID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get period info from repository: %w", err)
+	}
+
+	// Store in cache with TTL
+	data, err := json.Marshal(periodInfo)
+	if err != nil {
+		cs.logger.Warn(
+			"Failed to marshal period info for caching",
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+		// Return the data even if caching fails
+		return periodInfo, nil
+	}
+
+	if err := cs.redisClient.Set(ctx, cacheKey, data, PeriodInfoCacheTTL).Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to cache period info",
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+		// Don't fail the request if caching fails
+	} else {
+		// cs.logger.Debug(
+		// 	"Period info cached successfully",
+		// 	zap.Int32("period_id", periodID),
+		// 	zap.Duration("ttl", PeriodInfoCacheTTL),
+		// )
+	}
+
+	return periodInfo, nil
+}
+
+// InvalidatePeriodInfo removes period info from cache
+func (cs *cacheService) InvalidatePeriodInfo(ctx context.Context, periodID int32) error {
+	if cs.redisClient == nil {
+		return nil
+	}
+
+	cacheKey := fmt.Sprintf("%s%d", periodInfoKeyPrefix, periodID)
+	if err := cs.redisClient.Del(ctx, cacheKey).Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to invalidate period info cache",
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("failed to invalidate cache: %w", err))
+	}
+
+	// cs.logger.Debug(
+	// 	"Period info cache invalidated",
+	// 	zap.Int32("period_id", periodID),
+	// )
+	return nil
+}
+
+// GetSemesterInfo retrieves semester info from cache or fetches from repository
+func (cs *cacheService) GetSemesterInfo(ctx context.Context, semesterID int32) (*entity.Semester, error) {
+	if cs.redisClient == nil {
+		// If redis is not available, fetch directly from repository
+		cs.logger.Warn("Redis client not available, fetching from repository directly")
+		return cs.semesterRepo.GetSemesterById(ctx, semesterID)
+	}
+
+	cacheKey := fmt.Sprintf("%s%d", semesterInfoKeyPrefix, semesterID)
+
+	// Try to get from cache
+	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+	if err == nil {
+		// Cache hit
+		var semester entity.Semester
+		if err := json.Unmarshal([]byte(cachedData), &semester); err != nil {
+			cs.logger.Warn(
+				"Failed to unmarshal cached semester info",
+				zap.Int32("semester_id", semesterID),
+				zap.Error(err),
+			)
+			// Continue to fetch from source on unmarshal error
+		} else {
+			// cs.logger.Debug(
+			// 	"Semester info cache hit",
+			// 	zap.Int32("semester_id", semesterID),
+			// )
+			return &semester, nil
+		}
+	} else if err != redis.Nil {
+		// Redis error (not miss), log but continue
+		cs.logger.Warn(
+			"Redis get failed",
+			zap.Int32("semester_id", semesterID),
+			zap.Error(err),
+		)
+	}
+
+	// Cache miss or error - fetch from repository
+	semester, err := cs.semesterRepo.GetSemesterById(ctx, semesterID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get semester from repository: %w", err)
+	}
+
+	// Store in cache with TTL
+	data, err := json.Marshal(semester)
+	if err != nil {
+		cs.logger.Warn(
+			"Failed to marshal semester info for caching",
+			zap.Int32("semester_id", semesterID),
+			zap.Error(err),
+		)
+		// Return the data even if caching fails
+		return semester, nil
+	}
+
+	if err := cs.redisClient.Set(ctx, cacheKey, data, SemesterInfoCacheTTL).Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to cache semester info",
+			zap.Int32("semester_id", semesterID),
+			zap.Error(err),
+		)
+		// Don't fail the request if caching fails
+	} else {
+		// cs.logger.Debug(
+		// 	"Semester info cached successfully",
+		// 	zap.Int32("semester_id", semesterID),
+		// 	zap.Duration("ttl", SemesterInfoCacheTTL),
+		// )
+	}
+
+	return semester, nil
+}
+
+// InvalidateSemesterInfo removes semester info from cache
+func (cs *cacheService) InvalidateSemesterInfo(ctx context.Context, semesterID int32) error {
+	if cs.redisClient == nil {
+		return nil
+	}
+
+	cacheKey := fmt.Sprintf("%s%d", semesterInfoKeyPrefix, semesterID)
+	if err := cs.redisClient.Del(ctx, cacheKey).Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to invalidate semester info cache",
+			zap.Int32("semester_id", semesterID),
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("failed to invalidate cache: %w", err))
+	}
+
+	// cs.logger.Debug(
+	// 	"Semester info cache invalidated",
+	// 	zap.Int32("semester_id", semesterID),
+	// )
+	return nil
+}
+
+// GetRegistrationPeriods retrieves all registration periods from cache or fetches from repository
+func (cs *cacheService) GetRegistrationPeriods(ctx context.Context) ([]*entity.RegistrationPeriods, error) {
+	if cs.redisClient == nil {
+		cs.logger.Warn("Redis client not available, fetching from repository directly")
+		return cs.periodRepo.GetRegistrationPeriods(ctx)
+	}
+
+	// Try to get from cache
+	cachedData, err := cs.redisClient.Get(ctx, registrationPeriodsKey).Result()
+	if err == nil {
+		// Cache hit
+		var periods []*entity.RegistrationPeriods
+		if err := json.Unmarshal([]byte(cachedData), &periods); err != nil {
+			cs.logger.Warn(
+				"Failed to unmarshal cached registration periods",
+				zap.Error(err),
+			)
+			// Continue to fetch from source on unmarshal error
+		} else {
+			return periods, nil
+		}
+	} else if err != redis.Nil {
+		// Redis error (not miss), log but continue
+		cs.logger.Warn(
+			"Redis get failed",
+			zap.Error(err),
+		)
+	}
+
+	// Cache miss or error - fetch from repository
+	periods, err := cs.periodRepo.GetRegistrationPeriods(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get registration periods from repository: %w", err)
+	}
+
+	// Cache the result
+	data, err := json.Marshal(periods)
+	if err != nil {
+		cs.logger.Warn(
+			"Failed to marshal registration periods for caching",
+			zap.Error(err),
+		)
+		return periods, nil
+	}
+
+	if err := cs.redisClient.Set(ctx, registrationPeriodsKey, data, RegistrationPeriodsCacheTTL).Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to cache registration periods",
+			zap.Error(err),
+		)
+	} else {
+		// cs.logger.Debug(
+		// 	"Registration periods cached successfully",
+		// 	zap.Duration("ttl", RegistrationPeriodsCacheTTL),
+		// )
+	}
+
+	return periods, nil
+}
+
+// InvalidateRegistrationPeriods removes registration periods list from cache
+func (cs *cacheService) InvalidateRegistrationPeriods(ctx context.Context) error {
+	if cs.redisClient == nil {
+		return nil
+	}
+
+	if err := cs.redisClient.Del(ctx, registrationPeriodsKey).Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to invalidate registration periods cache",
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("failed to invalidate cache: %w", err))
+	}
+
+	return nil
+}

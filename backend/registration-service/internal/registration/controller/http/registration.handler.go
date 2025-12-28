@@ -74,16 +74,10 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		}
 	}
 
-	code, err := rh.service.CheckUserRegisteredClass(ctx.Request.Context(), req.ClassId, req.StudentId)
-	if err != nil {
-		// ❌ Sinh viên đã đăng ký class này rồi → 409 Conflict
-		return nil, response.NewAPIError(code, response.ErrConflict, "already registered", err.Error())
-	}
-
 	go func(courseID int32, userID int32) {
 		// Background processing context
-		// Timeout: 5 giây (để prevent hang/zombie goroutines)
-		btx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		// Timeout: 10 giây (để prevent hang/zombie goroutines)
+		btx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
 		// 📢 Tạo event template (sẽ update status sau)

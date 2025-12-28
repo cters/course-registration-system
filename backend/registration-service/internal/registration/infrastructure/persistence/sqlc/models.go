@@ -24,6 +24,11 @@ type GoRegistration struct {
 	Version            int32
 }
 
+type GoRegistrationCount struct {
+	ClassID           int32
+	RegistrationCount int32
+}
+
 type GoRegistrationLog struct {
 	LogID          int32
 	RegistrationID int32

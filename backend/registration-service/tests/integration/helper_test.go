@@ -22,6 +22,7 @@ import (
 	regappsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
 	httphandler "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
 	domainsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
+	infraCache "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/cache"
 	regevent "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/event"
 	reginfra "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/repository"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
@@ -48,29 +49,31 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	registrationRepo := reginfra.NewRegistrationRepository(dbConn, dbConn)
 	logRepo := reginfra.NewLogRepository(dbConn, dbConn)
 
+	
 	mredis, err := miniredis.Run()
 	require.NoError(t, err)
-
+	
 	redisClient := redis.NewClient(&redis.Options{Addr: mredis.Addr()})
-
+	
 	logger, _ := zap.NewDevelopment()
 	defer logger.Sync()
-
+	
 	cfg := setting.Config{
 		SecretKey:     "test-secret",
 		JwtExpiration: 15 * time.Minute,
 		RedisExpire:   15,
 	}
-
+	
 	// Create application services
+	cacheService := infraCache.NewCacheService(redisClient, nil, periodRepo, semesterRepo, registrationRepo, logger)
 	semesterService := regappsvc.NewSemesterService(semesterRepo, cfg, logger, redisClient)
-	periodService := regappsvc.NewRegistrationPeriodService(periodRepo, semesterRepo, cfg, logger, redisClient)
+	periodService := regappsvc.NewRegistrationPeriodService(periodRepo, semesterRepo, cacheService, cfg, logger, redisClient)
 	
 	// Create domain services for validation
 	scheduleDetector := domainsvc.NewScheduleConflictDetector()
 	validationService := domainsvc.NewRegistrationValidationService(periodRepo, registrationRepo, nil, scheduleDetector)
 	
-	registrationService := regappsvc.NewRegistrationService(registrationRepo, logRepo, periodRepo, cfg, logger, redisClient, nil, nil, validationService, nil)
+	registrationService := regappsvc.NewRegistrationService(registrationRepo, logRepo, periodRepo, cfg, logger, redisClient, nil, nil, validationService, nil, cacheService)
 	eventBus := regevent.NewEventBus()
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)

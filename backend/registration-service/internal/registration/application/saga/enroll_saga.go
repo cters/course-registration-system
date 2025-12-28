@@ -3,13 +3,14 @@ package saga
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	domainerrors "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/errors"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"go.uber.org/zap"
 )
 
@@ -25,18 +26,21 @@ type EnrollSagaInput struct {
 	MaxCredits        int32 // Student's max allowed credits per semester
 	GroupClass        string
 	RegistrationDate  time.Time
+	// Class capacity constraints
+	TheoryCapacity    int32 // Maximum theory enrollment
+	PracticeCapacity  int32 // Maximum practice enrollment (optional)
 }
 
 // EnrollSaga orchestrates the enrollment process with three coordinated steps:
 //   1. ReserveCredits: Increment student credits in their semester record
-//   2. ReserveClassSlot: Add enrollment to the class (via CourseService RPC)
+//   2. ReserveClassSlot: Atomically increment registration_count in registration service
 //   3. CreateRegistration: Insert registration record in the database
 //
 // If any step fails, all completed steps are rolled back in reverse order.
 type EnrollSaga struct {
 	logger       *zap.Logger
 	regisRepo    repository.RegistrationRepository
-	courseClient course.CourseServiceClient
+	cacheService service.CacheService
 
 	// Saga steps (will be initialized in NewEnrollSaga)
 	reserveCreditsStep    *ReserveCreditsStep
@@ -48,17 +52,17 @@ type EnrollSaga struct {
 func NewEnrollSaga(
 	logger *zap.Logger,
 	regisRepo repository.RegistrationRepository,
-	courseClient course.CourseServiceClient,
+	cacheService service.CacheService,
 ) *EnrollSaga {
 	saga := &EnrollSaga{
 		logger:       logger,
 		regisRepo:    regisRepo,
-		courseClient: courseClient,
+		cacheService: cacheService,
 	}
 
 	// Initialize saga steps (they will be configured when Execute is called)
 	saga.reserveCreditsStep = NewReserveCreditsStep(logger, regisRepo)
-	saga.reserveClassSlotStep = NewReserveClassSlotStep(logger, courseClient)
+	saga.reserveClassSlotStep = NewReserveClassSlotStep(logger, regisRepo, cacheService)
 	saga.createRegistrationStep = NewCreateRegistrationStep(logger, regisRepo)
 
 	return saga
@@ -131,22 +135,8 @@ func (s *ReserveCreditsStep) Name() string {
 }
 
 // Execute atomically increments the student's credits for the semester.
-// Uses optimistic locking in the database to ensure no lost updates.
 // Returns ErrCreditLimitExceeded if credit limit would be exceeded.
 func (s *ReserveCreditsStep) Execute(ctx context.Context) (*SagaStepResult, error) {
-	s.logger.Info(
-		"Attempting to reserve credits",
-		zap.String("student_id", s.studentID),
-		zap.Int32("semester_id", s.semesterID),
-		zap.Int32("class_credits", s.classCredits),
-		zap.Int32("max_credits", s.maxCredits),
-	)
-
-	// AtomicIncrementStudentCredits uses a WHERE clause to check the limit:
-	// UPDATE student_credits SET total_credits = total_credits + ?
-	// WHERE student_id = ? AND semester_id = ?
-	//   AND total_credits + ? <= max_credits
-	// This is atomic and prevents lost updates.
 	rowsAffected, err := s.repo.AtomicIncrementStudentCredits(
 		ctx,
 		s.studentID,
@@ -172,13 +162,6 @@ func (s *ReserveCreditsStep) Execute(ctx context.Context) (*SagaStepResult, erro
 		}, domainerrors.ErrCreditLimitExceeded
 	}
 
-	// Credits reserved successfully
-	s.logger.Info(
-		"Credits reserved successfully",
-		zap.String("student_id", s.studentID),
-		zap.Int32("credits_added", s.classCredits),
-	)
-
 	return &SagaStepResult{
 		DidExecute: true,
 		State: map[string]interface{}{
@@ -192,16 +175,12 @@ func (s *ReserveCreditsStep) Execute(ctx context.Context) (*SagaStepResult, erro
 // Compensate decrements the student's credits (reverses the increment).
 // Must be idempotent and safe even if the request context is cancelled.
 func (s *ReserveCreditsStep) Compensate(ctx context.Context, state map[string]interface{}) error {
-	// s.logger.Info(
-	// 	"Compensating credit reservation",
-	// 	zap.String("step_state", fmt.Sprintf("%+v", state)),
-	// )
-
-	creditsAdded := int32(0)
-	if v, ok := state["credits_added"]; ok {
-		if credits, ok := v.(int32); ok {
-			creditsAdded = credits
-		}
+	creditsAdded, ok := state["credits_added"].(int32)
+	if !ok {
+		return fmt.Errorf("invalid state for compensation: missing credits_added")
+	}
+	if creditsAdded <= 0 {
+ 	   return fmt.Errorf("invalid credits_added in state: %v", state)
 	}
 
 	// Decrement credits (reverses the increment)
@@ -224,12 +203,6 @@ func (s *ReserveCreditsStep) Compensate(ctx context.Context, state map[string]in
 		return err
 	}
 
-	s.logger.Info(
-		"Credit compensation successful",
-		zap.String("student_id", s.studentID),
-		zap.Int32("credits_reverted", creditsAdded),
-	)
-
 	return nil
 }
 
@@ -237,27 +210,33 @@ func (s *ReserveCreditsStep) Compensate(ctx context.Context, state map[string]in
 // STEP 2: ReserveClassSlotStep
 // ════════════════════════════════════════════════════════════════════════════
 
-// ReserveClassSlotStep increments the enrollment count in the course service.
-// This is a remote call via gRPC.
+// ReserveClassSlotStep atomically increments the enrollment count for a class in registration service.
+// This ensures atomic slot reservation without relying on course-service.
 type ReserveClassSlotStep struct {
 	logger   *zap.Logger
-	client   course.CourseServiceClient
+	repo     repository.RegistrationRepository
+	cacheSvc service.CacheService
 
 	// Configured via Configure()
-	classID int32
+	classID          int32
+	theoryCapacity   int32 // Maximum theory enrollment
+	practiceCapacity int32 // Maximum practice enrollment
 }
 
 // NewReserveClassSlotStep creates a new class slot reservation step.
-func NewReserveClassSlotStep(logger *zap.Logger, client course.CourseServiceClient) *ReserveClassSlotStep {
+func NewReserveClassSlotStep(logger *zap.Logger, repo repository.RegistrationRepository, cacheSvc service.CacheService) *ReserveClassSlotStep {
 	return &ReserveClassSlotStep{
-		logger: logger,
-		client: client,
+		logger:   logger,
+		repo:     repo,
+		cacheSvc: cacheSvc,
 	}
 }
 
-// Configure sets the class ID for this step.
+// Configure sets the class ID and capacity constraints for this step.
 func (s *ReserveClassSlotStep) Configure(input *EnrollSagaInput) {
 	s.classID = input.ClassID
+	s.theoryCapacity = input.TheoryCapacity
+	s.practiceCapacity = input.PracticeCapacity
 }
 
 // Name returns the step name for logging.
@@ -265,41 +244,23 @@ func (s *ReserveClassSlotStep) Name() string {
 	return "ReserveClassSlot"
 }
 
-// Execute calls CourseService.UpdateClassAddOneEnrollment to reserve a slot.
-// Returns ErrClassFull if the class has no available slots.
+// Execute reserves a slot using Redis.
+// Returns error if capacity is exceeded.
 func (s *ReserveClassSlotStep) Execute(ctx context.Context) (*SagaStepResult, error) {
-	s.logger.Info(
-		"Attempting to reserve class slot",
-		zap.Int32("class_id", s.classID),
-	)
-
-	resp, err := s.client.UpdateClassAddOneEnrollment(ctx, &course.UpdateClassAddOneEnrollmentRequest{
-		ClassID: s.classID,
-	})
-
+	// Use Redis for slot reservation (High Performance)
+	err := s.cacheSvc.ReserveSlot(ctx, s.classID, s.theoryCapacity)
 	if err != nil {
-		// Check if the error is due to class being full
-		// (This depends on how CourseService signals the error)
-		s.logger.Error(
-			"Failed to reserve class slot",
-			zap.Int32("class_id", s.classID),
-			zap.Error(err),
-		)
-
-		// For now, treat all errors as ErrClassFull (adjust based on actual gRPC error handling)
-		// In production, you'd inspect the error details from CourseService
+		// If Redis fails (full or error), we stop here.
+		// We do NOT fallback to DB increment to avoid lock contention.
 		return &SagaStepResult{
 			DidExecute: false,
 			Error:      err,
-		}, domainerrors.ErrClassFull
+		}, err
 	}
 
-	_ = resp // Ensure resp is used
-
-	s.logger.Info(
-		"Class slot reserved successfully",
-		zap.Int32("class_id", s.classID),
-	)
+	// Note: We do NOT update the DB registration_count here synchronously.
+	// The DB count will be updated asynchronously or via the CreateRegistration step (if we choose to).
+	// For now, we rely on Redis as the gatekeeper.
 
 	return &SagaStepResult{
 		DidExecute: true,
@@ -309,33 +270,10 @@ func (s *ReserveClassSlotStep) Execute(ctx context.Context) (*SagaStepResult, er
 	}, nil
 }
 
-// Compensate calls CourseService.UpdateClassRemoveOneEnrollment to release the slot.
-// Must handle the case where the class may have already been released by another process.
+// Compensate releases the slot in Redis.
 func (s *ReserveClassSlotStep) Compensate(ctx context.Context, state map[string]interface{}) error {
-	// s.logger.Info(
-	// 	"Compensating class slot reservation",
-	// 	zap.String("step_state", fmt.Sprintf("%+v", state)),
-	// )
-
-	_, err := s.client.UpdateClassRemoveOneEnrollment(ctx, &course.UpdateClassRemoveOneEnrollmentRequest{
-		ClassID: s.classID,
-	})
-
-	if err != nil {
-		s.logger.Error(
-			"Failed to remove enrollment from class during compensation",
-			zap.Int32("class_id", s.classID),
-			zap.Error(err),
-		)
-		return err
-	}
-
-	s.logger.Info(
-		"Class slot compensation successful",
-		zap.Int32("class_id", s.classID),
-	)
-
-	return nil
+	// Release slot in Redis
+	return s.cacheSvc.ReleaseSlot(ctx, s.classID)
 }
 
 // ════════════════════════════════════════════════════════════════════════════

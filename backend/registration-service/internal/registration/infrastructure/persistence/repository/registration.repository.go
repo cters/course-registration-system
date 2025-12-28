@@ -440,6 +440,54 @@ func (rr *registrationRepository) AtomicDecrementStudentCredits(ctx context.Cont
 	return result, nil
 }
 
+// ═════════════════════════════════════════════════════════════════════════════
+// Registration Count Methods (Atomic Operations)
+// ═════════════════════════════════════════════════════════════════════════════
+
+func (rr *registrationRepository) AtomicIncrementRegistrationCount(ctx context.Context, classID int32, theoryCapacity int32) (int64, error) {
+	result, err := rr.writeQueries.AtomicIncrementRegistrationCount(ctx, sqlc.AtomicIncrementRegistrationCountParams{
+		ClassID:           classID,
+		RegistrationCount: theoryCapacity,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("failed to increment registration count for class %d: %w", classID, err)
+	}
+	return result, nil
+}
+
+// AtomicDecrementRegistrationCount atomically decrements the registration count for a class
+func (rr *registrationRepository) AtomicDecrementRegistrationCount(ctx context.Context, classID int32) (int64, error) {
+	result, err := rr.writeQueries.AtomicDecrementRegistrationCount(ctx, classID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to decrement registration count for class %d: %w", classID, err)
+	}
+	return result, nil
+}
+
+// GetRegistrationCount fetches the current registration count for a class
+// Returns the count value (0 if not found)
+func (rr *registrationRepository) GetRegistrationCount(ctx context.Context, classID int32) (int32, error) {
+	row, err := rr.readQueries.GetRegistrationCount(ctx, classID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, nil // Class has no registration count yet
+		}
+		return 0, fmt.Errorf("failed to get registration count for class %d: %w", classID, err)
+	}
+	return int32(row.RegistrationCount), nil
+}
+
+// UpsertRegistrationCount creates or updates the registration count record for a class
+// Used to initialize registration_count table when a class is created
+// Returns the class_id on success
+func (rr *registrationRepository) UpsertRegistrationCount(ctx context.Context, classID int32) (int32, error) {
+	result, err := rr.writeQueries.UpsertRegistrationCount(ctx, classID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to upsert registration count for class %d: %w", classID, err)
+	}
+	return result, nil
+}
+
 func NewRegistrationRepository(writeDB, readDB *sql.DB) repository.RegistrationRepository {
 	return &registrationRepository{
 		writeQueries: sqlc.New(writeDB),
