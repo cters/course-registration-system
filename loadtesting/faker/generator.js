@@ -17,6 +17,10 @@ class Generator {
 
   writeJSON(relPath, data) {
     const p = path.resolve(this.cwd, relPath);
+    const dir = path.dirname(p);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
     return new Promise((resolve, reject) => {
       const stream = createWriteStream(p, 'utf8');
       stream.on('error', reject);
@@ -28,6 +32,10 @@ class Generator {
 
   writeCSV(relPath, headerFields, rows, append = false) {
     const p = path.resolve(this.cwd, relPath);
+    const dir = path.dirname(p);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
     return new Promise((resolve, reject) => {
       const stream = createWriteStream(p, { flags: append ? 'a' : 'w', encoding: 'utf8' });
       const escape = this.escapeCSVCell;
@@ -48,7 +56,6 @@ class Generator {
       stream.end();
     });
   }
-
   escapeCSVCell(value) {
     if (value === null || value === undefined) return '';
     const s = String(value);
@@ -61,7 +68,7 @@ class Generator {
 class CourseGenerator extends Generator {
   constructor(options = {}) {
     super(options.cwd);
-    this.subjectIdsPath = options.subjectIdsPath || 'data/subject_ids.json';
+    this.subjectIdsPath = options.subjectIdsPath || 'subject_ids.json';
     this.courseOutJson = options.courseOutJson || 'data/courses.json';
     this.courseOutCsv = options.courseOutCsv || 'data/courses.csv';
     this.courseFields = [
