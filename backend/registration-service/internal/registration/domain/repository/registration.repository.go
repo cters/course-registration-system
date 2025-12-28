@@ -65,6 +65,8 @@ type RegistrationRepository interface {
 
 	GetRegistrationCount(ctx context.Context, classID int32) (int32, error)
 
+	GetRegistrationCounts(ctx context.Context, classIDs []int32) (map[int32]int32, error)
+
 	UpsertRegistrationCount(ctx context.Context, classID int32) (int32, error)
 }
 

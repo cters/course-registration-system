@@ -675,6 +675,14 @@ func (r *registrationService) GetClassIDsByPeriodID(ctx context.Context, student
 	return classIDs, nil
 }
 
+func (r *registrationService) GetClassEnrollmentCounts(ctx context.Context, classIDs []int32) (map[int32]int32, error) {
+	counts, err := r.regisRepo.GetRegistrationCounts(ctx, classIDs)
+	if err != nil {
+		return nil, response.NewInternalServerError(fmt.Errorf("get class enrollment counts: %w", err))
+	}
+	return counts, nil
+}
+
 func NewRegistrationService(
 	regisRepo repository.RegistrationRepository,
 	logRepo repository.LogRepository,

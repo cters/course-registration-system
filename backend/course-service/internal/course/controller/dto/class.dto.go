@@ -88,6 +88,7 @@ type GetClassRes struct {
 	PracticeRoomID       int32                `json:"practice_room_id,omitempty" swaggertype:"integer"` // ID phòng thực hành
 	TheoryCapacity       int32                `json:"theory_capacity"`        // Sức chứa lớp lý thuyết
 	PracticeCapacity     int32                `json:"practice_capacity"`      // Sức chứa lớp thực hành
+	ClassEnrollment      int32                `json:"class_enrollment"`       // Số lượng sinh viên đã đăng ký
 	TheoryInstructorID   string               `json:"theory_instructor_id,omitempty" swaggertype:"integer"` // ID giảng viên lý thuyết
 	PracticeInstructorID string               `json:"practice_instructor_id,omitempty" swaggertype:"integer"` // ID giảng viên thực hành
 	// CreatedAt            time.Time            `json:"created_at" swaggertype:"string" format:"date-time"`

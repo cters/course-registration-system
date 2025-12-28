@@ -18,6 +18,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/cache"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/client"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/serialization"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/proto/gen/registration"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils"
 	"go.uber.org/zap"
@@ -33,6 +34,7 @@ type sClassService struct {
 	scheduleRepo       repo.ScheduleRepository
 	scheduleService    IScheduleService
 	authClient         client.IAuthClient
+	registrationClient client.IRegistrationClient
 	logger             *zap.Logger
 	redisClient        *redis.Client
 	singleflight       singleflight.Group
@@ -512,6 +514,31 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 			}
 		}
 
+		// Fetch enrollment counts from Registration Service
+		classIDs := make([]int32, 0, len(classMap))
+		for id := range classMap {
+			classIDs = append(classIDs, id)
+		}
+
+		if len(classIDs) > 0 {
+			enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
+				ClassIDs: classIDs,
+			})
+			if err != nil {
+				s.logger.Warn("Failed to fetch enrollment counts", zap.Error(err))
+				// Continue without enrollment counts (default 0)
+			} else if enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+				for classID, count := range enrollmentCounts.Enrollments {
+					if class, ok := classMap[classID]; ok {
+						class.ClassEnrollment = count
+					}
+					if cacheModel, ok := cacheModelMap[classID]; ok {
+						cacheModel.ClassEnrollment = count
+					}
+				}
+			}
+		}
+
 		// Convert map to ordered slice
 		dtoClasses := make([]*dto.GetClassRes, 0, len(classMap))
 		ids := make([]int32, 0, len(classMap))
@@ -807,6 +834,7 @@ func ClassServiceImpl(
 	scheduleRepo repo.ScheduleRepository,
 	scheduleService IScheduleService,
 	authClient client.IAuthClient,
+	registrationClient client.IRegistrationClient,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 	cacheExecutor *cache.AsyncCacheExecutor,
@@ -817,6 +845,7 @@ func ClassServiceImpl(
 		scheduleRepo:       scheduleRepo,
 		scheduleService:    scheduleService,
 		authClient:         authClient,
+		registrationClient: registrationClient,
 		logger:             logger,
 		redisClient:        redisClient,
 		cacheExecutor:      cacheExecutor,

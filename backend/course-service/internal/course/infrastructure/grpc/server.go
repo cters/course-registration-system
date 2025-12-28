@@ -78,6 +78,7 @@ func InitializeGRPCServer(
 		scheduleRepo,
 		scheduleService,
 		authClient,
+		registrationClient,
 		logger,
 		redisClient,
 		cacheExecutor,

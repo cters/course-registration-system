@@ -70,8 +70,6 @@ func (o *SagaOrchestrator) Execute(ctx context.Context, saga *SagaDefinition) *S
 	// PHASE 1: EXECUTE STEPS SEQUENTIALLY
 	// ═══════════════════════════════════════════════════════════════════════════
 	for _, step := range saga.Steps() {
-		o.logger.Info("Executing saga step", zap.String("step", step.Name()))
-
 		stepResult, err := step.Execute(ctx)
 		if err != nil {
 			// Step failed
@@ -90,20 +88,8 @@ func (o *SagaOrchestrator) Execute(ctx context.Context, saga *SagaDefinition) *S
 
 		// Step succeeded (no error, but may not have executed if pre-check failed)
 		if stepResult.DidExecute {
-			o.logger.Info(
-				"Saga step executed",
-				zap.String("step", step.Name()),
-			)
 			result.CompletedSteps = append(result.CompletedSteps, step)
 			result.CompletedStates[step.Name()] = stepResult.State
-		} else {
-			// Step pre-check failed (e.g., already registered)
-			// This is not an execution failure, just means no action taken
-			// Don't add to CompletedSteps (no compensation needed)
-			o.logger.Info(
-				"Saga step pre-check failed, skipping",
-				zap.String("step", step.Name()),
-			)
 		}
 	}
 
@@ -111,22 +97,11 @@ func (o *SagaOrchestrator) Execute(ctx context.Context, saga *SagaDefinition) *S
 	// PHASE 2: ROLLBACK ON FAILURE (LIFO ORDER)
 	// ═══════════════════════════════════════════════════════════════════════════
 	if !result.Success {
-		o.logger.Warn(
-			"Saga execution failed, initiating rollback",
-			zap.String("failed_step", result.FailedStep.Name()),
-			zap.Int("completed_steps", len(result.CompletedSteps)),
-		)
-
 		// Rollback in reverse order (LIFO)
 		for i := len(result.CompletedSteps) - 1; i >= 0; i-- {
 			step := result.CompletedSteps[i]
 			stepName := step.Name()
 			state := result.CompletedStates[stepName]
-
-			o.logger.Info(
-				"Compensating saga step",
-				zap.String("step", stepName),
-			)
 
 			// Use background context for compensation to ensure it completes
 			// even if the original request context was cancelled
@@ -141,11 +116,6 @@ func (o *SagaOrchestrator) Execute(ctx context.Context, saga *SagaDefinition) *S
 					zap.Error(compensateErr),
 				)
 				result.RollbackErrors[stepName] = compensateErr
-			} else {
-				o.logger.Info(
-					"Compensation succeeded",
-					zap.String("step", stepName),
-				)
 			}
 
 			result.RolledBackSteps = append(result.RolledBackSteps, step)

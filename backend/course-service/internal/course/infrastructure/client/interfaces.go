@@ -17,6 +17,7 @@ type IAuthClient interface {
 // IRegistrationClient defines the interface for registration service client
 type IRegistrationClient interface {
 	GetClassIDsByPeriodID(ctx context.Context, req *registration.GetClassIDsByPeriodIDRequest) (*registration.GetClassIDsByPeriodIDResponse, error)
+	GetClassEnrollmentCounts(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (*registration.GetClassEnrollmentCountsResponse, error)
 	Close() error
 }
 

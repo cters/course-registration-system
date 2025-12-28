@@ -477,6 +477,19 @@ func (rr *registrationRepository) GetRegistrationCount(ctx context.Context, clas
 	return int32(row.RegistrationCount), nil
 }
 
+func (rr *registrationRepository) GetRegistrationCounts(ctx context.Context, classIDs []int32) (map[int32]int32, error) {
+	rows, err := rr.readQueries.GetRegistrationCounts(ctx, classIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get registration counts: %w", err)
+	}
+
+	result := make(map[int32]int32)
+	for _, row := range rows {
+		result[row.ClassID] = int32(row.RegistrationCount)
+	}
+	return result, nil
+}
+
 // UpsertRegistrationCount creates or updates the registration count record for a class
 // Used to initialize registration_count table when a class is created
 // Returns the class_id on success

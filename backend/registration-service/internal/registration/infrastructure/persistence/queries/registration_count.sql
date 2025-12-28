@@ -22,6 +22,13 @@ SELECT
 FROM go_registration_count
 WHERE class_id = $1;
 
+-- name: GetRegistrationCounts :many
+SELECT 
+    class_id,
+    registration_count
+FROM go_registration_count
+WHERE class_id = ANY(@class_ids::int[]);
+
 -- name: UpsertRegistrationCount :one
 INSERT INTO go_registration_count (
     class_id,

@@ -7,6 +7,8 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/lib/pq"
 )
 
 const atomicDecrementRegistrationCount = `-- name: AtomicDecrementRegistrationCount :execrows
@@ -57,11 +59,52 @@ FROM go_registration_count
 WHERE class_id = $1
 `
 
-func (q *Queries) GetRegistrationCount(ctx context.Context, classID int32) (GoRegistrationCount, error) {
+type GetRegistrationCountRow struct {
+	ClassID           int32
+	RegistrationCount int32
+}
+
+func (q *Queries) GetRegistrationCount(ctx context.Context, classID int32) (GetRegistrationCountRow, error) {
 	row := q.db.QueryRowContext(ctx, getRegistrationCount, classID)
-	var i GoRegistrationCount
+	var i GetRegistrationCountRow
 	err := row.Scan(&i.ClassID, &i.RegistrationCount)
 	return i, err
+}
+
+const getRegistrationCounts = `-- name: GetRegistrationCounts :many
+SELECT 
+    class_id,
+    registration_count
+FROM go_registration_count
+WHERE class_id = ANY($1::int[])
+`
+
+type GetRegistrationCountsRow struct {
+	ClassID           int32
+	RegistrationCount int32
+}
+
+func (q *Queries) GetRegistrationCounts(ctx context.Context, classIds []int32) ([]GetRegistrationCountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRegistrationCounts, pq.Array(classIds))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRegistrationCountsRow
+	for rows.Next() {
+		var i GetRegistrationCountsRow
+		if err := rows.Scan(&i.ClassID, &i.RegistrationCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const upsertRegistrationCount = `-- name: UpsertRegistrationCount :one

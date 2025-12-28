@@ -27,6 +27,8 @@ type GoRegistration struct {
 type GoRegistrationCount struct {
 	ClassID           int32
 	RegistrationCount int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 type GoRegistrationLog struct {

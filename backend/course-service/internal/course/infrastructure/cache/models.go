@@ -279,6 +279,7 @@ type CacheableClassFullInList struct {
 	PracticeCapacity     int32                      `json:"practice_capacity"`
 	TheoryInstructorID   string                     `json:"theory_instructor_id"`
 	PracticeInstructorID string                     `json:"practice_instructor_id"`
+	ClassEnrollment      int32                      `json:"class_enrollment"` // Added field
 	CreatedAt            string                     `json:"created_at"` // ISO 8601
 	UpdatedAt            string                     `json:"updated_at"` // ISO 8601
 	Schedules            []CacheableScheduleSummary `json:"schedules"`  // EMBEDDED

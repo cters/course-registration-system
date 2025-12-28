@@ -307,67 +307,70 @@ func (s *CreateRegistrationStep) Name() string {
 	return "CreateRegistration"
 }
 
-// Execute inserts a new registration record.
-// The database transaction ensures atomicity.
-func (s *CreateRegistrationStep) Execute(ctx context.Context) (*SagaStepResult, error) {
-	s.logger.Info(
-		"Attempting to create registration record",
-		zap.String("student_id", s.input.StudentID),
-		zap.Int32("class_id", s.input.ClassID),
-	)
+	// Execute inserts a new registration record and updates the DB registration count.
+	// The database transaction ensures atomicity.
+	func (s *CreateRegistrationStep) Execute(ctx context.Context) (*SagaStepResult, error) {
+		registration := &entity.Registration{
+			StudentID:          s.input.StudentID,
+			ClassID:            s.input.ClassID,
+			PeriodID:           s.input.PeriodID,
+			CourseID:           s.input.CourseID,
+			GroupClass:         s.input.GroupClass,
+			RegistrationStatus: valueobject.StatusApproved,
+			RegistrationDate:   s.input.RegistrationDate,
+			SubjectID:          s.input.SubjectID,
+			SubjectCredits:     s.input.SubjectCredits,
+			Version:            0, // Initial version for optimistic locking
+		}
 
-	registration := &entity.Registration{
-		StudentID:          s.input.StudentID,
-		ClassID:            s.input.ClassID,
-		PeriodID:           s.input.PeriodID,
-		CourseID:           s.input.CourseID,
-		GroupClass:         s.input.GroupClass,
-		RegistrationStatus: valueobject.StatusApproved,
-		RegistrationDate:   s.input.RegistrationDate,
-		SubjectID:          s.input.SubjectID,
-		SubjectCredits:     s.input.SubjectCredits,
-		Version:            0, // Initial version for optimistic locking
+		registrationID, err := s.repo.CreateRegistrationWithTx(ctx, registration)
+		if err != nil {
+			s.logger.Error(
+				"Failed to create registration record",
+				zap.String("student_id", s.input.StudentID),
+				zap.Error(err),
+			)
+			return nil, err
+		}
+
+		// IMPORTANT: Update the database registration count to sync with Redis
+		// This ensures go_registration_count table stays in sync with actual registrations
+		_, err = s.repo.AtomicIncrementRegistrationCount(ctx, s.input.ClassID, s.input.TheoryCapacity)
+		if err != nil {
+			s.logger.Error(
+				"Failed to increment registration count in DB",
+				zap.Int32("class_id", s.input.ClassID),
+				zap.Error(err),
+			)
+			// Log warning but don't fail - registration is already created
+			// The count mismatch can be reconciled during off-peak hours
+		}
+
+		return &SagaStepResult{
+			DidExecute: true,
+			State: map[string]interface{}{
+				"registration_id": registrationID,
+				"student_id":      s.input.StudentID,
+				"class_id":        s.input.ClassID,
+			},
+		}, nil
 	}
-
-	registrationID, err := s.repo.CreateRegistrationWithTx(ctx, registration)
-	if err != nil {
-		s.logger.Error(
-			"Failed to create registration record",
-			zap.String("student_id", s.input.StudentID),
-			zap.Error(err),
-		)
-		return nil, err
-	}
-
-	s.logger.Info(
-		"Registration record created successfully",
-		zap.String("student_id", s.input.StudentID),
-		zap.Int32("registration_id", registrationID),
-	)
-
-	return &SagaStepResult{
-		DidExecute: true,
-		State: map[string]interface{}{
-			"registration_id": registrationID,
-			"student_id":      s.input.StudentID,
-			"class_id":        s.input.ClassID,
-		},
-	}, nil
-}
 
 // Compensate deletes the registration record (if needed).
 // In some systems, you might mark it as "cancelled" instead of hard-deleting.
-// For now, we mark the registration as cancelled.
+// For now, we mark the registration as cancelled and decrement the registration count.
 func (s *CreateRegistrationStep) Compensate(ctx context.Context, state map[string]interface{}) error {
-	// s.logger.Info(
-	// 	"Compensating registration creation",
-	// 	zap.String("step_state", fmt.Sprintf("%+v", state)),
-	// )
-
 	var registrationID int32
 	if v, ok := state["registration_id"]; ok {
 		if id, ok := v.(int32); ok {
 			registrationID = id
+		}
+	}
+
+	var classID int32
+	if v, ok := state["class_id"]; ok {
+		if id, ok := v.(int32); ok {
+			classID = id
 		}
 	}
 
@@ -383,10 +386,19 @@ func (s *CreateRegistrationStep) Compensate(ctx context.Context, state map[strin
 		return err
 	}
 
-	s.logger.Info(
-		"Registration compensation successful (marked as cancelled)",
-		zap.Int32("registration_id", registrationID),
-	)
+	// IMPORTANT: Decrement the DB registration count to sync with rollback
+	// This reverses the increment done in Execute
+	if classID > 0 {
+		_, err = s.repo.AtomicDecrementRegistrationCount(ctx, classID)
+		if err != nil {
+			s.logger.Error(
+				"Failed to decrement registration count in DB during compensation",
+				zap.Int32("class_id", classID),
+				zap.Error(err),
+			)
+			// Log but don't fail - registration is already cancelled
+		}
+	}
 
 	return nil
 }

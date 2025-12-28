@@ -33,4 +33,7 @@ type RegistrationService interface {
 
 	// Lấy danh sách ID lớp học đã đăng ký trong một đợt đăng ký cụ thể
 	GetClassIDsByPeriodID(ctx context.Context, studentID string, periodID int32) ([]int32, error)
+
+	// Lấy số lượng sinh viên đã đăng ký cho danh sách lớp học
+	GetClassEnrollmentCounts(ctx context.Context, classIDs []int32) (map[int32]int32, error)
 }
