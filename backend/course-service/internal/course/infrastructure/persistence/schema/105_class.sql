@@ -8,7 +8,6 @@ CREATE TABLE
         class_semester VARCHAR(5) NOT NULL,
         group_class VARCHAR(10) NOT NULL,
         room_id INTEGER,
-        class_enrollment INTEGER NOT NULL DEFAULT 0,
         language VARCHAR(20) DEFAULT 'Vietnamese',
         theory_lecturer VARCHAR(100),
         practice_lecturer VARCHAR(100),
@@ -17,28 +16,12 @@ CREATE TABLE
         practice_capacity INTEGER NOT NULL DEFAULT 30,
         theory_instructor_id VARCHAR(255),
         practice_instructor_id VARCHAR(255),
-        version INT NOT NULL DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT fk_go_class_go_course FOREIGN KEY (course_id) REFERENCES go_course (course_id) ON DELETE CASCADE
         -- CONSTRAINT fk_go_class_room FOREIGN KEY (room_id) REFERENCES go_room (room_id) ON DELETE SET NULL,
         -- CONSTRAINT fk_go_class_practice_room FOREIGN KEY (practice_room_id) REFERENCES go_room (room_id) ON DELETE SET NULL
     );
-
-create or replace function increment_version()
-  returns trigger
-as
-$body$
-begin
-  new.version := new.version + 1;
-  return new;
-end;
-$body$
-language plpgsql;
-
-create trigger version_trigger
-   before update on go_class
-   for each row execute procedure increment_version();
 
 -- +goose StatementEnd
 

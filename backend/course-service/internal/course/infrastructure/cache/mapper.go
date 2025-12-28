@@ -1,9 +1,6 @@
 package cache
 
 import (
-	"fmt"
-	"time"
-
 	appdto "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/controller/dto"
 )
@@ -171,15 +168,15 @@ func MapScheduleSummaryToScheduleRes(summary *CacheableScheduleSummary) *dto.Get
 // MapCacheableClassWithSchedulesToClassRes converts cache model to DTO (cache hit path)
 func MapCacheableClassWithSchedulesToClassRes(cached *CacheableClassWithSchedules) (*dto.GetClassRes, error) {
     // Handle time parsing with error checking
-    createdAt, err := time.Parse(time.RFC3339, cached.CreatedAt)
-    if err != nil {
-        return nil, fmt.Errorf("parse CreatedAt: %w", err)
-    }
+    // createdAt, err := time.Parse(time.RFC3339, cached.CreatedAt)
+    // if err != nil {
+    //     return nil, fmt.Errorf("parse CreatedAt: %w", err)
+    // }
     
-    updatedAt, err := time.Parse(time.RFC3339, cached.UpdatedAt)
-    if err != nil {
-        return nil, fmt.Errorf("parse UpdatedAt: %w", err)
-    }
+    // updatedAt, err := time.Parse(time.RFC3339, cached.UpdatedAt)
+    // if err != nil {
+    //     return nil, fmt.Errorf("parse UpdatedAt: %w", err)
+    // }
 
     schedules := make([]dto.GetScheduleRes, len(cached.Schedules))
     for i, s := range cached.Schedules {
@@ -215,8 +212,8 @@ func MapCacheableClassWithSchedulesToClassRes(cached *CacheableClassWithSchedule
         PracticeCapacity:     cached.PracticeCapacity,
         TheoryInstructorID:   cached.TheoryInstructorID,
         PracticeInstructorID: cached.PracticeInstructorID,
-        CreatedAt:            createdAt,
-        UpdatedAt:            updatedAt,
+        // CreatedAt:            createdAt,
+        // UpdatedAt:            updatedAt,
         Schedules:            schedules,
     }, nil
 }
@@ -257,8 +254,8 @@ func MapClassResToCacheableClassWithSchedules(classRes *dto.GetClassRes) *Cachea
         PracticeCapacity:     classRes.PracticeCapacity,
         TheoryInstructorID:   classRes.TheoryInstructorID,
         PracticeInstructorID: classRes.PracticeInstructorID,
-        CreatedAt:            classRes.CreatedAt.Format(time.RFC3339),
-        UpdatedAt:            classRes.UpdatedAt.Format(time.RFC3339),
+        // CreatedAt:            classRes.CreatedAt.Format(time.RFC3339),
+        // UpdatedAt:            classRes.UpdatedAt.Format(time.RFC3339),
         Schedules:            schedules,
     }
 }

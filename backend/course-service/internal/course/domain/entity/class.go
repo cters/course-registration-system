@@ -13,7 +13,6 @@ type Class struct {
 	GroupClass           string    `json:"group_class"`            // Optional group class
 	RoomID               int32     `json:"room_id"`                // Foreign key to room (default: 0)
 	Language             string    `json:"language"`               // Language of instruction (default: "Vietnamese")
-	ClassEnrollment      int32     `json:"class_enrollment"`       // Current enrollment count (default: 0)
 	TheoryLecturer       string    `json:"theory_lecturer"`        // Theory lecturer name (default: "")
 	PracticeLecturer     string    `json:"practice_lecturer"`      // Practice lecturer name (default: "")
 	PracticeRoomID       int32     `json:"practice_room_id"`       // Foreign key to practice room (default: 0)
@@ -21,7 +20,6 @@ type Class struct {
 	PracticeCapacity     int32     `json:"practice_capacity"`      // Practice class capacity (default: 30)
 	TheoryInstructorID   string    `json:"theory_instructor_id"`   // Foreign key to theory instructor (default: "")
 	PracticeInstructorID string    `json:"practice_instructor_id"` // Foreign key to practice instructor (default: "")
-	Version              int32     `json:"version"`                // Version for optimistic locking (default: 0)
 	CreatedAt            time.Time `json:"created_at"`             // Creation timestamp (default: time.Now())
 	UpdatedAt            time.Time `json:"updated_at"`             // Last update timestamp (default: time.Now())
 }
@@ -37,7 +35,6 @@ type ClassDetails struct {
 	GroupClass           string    `json:"group_class"`            // Optional group class
 	RoomID               int32     `json:"room_id"`                // Foreign key to room (default: 0)
 	Language             string    `json:"language"`               // Language of instruction (default: "Vietnamese")
-	ClassEnrollment      int32     `json:"class_enrollment"`       // Current enrollment count (default: 0)
 	TheoryLecturer       string    `json:"theory_lecturer"`        // Theory lecturer name (default: "")
 	PracticeLecturer     string    `json:"practice_lecturer"`      // Practice lecturer name (default: "")
 	PracticeRoomID       int32     `json:"practice_room_id"`       // Foreign key to practice room (default: 0)
@@ -45,7 +42,6 @@ type ClassDetails struct {
 	PracticeCapacity     int32     `json:"practice_capacity"`      // Practice class capacity (default: 30)
 	TheoryInstructorID   string    `json:"theory_instructor_id"`   // Foreign key to theory instructor (default: "")
 	PracticeInstructorID string    `json:"practice_instructor_id"` // Foreign key to practice instructor (default: "")
-	Version              int32     `json:"version"`                // Version for optimistic locking (default: 0)
 	CreatedAt            time.Time `json:"created_at"`             // Creation timestamp (default: time.Now())
 	UpdatedAt            time.Time `json:"updated_at"`             // Last update timestamp (default: time.Now())
 }
@@ -65,11 +61,14 @@ type ClassUpdate struct {
 
 type ClassFact struct {
 	ClassID 	  int32 `json:"class_id"`
-	ClassEnrollment int32 `json:"class_enrollment"`
 	TheoryCapacity   int32 `json:"theory_capacity"`
 	PracticeCapacity int32 `json:"practice_capacity"`
-	Version 	   int32 `json:"version"`
 	SubjectID    string `json:"subject_id"`
 	SubjectCredits int16 `json:"subject_credits"`
 	SubjectLevel  int16 `json:"subject_level"`
+}
+
+type ClassWithSchedules struct {
+	Class     *Class
+	Schedule  *Schedule
 }

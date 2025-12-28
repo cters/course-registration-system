@@ -16,7 +16,6 @@ type GoClass struct {
 	ClassSemester        string
 	GroupClass           string
 	RoomID               sql.NullInt32
-	ClassEnrollment      int32
 	Language             sql.NullString
 	TheoryLecturer       sql.NullString
 	PracticeLecturer     sql.NullString
@@ -25,7 +24,6 @@ type GoClass struct {
 	PracticeCapacity     int32
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
-	Version              int32
 	CreatedAt            sql.NullTime
 	UpdatedAt            sql.NullTime
 	SubjectID            string

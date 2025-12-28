@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -94,7 +95,7 @@ func (s *sClassService) invalidateClassCacheOnDelete(ctx context.Context, classI
 			cache.BuildClassSummaryKey(classID),       // Use-case 1: GetClassById
 			cache.BuildClassDetailsKey(classID),       // Use-case 2: GetClassDetails
 			cache.BuildClassesListKey(courseID),       // Use-case 3: GetClassesByCourseID
-			cache.BuildSchedulesByClassIDsKey([]int32{classID}), // Orphaned schedules
+			cache.BuildSchedulesByClassesKey([]int32{classID}), // Orphaned schedules
 		}).Result()
 		return err
 	})
@@ -183,8 +184,8 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 			PracticeCapacity:     classEntity.PracticeCapacity,
 			TheoryInstructorID:   classEntity.TheoryInstructorID,
 			PracticeInstructorID: classEntity.PracticeInstructorID,
-			CreatedAt:            classEntity.CreatedAt,
-			UpdatedAt:            classEntity.UpdatedAt,
+			// CreatedAt:            classEntity.CreatedAt,
+			// UpdatedAt:            classEntity.UpdatedAt,
 			Schedules:            schedules,
 		}
 
@@ -391,198 +392,165 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 	// ========== STEP 1: CACHE HIT - Return full response directly ==========
 	cachedData, err := s.redisClient.Get(ctx, redisCacheKey).Bytes()
 	if err == nil {
-		// Cache hit: sentinel NOT_FOUND indicates no classes exist
-		if bytes.Equal(cachedData, notFoundSentinelBytesClass) {
-			return nil, response.NewNotFoundError("classes")
+		var dtoClasses []*dto.GetClassRes
+		if err := serialization.JSON.Unmarshal(cachedData, &dtoClasses); err == nil {
+			// async refresh TTL
+			s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+				return s.redisClient.Expire(ctxAsync, redisCacheKey, cache.ClassesListTTL).Err()
+			})
+			return dtoClasses, nil
 		}
 
-		// Decode cached full response (includes schedules)
-		var cachedResponse cache.CacheableClassesListFullResponse
-		decoder := serialization.JSON.NewDecoder(bytes.NewReader(cachedData))
-		decodeErr := decoder.Decode(&cachedResponse)
-		if decodeErr == nil {
-			// Convert cache models directly to DTO (all data already present)
-			result := make([]*dto.GetClassRes, len(cachedResponse.Classes))
-			for i, cachedClass := range cachedResponse.Classes {
-				dtoSchedules := make([]dto.GetScheduleRes, len(cachedClass.Schedules))
-				for j, sched := range cachedClass.Schedules {
-					dtoSchedules[j] = dto.GetScheduleRes{
-						ScheduleID:   sched.ScheduleID,
-						ClassID:      sched.ClassID,
-						SubjectID:    sched.SubjectID,
-						SubjectTitle: sched.SubjectTitle,
-						ClassGroup:   sched.ClassGroup,
-						DayOfWeek:    sched.DayOfWeek,
-						PeriodStart:  sched.PeriodStart,
-						PeriodEnd:    sched.PeriodEnd,
-						RoomID:       sched.RoomID,
-						RoomName:     sched.RoomName,
-						RoomBuilding: sched.RoomBuilding,
-						Campus:       sched.Campus,
-						Weeks:        sched.Weeks,
-					}
-				}
-
-				createdAt, _ := time.Parse(time.RFC3339, cachedClass.CreatedAt)
-				updatedAt, _ := time.Parse(time.RFC3339, cachedClass.UpdatedAt)
-
-				result[i] = &dto.GetClassRes{
-					ClassID:              cachedClass.ClassID,
-					SemesterID:           cachedClass.SemesterID,
-					CourseID:             cachedClass.CourseID,
-					ClassSemester:        cachedClass.ClassSemester,
-					GroupClass:           cachedClass.GroupClass,
-					RoomID:               cachedClass.RoomID,
-					Language:             cachedClass.Language,
-					TheoryLecturer:       cachedClass.TheoryLecturer,
-					PracticeLecturer:     cachedClass.PracticeLecturer,
-					PracticeRoomID:       cachedClass.PracticeRoomID,
-					TheoryCapacity:       cachedClass.TheoryCapacity,
-					PracticeCapacity:     cachedClass.PracticeCapacity,
-					TheoryInstructorID:   cachedClass.TheoryInstructorID,
-					PracticeInstructorID: cachedClass.PracticeInstructorID,
-					CreatedAt:            createdAt,
-					UpdatedAt:            updatedAt,
-					Schedules:            dtoSchedules,
-				}
-			}
-			return result, nil
-		}
 		// Corrupted cache entry - delete and proceed to DB query
 		s.logger.Warn("Failed to unmarshal cached classes data, deleting cache key", 
-			zap.String("cache_key", redisCacheKey), zap.Error(decodeErr))
+			zap.String("cache_key", redisCacheKey), zap.Error(err))
 		_ = s.redisClient.Del(ctx, redisCacheKey).Err()
 	} else if err != redis.Nil {
 		// Redis error (not "key not found") - log but continue to DB
 		s.logger.Error("Redis error on GET", zap.Error(err), zap.String("cache_key", redisCacheKey))
 	}
 
-	// ========== STEP 2: CACHE MISS - Singleflight protects from stampede ==========
+	// ========== STEP 2: CACHE MISS - OPTIMIZED: Single JOIN query via singleflight ==========
 	result, err, _ := s.singleflight.Do(singleflightKey, func() (interface{}, error) {
-		// Query DB for all classes of this course
-		results, err := s.classRepo.GetClassesByCourse(ctx, courseID)
+		// OPTIMIZED: Single database query with JOIN to fetch classes and schedules
+		classesWithSchedules, err := s.classRepo.GetClassesWithSchedulesByCourse(ctx, courseID)
 		if err != nil {
 			return nil, err
 		}
 
 		// Empty result: cache NOT_FOUND sentinel to avoid repeated DB queries
-		if len(results) == 0 {
+		if len(classesWithSchedules) == 0 {
 			_ = s.redisClient.Set(ctx, redisCacheKey, notFoundSentinelBytesClass, cache.NotFoundTTL).Err()
 			return nil, nil
 		}
 
-		// Extract class IDs to fetch all schedules in one call
-		classIDs := make([]int32, 0, len(results))
-		for _, r := range results {
-			classIDs = append(classIDs, r.ClassID)
-		}
+		// JOIN query returns cartesian product: one row per (class, schedule) pair
+		classMap := make(map[int32]*dto.GetClassRes)
+		cacheModelMap := make(map[int32]*cache.CacheableClassFullInList)
 
-		// Fetch schedules for ALL classes (single call, batch-optimized)
-		schedulesByClassID := make(map[int32][]dto.GetScheduleRes)
-		if len(classIDs) > 0 {
-			schedulesRes, err := s.scheduleService.GetSchedulesByClassIDs(ctx, classIDs)
-			if err != nil {
-				s.logger.Warn("Failed to get schedules for classes", zap.Error(err))
-				// Continue without schedules if service is down (graceful degradation)
-			} else if schedulesRes != nil {
-				// Group schedules by class ID for quick lookup
-				for _, sched := range schedulesRes.Schedules {
-					schedulesByClassID[sched.ClassID] = append(schedulesByClassID[sched.ClassID], sched)
+		for _, row := range classesWithSchedules {
+			classID := row.Class.ClassID
+
+			// Initialize class entry if not exists
+			if _, exists := classMap[classID]; !exists {
+				classRes := &dto.GetClassRes{
+					ClassID:              row.Class.ClassID,
+					SemesterID:           row.Class.SemesterID,
+					CourseID:             row.Class.CourseID,
+					ClassSemester:        row.Class.ClassSemester,
+					GroupClass:           row.Class.GroupClass,
+					RoomID:               row.Class.RoomID,
+					Language:             row.Class.Language,
+					TheoryLecturer:       row.Class.TheoryLecturer,
+					PracticeLecturer:     row.Class.PracticeLecturer,
+					PracticeRoomID:       row.Class.PracticeRoomID,
+					TheoryCapacity:       row.Class.TheoryCapacity,
+					PracticeCapacity:     row.Class.PracticeCapacity,
+					TheoryInstructorID:   row.Class.TheoryInstructorID,
+					PracticeInstructorID: row.Class.PracticeInstructorID,
+					// CreatedAt:            row.Class.CreatedAt,
+					// UpdatedAt:            row.Class.UpdatedAt,
+					Schedules:            make([]dto.GetScheduleRes, 0),
+				}
+				classMap[classID] = classRes
+
+				cacheModelMap[classID] = &cache.CacheableClassFullInList{
+					ClassID:              row.Class.ClassID,
+					SemesterID:           row.Class.SemesterID,
+					CourseID:             row.Class.CourseID,
+					ClassSemester:        row.Class.ClassSemester,
+					GroupClass:           row.Class.GroupClass,
+					RoomID:               row.Class.RoomID,
+					Language:             row.Class.Language,
+					TheoryLecturer:       row.Class.TheoryLecturer,
+					PracticeLecturer:     row.Class.PracticeLecturer,
+					PracticeRoomID:       row.Class.PracticeRoomID,
+					TheoryCapacity:       row.Class.TheoryCapacity,
+					PracticeCapacity:     row.Class.PracticeCapacity,
+					TheoryInstructorID:   row.Class.TheoryInstructorID,
+					PracticeInstructorID: row.Class.PracticeInstructorID,
+					// CreatedAt:            row.Class.CreatedAt.Format(time.RFC3339),
+					// UpdatedAt:            row.Class.UpdatedAt.Format(time.RFC3339),
+					Schedules:            make([]cache.CacheableScheduleSummary, 0),
 				}
 			}
-		}
 
-		// Build DTOs with schedules embedded
-		dtoClasses := make([]*dto.GetClassRes, 0, len(results))
-		cacheModel := cache.CacheableClassesListFullResponse{
-			Classes: make([]cache.CacheableClassFullInList, 0, len(results)),
-		}
+			// Add schedule if exists (LEFT JOIN may have NULL schedules for classes without schedules)
+			if row.Schedule != nil && row.Schedule.ScheduleID > 0 {
+				classMap[classID].Schedules = append(classMap[classID].Schedules, dto.GetScheduleRes{
+					ScheduleID:   row.Schedule.ScheduleID,
+					ClassID:      row.Schedule.ClassID,
+					SubjectID:    row.Schedule.SubjectID,
+					SubjectTitle: row.Schedule.SubjectTitle,
+					ClassGroup:   row.Schedule.ClassGroup,
+					DayOfWeek:    row.Schedule.DayOfWeek,
+					PeriodStart:  row.Schedule.PeriodStart,
+					PeriodEnd:    row.Schedule.PeriodEnd,
+					RoomID:       row.Schedule.RoomID,
+					RoomName:     row.Schedule.RoomName,
+					RoomBuilding: row.Schedule.RoomBuilding,
+					Campus:       row.Schedule.Campus,
+					Weeks:        row.Schedule.Weeks,
+				})
 
-		for _, r := range results {
-			// Build DTO response
-			classRes := &dto.GetClassRes{
-				ClassID:              r.ClassID,
-				SemesterID:           r.SemesterID,
-				CourseID:             r.CourseID,
-				ClassSemester:        r.ClassSemester,
-				GroupClass:           r.GroupClass,
-				RoomID:               r.RoomID,
-				Language:             r.Language,
-				TheoryLecturer:       r.TheoryLecturer,
-				PracticeLecturer:     r.PracticeLecturer,
-				PracticeRoomID:       r.PracticeRoomID,
-				TheoryCapacity:       r.TheoryCapacity,
-				PracticeCapacity:     r.PracticeCapacity,
-				TheoryInstructorID:   r.TheoryInstructorID,
-				PracticeInstructorID: r.PracticeInstructorID,
-				CreatedAt:            r.CreatedAt,
-				UpdatedAt:            r.UpdatedAt,
-				Schedules:            schedulesByClassID[r.ClassID], // Attach schedules
-			}
-			dtoClasses = append(dtoClasses, classRes)
-
-			// Build cache model (mirrored structure for consistency)
-			schedulesCached := make([]cache.CacheableScheduleSummary, 0)
-			if len(schedulesByClassID[r.ClassID]) > 0 {
-				for _, sched := range schedulesByClassID[r.ClassID] {
-					schedulesCached = append(schedulesCached, cache.CacheableScheduleSummary{
-						ScheduleID:   sched.ScheduleID,
-						ClassID:      sched.ClassID,
-						SubjectID:    sched.SubjectID,
-						SubjectTitle: sched.SubjectTitle,
-						ClassGroup:   sched.ClassGroup,
-						DayOfWeek:    sched.DayOfWeek,
-						PeriodStart:  sched.PeriodStart,
-						PeriodEnd:    sched.PeriodEnd,
-						RoomID:       sched.RoomID,
-						RoomName:     sched.RoomName,
-						RoomBuilding: sched.RoomBuilding,
-						Campus:       sched.Campus,
-						Weeks:        sched.Weeks,
+				cacheModelMap[classID].Schedules = append(cacheModelMap[classID].Schedules, 
+					cache.CacheableScheduleSummary{
+						ScheduleID:   row.Schedule.ScheduleID,
+						ClassID:      row.Schedule.ClassID,
+						SubjectID:    row.Schedule.SubjectID,
+						SubjectTitle: row.Schedule.SubjectTitle,
+						ClassGroup:   row.Schedule.ClassGroup,
+						DayOfWeek:    row.Schedule.DayOfWeek,
+						PeriodStart:  row.Schedule.PeriodStart,
+						PeriodEnd:    row.Schedule.PeriodEnd,
+						RoomID:       row.Schedule.RoomID,
+						RoomName:     row.Schedule.RoomName,
+						RoomBuilding: row.Schedule.RoomBuilding,
+						Campus:       row.Schedule.Campus,
+						Weeks:        row.Schedule.Weeks,
 					})
-				}
 			}
-
-			cacheModel.Classes = append(cacheModel.Classes, cache.CacheableClassFullInList{
-				ClassID:              r.ClassID,
-				SemesterID:           r.SemesterID,
-				CourseID:             r.CourseID,
-				ClassSemester:        r.ClassSemester,
-				GroupClass:           r.GroupClass,
-				RoomID:               r.RoomID,
-				Language:             r.Language,
-				TheoryLecturer:       r.TheoryLecturer,
-				PracticeLecturer:     r.PracticeLecturer,
-				PracticeRoomID:       r.PracticeRoomID,
-				TheoryCapacity:       r.TheoryCapacity,
-				PracticeCapacity:     r.PracticeCapacity,
-				TheoryInstructorID:   r.TheoryInstructorID,
-				PracticeInstructorID: r.PracticeInstructorID,
-				CreatedAt:            r.CreatedAt.Format(time.RFC3339),
-				UpdatedAt:            r.UpdatedAt.Format(time.RFC3339),
-				Schedules:            schedulesCached,
-			})
 		}
+
+		// Convert map to ordered slice
+		dtoClasses := make([]*dto.GetClassRes, 0, len(classMap))
+		ids := make([]int32, 0, len(classMap))
+		for id := range classMap {
+			ids = append(ids, id)
+		}
+		sort.Slice(ids, func(i, j int)bool {return ids[i]< ids[j]})
+		for _, id := range ids {
+			dtoClasses = append(dtoClasses, classMap[id])
+		}
+		// for _, class := range classMap {
+		// 	dtoClasses = append(dtoClasses, class)
+		// }
+
+		// Build cache model
+		// cacheModel := cache.CacheableClassesListFullResponse{
+		// 	Classes: make([]cache.CacheableClassFullInList, 0, len(cacheModelMap)),
+		// }
+		// for _, class := range cacheModelMap {
+		// 	cacheModel.Classes = append(cacheModel.Classes, *class)
+		// }
 
 		// Cache full response (non-blocking async write)
 		buf := cache.AcquireBuffer()
 		defer cache.ReleaseBuffer(buf)
 
 		encoder := serialization.JSON.NewEncoder(buf)
-		if err := encoder.Encode(cacheModel); err != nil {
+		if err := encoder.Encode(dtoClasses); err != nil {
 			s.logger.Error("Failed to marshal classes list for cache", zap.Error(err))
-			// Return DTOs even if cache write fails (non-critical path)
 			return dtoClasses, nil
 		}
 
-		// Copy buffer before async write (buffer will be reused after defer release)
-		cachedBytes := make([]byte, buf.Len())
-		copy(cachedBytes, buf.Bytes())
+		cachedBytes := append([]byte(nil), buf.Bytes()...)
+		// copy(cachedBytes, buf.Bytes())
 
 		// ASYNC WRITE: Non-blocking, no TTL failure in response
 		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
 			if err := s.redisClient.Set(ctxAsync, redisCacheKey, cachedBytes, cache.ClassesListTTL).Err(); err != nil {
-				cache.LogCacheError(s.logger, "set_classes_by_course_full", err)
+				cache.LogCacheError(s.logger, "set_classes_by_course_optimized", err)
 			}
 			return nil
 		})
@@ -592,7 +560,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 
 	// ========== STEP 3: Handle singleflight result ==========
 	if err != nil {
-		return nil, response.NewInternalServerError(fmt.Errorf("get classes by course: %w", err))
+		return nil, response.NewInternalServerError(fmt.Errorf("get classes by course optimized: %w", err))
 	}
 
 	if result == nil {
@@ -811,114 +779,6 @@ func buildClassDetailsResFromCache(cached *cache.CacheableClassFullDetails) *dto
 	}
 }
 
-func (s *sClassService) ValidateClassAvailabilityAndGetVersion(ctx context.Context, newClassID int32, registeredClassIDs []int32, hasSchedules bool) (isAvailable bool, version int32, err error) {
-	newClass, err := s.classRepo.GetClassById(ctx, newClassID)
-	if err != nil {
-		return false, -1, err
-	}
-	if newClass == nil {
-		return false, -1, response.NewNotFoundError("Class not found")
-	}
-
-	if !s.classDomainService.ValidateClassHasAvailableSlot(*newClass) {
-		return false, -1, response.NewValidationError("Class is full")
-	}
-
-	if hasSchedules {
-		newClassSchedules, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{newClassID})
-		if err != nil {
-			return false, -1, response.NewNotFoundError("Failed to get new class schedule: " + err.Error())
-		}
-
-		registeredClassSchedules, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, registeredClassIDs)
-		if err != nil {
-			return false, -1, response.NewNotFoundError("Failed to get registered class schedules: " + err.Error())
-		}
-
-		if !s.classDomainService.ValidateNoScheduleConflict((*newClassSchedules)[0], *registeredClassSchedules) {
-			return false, -1, response.NewValidationError("Schedule conflict detected")
-		}
-	}
-
-	return true, newClass.Version, nil
-}
-
-func (s *sClassService) UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (err error) {
-	// Verify class exists first
-	class, err := s.classRepo.GetClassById(ctx, classID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return response.NewAPIError(
-				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
-				map[string]any{"class_id": classID},
-			)
-		}
-		return response.NewInternalServerError(fmt.Errorf("get class before enrollment update: %w", err))
-	}
-
-	_, err = s.classRepo.UpdateClassAddOneEnrollment(ctx, classID)
-
-	// INVALIDATE CACHE: enrollment count changed, affects all 3 use-case caches
-	// Cache Keys Invalidated:
-	//   - class:summary:{classID} (summary changes)
-	//   - class:details:{classID} (details change - no ClassEnrollment field but full representation affected)
-	//   - classes:course:list:{courseID} (list shows updated class)
-	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-		script := `
-			redis.call('DEL', KEYS[1])  -- class:summary:{id}
-			redis.call('DEL', KEYS[2])  -- class:details:{id}
-			redis.call('DEL', KEYS[3])  -- classes:course:list:{courseId}
-			return 1
-		`
-		_, err := s.redisClient.Eval(ctxAsync, script, []string{
-			cache.BuildClassSummaryKey(classID),           // Use-case 1: GetClassById
-			cache.BuildClassDetailsKey(classID),           // Use-case 2: GetClassDetails
-			cache.BuildClassesListKey(class.CourseID),   // Use-case 3: GetClassesByCourseID
-		}).Result()
-		return err
-	})
-
-	return nil
-}
-
-func (s *sClassService) UpdateClassRemoveOneEnrollment(ctx context.Context, classID int32) (err error) {
-	// Verify class exists first
-	class, err := s.classRepo.GetClassById(ctx, classID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return response.NewAPIError(
-				http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
-				map[string]any{"class_id": classID},
-			)
-		}
-		return response.NewInternalServerError(fmt.Errorf("get class before enrollment removal: %w", err))
-	}
-
-	_, err = s.classRepo.UpdateClassRemoveOneEnrollment(ctx, classID)
-
-	// INVALIDATE CACHE: enrollment count changed, affects all 3 use-case caches
-	// Cache Keys Invalidated:
-	//   - class:summary:{classID} (summary changes)
-	//   - class:details:{classID} (details change - no ClassEnrollment field but full representation affected)
-	//   - classes:course:list:{courseID} (list shows updated class)
-	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-		script := `
-			redis.call('DEL', KEYS[1])  -- class:summary:{id}
-			redis.call('DEL', KEYS[2])  -- class:details:{id}
-			redis.call('DEL', KEYS[3])  -- classes:course:list:{courseId}
-			return 1
-		`
-		_, err := s.redisClient.Eval(ctxAsync, script, []string{
-			cache.BuildClassSummaryKey(classID),           // Use-case 1: GetClassById
-			cache.BuildClassDetailsKey(classID),           // Use-case 2: GetClassDetails
-			cache.BuildClassesListKey(class.CourseID),   // Use-case 3: GetClassesByCourseID
-		}).Result()
-		return err
-	})
-
-	return nil
-}
-
 func (s *sClassService) GetClassFact(ctx context.Context, classID int32) (*dto.ClassFactRes, error) {
 	classFact, err := s.classRepo.GetClassFact(ctx, classID)
 	if err != nil {
@@ -933,13 +793,11 @@ func (s *sClassService) GetClassFact(ctx context.Context, classID int32) (*dto.C
 	
 	return &dto.ClassFactRes{
 		ClassID:          classFact.ClassID,
-		ClassEnrollment: classFact.ClassEnrollment,
 		TheoryCapacity:   classFact.TheoryCapacity,
 		PracticeCapacity: classFact.PracticeCapacity,
-		Version: classFact.Version,
 		SubjectID:        classFact.SubjectID,
-		SubjectCredits:  classFact.SubjectCredits,
-		SubjectLevel: classFact.SubjectLevel,
+		SubjectCredits:   classFact.SubjectCredits,
+		SubjectLevel:     classFact.SubjectLevel,
 	}, nil
 }
 
@@ -1009,8 +867,8 @@ func convertDTOToCacheSummary(dto *dto.GetClassRes) *cache.CacheableClassSummary
 		PracticeCapacity:     dto.PracticeCapacity,
 		TheoryInstructorID:   dto.TheoryInstructorID,
 		PracticeInstructorID: dto.PracticeInstructorID,
-		CreatedAt:            dto.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:            dto.UpdatedAt.Format(time.RFC3339),
+		// CreatedAt:            dto.CreatedAt.Format(time.RFC3339),
+		// UpdatedAt:            dto.UpdatedAt.Format(time.RFC3339),
 		Schedules:            cacheSchedules,
 	}
 }
@@ -1042,8 +900,8 @@ func buildGetClassResFromCache(cached *cache.CacheableClassSummaryWithSchedules)
 	}
 
 	// Parse ISO 8601 strings back to time.Time
-	createdAt, _ := time.Parse(time.RFC3339, cached.CreatedAt)
-	updatedAt, _ := time.Parse(time.RFC3339, cached.UpdatedAt)
+	// createdAt, _ := time.Parse(time.RFC3339, cached.CreatedAt)
+	// updatedAt, _ := time.Parse(time.RFC3339, cached.UpdatedAt)
 
 	return &dto.GetClassRes{
 		ClassID:              cached.ClassID,
@@ -1060,8 +918,8 @@ func buildGetClassResFromCache(cached *cache.CacheableClassSummaryWithSchedules)
 		PracticeCapacity:     cached.PracticeCapacity,
 		TheoryInstructorID:   cached.TheoryInstructorID,
 		PracticeInstructorID: cached.PracticeInstructorID,
-		CreatedAt:            createdAt,
-		UpdatedAt:            updatedAt,
+		// CreatedAt:            createdAt,
+		// UpdatedAt:            updatedAt,
 		Schedules:            dtoSchedules,
 	}
 }

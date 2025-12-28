@@ -1,14 +1,18 @@
 package cache
 
 import (
+	"sort"
 	"strconv"
+	"strings"
+
+	"github.com/cespare/xxhash/v2"
 )
 
 const (
 	// Cache key prefixes
 	fullCourseInfoPrefix      = "course:full:"
 	courseByIDPrefix          = "course:"
-	courseBySubjectTermPrefix = "course:subject_term:"
+	courseBySubjectSemesterPrefix = "course:by_subject_semester:"
 	subjectSearchPrefix       = "subject:search:"
 	classByIDPrefix           = "class:"
 	classesByCoursePrefix     = "classes:course:"
@@ -23,115 +27,55 @@ const (
 	NotFoundSentinel = "NOT_FOUND"
 )
 
-// BuildFullCourseInfoKey creates cache key for full course info without fmt.Sprintf allocation
-// PERF: Allocates once with estimated capacity, avoids repeated allocations from fmt.Sprintf
 func BuildFullCourseInfoKey(courseID int32) string {
-	// Estimate: "course:full:" (12 bytes) + int32 max 10 digits = ~22 bytes
-	b := make([]byte, 0, 22)
-	b = append(b, fullCourseInfoPrefix...)
-	b = strconv.AppendInt(b, int64(courseID), 10)
-	return string(b)
+	return fullCourseInfoPrefix + itoa(courseID)
 }
 
-// BuildCourseByIDKey creates cache key for course by ID without fmt.Sprintf allocation
-// PERF: Allocates once with estimated capacity, avoids repeated allocations from fmt.Sprintf
 func BuildCourseByIDKey(courseID int32) string {
-	// Estimate: "course:" (7 bytes) + int32 max 10 digits = ~17 bytes
-	b := make([]byte, 0, 17)
-	b = append(b, courseByIDPrefix...)
-	b = strconv.AppendInt(b, int64(courseID), 10)
-	return string(b)
+	return courseByIDPrefix + itoa(courseID)
 }
 
-// BuildCourseBySubjectTermKey creates cache key for courses by subject and term
-// PERF: Pre-allocates to avoid fmt.Sprintf overhead (estimated at ~50 chars)
 func BuildCourseBySubjectSemesterKey(subjectID string, semesterID int32) string {
-	// Estimate: "course:subject_semester:" (27) + len(subjectID) + ":" (1) + len(term)
-	estimatedCap := 27 + len(subjectID) + 1 + 10
-	b := make([]byte, 0, estimatedCap)
-	b = append(b, courseBySubjectTermPrefix...)
-	b = append(b, subjectID...)
-	b = append(b, ':')
-	b = strconv.AppendInt(b, int64(semesterID), 10)
-	return string(b)
+	return courseBySubjectSemesterPrefix + subjectID + ":" + itoa(semesterID)
 }
 
-// BuildSubjectSearchKey creates cache key for subject search without fmt.Sprintf allocation
-// PERF: Pre-allocates to avoid fmt.Sprintf overhead
 func BuildSubjectSearchKey(subjectCode string) string {
-	// Estimate: "subject:search:" (15) + len(subjectCode)
-	estimatedCap := 15 + len(subjectCode)
-	b := make([]byte, 0, estimatedCap)
-	b = append(b, subjectSearchPrefix...)
-	b = append(b, subjectCode...)
-	return string(b)
+	return subjectSearchPrefix + subjectCode
 }
 
-// BuildClassByIDKey creates cache key for class by ID without fmt.Sprintf allocation
-// PERF: Allocates once with estimated capacity, avoids repeated allocations from fmt.Sprintf
 func BuildClassByIDKey(classID int32) string {
-	// Estimate: "class:" (6 bytes) + int32 max 10 digits = ~16 bytes
-	b := make([]byte, 0, 16)
-	b = append(b, classByIDPrefix...)
-	b = strconv.AppendInt(b, int64(classID), 10)
-	return string(b)
+	return classByIDPrefix + itoa(classID)
 }
 
-// BuildClassesByCourseKey creates cache key for classes by course ID without fmt.Sprintf allocation
-// PERF: Allocates once with estimated capacity, avoids repeated allocations from fmt.Sprintf
 func BuildClassesByCourseKey(courseID int32) string {
-	// Estimate: "classes:course:" (15 bytes) + int32 max 10 digits = ~25 bytes
-	b := make([]byte, 0, 25)
-	b = append(b, classesByCoursePrefix...)
-	b = strconv.AppendInt(b, int64(courseID), 10)
-	return string(b)
+	return classesByCoursePrefix + itoa(courseID)
 }
 
-// BuildSchedulesByClassIDsKey creates cache key for schedules by class IDs
-// PERF: Allocates once with estimated capacity
-func BuildSchedulesByClassIDsKey(classIDs []int32) string {
-	// Estimate: "schedules:classes:" (17 bytes) + estimated classIDs byte representation
-	estimatedCap := 17 + len(classIDs)*12 // rough estimate for serialized IDs
-	b := make([]byte, 0, estimatedCap)
-	b = append(b, schedulesByClassIDsPrefix...)
-	for i, id := range classIDs {
-		if i > 0 {
-			b = append(b, ',')
-		}
-		b = strconv.AppendInt(b, int64(id), 10)
-	}
-	return string(b)
+func BuildSchedulesByClassesKey(classIDs []int32) string {
+    sort.Slice(classIDs, func(i, j int) bool { return classIDs[i] < classIDs[j] })
+
+    b := strings.Builder{}
+    for _, id := range classIDs {
+        b.WriteString(itoa(id))
+        b.WriteByte(',')
+    }
+
+    sum := xxhash.Sum64String(b.String())
+    return schedulesByClassIDsPrefix + strconv.FormatUint(sum, 10)
 }
 
-// BuildClassSummaryKey creates cache key for class summary (GetClassById use case)
-// Format: class:summary:{classID}
-// TTL: 30 minutes (lightweight, stable data)
-// Payload: ClassID, Instructor, Capacity, Schedules
 func BuildClassSummaryKey(classID int32) string {
-	b := make([]byte, 0, 29) // "class:summary:" (13) + int32 (10) = ~26
-	b = append(b, classSummaryPrefix...)
-	b = strconv.AppendInt(b, int64(classID), 10)
-	return string(b)
+	return classSummaryPrefix + itoa(classID)
 }
 
-// BuildClassDetailsKey creates cache key for class details (GetClassDetails use case)
-// Format: class:details:{classID}
-// TTL: 5 minutes (heavy payload, changes more frequently)
-// Payload: All class fields + subject info
 func BuildClassDetailsKey(classID int32) string {
-	b := make([]byte, 0, 29) // "class:details:" (13) + int32 (10) = ~26
-	b = append(b, classDetailsPrefix...)
-	b = strconv.AppendInt(b, int64(classID), 10)
-	return string(b)
+	return classDetailsPrefix + itoa(classID)
 }
 
-// BuildClassesListKey creates cache key for classes list (GetClassesByCourseID use case)
-// Format: classes:course:list:{courseID}
-// TTL: 10 minutes (full list response with all schedules)
-// Payload: Array of classes with all fields + schedules embedded
 func BuildClassesListKey(courseID int32) string {
-	b := make([]byte, 0, 33) // "classes:course:list:" (20) + int32 (10) = 30~
-	b = append(b, classesListPrefix...)
-	b = strconv.AppendInt(b, int64(courseID), 10)
-	return string(b)
+	return classesListPrefix + itoa(courseID)
+}
+
+func itoa(v int32) string {
+    return strconv.Itoa(int(v))
 }

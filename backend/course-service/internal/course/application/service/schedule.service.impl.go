@@ -78,7 +78,7 @@ func (s *sScheduleService) GetSchedulesByStudentIdAndPeriodId(ctx context.Contex
 
 // GetScheduleByClassIDs implements [IScheduleService].
 func (s *sScheduleService) GetSchedulesByClassIDs(ctx context.Context, classIDs []int32) (output *dto.GetSchedulesRes, err error) {
-	cacheKey := cache.BuildSchedulesByClassIDsKey(classIDs)
+	cacheKey := cache.BuildSchedulesByClassesKey(classIDs)
 
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {

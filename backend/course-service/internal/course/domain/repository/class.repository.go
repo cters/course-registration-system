@@ -28,13 +28,11 @@ type ClassRepository interface {
 	// Get classes by course
 	GetClassesByCourse(ctx context.Context, courseID int32) ([]*entity.Class, error)
 
+	// Get classes with schedules in one optimized JOIN query
+	GetClassesWithSchedulesByCourse(ctx context.Context, courseID int32) ([]*entity.ClassWithSchedules, error)
+
 	// Get class with full details
 	GetClassWithDetails(ctx context.Context, classID int32) (*entity.ClassDetails, error)
 
-	UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (int64, error)
-
-	UpdateClassRemoveOneEnrollment(ctx context.Context, classID int32) (int64, error)
-
 	GetClassFact(ctx context.Context, classID int32) (*entity.ClassFact, error)
-
 }
