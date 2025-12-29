@@ -39,43 +39,18 @@ type RegistrationHandler struct {
 // @Failure 401 {object} response.APIError "Unauthorized"
 // @Failure 409 {object} response.APIError "Already registered"
 // @Router /registration/register [post]
-//
-// Enroll xử lý yêu cầu đăng ký môn học của sinh viên.
-//
-// Quy trình:
-//   1. Extract & validate JWT token từ cookie
-//   2. Parse token để lấy studentId
-//   3. Validate JSON request body
-//   4. Kiểm tra sinh viên đã đăng ký class này chưa (sync check)
-//   5. Start background goroutine để xử lý enrollment (async)
-//   6. Trả về 202 Accepted ngay lập tức cho client
-//   7. Background goroutine gửi RegistrationEvent qua EventBus (SSE/WebSocket)
-//
-// Flow chi tiết:
-//   - Sync phase: Authentication, input validation, duplicate check
-//   - Async phase: Service.Enroll() - 6 phases (PHASE 1-6, xem service layer)
-//   - Event notification: Gửi event ENROLLED hoặc ENROLL_FAILED
-//
-// Response:
-//   - 202 Accepted: Request được chấp nhận, xử lý ở background
-//   - 400 Bad Request: Invalid JSON hoặc validation error
-//   - 401 Unauthorized: Token missing hoặc invalid
-//   - 409 Conflict: Đã đăng ký class này rồi
-//
-// Note:
-//   - Client nhận event update qua SSE/WebSocket (non-blocking)
-//   - Goroutine timeout: 5 giây (để prevent hang)
-//   - Event send: Non-blocking, nếu client không listen → discard
 func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err error) {
-	// ════════════════════════════════════════════════════════════════════════
-	// STEP 1: AUTHENTICATION - Kiểm tra & extract JWT token
-	// ════════════════════════════════════════════════════════════════════════
-	
-	// 🔑 Lấy token từ cookie
+	// 🔑 Lấy token từ cookie hoặc Authorization header
 	// Có thể fail nếu: Cookie không tồn tại, cookie corrupt, etc.
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
-		return nil, response.NewUnauthorizedError("missing token")
+		// Fallback to Authorization header (Bearer token)
+		authHeader := ctx.GetHeader("Authorization")
+		if len(authHeader) > 7 && authHeader[:7] == "Bearer " {
+			token = authHeader[7:]
+		} else {
+			return nil, response.NewUnauthorizedError("missing token")
+		}
 	}
 	
 	// 🔐 Parse JWT token để lấy claims (user info)
@@ -85,10 +60,6 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		return nil, response.NewUnauthorizedError("invalid token")
 	}
 
-	// ════════════════════════════════════════════════════════════════════════
-	// STEP 2: INPUT VALIDATION - Kiểm tra request body
-	// ════════════════════════════════════════════════════════════════════════
-	
 	var req dto.RegisterClassReq
 	// Parse JSON request body vào struct
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -103,28 +74,10 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		}
 	}
 
-	// ════════════════════════════════════════════════════════════════════════
-	// STEP 3: SYNCHRONOUS CHECK - Kiểm tra duplicate registration
-	// ════════════════════════════════════════════════════════════════════════
-	// Mục đích: Fail fast nếu sinh viên đã đăng ký class này rồi
-	// Timing: Trước khi start background goroutine
-	
-	code, err := rh.service.CheckUserRegisteredClass(ctx.Request.Context(), req.ClassId, req.StudentId)
-	if err != nil {
-		// ❌ Sinh viên đã đăng ký class này rồi → 409 Conflict
-		return nil, response.NewAPIError(code, response.ErrConflict, "already registered", err.Error())
-	}
-
-	// ════════════════════════════════════════════════════════════════════════
-	// STEP 4: START ASYNC PROCESSING - Khởi động background goroutine
-	// ════════════════════════════════════════════════════════════════════════
-	// Mục đích: Không block client, xử lý enrollment ở background
-	// Return 202 Accepted ngay, client subscribe EventBus để nhận updates
-	
 	go func(courseID int32, userID int32) {
-		// 🔄 Background processing context
-		// Timeout: 5 giây (để prevent hang/zombie goroutines)
-		btx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		// Background processing context
+		// Timeout: 10 giây (để prevent hang/zombie goroutines)
+		btx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
 		// 📢 Tạo event template (sẽ update status sau)
@@ -153,11 +106,6 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		}
 	}(req.CourseId, tokenClaims.UserID)
 
-	// ════════════════════════════════════════════════════════════════════════
-	// STEP 5: RETURN 202 ACCEPTED - Trả về ngay cho client
-	// ════════════════════════════════════════════════════════════════════════
-	// Status: 202 Accepted (request được tiếp nhận)
-	// Client xem lại background goroutine xử lý kết quả
 	// Update: EventBus sẽ gửi RegistrationEvent khi xử lý xong
 	
 	return response.NewAcceptedResponse(dto.EnrollResponse{

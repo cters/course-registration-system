@@ -80,19 +80,17 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 	}
 
 	resp = &course.GetClassDetailsResponse{
-		Class: &course.Class{
-			ClassId:           out.ClassId,
-			SubjectCode:       out.SubjectId,
-			SubjectName:       out.SubjectName,
-			SubjectId:         out.SubjectId,
-			Language:          out.Language,
-			GroupClass:        out.GroupClass,
-			TheoryLecturer:    out.TheoryLecturer,
-			PracticeLecturer:  out.PracticeLecturer,
-			TheoryCapacity:    out.TheoryCapacity,
-			PracticeCapacity:  out.PracticeCapacity,
-			CurrentEnrollment: int32(out.CurrentEnrollment),
-			Schedules:         grpcSchedules,
+		Class: &course.ClassDetails{
+			ClassId:          out.ClassId,
+			SubjectName:      out.SubjectName,
+			SubjectId: 		  out.SubjectId,
+			Language:         out.Language,
+			GroupClass:       out.GroupClass,
+			TheoryLecturer:   out.TheoryLecturer,
+			PracticeLecturer: out.PracticeLecturer,
+			TheoryCapacity:   out.TheoryCapacity,
+			PracticeCapacity: out.PracticeCapacity,
+			Schedules:        grpcSchedules,
 		},
 	}
 
@@ -132,45 +130,22 @@ func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClass
 		}
 		
 		classes = append(classes, &course.Class{
-			ClassId:           out.ClassId,
-			SubjectCode:       out.SubjectCode,
-			SubjectName:       out.SubjectName,
-			SubjectId:         out.SubjectId,
-			Language:          out.Language,
-			GroupClass:        out.GroupClass,
-			TheoryLecturer:    out.TheoryLecturer,
-			PracticeLecturer:  out.PracticeLecturer,
-			TheoryCapacity:    out.TheoryCapacity,
-			PracticeCapacity:  out.PracticeCapacity,
-			CurrentEnrollment: int32(out.CurrentEnrollment),
-			Schedules:         grpcSchedules,
+			ClassId:          out.ClassId,
+			SubjectName:      out.SubjectName,
+			SubjectId:        out.SubjectId,
+			Language:         out.Language,
+			GroupClass:       out.GroupClass,
+			TheoryLecturer:   out.TheoryLecturer,
+			PracticeLecturer: out.PracticeLecturer,
+			TheoryCapacity:   out.TheoryCapacity,
+			PracticeCapacity: out.PracticeCapacity,
+			Schedules:        grpcSchedules,
 		})
 	}
 
 	return &course.GetClassesByIdsResponse{
 		Classes: classes,
 	}, nil
-}
-
-func (s *CourseServer) ValidateClassAvailabilityAndGetVersion(ctx context.Context, req *course.ValidateClassAvailabilityAndGetVersionRequest) (res *course.ValidateClassAvailabilityAndGetVersionResponse, err error) {
-	isAvailable, version, err := s.classService.ValidateClassAvailabilityAndGetVersion(ctx, req.NewClassID, req.RegisteredClassIDs, req.HasSchedules)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to validate class availability: %v", err)
-	}
-
-	return &course.ValidateClassAvailabilityAndGetVersionResponse{
-		IsAvailable: isAvailable,
-		Version:     version,
-	}, err
-}
-
-func (s *CourseServer) UpdateClassAddOneEnrollment(ctx context.Context, req *course.UpdateClassAddOneEnrollmentRequest) (res *course.UpdateClassAddOneEnrollmentResponse, err error) {
-	err = s.classService.UpdateClassAddOneEnrollment(ctx, req.ClassID)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to update class enrollment: %v", err)
-	}
-
-	return &course.UpdateClassAddOneEnrollmentResponse{}, nil
 }
 
 func (s *CourseServer) GetSchedulesByClassIDs(ctx context.Context, req *course.GetSchedulesByClassIDsRequest) (resp *course.GetSchedulesByClassIDsResponse, err error) {
@@ -298,10 +273,8 @@ func (s *CourseServer) GetClassFact(ctx context.Context, req *course.GetClassFac
 
 	return &course.GetClassFactResponse{
 		ClassID:          classFact.ClassID,
-		ClassEnrollment:  int32(classFact.ClassEnrollment),
 		TheoryCapacity:   int32(classFact.TheoryCapacity),
 		PracticeCapacity: int32(classFact.PracticeCapacity),
-		Version:          int32(classFact.Version),
 		SubjectID:        classFact.SubjectID,
 		SubjectCredits:   int32(classFact.SubjectCredits),
 		SubjectLevel:     int32(classFact.SubjectLevel),

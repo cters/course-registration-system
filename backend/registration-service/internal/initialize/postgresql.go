@@ -19,11 +19,11 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 		host = cfg.WriteDBHost
 		maxIdle = cfg.DBWriteMaxIdleConns
 		if maxIdle == 0 {
-			maxIdle = 10
+			maxIdle = 20 // Increased from 10
 		}
 		maxOpen = cfg.DBWriteMaxOpenConns
 		if maxOpen == 0 {
-			maxOpen = 50
+			maxOpen = 100 // Increased from 50
 		}
 	} else {
 		host = cfg.ReadDBHost
@@ -33,11 +33,11 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 		}
 		maxIdle = cfg.DBReadMaxIdleConns
 		if maxIdle == 0 {
-			maxIdle = 10
+			maxIdle = 20 // Increased from 10
 		}
 		maxOpen = cfg.DBReadMaxOpenConns
 		if maxOpen == 0 {
-			maxOpen = 100
+			maxOpen = 200 // Increased from 100
 		}
 	}
 
@@ -56,7 +56,8 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 	// Configure connection pool
 	db.SetMaxIdleConns(maxIdle)
 	db.SetMaxOpenConns(maxOpen)
-	db.SetConnMaxLifetime(time.Hour)
+	db.SetConnMaxLifetime(45*time.Minute)
+	db.SetConnMaxIdleTime(10*time.Minute)
 
 	if isWrite {
 		logger.Info("Write database connection established successfully.")

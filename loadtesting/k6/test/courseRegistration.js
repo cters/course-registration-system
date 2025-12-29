@@ -60,7 +60,7 @@ export default function () {
 
     const courses = lib.searchCourse(COURSE_BASE_URL, token, subjectKeywords[index].keyword, registrationPeriods[0].semester_id, searchCourseTrend, searchCourseSuccessTrend);
 
-    const classes = lib.getCourseClasses(COURSE_BASE_URL, token, courses[0].course_id, getCourseClassesTrend, getCourseClassesSuccessTrend);
+    const classes = lib.getCourseClasses(COURSE_BASE_URL, token, courses.courses[0].course_id, getCourseClassesTrend, getCourseClassesSuccessTrend);
     const idx = __VU % classes.length;
    
     lib.registerCourseClass(

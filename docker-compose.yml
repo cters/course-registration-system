@@ -34,7 +34,7 @@ services:
     build:
       context: ./backend/auth-service
       dockerfile: Dockerfile
-    image: kng1259/crs-auth-service:0.0.1
+    image: kng1259/crs-auth-service:0.0.1-refactor
     container_name: auth_service
     ports:
       - "9091:9091"
@@ -67,7 +67,7 @@ services:
     build:
       context: ./backend/course-service
       dockerfile: Dockerfile
-    image: kng1259/crs-course-service:0.0.1
+    image: kng1259/crs-course-service:0.0.1-refactor
     container_name: course_service
     ports:
       - "9092:9092"
@@ -104,7 +104,7 @@ services:
     build:
       context: ./backend/registration-service
       dockerfile: Dockerfile
-    image: kng1259/crs-registration-service:0.0.1
+    image: kng1259/crs-registration-service:0.0.1-refactor
     container_name: registration_service
     ports:
       - "9093:9093"
@@ -182,6 +182,7 @@ services:
       POSTGRES_USER: registration_user
       POSTGRES_PASSWORD: registration_pass
       POSTGRES_DB: registration_db
+      POSTGRES_INITDB_ARGS: "-c max_connections=100"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U registration_user"]
       interval: 5s
@@ -276,5 +277,103 @@ services:
       - "5435:5432"
     volumes:
       - postgres_flowable:/var/lib/postgresql/18/docker
+    networks:
+      - local-networks
+
+  postgres-init-auth:
+      image: kng1259/crs-goose:0.0.1-refactor
+      container_name: postgres_init_auth
+      restart: "no"
+      depends_on:
+        postgres-auth:
+          condition: service_healthy
+      command:
+        [
+          "goose",
+          "-dir",
+          "/migrations/auth",
+          "postgres",
+          "host=postgres-auth port=5432 user=auth_user password=auth_pass dbname=auth_db sslmode=disable",
+          "up",
+        ]
+      volumes:
+        - ./backend/auth-service/internal/auth/infrastructure/persistence/schema:/migrations/auth
+      networks:
+        - local-networks
+
+  postgres-init-course:
+    image: kng1259/crs-goose:0.0.1-refactor
+    container_name: postgres_init_course
+    restart: "no"
+    depends_on:
+      postgres-course:
+        condition: service_healthy
+    command:
+      [
+        "goose",
+        "-dir",
+        "/migrations/course",
+        "postgres",
+        "host=postgres-course port=5432 user=course_user password=course_pass dbname=course_db sslmode=disable",
+        "up",
+      ]
+    volumes:
+      - ./backend/course-service/internal/course/infrastructure/persistence/schema:/migrations/course
+    networks:
+      - local-networks
+
+  postgres-init-registration:
+    image: kng1259/crs-goose:0.0.1-refactor
+    container_name: postgres_init_registration
+    restart: "no"
+    depends_on:
+      postgres-registration:
+        condition: service_healthy
+    command:
+      [
+        "goose",
+        "-dir",
+        "/migrations/registration",
+        "postgres",
+        "host=postgres-registration port=5432 user=registration_user password=registration_pass dbname=registration_db sslmode=disable",
+        "up",
+      ]
+    volumes:
+      - ./backend/registration-service/internal/registration/infrastructure/persistence/schema:/migrations/registration
+    networks:
+      - local-networks
+
+  postgres-seed-data:
+    image: postgres:18.0
+    container_name: postgres_seed_data
+    restart: "no"
+    depends_on:
+      postgres-init-auth:
+        condition: service_completed_successfully
+      postgres-init-course:
+        condition: service_completed_successfully
+      postgres-init-registration:
+        condition: service_completed_successfully
+    volumes:
+      - ./loadtesting/faker/data:/data
+      - ./loadtesting/faker/sql:/sql
+    networks:
+      - local-networks
+    command: [
+        "sh",
+        "-c",
+        "PGPASSWORD=auth_pass psql -h postgres-auth -U auth_user -d auth_db -f /sql/students.sql &&
+        PGPASSWORD=course_pass psql -h postgres-course -U course_user -d course_db -f /sql/courses.sql &&
+        PGPASSWORD=registration_pass psql -h postgres-registration -U registration_user -d registration_db -f /sql/registrations.sql",
+      ]
+
+  dummy-service:
+    image: postgres:18.0
+    container_name: dummy_service
+    command: ["sh", "-c", "echo 'Done'"]
+    restart: "no"
+    depends_on:
+      postgres-seed-data:
+        condition: service_completed_successfully
     networks:
       - local-networks

@@ -24,6 +24,13 @@ type GoRegistration struct {
 	Version            int32
 }
 
+type GoRegistrationCount struct {
+	ClassID           int32
+	RegistrationCount int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type GoRegistrationLog struct {
 	LogID          int32
 	RegistrationID int32
@@ -52,15 +59,6 @@ type GoSemester struct {
 	IsActive     bool
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
-}
-
-type GoStudentPeriodCredit struct {
-	StudentID    string
-	PeriodID     int32
-	TotalCredits int32
-	MaxCredits   int32
-	UpdatedAt    time.Time
-	CreatedAt    time.Time
 }
 
 type GoStudentSemesterCredit struct {

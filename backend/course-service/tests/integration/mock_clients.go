@@ -56,6 +56,7 @@ var _ client.IAuthClient = (*MockAuthClient)(nil)
 // MockRegistrationClient is a mock implementation of IRegistrationClient for testing
 type MockRegistrationClient struct {
 	GetClassIDsByPeriodIDFunc func(ctx context.Context, req *registration.GetClassIDsByPeriodIDRequest) (*registration.GetClassIDsByPeriodIDResponse, error)
+	GetClassEnrollmentCountsFunc func(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (*registration.GetClassEnrollmentCountsResponse, error)
 	CloseFunc                 func() error
 }
 
@@ -66,6 +67,16 @@ func (m *MockRegistrationClient) GetClassIDsByPeriodID(ctx context.Context, req 
 	// Default: return empty response
 	return &registration.GetClassIDsByPeriodIDResponse{
 		ClassIDs: []int32{},
+	}, nil
+}
+
+func (m *MockRegistrationClient) GetClassEnrollmentCounts(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (*registration.GetClassEnrollmentCountsResponse, error) {
+	if m.GetClassEnrollmentCountsFunc != nil {
+		return m.GetClassEnrollmentCountsFunc(ctx, req)
+	}
+	// Default: return empty response
+	return &registration.GetClassEnrollmentCountsResponse{
+		Enrollments: make(map[int32]int32),
 	}, nil
 }
 

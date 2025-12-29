@@ -75,7 +75,7 @@ func InitClass(
 	}
 	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient, cacheExecutor)
 	
-	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, scheduleService, authClient, logger, redisClient, cacheExecutor)
+	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, scheduleService, authClient, registrationClient, logger, redisClient, cacheExecutor)
 	handler := http.NewClassHandler(classService)
 	return handler
 }

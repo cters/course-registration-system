@@ -34,7 +34,6 @@ func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*en
 		GroupClass:           out.GroupClass,
 		RoomID:               utils.NullInt32WithDefault(out.RoomID, 0),
 		Language:             utils.NullStringWithDefault(out.Language, "Vietnamese"),
-		ClassEnrollment:      out.ClassEnrollment,
 		TheoryLecturer:       utils.NullStringWithDefault(out.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(out.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(out.PracticeRoomID, 0),
@@ -42,7 +41,6 @@ func (cr *classRepository) GetClassById(ctx context.Context, classID int32) (*en
 		PracticeCapacity:     out.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(out.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(out.PracticeInstructorID, ""),
-		Version:              out.Version,
 		CreatedAt:            utils.NullTimeWithDefault(out.CreatedAt, time.Now()),
 		UpdatedAt:            utils.NullTimeWithDefault(out.UpdatedAt, time.Now()),
 	}, nil
@@ -82,7 +80,6 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 		GroupClass:           out.GroupClass,
 		RoomID:               utils.NullInt32WithDefault(out.RoomID, 0),
 		Language:             utils.NullStringWithDefault(out.Language, "Vietnamese"),
-		ClassEnrollment:      out.ClassEnrollment,
 		TheoryLecturer:       utils.NullStringWithDefault(out.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(out.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(out.PracticeRoomID, 0),
@@ -90,7 +87,6 @@ func (cr *classRepository) CreateClass(ctx context.Context, class *entity.Class)
 		PracticeCapacity:     out.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(out.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(out.PracticeInstructorID, ""),
-		Version:              out.Version,
 		CreatedAt:            utils.NullTimeWithDefault(out.CreatedAt, time.Now()),
 		UpdatedAt:            utils.NullTimeWithDefault(out.UpdatedAt, time.Now()),
 	}, nil
@@ -122,7 +118,6 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 			GroupClass:           r.GroupClass,
 			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
 			Language:             utils.NullStringWithDefault(r.Language, "Vietnamese"),
-			ClassEnrollment:      r.ClassEnrollment,
 			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
 			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
 			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
@@ -130,7 +125,6 @@ func (cr *classRepository) GetClassesBySemester(ctx context.Context, semesterID 
 			PracticeCapacity:     r.PracticeCapacity,
 			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
 			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
-			Version:              r.Version,
 			CreatedAt:            utils.NullTimeWithDefault(r.CreatedAt, time.Now()),
 			UpdatedAt:            utils.NullTimeWithDefault(r.UpdatedAt, time.Now()),
 		})
@@ -155,7 +149,6 @@ func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int3
 			GroupClass:           r.GroupClass,
 			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
 			Language:             utils.NullStringWithDefault(r.Language, "Vietnamese"),
-			ClassEnrollment:      r.ClassEnrollment,
 			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
 			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
 			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
@@ -163,12 +156,70 @@ func (cr *classRepository) GetClassesByCourse(ctx context.Context, courseID int3
 			PracticeCapacity:     r.PracticeCapacity,
 			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
 			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
-			Version:              r.Version,
 			CreatedAt:            utils.NullTimeWithDefault(r.CreatedAt, time.Now()),
 			UpdatedAt:            utils.NullTimeWithDefault(r.UpdatedAt, time.Now()),
 		}
 	}
 	return classes, nil
+}
+
+// GetClassesWithSchedulesByCourse implements repository.ClassRepository.
+func (cr *classRepository) GetClassesWithSchedulesByCourse(ctx context.Context, courseID int32) ([]*entity.ClassWithSchedules, error) {
+	results, err := cr.readQueries.GetClassesWithSchedulesByCourse(ctx, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get classes with schedules by course: %w", err)
+	}
+
+	classesWithSchedules := make([]*entity.ClassWithSchedules, 0, len(results))
+	for _, row := range results {
+		// Create class entity from row data
+		classEntity := &entity.Class{
+			ClassID:              row.ClassID,
+			SemesterID:           row.SemesterID,
+			CourseID:             row.CourseID,
+			SubjectID:            row.SubjectID,
+			ClassSemester:        row.ClassSemester,
+			GroupClass:           row.GroupClass,
+			RoomID:               utils.NullInt32WithDefault(row.RoomID, 0),
+			Language:             utils.NullStringWithDefault(row.Language, "Vietnamese"),
+			TheoryLecturer:       utils.NullStringWithDefault(row.TheoryLecturer, ""),
+			PracticeLecturer:     utils.NullStringWithDefault(row.PracticeLecturer, ""),
+			PracticeRoomID:       utils.NullInt32WithDefault(row.PracticeRoomID, 0),
+			TheoryCapacity:       row.TheoryCapacity,
+			PracticeCapacity:     row.PracticeCapacity,
+			TheoryInstructorID:   utils.NullStringWithDefault(row.TheoryInstructorID, ""),
+			PracticeInstructorID: utils.NullStringWithDefault(row.PracticeInstructorID, ""),
+			CreatedAt:            utils.NullTimeWithDefault(row.CreatedAt, time.Now()),
+			UpdatedAt:            utils.NullTimeWithDefault(row.UpdatedAt, time.Now()),
+		}
+
+		// Create schedule entity if schedule data exists (NULL check for LEFT JOIN result)
+		var scheduleEntity *entity.Schedule
+		if row.ScheduleID.Valid {
+			scheduleEntity = &entity.Schedule{
+				ScheduleID:   row.ScheduleID.Int32,
+				ClassID:      row.ScheduleClassID.Int32,
+				SubjectID:    row.ScheduleSubjectID.String,
+				ClassGroup:   row.ClassGroup.String,
+				DayOfWeek:    row.DayOfWeek.Int16,
+				PeriodStart:  row.PeriodStart.Int16,
+				PeriodEnd:    row.PeriodEnd.Int16,
+				RoomID:       row.ScheduleRoomID.Int32,
+				Campus:       row.Campus.String,
+				Weeks:        row.Weeks.String,
+				RoomName:     row.RoomName.String,
+				RoomBuilding: row.RoomBuilding.String,
+				SubjectTitle: row.SubjectTitle.String,
+			}
+		}
+
+		classesWithSchedules = append(classesWithSchedules, &entity.ClassWithSchedules{
+			Class:    classEntity,
+			Schedule: scheduleEntity,
+		})
+	}
+
+	return classesWithSchedules, nil
 }
 
 // ListClasses implements repository.ClassRepository.
@@ -189,7 +240,6 @@ func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, er
 			GroupClass:           r.GroupClass,
 			RoomID:               utils.NullInt32WithDefault(r.RoomID, 0),
 			Language:             utils.NullStringWithDefault(r.Language, "Vietnamese"),
-			ClassEnrollment:      r.ClassEnrollment,
 			TheoryLecturer:       utils.NullStringWithDefault(r.TheoryLecturer, ""),
 			PracticeLecturer:     utils.NullStringWithDefault(r.PracticeLecturer, ""),
 			PracticeRoomID:       utils.NullInt32WithDefault(r.PracticeRoomID, 0),
@@ -197,40 +247,11 @@ func (cr *classRepository) ListClasses(ctx context.Context) ([]*entity.Class, er
 			PracticeCapacity:     r.PracticeCapacity,
 			TheoryInstructorID:   utils.NullStringWithDefault(r.TheoryInstructorID, ""),
 			PracticeInstructorID: utils.NullStringWithDefault(r.PracticeInstructorID, ""),
-			Version:              r.Version,
 			CreatedAt:            utils.NullTimeWithDefault(r.CreatedAt, time.Now()),
 			UpdatedAt:            utils.NullTimeWithDefault(r.UpdatedAt, time.Now()),
 		})
 	}
 	return classes, nil
-}
-
-func (cr *classRepository) UpdateClassAddOneEnrollment(ctx context.Context, classID int32) (*entity.Class, error) {
-	result, err := cr.writeQueries.UpdateClassAddOneEnrollment(ctx, classID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to update practice capacity for class %d: %w", classID, err)
-	}
-
-	return &entity.Class{
-		ClassID:              result.ClassID,
-		SemesterID:           result.SemesterID,
-		CourseID:             result.CourseID,
-		ClassSemester:        result.ClassSemester,
-		GroupClass:           result.GroupClass,
-		RoomID:               utils.NullInt32WithDefault(result.RoomID, 0),
-		Language:             utils.NullStringWithDefault(result.Language, "Vietnamese"),
-		ClassEnrollment:      result.ClassEnrollment,
-		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
-		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
-		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
-		TheoryCapacity:       result.TheoryCapacity,
-		PracticeCapacity:     result.PracticeCapacity,
-		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
-		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
-		Version:              result.Version,
-		CreatedAt:            utils.NullTimeWithDefault(result.CreatedAt, time.Now()),
-		UpdatedAt:            utils.NullTimeWithDefault(result.UpdatedAt, time.Now()),
-	}, nil
 }
 
 // UpdateClass implements repository.ClassRepository.
@@ -264,7 +285,6 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 		GroupClass:           result.GroupClass,
 		RoomID:               utils.NullInt32WithDefault(result.RoomID, 0),
 		Language:             utils.NullStringWithDefault(result.Language, "Vietnamese"),
-		ClassEnrollment:      result.ClassEnrollment,
 		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
@@ -272,7 +292,6 @@ func (cr *classRepository) UpdateClass(ctx context.Context, class *entity.Class)
 		PracticeCapacity:     result.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
-		Version:              result.Version,
 		CreatedAt:            utils.NullTimeWithDefault(result.CreatedAt, time.Now()),
 		UpdatedAt:            utils.NullTimeWithDefault(result.UpdatedAt, time.Now()),
 	}, nil
@@ -286,10 +305,8 @@ func (cr *classRepository) GetClassFact(ctx context.Context, classID int32) (*en
 
 	return &entity.ClassFact{
 		ClassID:         result.ClassID,
-		ClassEnrollment: result.ClassEnrollment,
 		TheoryCapacity:  result.TheoryCapacity,
 		PracticeCapacity: result.PracticeCapacity,
-		Version:         result.Version,
 		SubjectID:       result.SubjectID,
 		SubjectCredits:  result.SubjectCredit,
 		SubjectLevel:    result.SubjectLevel,
@@ -316,7 +333,6 @@ func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int3
 		GroupClass:           result.GroupClass,
 		RoomID:               utils.NullInt32WithDefault(result.RoomID, 0),
 		Language:             utils.NullStringWithDefault(result.Language, "Vietnamese"),
-		ClassEnrollment:      result.ClassEnrollment,
 		TheoryLecturer:       utils.NullStringWithDefault(result.TheoryLecturer, ""),
 		PracticeLecturer:     utils.NullStringWithDefault(result.PracticeLecturer, ""),
 		PracticeRoomID:       utils.NullInt32WithDefault(result.PracticeRoomID, 0),
@@ -324,7 +340,6 @@ func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int3
 		PracticeCapacity:     result.PracticeCapacity,
 		TheoryInstructorID:   utils.NullStringWithDefault(result.TheoryInstructorID, ""),
 		PracticeInstructorID: utils.NullStringWithDefault(result.PracticeInstructorID, ""),
-		Version:              result.Version,
 		CreatedAt:            utils.NullTimeWithDefault(result.CreatedAt, time.Now()),
 		UpdatedAt:            utils.NullTimeWithDefault(result.UpdatedAt, time.Now()),
 	}, nil

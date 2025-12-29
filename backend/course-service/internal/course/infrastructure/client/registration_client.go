@@ -41,6 +41,18 @@ func (rc *RegistrationClient) GetClassIDsByPeriodID(ctx context.Context, req *re
 	return resp, nil
 }
 
+func (rc *RegistrationClient) GetClassEnrollmentCounts(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (*registration.GetClassEnrollmentCountsResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	
+	resp, err := rc.client.GetClassEnrollmentCounts(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get class enrollment counts: %w", err)
+	}
+	
+	return resp, nil
+}
+
 func (rc *RegistrationClient) Close() error {
 	return rc.conn.Close()
 }

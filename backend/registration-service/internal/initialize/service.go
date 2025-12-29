@@ -5,6 +5,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
 	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/cache"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/event"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/flowable"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
@@ -34,6 +35,7 @@ func InitRegistration(
 	regisRepo := repository.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
 	logRepo := repository.NewLogRepository(dbClients.WriteDB, dbClients.ReadDB)
 	periodRepo := repository.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)
+	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
 	
 	// Khởi tạo domain services cho validation
 	scheduleDetector := domainService.NewScheduleConflictDetector()
@@ -48,6 +50,9 @@ func InitRegistration(
 	dmnClient := createDMNClient(config, logger)
 	dmnService := infraService.NewRegistrationDMNService(dmnClient, logger)
 	
+	// Khởi tạo Cache service
+	cacheService := cache.NewCacheService(redisClient, courseClient, periodRepo, semesterRepo, regisRepo, logger)
+	
 	appService := service.NewRegistrationService(
 		regisRepo,
 		logRepo,
@@ -59,6 +64,7 @@ func InitRegistration(
 		authClient,
 		validationService,
 		dmnService,
+		cacheService,
 	)
 	eventBus := event.NewEventBus()
 	handler := http.NewRegistrationHandler(appService, cookieManager, tokenManager, eventBus)
@@ -94,6 +100,7 @@ func InitPeriod(
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	courseClient course.CourseServiceClient,
 ) *http.RegistrationPeriodHandler {
 	cookieManager := authutil.NewCookieManager(config.JwtExpiration)
 	tokenManager := authutil.NewTokenManager(&authutil.JWTCfg{
@@ -102,9 +109,12 @@ func InitPeriod(
 	})
 	periodRepo := repository.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)
 	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
+	regisRepo := repository.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
+	cacheService := cache.NewCacheService(redisClient, courseClient, periodRepo, semesterRepo, regisRepo, logger)
 	service := service.NewRegistrationPeriodService(
 		periodRepo,
 		semesterRepo,
+		cacheService,
 		config,
 		logger,
 		redisClient,

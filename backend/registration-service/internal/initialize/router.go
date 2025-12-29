@@ -65,6 +65,7 @@ func InitRouter(
 		dbClients,
 		logger,
 		redisClient,
+		courseClient,
 	)
 	http.RegisterRegistrationRoutes(v1, regisHandler)
 	http.RegisterSemesterRoutes(v1, semesterHandler)

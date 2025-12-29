@@ -33,6 +33,25 @@ type authService struct {
 	redisClient  *redis.Client
 }
 
+var loginSessionScript = redis.NewScript(`
+local sessionKey = KEYS[1]
+local ttl = tonumber(ARGV[1])
+local newToken = ARGV[2]
+local userDataJSON = ARGV[3]
+
+-- Kiểm tra và xóa session cũ
+local oldToken = redis.call('GET', sessionKey)
+if type(oldToken) == 'string' and oldToken ~= '' then
+	redis.call('DEL', 'user:' .. oldToken)
+end
+
+-- Lưu session mới
+redis.call('SET', sessionKey, newToken, 'EX', ttl)
+redis.call('SET', 'user:' .. newToken, userDataJSON, 'EX', ttl)
+
+return 1
+`)
+
 func (a *authService) getUserProfileFromCache(ctx context.Context, userID int32) (*entity.Account, error) {
 	cacheKey := fmt.Sprintf(cache.UserProfileCacheKeyPattern, userID)
 	cached, err := a.redisClient.Get(ctx, cacheKey).Result()
@@ -70,6 +89,70 @@ func (a *authService) getUserProfileFromCache(ctx context.Context, userID int32)
 		StudentID: cachedData.StudentID,
 	}
 	return user, nil
+}
+
+// getUserLoginInfoFromCache retrieves user login info from Redis cache
+func (a *authService) getUserLoginInfoFromCache(ctx context.Context, email string) (*entity.Account, error) {
+	cacheKey := fmt.Sprintf(cache.UserLoginInfoCacheKeyPattern, email)
+	cached, err := a.redisClient.Get(ctx, cacheKey).Result()
+	if err == redis.Nil {
+		return nil, nil // Cache miss
+	}
+	if err != nil {
+		cache.LogCacheError(a.logger, "get_user_login_info", err)
+		return nil, nil // Graceful fallback
+	}
+
+	var cachedData cache.CacheableUserLoginInfo
+	decoder := serialization.JSON.NewDecoder(bytes.NewReader([]byte(cached)))
+	if err := decoder.Decode(&cachedData); err != nil {
+		cache.LogCacheError(a.logger, "decode_user_login_info", err)
+		return nil, nil
+	}
+
+	return &entity.Account{
+		UserID:       cachedData.UserID,
+		UserAccount:  cachedData.UserAccount,
+		UserEmail:    cachedData.UserEmail,
+		UserName:     cachedData.UserName,
+		UserPhone:    cachedData.UserPhone,
+		UserPassword: cachedData.UserPassword,
+		UserSalt:     cachedData.UserSalt,
+		UserStatus:   cachedData.UserStatus,
+		StudentID:    cachedData.StudentID,
+	}, nil
+}
+
+// setUserLoginInfoCache stores user login info in Redis cache
+func (a *authService) setUserLoginInfoCache(ctx context.Context, user *entity.Account) error {
+	cacheKey := fmt.Sprintf(cache.UserLoginInfoCacheKeyPattern, user.UserEmail)
+
+	cacheData := &cache.CacheableUserLoginInfo{
+		UserID:       user.UserID,
+		UserAccount:  user.UserAccount,
+		UserEmail:    user.UserEmail,
+		UserName:     user.UserName,
+		UserPhone:    user.UserPhone,
+		UserPassword: user.UserPassword,
+		UserSalt:     user.UserSalt,
+		UserStatus:   user.UserStatus,
+		StudentID:    user.StudentID,
+	}
+
+	buf := cache.AcquireBuffer()
+	defer cache.ReleaseBuffer(buf)
+
+	encoder := serialization.JSON.NewEncoder(buf)
+	if err := encoder.Encode(cacheData); err != nil {
+		cache.LogCacheError(a.logger, "encode_user_login_info", err)
+		return nil
+	}
+
+	if err := a.redisClient.Set(ctx, cacheKey, buf.Bytes(), cache.UserLoginInfoCacheTTL).Err(); err != nil {
+		cache.LogCacheError(a.logger, "set_user_login_info", err)
+		return nil
+	}
+	return nil
 }
 
 // setUserProfileCache stores user profile in Redis cache (non-sensitive fields only)
@@ -308,13 +391,26 @@ func (a *authService) CreateAccount(ctx context.Context, account *httpDto.Create
 
 // Login implements AuthService.
 func (a *authService) Login(ctx context.Context, login *httpDto.UserLoginReq) (*httpDto.UserLoginRes, error) {
-	// 1. Tìm user bằng email
-	userFound, err := a.authRepo.GetUserByEmail(ctx, login.Email)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+	// 1. Tìm user bằng email (Cache-Aside)
+	userFound, err := a.getUserLoginInfoFromCache(ctx, login.Email)
+	if err != nil || userFound == nil {
+		// Cache miss or error - fetch from database
+		userFound, err = a.authRepo.GetUserByEmail(ctx, login.Email)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, response.NewNotFoundError("user not found")
+			}
+			return nil, response.NewInternalServerError(fmt.Errorf("failed to get user: %w", err))
+		}
+		if userFound == nil {
 			return nil, response.NewNotFoundError("user not found")
 		}
-		return nil, response.NewInternalServerError(fmt.Errorf("failed to get user: %w", err))
+
+		// Async cache update
+		userFoundCopy := userFound
+		a.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+			return a.setUserLoginInfoCache(ctxAsync, userFoundCopy)
+		})
 	}
 
 	// 2. Xác thực mật khẩu
@@ -359,30 +455,10 @@ func (a *authService) Login(ctx context.Context, login *httpDto.UserLoginReq) (*
 	}
 	userDataJSON := buf.Bytes()
 
-	// 5. Lua script xử lý session atomic
-	script := `
-local sessionKey = KEYS[1]
-local ttl = tonumber(ARGV[1])
-local newToken = ARGV[2]
-local userDataJSON = ARGV[3]
-
--- Kiểm tra và xóa session cũ
-local oldToken = redis.call('GET', sessionKey)
-if type(oldToken) == 'string' and oldToken ~= '' then
-	redis.call('DEL', 'user:' .. oldToken)
-end
-
--- Lưu session mới
-redis.call('SET', sessionKey, newToken, 'EX', ttl)
-redis.call('SET', 'user:' .. newToken, userDataJSON, 'EX', ttl)
-
-return 1
-`
-
-	// 6. Thực thi Lua script
-	_, err = a.redisClient.Eval(ctx, script, []string{sessionKey}, ttlSeconds, subToken, userDataJSON).Result()
+	// 5. Thực thi Lua script (EVALSHA after first run)
+	_, err = loginSessionScript.Run(ctx, a.redisClient, []string{sessionKey}, ttlSeconds, subToken, userDataJSON).Result()
 	if err != nil {
-		fmt.Printf("Redis Eval error: %v\n", err)
+		a.logger.Warn("redis session script failed", zap.Error(err))
 		return nil, response.NewInternalServerError(fmt.Errorf("redis script: %w", err))
 	}
 

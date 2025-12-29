@@ -15,6 +15,9 @@ CREATE TABLE
         updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         CONSTRAINT ck_semester_dates CHECK (end_date >= start_date)
     );
+
+CREATE INDEX IF NOT EXISTS idx_semester_is_active ON go_semester(is_active);
+
 -- +goose StatementEnd
 
 -- +goose Down

@@ -99,6 +99,33 @@ FROM registration_data AS seed(
 JOIN period_ids p ON p.semester_code = seed.semester_code AND p.period_name = seed.period_name
 ON CONFLICT DO NOTHING;
 
+-- Registration Count (Calculate from actual successful registrations)
+-- Count successful registrations per class_id
+WITH registration_counts AS (
+  SELECT 
+    class_id,
+    COUNT(*) as count
+  FROM go_registration
+  WHERE registration_status = 'success'
+  GROUP BY class_id
+),
+all_classes AS (
+  SELECT class_id FROM (
+    VALUES (1), (2), (3), (4), (5), (6), (7), (8)
+  ) AS t(class_id)
+)
+INSERT INTO go_registration_count (class_id, registration_count, created_at, updated_at)
+SELECT 
+  ac.class_id,
+  COALESCE(rc.count, 0) as registration_count,
+  NOW(),
+  NOW()
+FROM all_classes ac
+LEFT JOIN registration_counts rc ON ac.class_id = rc.class_id
+ON CONFLICT (class_id) DO UPDATE
+SET registration_count = EXCLUDED.registration_count,
+    updated_at = NOW();
+
 -- Student Semester Credits (tính toán DISTINCT subject per semester)
 -- Rule: Mỗi subject chỉ tính 1 lần / semester, không phụ thuộc period
 WITH registration_valid AS (
@@ -182,6 +209,9 @@ WHERE (semester_id, period_name) IN (
   ((SELECT semester_id FROM go_semester WHERE semester_code='20251'),'Đợt đăng ký test'),
   ((SELECT semester_id FROM go_semester WHERE semester_code='20252'),'Đợt đăng ký chính HK2-2025')
 );
+
+-- Xoá registration count (classes 1-8)
+DELETE FROM go_registration_count WHERE class_id IN (1, 2, 3, 4, 5, 6, 7, 8);
 
 -- Xoá semesters seed
 DELETE FROM go_semester WHERE semester_code IN ('20251','20252','20241');

@@ -24,7 +24,10 @@ func NewClassDomainService() IClassDomainService {
 
 // STC
 func (s *classDomainService) ValidateClassHasAvailableSlot(class entity.Class) bool {
-	return class.ClassEnrollment < class.PracticeCapacity
+	// Note: Slot availability should be checked against registration_count table
+	// in registration service instead of class_enrollment in course service
+	// For now, return true as this logic has moved to registration service
+	return true
 }
 
 func (s *classDomainService) ValidateNoScheduleConflict(

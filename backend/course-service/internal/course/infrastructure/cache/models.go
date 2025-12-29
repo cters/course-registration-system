@@ -109,12 +109,10 @@ type CacheableClassDetail struct {
 	SubjectTitle         string `json:"subject_title"`    // Denormalized
 	GroupClass           string `json:"group_class"`
 	Language             string `json:"language"`
-	ClassEnrollment      int32  `json:"class_enrollment"`
 	TheoryLecturer       string `json:"theory_lecturer"`
 	PracticeLecturer     string `json:"practice_lecturer"`
 	TheoryCapacity       int32  `json:"theory_capacity"`
 	PracticeCapacity     int32  `json:"practice_capacity"`
-	Version              int32  `json:"version"` // For optimistic locking in write ops
 }
 
 // Key: "class:detail:{classID}"
@@ -248,6 +246,7 @@ type CacheableClassFullDetails struct {
 	PracticeRoomID       int32                      `json:"practice_room_id"`
 	TheoryCapacity       int32                      `json:"theory_capacity"`
 	PracticeCapacity     int32                      `json:"practice_capacity"`
+	EnrollmentCount      int32                      `json:"enrollment_count"`      // Cached enrollment count
 	TheoryInstructorID   string                     `json:"theory_instructor_id"`
 	PracticeInstructorID string                     `json:"practice_instructor_id"`
 	CreatedAt            string                     `json:"created_at"` // ISO 8601
@@ -281,6 +280,7 @@ type CacheableClassFullInList struct {
 	PracticeCapacity     int32                      `json:"practice_capacity"`
 	TheoryInstructorID   string                     `json:"theory_instructor_id"`
 	PracticeInstructorID string                     `json:"practice_instructor_id"`
+	ClassEnrollment      int32                      `json:"class_enrollment"` // Added field
 	CreatedAt            string                     `json:"created_at"` // ISO 8601
 	UpdatedAt            string                     `json:"updated_at"` // ISO 8601
 	Schedules            []CacheableScheduleSummary `json:"schedules"`  // EMBEDDED

@@ -11,7 +11,7 @@ func GenerateTokenUUID(userId int) string {
 	newUUID := uuid.New()
 
 	// convert to string, remove "-"
-	uuidString := strings.ReplaceAll((newUUID).String(), "", "")
+	uuidString := strings.ReplaceAll(newUUID.String(), "-", "")
 	return strconv.Itoa(userId) + "token" + uuidString
 }
 

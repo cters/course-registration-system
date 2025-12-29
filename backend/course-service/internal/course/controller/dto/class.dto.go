@@ -88,10 +88,11 @@ type GetClassRes struct {
 	PracticeRoomID       int32                `json:"practice_room_id,omitempty" swaggertype:"integer"` // ID phòng thực hành
 	TheoryCapacity       int32                `json:"theory_capacity"`        // Sức chứa lớp lý thuyết
 	PracticeCapacity     int32                `json:"practice_capacity"`      // Sức chứa lớp thực hành
+	ClassEnrollment      int32                `json:"class_enrollment"`       // Số lượng sinh viên đã đăng ký
 	TheoryInstructorID   string               `json:"theory_instructor_id,omitempty" swaggertype:"integer"` // ID giảng viên lý thuyết
 	PracticeInstructorID string               `json:"practice_instructor_id,omitempty" swaggertype:"integer"` // ID giảng viên thực hành
-	CreatedAt            time.Time            `json:"created_at" swaggertype:"string" format:"date-time"`
-	UpdatedAt            time.Time            `json:"updated_at" swaggertype:"string" format:"date-time"`
+	// CreatedAt            time.Time            `json:"created_at" swaggertype:"string" format:"date-time"`
+	// UpdatedAt            time.Time            `json:"updated_at" swaggertype:"string" format:"date-time"`
 	Schedules            []GetScheduleRes     `json:"schedules,omitempty"`   // Lịch học của lớp
 }
 
@@ -101,7 +102,6 @@ type DeleteClassReq struct {
 
 type ClassDetailsRes struct {
 	ClassId              int32   `json:"class_id"`
-	SubjectCode          string  `json:"subject_code"`
 	SubjectName          string  `json:"subject_name"`
 	SubjectId            string  `json:"subject_id"`
 	Language             string  `json:"language"`
@@ -111,7 +111,7 @@ type ClassDetailsRes struct {
 	PracticeLecturer     string `json:"practice_lecturer"`
 	TheoryCapacity       int32   `json:"theory_capacity"`
 	PracticeCapacity     int32   `json:"practice_capacity"`
-	CurrentEnrollment    int32   `json:"current_enrollment"`
+	ClassEnrollment      int32   `json:"class_enrollment"`        // Số lượng sinh viên đã đăng ký
 	TheoryInstructorID   string  `json:"theory_instructor_id"`
 	PracticeInstructorID string  `json:"practice_instructor_id"`
 	Schedules            []GetScheduleRes `json:"schedules,omitempty"`   // Lịch học của lớp
@@ -123,10 +123,8 @@ type MessageRes struct {
 
 type ClassFactRes struct {
 	ClassID           int32  `json:"class_id"`
-	ClassEnrollment int32  `json:"class_enrollment"`
 	TheoryCapacity    int32  `json:"theory_capacity"`
 	PracticeCapacity  int32  `json:"practice_capacity"`
-	Version 		int32  `json:"version"`
 	SubjectID 	   string `json:"subject_id"`
 	SubjectCredits  int16  `json:"subject_credits"`
 	SubjectLevel	int16  `json:"subject_level"`

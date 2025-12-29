@@ -117,6 +117,94 @@ func (x *GetClassIDsByPeriodIDResponse) GetClassIDs() []int32 {
 	return nil
 }
 
+type GetClassEnrollmentCountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClassIDs      []int32                `protobuf:"varint,1,rep,packed,name=ClassIDs,proto3" json:"ClassIDs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClassEnrollmentCountsRequest) Reset() {
+	*x = GetClassEnrollmentCountsRequest{}
+	mi := &file_internal_course_proto_registration_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClassEnrollmentCountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClassEnrollmentCountsRequest) ProtoMessage() {}
+
+func (x *GetClassEnrollmentCountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_course_proto_registration_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClassEnrollmentCountsRequest.ProtoReflect.Descriptor instead.
+func (*GetClassEnrollmentCountsRequest) Descriptor() ([]byte, []int) {
+	return file_internal_course_proto_registration_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetClassEnrollmentCountsRequest) GetClassIDs() []int32 {
+	if x != nil {
+		return x.ClassIDs
+	}
+	return nil
+}
+
+type GetClassEnrollmentCountsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enrollments   map[int32]int32        `protobuf:"bytes,1,rep,name=Enrollments,proto3" json:"Enrollments,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClassEnrollmentCountsResponse) Reset() {
+	*x = GetClassEnrollmentCountsResponse{}
+	mi := &file_internal_course_proto_registration_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClassEnrollmentCountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClassEnrollmentCountsResponse) ProtoMessage() {}
+
+func (x *GetClassEnrollmentCountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_course_proto_registration_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClassEnrollmentCountsResponse.ProtoReflect.Descriptor instead.
+func (*GetClassEnrollmentCountsResponse) Descriptor() ([]byte, []int) {
+	return file_internal_course_proto_registration_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetClassEnrollmentCountsResponse) GetEnrollments() map[int32]int32 {
+	if x != nil {
+		return x.Enrollments
+	}
+	return nil
+}
+
 var File_internal_course_proto_registration_proto protoreflect.FileDescriptor
 
 const file_internal_course_proto_registration_proto_rawDesc = "" +
@@ -126,9 +214,17 @@ const file_internal_course_proto_registration_proto_rawDesc = "" +
 	"\tStudentID\x18\x01 \x01(\tR\tStudentID\x12\x1a\n" +
 	"\bPeriodID\x18\x02 \x01(\x05R\bPeriodID\";\n" +
 	"\x1dGetClassIDsByPeriodIDResponse\x12\x1a\n" +
-	"\bClassIDs\x18\x01 \x03(\x05R\bClassIDs2\x87\x01\n" +
+	"\bClassIDs\x18\x01 \x03(\x05R\bClassIDs\"=\n" +
+	"\x1fGetClassEnrollmentCountsRequest\x12\x1a\n" +
+	"\bClassIDs\x18\x01 \x03(\x05R\bClassIDs\"\xc5\x01\n" +
+	" GetClassEnrollmentCountsResponse\x12a\n" +
+	"\vEnrollments\x18\x01 \x03(\v2?.registration.GetClassEnrollmentCountsResponse.EnrollmentsEntryR\vEnrollments\x1a>\n" +
+	"\x10EnrollmentsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x012\x82\x02\n" +
 	"\x13RegistrationService\x12p\n" +
-	"\x15GetClassIDsByPeriodID\x12*.registration.GetClassIDsByPeriodIDRequest\x1a+.registration.GetClassIDsByPeriodIDResponseB\x12Z\x10gen/registrationb\x06proto3"
+	"\x15GetClassIDsByPeriodID\x12*.registration.GetClassIDsByPeriodIDRequest\x1a+.registration.GetClassIDsByPeriodIDResponse\x12y\n" +
+	"\x18GetClassEnrollmentCounts\x12-.registration.GetClassEnrollmentCountsRequest\x1a..registration.GetClassEnrollmentCountsResponseB\x12Z\x10gen/registrationb\x06proto3"
 
 var (
 	file_internal_course_proto_registration_proto_rawDescOnce sync.Once
@@ -142,19 +238,25 @@ func file_internal_course_proto_registration_proto_rawDescGZIP() []byte {
 	return file_internal_course_proto_registration_proto_rawDescData
 }
 
-var file_internal_course_proto_registration_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_internal_course_proto_registration_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_internal_course_proto_registration_proto_goTypes = []any{
-	(*GetClassIDsByPeriodIDRequest)(nil),  // 0: registration.GetClassIDsByPeriodIDRequest
-	(*GetClassIDsByPeriodIDResponse)(nil), // 1: registration.GetClassIDsByPeriodIDResponse
+	(*GetClassIDsByPeriodIDRequest)(nil),     // 0: registration.GetClassIDsByPeriodIDRequest
+	(*GetClassIDsByPeriodIDResponse)(nil),    // 1: registration.GetClassIDsByPeriodIDResponse
+	(*GetClassEnrollmentCountsRequest)(nil),  // 2: registration.GetClassEnrollmentCountsRequest
+	(*GetClassEnrollmentCountsResponse)(nil), // 3: registration.GetClassEnrollmentCountsResponse
+	nil,                                      // 4: registration.GetClassEnrollmentCountsResponse.EnrollmentsEntry
 }
 var file_internal_course_proto_registration_proto_depIdxs = []int32{
-	0, // 0: registration.RegistrationService.GetClassIDsByPeriodID:input_type -> registration.GetClassIDsByPeriodIDRequest
-	1, // 1: registration.RegistrationService.GetClassIDsByPeriodID:output_type -> registration.GetClassIDsByPeriodIDResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	4, // 0: registration.GetClassEnrollmentCountsResponse.Enrollments:type_name -> registration.GetClassEnrollmentCountsResponse.EnrollmentsEntry
+	0, // 1: registration.RegistrationService.GetClassIDsByPeriodID:input_type -> registration.GetClassIDsByPeriodIDRequest
+	2, // 2: registration.RegistrationService.GetClassEnrollmentCounts:input_type -> registration.GetClassEnrollmentCountsRequest
+	1, // 3: registration.RegistrationService.GetClassIDsByPeriodID:output_type -> registration.GetClassIDsByPeriodIDResponse
+	3, // 4: registration.RegistrationService.GetClassEnrollmentCounts:output_type -> registration.GetClassEnrollmentCountsResponse
+	3, // [3:5] is the sub-list for method output_type
+	1, // [1:3] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_internal_course_proto_registration_proto_init() }
@@ -168,7 +270,7 @@ func file_internal_course_proto_registration_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_course_proto_registration_proto_rawDesc), len(file_internal_course_proto_registration_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

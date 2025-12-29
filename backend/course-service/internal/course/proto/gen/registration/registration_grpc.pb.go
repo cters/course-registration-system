@@ -19,7 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	RegistrationService_GetClassIDsByPeriodID_FullMethodName = "/registration.RegistrationService/GetClassIDsByPeriodID"
+	RegistrationService_GetClassIDsByPeriodID_FullMethodName    = "/registration.RegistrationService/GetClassIDsByPeriodID"
+	RegistrationService_GetClassEnrollmentCounts_FullMethodName = "/registration.RegistrationService/GetClassEnrollmentCounts"
 )
 
 // RegistrationServiceClient is the client API for RegistrationService service.
@@ -27,6 +28,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type RegistrationServiceClient interface {
 	GetClassIDsByPeriodID(ctx context.Context, in *GetClassIDsByPeriodIDRequest, opts ...grpc.CallOption) (*GetClassIDsByPeriodIDResponse, error)
+	GetClassEnrollmentCounts(ctx context.Context, in *GetClassEnrollmentCountsRequest, opts ...grpc.CallOption) (*GetClassEnrollmentCountsResponse, error)
 }
 
 type registrationServiceClient struct {
@@ -47,11 +49,22 @@ func (c *registrationServiceClient) GetClassIDsByPeriodID(ctx context.Context, i
 	return out, nil
 }
 
+func (c *registrationServiceClient) GetClassEnrollmentCounts(ctx context.Context, in *GetClassEnrollmentCountsRequest, opts ...grpc.CallOption) (*GetClassEnrollmentCountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetClassEnrollmentCountsResponse)
+	err := c.cc.Invoke(ctx, RegistrationService_GetClassEnrollmentCounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RegistrationServiceServer is the server API for RegistrationService service.
 // All implementations must embed UnimplementedRegistrationServiceServer
 // for forward compatibility.
 type RegistrationServiceServer interface {
 	GetClassIDsByPeriodID(context.Context, *GetClassIDsByPeriodIDRequest) (*GetClassIDsByPeriodIDResponse, error)
+	GetClassEnrollmentCounts(context.Context, *GetClassEnrollmentCountsRequest) (*GetClassEnrollmentCountsResponse, error)
 	mustEmbedUnimplementedRegistrationServiceServer()
 }
 
@@ -64,6 +77,9 @@ type UnimplementedRegistrationServiceServer struct{}
 
 func (UnimplementedRegistrationServiceServer) GetClassIDsByPeriodID(context.Context, *GetClassIDsByPeriodIDRequest) (*GetClassIDsByPeriodIDResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetClassIDsByPeriodID not implemented")
+}
+func (UnimplementedRegistrationServiceServer) GetClassEnrollmentCounts(context.Context, *GetClassEnrollmentCountsRequest) (*GetClassEnrollmentCountsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetClassEnrollmentCounts not implemented")
 }
 func (UnimplementedRegistrationServiceServer) mustEmbedUnimplementedRegistrationServiceServer() {}
 func (UnimplementedRegistrationServiceServer) testEmbeddedByValue()                             {}
@@ -104,6 +120,24 @@ func _RegistrationService_GetClassIDsByPeriodID_Handler(srv interface{}, ctx con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RegistrationService_GetClassEnrollmentCounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetClassEnrollmentCountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RegistrationServiceServer).GetClassEnrollmentCounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RegistrationService_GetClassEnrollmentCounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RegistrationServiceServer).GetClassEnrollmentCounts(ctx, req.(*GetClassEnrollmentCountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RegistrationService_ServiceDesc is the grpc.ServiceDesc for RegistrationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -114,6 +148,10 @@ var RegistrationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetClassIDsByPeriodID",
 			Handler:    _RegistrationService_GetClassIDsByPeriodID_Handler,
+		},
+		{
+			MethodName: "GetClassEnrollmentCounts",
+			Handler:    _RegistrationService_GetClassEnrollmentCounts_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

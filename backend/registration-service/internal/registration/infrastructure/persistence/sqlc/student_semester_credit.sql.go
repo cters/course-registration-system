@@ -9,6 +9,64 @@ import (
 	"context"
 )
 
+const atomicDecrementStudentCredits = `-- name: AtomicDecrementStudentCredits :execrows
+UPDATE go_student_semester_credit
+SET 
+    total_credits = total_credits - $3,
+    updated_at = NOW()
+WHERE 
+    student_id = $1
+    AND semester_id = $2
+    AND total_credits >= $3
+`
+
+type AtomicDecrementStudentCreditsParams struct {
+	StudentID    string
+	SemesterID   int32
+	TotalCredits int32
+}
+
+func (q *Queries) AtomicDecrementStudentCredits(ctx context.Context, arg AtomicDecrementStudentCreditsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, atomicDecrementStudentCredits, arg.StudentID, arg.SemesterID, arg.TotalCredits)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const atomicIncrementStudentCredits = `-- name: AtomicIncrementStudentCredits :execrows
+INSERT INTO go_student_semester_credit 
+    (student_id, semester_id, total_credits, max_credits, created_at, updated_at)
+VALUES 
+    ($1, $2, $3, $4, NOW(), NOW()) -- $3 is the new class credits, $4 is student's max limit
+ON CONFLICT (student_id, semester_id) 
+DO UPDATE SET 
+    total_credits = go_student_semester_credit.total_credits + EXCLUDED.total_credits,
+    updated_at = NOW()
+WHERE 
+    (go_student_semester_credit.total_credits + EXCLUDED.total_credits) <= go_student_semester_credit.max_credits
+`
+
+type AtomicIncrementStudentCreditsParams struct {
+	StudentID    string
+	SemesterID   int32
+	TotalCredits int32
+	MaxCredits   int32
+}
+
+func (q *Queries) AtomicIncrementStudentCredits(ctx context.Context, arg AtomicIncrementStudentCreditsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, atomicIncrementStudentCredits,
+		arg.StudentID,
+		arg.SemesterID,
+		arg.TotalCredits,
+		arg.MaxCredits,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteStudentSemesterCredit = `-- name: DeleteStudentSemesterCredit :exec
 DELETE FROM go_student_semester_credit
 WHERE student_id = $1 AND semester_id = $2
@@ -27,12 +85,7 @@ func (q *Queries) DeleteStudentSemesterCredit(ctx context.Context, arg DeleteStu
 
 const getStudentSemesterCredit = `-- name: GetStudentSemesterCredit :one
 SELECT 
-    student_id,
-    semester_id,
-    total_credits,
-    max_credits,
-    created_at,
-    updated_at
+    total_credits
 FROM go_student_semester_credit
 WHERE student_id = $1 AND semester_id = $2
 `
@@ -43,18 +96,11 @@ type GetStudentSemesterCreditParams struct {
 }
 
 // Fetches semester credit info for a student
-func (q *Queries) GetStudentSemesterCredit(ctx context.Context, arg GetStudentSemesterCreditParams) (GoStudentSemesterCredit, error) {
+func (q *Queries) GetStudentSemesterCredit(ctx context.Context, arg GetStudentSemesterCreditParams) (int32, error) {
 	row := q.db.QueryRowContext(ctx, getStudentSemesterCredit, arg.StudentID, arg.SemesterID)
-	var i GoStudentSemesterCredit
-	err := row.Scan(
-		&i.StudentID,
-		&i.SemesterID,
-		&i.TotalCredits,
-		&i.MaxCredits,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+	var total_credits int32
+	err := row.Scan(&total_credits)
+	return total_credits, err
 }
 
 const recalculateDistinctCreditsForSemester = `-- name: RecalculateDistinctCreditsForSemester :exec
@@ -115,7 +161,6 @@ func (q *Queries) RecalculateDistinctCreditsForSemester(ctx context.Context, arg
 }
 
 const upsertStudentSemesterCredit = `-- name: UpsertStudentSemesterCredit :exec
-
 INSERT INTO go_student_semester_credit (
     student_id,
     semester_id,
@@ -138,9 +183,6 @@ type UpsertStudentSemesterCreditParams struct {
 	MaxCredits   int32
 }
 
-// ============================================================================
-// Student Semester Credit Management
-// ============================================================================
 // Updates or inserts semester credit aggregate for a student
 func (q *Queries) UpsertStudentSemesterCredit(ctx context.Context, arg UpsertStudentSemesterCreditParams) error {
 	_, err := q.db.ExecContext(ctx, upsertStudentSemesterCredit,

@@ -32,6 +32,19 @@ func (s *RegistrationServer) GetClassIDsByPeriodID(ctx context.Context, req *reg
 	return resp, nil
 }
 
+func (s *RegistrationServer) GetClassEnrollmentCounts(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (resp *registration.GetClassEnrollmentCountsResponse, err error) {
+	counts, err := s.registrationService.GetClassEnrollmentCounts(ctx, req.ClassIDs)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to retrieve class enrollment counts: %v", err)
+	}
+
+	resp = &registration.GetClassEnrollmentCountsResponse{
+		Enrollments: counts,
+	}
+
+	return resp, nil
+}
+
 func NewRegistrationServer(
 	registrationService registration_service.RegistrationService,
 ) *RegistrationServer {

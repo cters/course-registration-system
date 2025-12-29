@@ -33,6 +33,7 @@ CREATE TABLE
         registration_date  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
         created_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
         updated_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+        UNIQUE (student_id, class_id, period_id),
         CONSTRAINT ck_registration_status CHECK (registration_status IN ('success','pending','canceled'))
     );
 -- +goose StatementEnd
