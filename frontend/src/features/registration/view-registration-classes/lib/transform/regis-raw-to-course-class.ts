@@ -74,7 +74,7 @@ export const mapRegisClassRowsToCourseClass = (
     const { subject_code, subject_name, schedules, ...classRest } = r;
 
     const course: Course = {
-      id: idx + 1,
+      id: r.course_id.toString(),
       code: subject_code ?? "CODE_UNKNOWN",
       name: subject_name,
       credits: opts?.creditsBySubjectCode?.[subject_code] ?? 0,
@@ -88,6 +88,11 @@ export const mapRegisClassRowsToCourseClass = (
         : [],
     };
 
-    return { course, class_info, IsActive: r.IsActive };
+    return {
+      course,
+      class_info,
+      IsActive: r.IsActive,
+      registration_status: r.registration_status,
+    };
   });
 };

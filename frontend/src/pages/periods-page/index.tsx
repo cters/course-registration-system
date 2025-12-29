@@ -4,7 +4,7 @@ import {
   TermCard,
   OpenStateToggle,
   groupPeriodsBySemester,
-} from "@features/period";
+} from "@entities/period";
 import { isOk } from "@shared/api/types";
 
 function ErrorBox({ message }: { message: string }) {

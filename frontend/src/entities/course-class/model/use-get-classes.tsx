@@ -15,14 +15,14 @@ type UseGetClassesOptions = Omit<
 >;
 
 export function useGetClassesByCourseId(
-  courseId?: string,
+  courseId: number,
   options?: UseGetClassesOptions
 ) {
   return useQuery<Class[], Error>({
     queryKey: courseId
-      ? classQueryKeys.byCourseId(courseId)
+      ? classQueryKeys.byCourseId(courseId.toString())
       : ["classes", "by-course", "none"],
-    enabled: Boolean(courseId) && (options?.enabled ?? true),
+    enabled: courseId > 0 && (options?.enabled ?? true),
 
     queryFn: async () => {
       if (!courseId) return [];

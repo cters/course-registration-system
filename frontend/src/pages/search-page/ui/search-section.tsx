@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card } from "@shared/ui/card";
 import { Button } from "@shared/ui/button";
-import { SubjectResult } from "@features/search/ui/subject-result";
+import { SubjectResults } from "@features/registration/register-class";
 
 type SearchSectionProps = {
   dotId?: string;
@@ -64,7 +64,7 @@ export function SearchSection({ dotId }: SearchSectionProps) {
         className: "px-2 py-4 flex flex-col gap-4 h-[450px] overflow-y-auto",
       }}
     >
-      <SubjectResult keyword={keyword} />
+      <SubjectResults keyword={keyword} />
     </Card>
   );
 }

@@ -59,12 +59,19 @@ const parseWeeks = (weeks: string): number[] => {
 // --- transforms ---
 export const transformScheduleRaw = (raw: ScheduleRaw): Schedule => {
   return {
-    day: dayOfWeekToVN(raw.DayOfWeek),
-    period: rangeInclusive(raw.PeriodStart, raw.PeriodEnd),
-    room: buildRoom(raw.RoomBuilding, raw.RoomName),
-    campus: raw.Campus,
+    // day: dayOfWeekToVN(raw.DayOfWeek),
+    // period: rangeInclusive(raw.PeriodStart, raw.PeriodEnd),
+    // room: buildRoom(raw.RoomBuilding, raw.RoomName),
+    // campus: raw.Campus,
+    // bt_tn: false, // backend chưa cho info BT/TN thì default false
+    // weeks: parseWeeks(raw.Weeks),
+
+    day: dayOfWeekToVN(raw.day_of_week),
+    period: rangeInclusive(raw.period_start, raw.period_end),
+    room: buildRoom(raw.room_building, raw.room_name),
+    campus: raw.campus,
     bt_tn: false, // backend chưa cho info BT/TN thì default false
-    weeks: parseWeeks(raw.Weeks),
+    weeks: parseWeeks(raw.weeks),
   };
 };
 
@@ -75,7 +82,11 @@ export const transformClassRaw = (raw: ClassRaw): Class => {
     group_class: raw.group_class,
     language: raw.language,
     practice_capacity: raw.practice_capacity,
-    enrolled: raw.enrolled,
+    enrolled:
+      raw.enrolled ??
+      `${raw.class_enrollment} / ${
+        raw.practice_capacity ?? raw.theory_capacity ?? 0
+      }`,
 
     theory_lecturer: raw.theory_lecturer,
     practice_lecturer: raw.practice_lecturer,

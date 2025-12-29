@@ -34,7 +34,7 @@ export default async function SearchPage({ dotId }: { dotId: string }) {
         <HydrationBoundary state={dehydrate(queryClient)}>
           <RegistrationClassesSection studentID={userId} periodID={dotId} />
         </HydrationBoundary>
-        <RegisSSEListener />
+        <RegisSSEListener studentID={userId ?? ""} periodID={dotId} />
       </Card>
     </div>
   );

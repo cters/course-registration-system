@@ -25,5 +25,8 @@ export type RegistrationClassRaw = Omit<ClassType, "schedules"> & {
 
   current_enrollment: number;
 
+  course_id: number;
+
+  registration_status: string;
   IsActive: boolean;
 };

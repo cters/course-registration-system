@@ -13,7 +13,7 @@ export const useLogin = ({ onSuccess }: { onSuccess?: () => void }) => {
     onSuccess: (res: APIResponse<AuthResponse>) => {
       queryClient.setQueryData(userQueryKey, res.data);
 
-      const userId = res?.data?.id;
+      const userId = res?.data?.student_id;
       if (userId != null && typeof window !== "undefined") {
         localStorage.setItem(USER_ID_KEY, String(userId));
       }

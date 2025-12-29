@@ -5,11 +5,11 @@ export type RegisterClassResponse = {
 };
 
 export type RegisterClassReq = {
-  class_id: string;
-  course_id: string;
+  class_id: number;
+  course_id: number;
   group_class: string;
   has_schedules: true;
-  period_id: string;
+  period_id: number;
   registration_date: string;
   student_id: string;
 };

@@ -5,7 +5,7 @@ import { Button } from "@shared/ui/button";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPeriodById, Period } from "@features/period";
+import { getPeriodById, Period } from "@entities/period";
 import { ApiErr } from "@shared/api/types";
 import {
   regisClassesQueryOptions,

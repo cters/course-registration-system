@@ -7,6 +7,7 @@ import Image from "next/image";
 import { useGetRegisClasses } from "../model/use-get-regis-classes";
 import React from "react";
 import { ClassTable } from "@entities/course-class/ui/class-table";
+import { useRegisteredClasses } from "@entities/registration/model/regis-class-context";
 type ActionsCtx = {
   course: any;
   classInfo: any;
@@ -30,6 +31,34 @@ export function ViewRegistrationClassess({
     studentID,
     periodID,
   });
+
+  const { setClasses } = useRegisteredClasses();
+
+  const mapped = React.useMemo(
+    () =>
+      (data ?? [])
+        .filter((item: any) => {
+          const s = String(
+            item.registration_status ??
+              item.status ??
+              item.registrationStatus ??
+              ""
+          ).toLowerCase();
+
+          return !["canceled", "cancelled", "cancled"].includes(s);
+        })
+        .map((item: any) => ({
+          course_id: Number(item.course.id),
+          class_id: Number(item.class_info.class_id),
+        })),
+    [data]
+  );
+
+  React.useEffect(() => {
+    // Nếu muốn tránh “loading là clear list” thì chỉ set khi có data thật
+    if (!data) return;
+    setClasses(mapped);
+  }, [data, mapped, setClasses]);
 
   const renderActions = React.useCallback(
     (ctx: ActionsCtx) => {
@@ -65,6 +94,7 @@ export function ViewRegistrationClassess({
         </colgroup>
         <tbody className="max-md:block max-md:w-full">
           {data?.map((item, idx) => {
+            if (item.registration_status === "canceled") return null;
             return (
               <React.Fragment key={idx}>
                 <TableRowCard

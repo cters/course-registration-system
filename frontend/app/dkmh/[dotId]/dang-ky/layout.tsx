@@ -2,7 +2,7 @@ import Box from "@shared/ui/box";
 import { Card } from "@shared/ui/card";
 import { Table } from "@shared/ui/table";
 import Breadcrumb from "@shared/ui/breadcrumb";
-import { getPeriodById } from "@features/period";
+import { getPeriodById, PeriodProvider } from "@entities/period";
 import { format } from "date-fns";
 
 export default async function RegistrationCourseLayout({
@@ -60,8 +60,9 @@ export default async function RegistrationCourseLayout({
               ]}
             />
           </Card>
-
-          {children}
+          <PeriodProvider period={period?.data ?? null}>
+            {children}
+          </PeriodProvider>
         </div>
       </Box>
     </main>

@@ -5,4 +5,5 @@ export type AuthResponse = {
   name: string;
   phone: string;
   token: string;
+  student_id: string;
 };

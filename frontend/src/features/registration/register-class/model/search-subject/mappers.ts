@@ -1,8 +1,8 @@
 import type { Course } from "@entities/course/model/types";
-import type { SearchSubjectResponse } from "../api/types";
+import type { SearchSubjectResponse } from "../../api/search-subject/types";
 
 export const toCourse = (x: SearchSubjectResponse): Course => ({
-  id: "0",
+  id: (x as any).course_id ?? "0",
   code: String(
     (x as any).id ??
       (x as any).subject_id ??

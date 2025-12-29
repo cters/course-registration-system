@@ -41,6 +41,7 @@ function extractUserMeta(payload: APIResponse<AuthResponse>): UserMeta | null {
     name: u.name,
     email: u.email,
     phone: u.phone,
+    student_id: u.student_id,
   };
 }
 

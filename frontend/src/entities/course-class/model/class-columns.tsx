@@ -20,13 +20,13 @@ export const BASE_CLASS_COLUMNS: ColumnDef<ClassType>[] = [
     ),
   },
   { label: "Ngôn ngữ", key: "language", width: "9%" },
-  // { label: "Nhóm LT", key: "theoryGroup", width: "12%" },
+  { label: "Nhóm LT", key: "theory_group", width: "12%" },
   { label: "Giảng viên", key: "theory_lecturer", width: "20%" },
-  // { label: "Nhóm BT", key: "practiceGroup", width: "12%" },
+  { label: "Nhóm BT", key: "practice_group", width: "12%" },
   {
     label: "Giảng viên BT/TN",
     key: "practice_lecturer",
     width: "20%",
   },
-  { label: "Sĩ số LT", key: "theory_capacity", width: "8.5%" },
+  { label: "Sĩ số LT", key: "theory_capacity", width: "9%" },
 ];

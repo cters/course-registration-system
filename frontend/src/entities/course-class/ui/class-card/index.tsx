@@ -11,24 +11,26 @@ import TableRowCard from "@shared/ui/table-row-card";
 type ClassProps = {
   columns: ColumnDef<ClassType>[];
 
-  data: any;
+  data: ClassType;
   schedules?: ColumnDef<ScheduleType>[];
 };
 
 export const ClassCard: React.FC<ClassProps> = ({
   columns = [],
-  data = {},
+  data,
   schedules = [],
 }) => {
   const headerChildren = columns.map((col) => {
-    const value = data?.[col.key as any];
+    const value = (data as any)[col.key]; // vì actions không nằm trong ClassType
+    const content = col.render ? col.render(value, data) : value ?? "";
+
     return (
       <td
         key={String(col.key)}
         className={col.className}
         data-label={col.label}
       >
-        {col.render ? col.render(value, data) : value ?? ""}
+        {content}
       </td>
     );
   });
@@ -66,25 +68,7 @@ export const ClassCard: React.FC<ClassProps> = ({
             // { key: "weeks", label: "Tuần học", width: "w-[42%]" },
             ...schedules,
           ]}
-          data={[
-            {
-              day: "Chủ nhật",
-              period: [1, 2],
-              room: "Phòng 101",
-              campus: "CS1",
-              bt_tn: true,
-              weeks: [1],
-            },
-            {
-              day: "Chủ nhật",
-              period: [1, 2],
-              room: "Phòng 101",
-              campus: "CS1",
-              bt_tn: true,
-              weeks: [1],
-            },
-            ...scheduleRows,
-          ]}
+          data={[...scheduleRows]}
           responsive
           label="Lịch học"
         />

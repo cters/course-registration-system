@@ -17,7 +17,7 @@ type Props = {
 
 export function SwapClassTable({ action, classInfo, subject }: Props) {
   const { data, error, isLoading } = useGetClassesByCourseId(
-    subject.id.toString()
+    Number(subject.id)
   );
   const renderAction = React.useCallback(
     (row: SwapClassInput) => {
@@ -63,7 +63,6 @@ export function SwapClassTable({ action, classInfo, subject }: Props) {
         {
           // [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 3, 3, 5, 6, 3, 3, 5, 3, 2, 1]
           data?.map((item, idx) => {
-            console.log("here", item);
             return (
               <tbody className={styles.class} key={idx}>
                 <tr>

@@ -1,14 +1,14 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { registerClass } from "../api/register-class";
+import { useMutation } from "@tanstack/react-query";
+import { registerClass } from "../api/register-class/register-class";
 import { getUserIdClient } from "@shared/lib/auth/get-user-id";
-import { RegisterClassInput } from "../api/types";
+import { RegisterClassInput } from "../api/register-class/types";
 import { showToast } from "@shared/lib/toast";
 import { isOk } from "@shared/api/types";
 import { viMessageFromHttpStatus } from "@shared/api/regis/http-vi";
 
-export function useRegisterClass(courseID: string, classID: string) {
+export function useRegisterClass(courseID: number, classID: number) {
   return useMutation({
     mutationKey: ["register-class", courseID, classID],
     mutationFn: async (vars: RegisterClassInput) => {

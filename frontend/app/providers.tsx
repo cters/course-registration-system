@@ -17,7 +17,8 @@ export default function AppProviders({
   const queryClient = getQueryClient();
   return (
     <QueryClientProvider client={queryClient}>
-      {process.env.DEV && <ReactQueryDevtools />}
+      {/* {process.env.DEV && <ReactQueryDevtools />} */}
+      <ReactQueryDevtools />
       {/* <Notifications /> */}
       {children}
     </QueryClientProvider>

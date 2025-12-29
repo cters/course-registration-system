@@ -5,8 +5,10 @@ export function CourseBaseCells({ course }: { course: Course }) {
   return (
     <>
       <td>
-        <IdChip text={String(course.id)} />
-        <IdChip text={course.code} />
+        <div>
+          <IdChip text={String(course.id)} />
+          <IdChip text={course.code} />
+        </div>
       </td>
       <td colSpan={3}>
         <strong>{course.name ?? "Unknown"}</strong>

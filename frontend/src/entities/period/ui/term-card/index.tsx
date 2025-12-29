@@ -7,7 +7,7 @@ import { format } from "date-fns";
 
 export function TermCard({ semester }: { semester: SemesterGroup }) {
   return (
-    <details className={styles.card_term}>
+    <details className={styles.card_term} open>
       <summary className={styles.card_term_summary}>
         {semester.semester_name}
       </summary>

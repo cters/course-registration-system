@@ -4,6 +4,7 @@ export {
   type Period,
   type SemesterGroup,
 } from "./model/types";
+export { PeriodProvider, usePeriod } from "./model/period-context";
 
 export { getPeriods, getPeriodById } from "./api/get-periods";
 

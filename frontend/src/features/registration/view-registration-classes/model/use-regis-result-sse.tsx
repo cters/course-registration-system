@@ -1,40 +1,32 @@
 "use client";
 
-import { showToast } from "@shared/lib/toast";
 import React from "react";
+import { showToast } from "@shared/lib/toast";
 import { RegistrationEvent, RegistrationEventType } from "./types";
 import { toastFromRegisEvent } from "./mappers";
-
-const CHANNEL = "regis-sse";
-const LEADER_KEY = "regis-sse-leader"; // localStorage key
+import { useQueryClient } from "@tanstack/react-query";
 
 export function useRegisSSE({
   studentID,
-  //   periodID,
+  periodID,
   enabled = true,
 }: {
   studentID?: string;
-  //   periodID?: string;
+  periodID?: string;
   enabled?: boolean;
 }) {
+  const queryClient = useQueryClient();
   React.useEffect(() => {
-    if (!enabled || !studentID) return;
+    if (!enabled || !studentID || !periodID) return;
 
-    const tabId = crypto.randomUUID();
-    const bc = new BroadcastChannel(CHANNEL);
-
-    // try become leader
-    const currentLeader = localStorage.getItem(LEADER_KEY);
-    const isLeader = !currentLeader;
-    if (isLeader) localStorage.setItem(LEADER_KEY, tabId);
-
-    const parseRegisEvent = (raw: string): RegistrationEvent | null => {
+    const parseRegisEvent = (raw: any): RegistrationEvent | null => {
       try {
         const obj = JSON.parse(raw);
-        if (!obj?.EventType) return null;
+        console.log("Parsed regis event", obj, raw);
+        if (!obj?.status) return null;
         return {
           CourseID: String(obj.CourseID ?? ""),
-          EventType: obj.EventType as RegistrationEventType,
+          EventType: obj.status as RegistrationEventType,
           Error: String(obj.Error ?? ""),
         };
       } catch {
@@ -42,92 +34,69 @@ export function useRegisSSE({
       }
     };
 
-    const post = (type: string, data: any) => {
-      bc.postMessage({ type, data, from: tabId });
-    };
+    const handleData = async (raw: any) => {
+      const ev = parseRegisEvent(raw);
+      console.log("Regis SSE event", ev);
 
-    const onBCMessage = (ev: MessageEvent) => {
-      const msg = ev.data;
-      if (!msg || msg.from === tabId) return;
-      if (msg.type === "done") {
-        const ev: RegistrationEvent | null =
-          typeof msg.data === "object" && msg.data?.EventType ? msg.data : null;
-
-        if (!ev) {
-          showToast("success", {
-            message: "Xong rồi",
-            action: "Đã cập nhật dữ liệu",
-          });
-        } else {
-          const t = toastFromRegisEvent(ev);
-          showToast(t.kind, { message: t.message, action: t.action });
-        }
-      }
-    };
-
-    bc.addEventListener("message", onBCMessage);
-
-    let es: EventSource | null = null;
-
-    if (localStorage.getItem(LEADER_KEY) === tabId) {
-      const url = `http://localhost:8081/v1/api/registration/events`;
-      //  +
-      // `?studentID=${encodeURIComponent(studentID)}` +
-      // `&periodID=${encodeURIComponent(periodID)}`;
-
-      es = new EventSource(url, { withCredentials: true });
-
-      es.addEventListener("done", (e: MessageEvent) => {
-        const ev = parseRegisEvent(e.data);
-
-        // fallback nếu parse fail
-        if (!ev) {
-          showToast("success", {
-            message: "Xong rồi",
-            action: "Dữ liệu đăng ký đã được cập nhật",
-          });
-          post("done", { message: "Xong rồi" });
-          return;
-        }
-
-        const t = toastFromRegisEvent(ev);
-        showToast(t.kind, { message: t.message, action: t.action });
-
-        // broadcast y chang payload luôn (đỡ convert)
-        post("done", ev);
-      });
-
-      es.addEventListener("error", () => {
-        showToast("error", {
-          action: "Mất kết nối realtime, đang thử reconnect…",
-          message:
-            "Nếu lâu quá không có gì thay đổi, bạn có thể thử tải lại trang",
+      if (!ev) {
+        showToast("success", {
+          message: "Xong rồi",
+          action: "Dữ liệu đăng ký đã được cập nhật",
         });
-        post("warn", { action: "Mất kết nối realtime, đang thử reconnect…" });
-      });
-    }
+        return;
+      }
 
-    const onStorage = (e: StorageEvent) => {
-      // nếu leader đóng tab → key bị clear → tab khác có thể tự nhận
-      if (e.key === LEADER_KEY && !localStorage.getItem(LEADER_KEY)) {
-        // đơn giản: reload để tranh leader lại (đỡ code phức tạp)
-        // hoặc bạn viết election thật sự
-        location.reload();
+      const t = toastFromRegisEvent(ev);
+      console.log("Regis SSE toast", t);
+      showToast(t.kind, { message: t.message, action: t.action });
+      if (t.kind === "success") {
+        await queryClient.invalidateQueries({
+          queryKey: ["registration", "classes", studentID, periodID] as const,
+        });
+
+        console.log(
+          "Refetching regis classes after SSE event",
+          "registration",
+          "classes",
+          studentID,
+          periodID
+        );
+
+        await queryClient.refetchQueries({
+          queryKey: ["registration", "classes", studentID, periodID],
+          type: "active",
+        });
       }
     };
-    window.addEventListener("storage", onStorage);
+
+    const url = `http://localhost:8081/v1/api/registration/events`;
+    const es = new EventSource(url, { withCredentials: true });
+
+    es.onopen = () => {
+      console.log("Regis SSE connected", { url, studentID });
+    };
+
+    // ✅ backend gửi message mặc định -> xử lý luôn
+    // es.onmessage = (e) => {
+    //   console.log("SSE message", e.data);
+    //   handleData(e.data);
+    // };
+
+    const onRegistration = (e: MessageEvent) => handleData((e as any).data);
+    es.addEventListener("registration", onRegistration as any);
+
+    es.onerror = () => {
+      showToast("error", {
+        action: "Mất kết nối realtime, đang thử reconnect…",
+        message:
+          "Nếu lâu quá không có gì thay đổi, bạn có thể thử tải lại trang",
+      });
+    };
 
     return () => {
-      window.removeEventListener("storage", onStorage);
-      bc.removeEventListener("message", onBCMessage);
-      bc.close();
-
-      // release leader if this tab is leader
-      if (localStorage.getItem(LEADER_KEY) === tabId) {
-        localStorage.removeItem(LEADER_KEY);
-      }
-
-      es?.close();
+      es.removeEventListener("registration", onRegistration as any);
+      es.close();
+      console.log("Regis SSE disconnected");
     };
   }, [studentID, enabled]);
 }

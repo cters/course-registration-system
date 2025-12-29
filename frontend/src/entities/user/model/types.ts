@@ -4,4 +4,5 @@ export type UserMeta = {
   name?: string;
   email?: string;
   phone?: string;
+  student_id: string;
 };

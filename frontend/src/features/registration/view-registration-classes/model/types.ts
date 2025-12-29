@@ -5,6 +5,7 @@ export type SubjectItem = {
   course: Course;
   class_info: ClassType;
   IsActive: boolean;
+  registration_status: string;
 };
 
 export type RegistrationEvent = {

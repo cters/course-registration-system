@@ -8,6 +8,6 @@ export const registerClass = async (
 ): Promise<APIResponse<RegisterClassResponse>> => {
   return await api.post<RegisterClassResponse>(
     `${env.apiUrl}/v1/api/registration/register`,
-    { body: req }
+    { ...req }
   );
 };

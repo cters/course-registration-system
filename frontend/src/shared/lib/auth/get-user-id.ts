@@ -28,7 +28,7 @@ export function getUserIdClient(): string | null {
   try {
     const jsonStr = atob(base64UrlToBase64(meta));
     const obj = JSON.parse(jsonStr);
-    const id = obj?.id;
+    const id = obj?.student_id;
     return id != null ? String(id) : null;
   } catch {
     return null;

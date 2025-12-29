@@ -27,7 +27,6 @@ type Props = {
 export function SwapClassDialog({ trigger, classInfo, subject }: Props) {
   const swapMutation = useSwapClass(classInfo.class_id);
   const renderAction = (row: SwapClassInput) => {
-    console.log(row);
     if (row.new_class_id === classInfo.class_id) {
       return <Check className="text-green-600 " size={28} />;
     }
