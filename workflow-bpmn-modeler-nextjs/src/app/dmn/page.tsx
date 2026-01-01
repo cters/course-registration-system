@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { message, Spin } from 'antd';
-import DmnEditor from '@/components/DmnEditor';
-import { useModelSource, useGetModel, useGetModelSource } from '@/hooks';
+import { DmnEditor } from '@/widgets/dmn-editor';
+import { useModelSource, useGetModel, useGetModelSource } from '@/shared/hooks';
 
 export default function DmnEditorPage() {
   const searchParams = useSearchParams();

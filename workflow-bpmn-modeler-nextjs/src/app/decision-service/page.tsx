@@ -3,13 +3,13 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { message, Spin } from "antd";
-import { DecisionServiceEditorClient } from "@/components/editor/DecisionServiceEditorClient";
+import { DecisionServiceEditorClient } from "@/widgets/editor/DecisionServiceEditorClient";
 import {
   DecisionServiceModel,
   StencilSet,
-} from "@/lib/editorManager";
-import { useGetModel, useGetModelSource, useModelSource } from "@/hooks";
-import { dmnXmlToEditorModel } from "@/utils/dmnParser";
+} from "@/shared/lib/editorManager";
+import { useGetModel, useGetModelSource, useModelSource } from "@/shared/hooks";
+import { dmnXmlToEditorModel } from "@/shared/utils/dmnParser";
 
 export default function DecisionServiceEditorPage() {
   const router = useRouter();

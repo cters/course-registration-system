@@ -3,9 +3,24 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { message, Spin } from "antd";
-import WorkflowBpmnModeler from "@/components/WorkflowBpmnModeler";
-import { SaveResult, User, Group, Category } from "@/types";
-import { useGetModel, useGetModelSource, useModelSource } from "@/hooks";
+import { BpmnModeler, SaveResult } from "@/widgets/bpmn-editor";
+import { useGetModel, useGetModelSource, useModelSource } from "@/shared/hooks";
+
+// Type definitions for BPMN page
+interface User {
+  name: string;
+  id: string;
+}
+
+interface Group {
+  name: string;
+  id: string;
+}
+
+interface Category {
+  name: string;
+  id: string;
+}
 
 export default function BpmnEditorPage() {
   const searchParams = useSearchParams();
@@ -179,16 +194,13 @@ export default function BpmnEditorPage() {
     >
       {/* Main Content - BPMN Modeler */}
       <div style={{ flex: 1, minHeight: 0 }}>
-        <WorkflowBpmnModeler
+        <BpmnModeler
           xml={xml}
           users={users}
           groups={groups}
           categorys={categorys}
           isView={false}
           onSave={handleSave}
-          modelId={modelId}
-          modelName={modelData?.name || modelName}
-          modelData={modelData}
         />
       </div>
     </div>

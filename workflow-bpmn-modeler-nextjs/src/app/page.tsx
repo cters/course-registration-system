@@ -14,15 +14,17 @@ import {
   UploadOutlined,
   NodeIndexOutlined,
   TableOutlined,
-  FormOutlined,
   FileTextOutlined,
   ImportOutlined
 } from '@ant-design/icons';
-import { Input, Button, Table, Avatar, Space, Row, Col, Dropdown, Tag, Form, Upload, message, Modal } from 'antd';
-import { useModels, useModel } from '@/hooks';
-import { ModelRequest, QueryModelsParams } from '@/types';
-import CreateModelModal from '@/components/CreateModelModal';
-import { ImportDmnModal } from '@/components/modals/ImportDmnModal';
+import { Input, Button, Avatar, Space, Row, Col, Dropdown, Tag, Form, Upload, message, Modal } from 'antd';
+import { useModels, useModel } from '@/shared/hooks';
+import { categorizeModel, getModelEditorPath } from '@/shared/utils/model';
+import { CATEGORY_COLORS } from '@/shared/constants/models';
+import { ModelRequest, QueryModelsParams } from '@/shared/types';
+import { ModelTable } from '@/widgets/model-table';
+import CreateModelModal from '@/widgets/model-editor/CreateModelModal';
+import { ImportDmnModal } from '@/widgets/modals/ImportDmnModal';
 
 const { Search } = Input;
 
@@ -55,20 +57,19 @@ export default function HomePage() {
     refetch();
   }, []);
 
-  // Filter models to show only specific categories (dmn, bpmn, form, cmmn, decision-service)
+  // Filter models to show only specific categories (dmn, bpmn, cmmn, decision-service)
   const filteredModels = models.filter(model => {
     const category = model.category?.toLowerCase() || '';
     const name = model.name?.toLowerCase() || '';
     const key = model.key?.toLowerCase() || '';
     
     return category === 'dmn' || 
-           category === 'bpmn' || 
-           category === 'form' || 
-           category === 'cmmn' ||
+          //  category === 'bpmn' || 
+          //  category === 'cmmn' ||
            category === 'decision' || // Alternative for dmn
            category === 'decisionservice' || // Decision service category
-           category === 'process' ||  // Alternative for bpmn
-           category === 'case' ||     // Alternative for cmmn
+          //  category === 'process' ||  // Alternative for bpmn
+          //  category === 'case' ||     // Alternative for cmmn
            name.includes('decisionservice') || // Check name
            key.includes('decisionservice');   // Check key
   });
@@ -181,8 +182,6 @@ export default function HomePage() {
         fileExtension = 'bpmn';
       } else if (category === 'cmmn' || category === 'case') {
         fileExtension = 'cmmn';
-      } else if (category === 'form') {
-        fileExtension = 'form';
       }
       
       const blob = new Blob([source.data], { type: source.contentType });
@@ -213,53 +212,17 @@ export default function HomePage() {
 
   const handleModelClick = (record: any) => {
     console.log(`Navigate to model ${record.id}`, record);
-    
-    // Determine model type based on category, name, or key
-    const modelName = record.name?.toLowerCase() || '';
-    const modelKey = record.key?.toLowerCase() || '';
-    const modelCategory = record.category?.toLowerCase() || '';
-    
-    // Check for Decision Service models
-    if (modelName.includes('decisionservice') || 
-        modelKey.includes('decisionservice') ||
-        modelCategory.includes('decisionservice')) {
-        router.push(`/decision-service?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'decisionService1')}`);
-      return;
-    }
-    
-    // Check for DMN models (single decision tables)
-    if (modelName.includes('dmn') || 
-        modelKey.includes('dmn') || 
-        modelCategory.includes('decision') ||
-        modelCategory.includes('dmn')) {
-        router.push(`/dmn?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'dmn1')}`);
-      return;
-    }
-    
-    // Check for Form models
-    if (modelName.includes('form') || 
-        modelKey.includes('form') || 
-        modelCategory.includes('form')) {
-        router.push(`/form?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'form1')}`);
-      return;
-    }
-    
-    // Check for Case models (CMMN)
-    if (modelName.includes('case') || 
-        modelKey.includes('case') || 
-        modelCategory.includes('case') ||
-        modelCategory.includes('cmmn')) {
-        router.push(`/case?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'case1')}`);
-      return;
-    }
-    
-    // Default to BPMN Process editor for all other models
-    router.push(`/bpmn?modelId=${record.id}&modelName=${encodeURIComponent(record.name || record.key || 'bpmn1')}`);
+    const editorPath = getModelEditorPath(
+      record.category,
+      record.id,
+      record.name || record.key || 'model'
+    );
+    router.push(editorPath);
   };
 
   const handleSearch = () => {
     const params: QueryModelsParams = {};
-    if (filterValue) params.nameLike = filterValue;
+    if (filterValue) params.name = filterValue;
     queryModels(params);
   };
 
@@ -291,125 +254,6 @@ export default function HomePage() {
     { key: 'modified-by-me', label: 'Modified by me' },
     { key: 'my-locked', label: 'My locked models' },
     { key: 'all-models', label: 'All models' }
-  ];
-
-  const columns = [
-    {
-      title: 'MODEL',
-      dataIndex: 'name',
-      key: 'name',
-      render: (text: string, record: any) => {
-        // Determine model type and icon
-        const modelName = record.name?.toLowerCase() || '';
-        const modelKey = record.key?.toLowerCase() || '';
-        const modelCategory = record.category?.toLowerCase() || '';
-        
-        let iconColor = '#1890ff';
-        let IconComponent = NodeIndexOutlined;
-        
-        if (modelName.includes('decisionservice') || 
-            modelKey.includes('decisionservice') ||
-            modelCategory.includes('decisionservice')) {
-          iconColor = '#9254de';
-          IconComponent = TableOutlined; // Using table icon with different color for decision services
-        } else if (modelName.includes('dmn') || modelKey.includes('dmn') || modelCategory.includes('decision') || modelCategory.includes('dmn')) {
-          iconColor = '#722ed1';
-          IconComponent = TableOutlined;
-        } else if (modelName.includes('form') || modelKey.includes('form') || modelCategory.includes('form')) {
-          iconColor = '#fa8c16';
-          IconComponent = FormOutlined;
-        } else if (modelName.includes('case') || modelKey.includes('case') || modelCategory.includes('case') || modelCategory.includes('cmmn')) {
-          iconColor = '#52c41a';
-          IconComponent = FileTextOutlined;
-        }
-        
-        return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{
-              width: '24px',
-              height: '24px',
-              backgroundColor: iconColor,
-              borderRadius: '4px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'white',
-              fontSize: '12px'
-            }}>
-              <IconComponent style={{ fontSize: '14px' }} />
-            </div>
-            <a 
-              onClick={() => handleModelClick(record)}
-              style={{ color: '#1890ff', cursor: 'pointer' }}
-            >
-              {text || record.key || 'Unnamed Model'}
-            </a>
-          </div>
-        );
-      },
-    },
-    {
-      title: 'CATEGORY',
-      dataIndex: 'category',
-      key: 'category',
-      render: (text: string) => (
-        <span style={{ color: '#8c8c8c' }}>{text || '-'}</span>
-      ),
-    },
-    {
-      title: 'VERSION',
-      dataIndex: 'version',
-      key: 'version',
-      render: (version: number | undefined, record: any) => {
-        // Use version from API response, fallback to 1
-        const displayVersion = version ?? 1;
-        return (
-          <Tag color="blue">v{displayVersion}</Tag>
-        );
-      },
-    },
-    {
-      title: 'DEPLOYED',
-      dataIndex: 'deploymentId',
-      key: 'deployed',
-      render: (deploymentId: string | undefined, record: any) => {
-        // Check if model has a valid deploymentId
-        const isDeployed = !!deploymentId && deploymentId.trim().length > 0;
-        return (
-          <Tag color={isDeployed ? 'green' : 'red'}>
-            {isDeployed ? '✓ DEPLOYED' : '✗ NOT DEPLOYED'}
-          </Tag>
-        );
-      },
-    },
-    {
-      title: 'MODIFIED',
-      dataIndex: 'lastUpdateTime',
-      key: 'modified',
-      render: (date: string) => (
-        <div>
-          <div style={{ fontSize: '14px', color: '#262626' }}>
-            {date ? new Date(date).toLocaleDateString() : '-'}
-          </div>
-          <div style={{ fontSize: '12px', color: '#8c8c8c' }}>
-            {date ? new Date(date).toLocaleTimeString() : ''}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: '',
-      key: 'actions',
-      render: (record: any) => (
-        <Dropdown menu={{ items: getModelMenuItems(record.id) }} trigger={['click']}>
-          <Button 
-            type="text" 
-            icon={<MoreOutlined />} 
-            style={{ color: '#8c8c8c' }}
-          />
-        </Dropdown>
-      ),
-    },
   ];
 
   return (
@@ -586,25 +430,13 @@ export default function HomePage() {
       <Row gutter={[24, 24]}>
         <Col xs={24}>
           {/* Model Table */}
-          <Table
-            columns={columns}
-            dataSource={displayModels}
-            rowKey="id"
+          <ModelTable
+            models={displayModels}
             loading={loading}
-            pagination={{
-              total: displayModels.length,
-              showSizeChanger: true,
-              showQuickJumper: true,
-              showTotal: (total, range) => `${range[0]}-${range[1]} of ${total} models`,
-            }}
-            locale={{
-              emptyText: loading ? 'Loading models...' : 'No models found. Create your first model to get started.'
-            }}
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '8px',
-              border: '1px solid #f0f0f0'
-            }}
+            onEdit={handleEditModel}
+            onDelete={handleDeleteModel}
+            onDownload={handleDownloadSource}
+            onRowClick={handleModelClick}
           />
         </Col>
       </Row>

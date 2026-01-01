@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/api/flowable/:path*',
-        destination: 'http://localhost:8080/flowable-rest/:path*',
+        destination: 'http://localhost:8080/:path*',
       },
       {
         source: '/api/backend/:path*',
