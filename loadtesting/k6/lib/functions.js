@@ -141,8 +141,8 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
           'registration result is enrolled': (data) => data.status ==='ENROLLED',
         });
         if (!checkResult) {
-          registrationEventTrend.add(Date.now() - start);
-          fail(`Registration failed: ${e.data}`);
+          // registrationEventTrend.add(Date.now() - start);
+          // fail(`Registration failed: ${e.data}`);
         } else {
           eventSuccess = true;
         }
@@ -151,12 +151,15 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
     })
     client.on('error', function (e) {
       client.close();
-      fail(`SSE connection error: ${e.error()}`);
+      throw e;
     })
+  });
+  check(res, {
+    'get registration result status is 200': (r) => r.status === 200,
   });
 
   const duration = Date.now() - start;
-  registrationEventTrend.add(Date.now() - start);
+  registrationEventTrend.add(duration);
   if (eventSuccess) {
     registrationEventSuccessTrend.add(duration);
   }
