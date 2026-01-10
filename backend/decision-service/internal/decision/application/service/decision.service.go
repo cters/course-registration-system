@@ -1,0 +1,38 @@
+package service
+
+import (
+	"context"
+
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/dto"
+)
+
+// ============================================================================
+// Service Interface
+// ============================================================================
+
+// DecisionService defines the interface for decision management use cases
+type DecisionService interface {
+	// CreateDecision creates a new decision definition
+	CreateDecision(ctx context.Context, cmd dto.CreateDecisionCommand) (*dto.DecisionResult, error)
+
+	// UpdateDecision updates an existing decision definition
+	UpdateDecision(ctx context.Context, cmd dto.UpdateDecisionCommand) (*dto.DecisionResult, error)
+
+	// ValidateDecision validates a decision payload without persisting
+	ValidateDecision(ctx context.Context, cmd dto.ValidateDecisionCommand) (*dto.ValidationResult, error)
+
+	// RollbackDecision rolls back a decision to a previous version
+	RollbackDecision(ctx context.Context, cmd dto.RollbackDecisionCommand) (*dto.RollbackResult, error)
+
+	// DeleteDecision deletes a decision by name
+	DeleteDecision(ctx context.Context, cmd dto.DeleteDecisionCommand) error
+
+	// GetDecision retrieves a decision by its numeric ID
+	GetDecision(ctx context.Context, query dto.GetDecisionQuery) (*dto.DecisionWithPayloadResult, error)
+
+	// GetDecisionHistory retrieves the audit history for a decision
+	GetDecisionHistory(ctx context.Context, query dto.GetDecisionHistoryQuery) (*dto.DecisionHistoryResult, error)
+
+	// ListDecisions retrieves all decisions with optional filters
+	ListDecisions(ctx context.Context, query dto.ListDecisionsQuery) (*dto.ListDecisionsResult, error)
+}

@@ -1,0 +1,9 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "./internal/decision/infrastructure/persistence/decision/schema"
+    queries: "./internal/decision/infrastructure/persistence/decision/queries"
+    gen:
+      go:
+        package: "sqlc"
+        out: "./internal/decision/infrastructure/persistence/decision/sqlc"

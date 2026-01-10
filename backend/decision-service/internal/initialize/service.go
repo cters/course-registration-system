@@ -1,0 +1,38 @@
+package initialize
+
+import (
+	"database/sql"
+
+	"github.com/redis/go-redis/v9"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/http"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/domain/decision"
+	cacheRedis "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/cache/redis"
+	messagingRedis "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/messaging/redis"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/persistence/decision/postgres"
+	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/pkg"
+	"go.uber.org/zap"
+)
+
+// initializes service, repository, and handler for decision
+func InitDecision(
+	config setting.Config,
+	db *sql.DB, 
+	logger *zap.Logger,
+	redisClient *redis.Client,
+) *http.DecisionHandler {
+	unitOfWorkInstance := postgres.NewUnitOfWork(db)
+	validator := decision.DecisionValidator{}
+	eventPublisher := messagingRedis.NewEventPublisher(redisClient)
+	cache := cacheRedis.NewCacheManager(redisClient, cacheRedis.DefaultCacheManagerConfig())
+	decisionService := service.NewDecisionApplicationService(
+		unitOfWorkInstance,
+		validator,
+		eventPublisher,
+		cache,
+		config,
+		logger,
+	)
+	handler := http.NewDecisionHandler(decisionService)
+	return handler
+}
