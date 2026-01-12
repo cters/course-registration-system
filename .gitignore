@@ -17,3 +17,7 @@
 /backend/workflow-service/.env
 /backend/workflow-service/cmd/swag/docs
 /backend/workflow-service/build
+/backend/decision-service/logs
+/backend/decision-service/.env
+/backend/decision-service/cmd/swag/docs
+/backend/decision-service/build
