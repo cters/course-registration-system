@@ -112,3 +112,10 @@ type DecisionHistoryResult struct {
 	Limit        int               `json:"limit"`
 	Offset       int               `json:"offset"`
 }
+
+// ExecuteDecisionResult is the output DTO for decision execution
+type ExecuteDecisionResult struct {
+	DecisionID int                    `json:"decision_id"`
+	Output     map[string]interface{} `json:"output"`
+	ExecutedAt interface{}            `json:"executed_at"`
+}

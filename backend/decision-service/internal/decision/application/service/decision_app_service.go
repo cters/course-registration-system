@@ -28,6 +28,7 @@ type DecisionApplicationService struct {
 	listDecisions       *usecase.ListDecisionsUseCase
 	rollbackDecision    *usecase.RollbackDecisionUseCase
 	getDecisionHistory  *usecase.GetDecisionHistoryUseCase
+	executeDecision     *usecase.ExecuteDecisionUseCase
 	
 	logger *zap.Logger
 }
@@ -39,6 +40,7 @@ func NewDecisionApplicationService(
 	validator domainDecision.DecisionValidator,
 	eventPublisher port.EventPublisher,
 	cacheManager port.CacheManager,
+	zenExecutor port.ZenEngineExecutor,
 	config setting.Config,
 	logger *zap.Logger,
 ) *DecisionApplicationService {
@@ -52,6 +54,7 @@ func NewDecisionApplicationService(
 		listDecisions:      usecase.NewListDecisionsUseCase(unitOfWork),
 		rollbackDecision:   usecase.NewRollbackDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
 		getDecisionHistory: usecase.NewGetDecisionHistoryUseCase(unitOfWork),
+		executeDecision:    usecase.NewExecuteDecisionUseCase(unitOfWork, zenExecutor, logger),
 		logger:             logger,
 	}
 }
@@ -102,4 +105,9 @@ func (s *DecisionApplicationService) GetDecisionHistory(ctx context.Context, que
 // ListDecisions retrieves all decisions with optional filters
 func (s *DecisionApplicationService) ListDecisions(ctx context.Context, query dto.ListDecisionsQuery) (*dto.ListDecisionsResult, error) {
 	return s.listDecisions.Execute(ctx, query)
+}
+
+// ExecuteDecision executes a decision using Zen Engine with provided input
+func (s *DecisionApplicationService) ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error) {
+	return s.executeDecision.Execute(ctx, cmd)
 }

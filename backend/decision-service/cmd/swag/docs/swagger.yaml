@@ -123,6 +123,23 @@ definitions:
       version_ts:
         type: string
     type: object
+  controllerdto.ExecuteDecisionRequest:
+    properties:
+      input:
+        additionalProperties: true
+        type: object
+    required:
+    - input
+    type: object
+  controllerdto.ExecuteDecisionResult:
+    properties:
+      decision_id:
+        type: integer
+      executed_at: {}
+      output:
+        additionalProperties: true
+        type: object
+    type: object
   controllerdto.ListDecisionsResult:
     properties:
       decisions:
@@ -423,6 +440,50 @@ paths:
       security:
       - BearerAuth: []
       summary: Update an existing decision
+      tags:
+      - Decisions
+  /decisions/{id}/execute:
+    post:
+      consumes:
+      - application/json
+      description: Execute a decision by ID using the provided input data
+      parameters:
+      - description: Decision ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Decision execution input
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/controllerdto.ExecuteDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.StatusResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/controllerdto.ExecuteDecisionResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Execute a decision with Zen Engine
       tags:
       - Decisions
   /decisions/{id}/history:

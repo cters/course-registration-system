@@ -32,6 +32,7 @@ type MockDecisionService struct {
 	RollbackDecisionFunc    func(ctx context.Context, cmd dto.RollbackDecisionCommand) (*dto.RollbackResult, error)
 	GetDecisionHistoryFunc  func(ctx context.Context, query dto.GetDecisionHistoryQuery) (*dto.DecisionHistoryResult, error)
 	ListDecisionsFunc       func(ctx context.Context, query dto.ListDecisionsQuery) (*dto.ListDecisionsResult, error)
+	ExecuteDecisionFunc     func(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error)
 }
 
 func (m *MockDecisionService) CreateDecision(ctx context.Context, cmd dto.CreateDecisionCommand) (*dto.DecisionResult, error) {
@@ -86,6 +87,13 @@ func (m *MockDecisionService) GetDecisionHistory(ctx context.Context, query dto.
 func (m *MockDecisionService) ListDecisions(ctx context.Context, query dto.ListDecisionsQuery) (*dto.ListDecisionsResult, error) {
 	if m.ListDecisionsFunc != nil {
 		return m.ListDecisionsFunc(ctx, query)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error) {
+	if m.ExecuteDecisionFunc != nil {
+		return m.ExecuteDecisionFunc(ctx, cmd)
 	}
 	return nil, nil
 }

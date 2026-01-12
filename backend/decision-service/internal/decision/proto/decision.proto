@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package decision;
+
+option go_package = "gen/decision";
+
+import "google/protobuf/struct.proto";
+
+service DecisionService {
+  // ExecuteDecision executes a decision by ID with provided input data
+  rpc ExecuteDecision(ExecuteDecisionRequest) returns (ExecuteDecisionResponse);
+  
+  // ValidateDecision validates a decision payload without executing it
+  rpc ValidateDecision(ValidateDecisionRequest) returns (ValidateDecisionResponse);
+  
+  // GetDecision retrieves a decision by ID
+  rpc GetDecision(GetDecisionRequest) returns (GetDecisionResponse);
+}
+
+// ExecuteDecisionRequest contains the decision ID and input data for execution
+message ExecuteDecisionRequest {
+  int32 decision_id = 1;
+  google.protobuf.Struct input = 2;
+  map<string, string> metadata = 3; // Optional metadata for tracing, audit, etc.
+}
+
+// ExecuteDecisionResponse contains the execution result
+message ExecuteDecisionResponse {
+  bool success = 1;
+  google.protobuf.Struct result = 2;
+  repeated ErrorDetail errors = 3;
+  int64 executed_at = 4;
+}
+
+// ValidateDecisionRequest contains the decision payload to validate
+message ValidateDecisionRequest {
+  bytes payload = 1;
+}
+
+// ValidateDecisionResponse contains validation results
+message ValidateDecisionResponse {
+  bool is_valid = 1;
+  repeated ValidationError errors = 2;
+  string hash = 3;
+  int32 size = 4;
+}
+
+// GetDecisionRequest contains the decision ID
+message GetDecisionRequest {
+  int32 id = 1;
+}
+
+// GetDecisionResponse contains the decision details
+message GetDecisionResponse {
+  int32 id = 1;
+  string name = 2;
+  string description = 3;
+  bytes payload = 4;
+  string payload_hash = 5;
+  string status = 6;
+  string created_by = 7;
+  int64 created_at = 8;
+  string last_updated_by = 9;
+  int64 last_updated_at = 10;
+}
+
+// ErrorDetail represents an error that occurred during execution
+message ErrorDetail {
+  string code = 1;
+  string message = 2;
+  string field = 3;
+}
+
+// ValidationError represents a validation error
+message ValidationError {
+  string field = 1;
+  string message = 2;
+}

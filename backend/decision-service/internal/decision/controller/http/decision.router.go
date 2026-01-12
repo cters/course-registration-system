@@ -20,6 +20,9 @@ func RegisterDecisionRoutes(rg *gin.RouterGroup, handler *DecisionHandler) {
 		// Validation endpoint (no auth required for validation-only)
 		decisionsGroup.POST("/validate", response.Wrap(handler.ValidateDecision))
 
+		// Decision execution endpoint
+		decisionsGroup.POST("/:id/execute", response.Wrap(handler.ExecuteDecision))
+
 		// Decision history and rollback
 		decisionsGroup.GET("/:id/history", response.Wrap(handler.GetDecisionHistory))
 		decisionsGroup.POST("/:id/rollback", response.Wrap(handler.RollbackDecision))

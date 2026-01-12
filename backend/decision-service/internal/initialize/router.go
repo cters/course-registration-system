@@ -54,7 +54,7 @@ func InitRouter(
 	v1 := r.Group("/v1/api")
 	// Register the decision routes
 	// === DI các handler
-	decisionHandler := InitDecision(
+	decisionHandler := InitDecisionHandler(
 		config,
 		db,
 		logger,

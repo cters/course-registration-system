@@ -5,6 +5,7 @@ import (
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/port"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/domain/decision"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/engine"
 )
 
 // ============================================================================
@@ -316,4 +317,37 @@ func (m *MockCacheManager) InvalidateCache(decisionName string) error {
 		return m.InvalidateCacheFunc(decisionName)
 	}
 	return nil
+}
+
+// ============================================================================
+// Mock ZenEngineExecutor
+// ============================================================================
+
+type MockZenEngineExecutor struct {
+	ExecuteDecisionFunc     func(ctx context.Context, payload []byte, input engine.ExecutionInput) (*engine.ExecutionOutput, error)
+	ValidatePayloadFunc     func(payload []byte) error
+	GetDecisionMetadataFunc func(payload []byte) (map[string]interface{}, error)
+}
+
+func (m *MockZenEngineExecutor) ExecuteDecision(ctx context.Context, payload []byte, input engine.ExecutionInput) (*engine.ExecutionOutput, error) {
+	if m.ExecuteDecisionFunc != nil {
+		return m.ExecuteDecisionFunc(ctx, payload, input)
+	}
+	return &engine.ExecutionOutput{
+		Result: make(map[string]interface{}),
+	}, nil
+}
+
+func (m *MockZenEngineExecutor) ValidatePayload(payload []byte) error {
+	if m.ValidatePayloadFunc != nil {
+		return m.ValidatePayloadFunc(payload)
+	}
+	return nil
+}
+
+func (m *MockZenEngineExecutor) GetDecisionMetadata(payload []byte) (map[string]interface{}, error) {
+	if m.GetDecisionMetadataFunc != nil {
+		return m.GetDecisionMetadataFunc(payload)
+	}
+	return make(map[string]interface{}), nil
 }

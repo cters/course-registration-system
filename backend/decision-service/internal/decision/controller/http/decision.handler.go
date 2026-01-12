@@ -314,6 +314,49 @@ func (h *DecisionHandler) GetDecisionHistory(ctx *gin.Context) (interface{}, err
 	return mapper.ToDecisionHistoryResult(result), nil
 }
 
+// ExecuteDecision godoc
+// @Summary Execute a decision with Zen Engine
+// @Description Execute a decision by ID using the provided input data
+// @Tags Decisions
+// @Accept json
+// @Produce json
+// @Param id path int true "Decision ID"
+// @Param payload body controllerdto.ExecuteDecisionRequest true "Decision execution input"
+// @Success 200 {object} response.StatusResponse{data=controllerdto.ExecuteDecisionResult}
+// @Failure 400 {object} response.APIResponse
+// @Failure 404 {object} response.APIResponse
+// @Failure 500 {object} response.APIResponse
+// @Router /decisions/{id}/execute [post]
+func (h *DecisionHandler) ExecuteDecision(ctx *gin.Context) (interface{}, error) {
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	// Read raw request body to pass as-is to decision execution
+	var rawBody map[string]interface{}
+	if err := ctx.ShouldBindJSON(&rawBody); err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request body", err.Error())
+	}
+
+	// Create command with entire request body as input
+	cmd := dto.ExecuteDecisionCommand{
+		DecisionID: id,
+		Input:      rawBody,
+	}
+
+	result, err := h.service.ExecuteDecision(ctx.Request.Context(), cmd)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusOK,
+		Message: "Decision executed successfully",
+		Data:    mapper.ToExecuteDecisionResult(result),
+	}, nil
+}
+
 // ============================================================================
 // Helper Functions - HTTP-level only
 // ============================================================================

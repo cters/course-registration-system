@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/domain/decision"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/engine"
 )
 
 // ============================================================================
@@ -51,4 +52,14 @@ type EventPublisher interface {
 	PublishBatch(events []decision.DomainEvent) error
 	// Subscribe adds a listener for specific event types
 	Subscribe(topic string, handler func(decision.DomainEvent) error) error
+}
+
+// ZenEngineExecutor abstracts the Zen Engine (Gorules) execution
+type ZenEngineExecutor interface {
+	// ExecuteDecision executes a decision using Zen Engine
+	ExecuteDecision(ctx context.Context, payload []byte, input engine.ExecutionInput) (*engine.ExecutionOutput, error)
+	// ValidatePayload validates a decision payload without executing
+	ValidatePayload(payload []byte) error
+	// GetDecisionMetadata extracts metadata from the decision payload
+	GetDecisionMetadata(payload []byte) (map[string]interface{}, error)
 }

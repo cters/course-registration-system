@@ -163,6 +163,18 @@ func NewInvalidInputError(field, message string) *UseCaseError {
 	}
 }
 
+// NewUseCaseError creates a generic use case error
+func NewUseCaseError(code, message, details string) *UseCaseError {
+	return &UseCaseError{
+		Code:      code,
+		Message:   message,
+		Retryable: false,
+		Details: map[string]interface{}{
+			"details": details,
+		},
+	}
+}
+
 // IsNotFoundError checks if error is a not found error
 func IsNotFoundError(err error) bool {
 	var useCaseErr *UseCaseError

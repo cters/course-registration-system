@@ -31,3 +31,8 @@ type RollbackDecisionRequest struct {
 	Reason       string `json:"reason" binding:"max=500"`
 	RolledBackBy string `json:"rolled_back_by" binding:"required"`
 }
+
+// ExecuteDecisionRequest contains data for executing a decision
+type ExecuteDecisionRequest struct {
+	Input map[string]interface{} `json:"input" binding:"required"`
+}

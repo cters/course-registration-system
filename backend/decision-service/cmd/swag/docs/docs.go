@@ -365,6 +365,77 @@ const docTemplate = `{
                 }
             }
         },
+        "/decisions/{id}/execute": {
+            "post": {
+                "description": "Execute a decision by ID using the provided input data",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Decisions"
+                ],
+                "summary": "Execute a decision with Zen Engine",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Decision ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Decision execution input",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllerdto.ExecuteDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.StatusResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/controllerdto.ExecuteDecisionResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/decisions/{id}/history": {
             "get": {
                 "description": "Retrieve the audit history for a decision",
@@ -685,6 +756,31 @@ const docTemplate = `{
                 },
                 "version_ts": {
                     "type": "string"
+                }
+            }
+        },
+        "controllerdto.ExecuteDecisionRequest": {
+            "type": "object",
+            "required": [
+                "input"
+            ],
+            "properties": {
+                "input": {
+                    "type": "object",
+                    "additionalProperties": true
+                }
+            }
+        },
+        "controllerdto.ExecuteDecisionResult": {
+            "type": "object",
+            "properties": {
+                "decision_id": {
+                    "type": "integer"
+                },
+                "executed_at": {},
+                "output": {
+                    "type": "object",
+                    "additionalProperties": true
                 }
             }
         },

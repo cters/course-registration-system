@@ -56,6 +56,14 @@ func ToRollbackDecisionCommand(id int, req controllerdto.RollbackDecisionRequest
 	}
 }
 
+// ToExecuteDecisionCommand maps HTTP request to application command
+func ToExecuteDecisionCommand(id int, req controllerdto.ExecuteDecisionRequest) appDto.ExecuteDecisionCommand {
+	return appDto.ExecuteDecisionCommand{
+		DecisionID: id,
+		Input:      req.Input,
+	}
+}
+
 // ToGetDecisionQuery creates a query for fetching a decision
 func ToGetDecisionQuery(id int) appDto.GetDecisionQuery {
 	return appDto.GetDecisionQuery{
@@ -189,5 +197,14 @@ func ToDecisionHistoryResult(result *appDto.DecisionHistoryResult) *controllerdt
 		Total:        result.Total,
 		Limit:        result.Limit,
 		Offset:       result.Offset,
+	}
+}
+
+// ToExecuteDecisionResult maps application result to HTTP DTO
+func ToExecuteDecisionResult(result *appDto.ExecuteDecisionResult) *controllerdto.ExecuteDecisionResult {
+	return &controllerdto.ExecuteDecisionResult{
+		DecisionID: result.DecisionID,
+		Output:     result.Output,
+		ExecutedAt: result.ExecutedAt,
 	}
 }

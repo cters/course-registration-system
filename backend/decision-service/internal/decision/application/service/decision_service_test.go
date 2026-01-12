@@ -29,12 +29,14 @@ func setupService(
 ) service.DecisionService {
 	logger, _ := zap.NewDevelopment()
 	config := setting.Config{} // Use default config for tests
+	mockZenExecutor := &mocks.MockZenEngineExecutor{} // Add mock executor
 
 	return service.NewDecisionApplicationService(
 		unitOfWork,
 		validator,
 		eventPublisher,
 		cacheManager,
+		mockZenExecutor,
 		config,
 		logger,
 	)

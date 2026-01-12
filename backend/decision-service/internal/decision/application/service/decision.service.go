@@ -35,4 +35,7 @@ type DecisionService interface {
 
 	// ListDecisions retrieves all decisions with optional filters
 	ListDecisions(ctx context.Context, query dto.ListDecisionsQuery) (*dto.ListDecisionsResult, error)
+
+	// ExecuteDecision executes a decision using Zen Engine with provided input
+	ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error)
 }

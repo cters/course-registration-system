@@ -56,4 +56,16 @@ test-clean:
 	go clean -testcache
 	rm -f coverage.out coverage.html
 
-.PHONY: dev create_migration upse downse sqlgen swag test test-service test-handler test-coverage test-short test-clean
+# gRPC proto generation
+proto:
+	@echo "Generating gRPC code from proto files..."
+	protoc --go_out=. --go_opt=paths=source_relative \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+		internal/decision/proto/*.proto
+	@echo "Proto files generated successfully"
+
+test-grpc:
+	@echo "Running gRPC tests..."
+	go test ./internal/decision/controller/grpc/... -v -count=1
+
+.PHONY: dev create_migration upse downse sqlgen swag test test-service test-handler test-coverage test-short test-clean proto test-grpc

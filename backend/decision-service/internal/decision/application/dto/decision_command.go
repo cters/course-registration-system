@@ -45,6 +45,12 @@ type DeleteDecisionCommand struct {
 	DeletedBy string
 }
 
+// ExecuteDecisionCommand contains data for executing a decision
+type ExecuteDecisionCommand struct {
+	DecisionID int
+	Input      map[string]interface{}
+}
+
 // GetDecisionQuery contains data for retrieving a decision
 type GetDecisionQuery struct {
 	ID int
@@ -204,4 +210,11 @@ type DecisionHistoryResult struct {
 	Total        int
 	Limit        int
 	Offset       int
+}
+
+// ExecuteDecisionResult is the output DTO for decision execution
+type ExecuteDecisionResult struct {
+	DecisionID int
+	Output     map[string]interface{}
+	ExecutedAt interface{}
 }

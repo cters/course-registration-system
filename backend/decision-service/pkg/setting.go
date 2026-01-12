@@ -10,6 +10,7 @@ type Config struct {
 	DBName     string `mapstructure:"DB_NAME"`
 	DBSSL      string `mapstructure:"DB_SSL"`
 	ServerPort string `mapstructure:"SERVER_PORT"`
+	GrpcPort   string `mapstructure:"GRPC_PORT"`
 
 	JwtExpiration time.Duration `mapstructure:"JWT_EXPIRATION"`
 	SecretKey     string    `mapstructure:"SECRET_KEY"`

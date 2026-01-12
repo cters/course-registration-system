@@ -8,31 +8,45 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/http"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/domain/decision"
 	cacheRedis "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/cache/redis"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/engine"
 	messagingRedis "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/messaging/redis"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/infrastructure/persistence/decision/postgres"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/pkg"
 	"go.uber.org/zap"
 )
 
-// initializes service, repository, and handler for decision
+// initializes service, repository for decision
 func InitDecision(
 	config setting.Config,
 	db *sql.DB, 
 	logger *zap.Logger,
 	redisClient *redis.Client,
-) *http.DecisionHandler {
+) service.DecisionService {
 	unitOfWorkInstance := postgres.NewUnitOfWork(db)
 	validator := decision.DecisionValidator{}
 	eventPublisher := messagingRedis.NewEventPublisher(redisClient)
 	cache := cacheRedis.NewCacheManager(redisClient, cacheRedis.DefaultCacheManagerConfig())
+	zenExecutor := engine.NewZenEngineExecutor()
 	decisionService := service.NewDecisionApplicationService(
 		unitOfWorkInstance,
 		validator,
 		eventPublisher,
 		cache,
+		zenExecutor,
 		config,
 		logger,
 	)
+	return decisionService
+}
+
+// initializes HTTP handler for decision
+func InitDecisionHandler(
+	config setting.Config,
+	db *sql.DB, 
+	logger *zap.Logger,
+	redisClient *redis.Client,
+) *http.DecisionHandler {
+	decisionService := InitDecision(config, db, logger, redisClient)
 	handler := http.NewDecisionHandler(decisionService)
 	return handler
 }
