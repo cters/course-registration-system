@@ -23,6 +23,8 @@ CREATE TABLE
         -- CONSTRAINT fk_go_class_practice_room FOREIGN KEY (practice_room_id) REFERENCES go_room (room_id) ON DELETE SET NULL
     );
 
+CREATE INDEX IF NOT EXISTS idx_go_class_course_id ON go_class (course_id);
+
 -- +goose StatementEnd
 
 -- +goose StatementBegin
