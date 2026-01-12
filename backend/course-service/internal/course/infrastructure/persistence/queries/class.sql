@@ -56,9 +56,9 @@ SELECT
     subj.subject_title
     
 FROM go_class gc
+JOIN go_subject subj ON gs.subject_id = subj.subject_id
 LEFT JOIN go_schedule gs ON gc.class_id = gs.class_id
 LEFT JOIN go_room gr ON gs.room_id = gr.room_id
-LEFT JOIN go_subject subj ON gs.subject_id = subj.subject_id
 WHERE gc.course_id = $1
 ORDER BY gc.class_id, gs.schedule_id;
 
@@ -133,19 +133,3 @@ SELECT
 FROM go_class c 
 INNER JOIN go_subject s ON c.subject_id = s.subject_id
 WHERE c.class_id = $1;
-
--- name: GetClassesByRoom :many
--- SELECT class_id, semester_id, course_id, class_semester, group_class, instructor_id, room_id
--- FROM go_class
--- WHERE room_id = $1;
-
--- name: CountClassesBySemester :many
--- SELECT semester_id, COUNT(*) AS class_count
--- FROM go_class
--- GROUP BY semester_id;
-
--- name: GetClassWithCourseDetails :many
--- SELECT gc.class_id, gc.class_semester, gc.group_class, gc.instructor_id, gc.room_id, gco.course_name
--- FROM go_class gc
--- JOIN go_course gco ON gc.course_id = gco.course_id;
-
