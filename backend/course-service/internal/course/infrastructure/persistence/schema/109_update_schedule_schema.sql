@@ -22,6 +22,10 @@ UPDATE go_schedule SET day_of_week_name =
         ELSE 'Sunday'
     END;
 
+CREATE INDEX IF NOT EXISTS idx_go_schedule_class_id ON go_schedule(class_id);
+
+CREATE INDEX IF NOT EXISTS idx_go_schedule_class_id_schedule_id ON go_schedule(class_id, schedule_id);
+
 -- +goose StatementEnd
 
 -- +goose Down
