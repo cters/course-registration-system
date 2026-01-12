@@ -16,7 +16,10 @@ CREATE TABLE
         CONSTRAINT ck_semester_dates CHECK (end_date >= start_date)
     );
 
-CREATE INDEX IF NOT EXISTS idx_semester_is_active ON go_semester(is_active);
+CREATE INDEX idx_semester_active_covering 
+ON go_semester(semester_id) 
+INCLUDE (semester_code, semester_name) 
+WHERE is_active = TRUE;
 
 -- +goose StatementEnd
 

@@ -214,8 +214,6 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 		return
 	}
 
-	// fmt.Printf("Streaming status for student ID: %d\n", tokenClaims.UserID)
-
 	ch := rh.eventBus.GetChannel(tokenClaims.UserID)
 	defer rh.eventBus.RemoveChannel(tokenClaims.UserID)
 
@@ -225,51 +223,36 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	w.Header().Set("Connection", "keep-alive")
 	flusher, _ := w.(http.Flusher)
 
+	// Add 30-second timeout for SSE connection
+	timeout := time.NewTimer(30 * time.Second)
+	defer timeout.Stop()
+
+	// Add heartbeat every 15 seconds to keep connection alive
+	heartbeat := time.NewTicker(15 * time.Second)
+	defer heartbeat.Stop()
+
 	for {
 		select {
 		case <-ctx.Request.Context().Done():
 			return
+		case <-timeout.C:
+			// Connection timeout after 30 seconds without event
+			ctx.AbortWithStatusJSON(http.StatusGatewayTimeout, gin.H{
+				"error": "SSE connection timeout - no events received",
+			})
+			return
+		case <-heartbeat.C:
+			// Send heartbeat comment to keep connection alive
+			_, _ = fmt.Fprintf(w, ": heartbeat\n\n")
+			flusher.Flush()
 		case event := <-ch:
+			timeout.Reset(30 * time.Second)  // Reset timeout when event arrives
 			data, _ := json.Marshal(event)
 			_, _ = fmt.Fprintf(w, "event: registration\ndata: %s\n\n", data)
 			flusher.Flush()
+			return  // Close connection after sending event
 		}
 	}
-
-	// ticker := time.NewTicker(500 * time.Millisecond)
-	// defer ticker.Stop()
-	// lastStatus := make(map[int64]string)
-	// for {
-	// 	select {
-	// 	case <-ctx.Request.Context().Done():
-	// 		return
-	// 	case <-ticker.C:
-	// 		// 4) Lấy tất cả registrations của student
-	// 		regs, err := rh.service.GetRegistrationsByStudentId(ctx.Request.Context(), int64(tokenClaims.UserID))
-	// 		if err != nil {
-	// 			fmt.Fprintf(w, "event: error\ndata: %q\n\n", err.Error())
-	// 			flusher.Flush()
-	// 			return
-	// 		}
-	// 		// 5) Với mỗi reg, compare vs lastStatus, nếu khác thì gửi event
-	// 		for _, reg := range regs {
-	// 			old, seen := lastStatus[reg.RegistrationID]
-	// 			fmt.Printf("Registration ID: %d, Status: %s\n", reg.RegistrationID, reg.RegistrationStatus)
-	// 			fmt.Printf("Old Status: %s, Seen: %t\n", old, seen)
-	// 			if !seen || old != reg.RegistrationStatus {
-	// 				// gửi qua SSE: bạn có thể include cả ID lẫn status
-	// 				fmt.Fprintf(w,
-	// 					"event: registration\n"+
-	// 						"data: {\"registration_id\":%d, \"status\":%q}\n\n",
-	// 					reg.RegistrationID,
-	// 					reg.RegistrationStatus,
-	// 				)
-	// 				flusher.Flush()
-	// 				lastStatus[reg.RegistrationID] = reg.RegistrationStatus
-	// 			}
-	// 		}
-	// 	}
-	// }
 }
 
 // ChangeClass godoc

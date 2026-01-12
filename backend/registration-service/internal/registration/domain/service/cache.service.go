@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 )
@@ -22,13 +23,15 @@ type CacheService interface {
 	// TTL: 24 hours for period info (changes once per period)
 	GetPeriodInfo(ctx context.Context, periodID int32) (*entity.RegistrationPeriods, error)
 
+	GetRegistrationPeriodById(ctx context.Context, periodID int32) (*dto.RegistrationPeriodsRes, error)
+
 	// InvalidatePeriodInfo removes period info from cache
 	InvalidatePeriodInfo(ctx context.Context, periodID int32) error
 
-	// GetRegistrationPeriods retrieves all registration periods from cache or fetches from repository
-	// Returns cached value if exists, otherwise fetches from repository and caches it
+	// GetRegistrationPeriods retrieves cached DTOs of all registration periods
+	// Caches immutable DTOs directly, avoiding per-request allocations on cache hit
 	// TTL: 24 hours (changes rarely)
-	GetRegistrationPeriods(ctx context.Context) ([]*entity.RegistrationPeriods, error)
+	GetRegistrationPeriods(ctx context.Context) ([]*dto.RegistrationPeriodsRes, error)
 
 	// InvalidateRegistrationPeriods removes registration periods list from cache
 	InvalidateRegistrationPeriods(ctx context.Context) error

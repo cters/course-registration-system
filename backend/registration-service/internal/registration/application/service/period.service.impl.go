@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"golang.org/x/sync/singleflight"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
@@ -16,6 +15,7 @@ import (
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"go.uber.org/zap"
+	"golang.org/x/sync/singleflight"
 )
 
 type registrationPeriodService struct {
@@ -110,46 +110,19 @@ func (r *registrationPeriodService) CreateRegistrationPeriod(ctx context.Context
 }
 
 // GetRegistrationPeriodById implements [RegistrationPeriodService].
-// Uses cache service for performance: TTL 24 hours for period + semester info
 func (r *registrationPeriodService) GetRegistrationPeriodById(ctx context.Context, periodID int32) (*dto.RegistrationPeriodsRes, error) {
 	if periodID == 0 {
 		return nil, response.NewValidationError("period_id is required")
 	}
 
-	v, err, _ := r.sf.Do(fmt.Sprintf("GetRegistrationPeriodById:%d", periodID), func() (interface{}, error) {
-		// Try to get period from cache first
-		period, err := r.cacheService.GetPeriodInfo(ctx, periodID)
-		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return nil, response.NewNotFoundError("period not found")
-			}
-			return nil, response.NewInternalServerError(fmt.Errorf("get period info: %w", err))
-		}
-
-		// Get semester from cache (avoids 2nd DB hit)
-		semester, err := r.cacheService.GetSemesterInfo(ctx, period.SemesterID)
-		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return nil, response.NewNotFoundError("semester not found")
-			}
-			return nil, response.NewInternalServerError(fmt.Errorf("get semester info: %w", err))
-		}
-
-		return &dto.RegistrationPeriodsRes{
-			PeriodID:          period.PeriodID,
-			SemesterID:        period.SemesterID,
-			SemesterCode:      semester.SemesterCode,
-			SemesterName:      semester.SemesterName,
-			PeriodName:        period.PeriodName,
-			PeriodDescription: period.PeriodDescription,
-			StartDate:         period.StartDate,
-			EndDate:           period.EndDate,
-			IsActive:          period.IsActive,
-		}, nil
-	})
+	v, err, _ := r.sf.Do(
+		fmt.Sprintf("GetRegistrationPeriodById:%d", periodID),
+		func() (interface{}, error) {
+			return r.cacheService.GetRegistrationPeriodById(ctx, periodID)
+		},
+	)
 
 	if err != nil {
-		// Unwrap the error if it's one of our custom errors
 		return nil, err
 	}
 
@@ -158,31 +131,10 @@ func (r *registrationPeriodService) GetRegistrationPeriodById(ctx context.Contex
 
 // GetRegistrationPeriods implements [RegistrationPeriodService].
 func (r *registrationPeriodService) GetRegistrationPeriods(ctx context.Context) ([]*dto.RegistrationPeriodsRes, error) {
-	// Use singleflight to prevent cache stampede and reduce load
 	v, err, _ := r.sf.Do("GetRegistrationPeriods", func() (interface{}, error) {
-		registrations, err := r.cacheService.GetRegistrationPeriods(ctx)
-		if err != nil {
-			return nil, err
-		}
-
-		// Convert to DTOs inside singleflight so the work is done once for all waiting requests
-		out := make([]*dto.RegistrationPeriodsRes, 0, len(registrations))
-		for _, it := range registrations {
-			out = append(out, &dto.RegistrationPeriodsRes{
-				PeriodID:          it.PeriodID,
-				SemesterID:        it.SemesterID,
-				SemesterCode:      it.SemesterCode,
-				SemesterName:      it.SemesterName,
-				PeriodName:        it.PeriodName,
-				PeriodDescription: it.PeriodDescription,
-				StartDate:         it.StartDate,
-				EndDate:           it.EndDate,
-				IsActive:          it.IsActive,
-			})
-		}
-		return out, nil
+		return r.cacheService.GetRegistrationPeriods(ctx)
 	})
-	
+
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("get registration periods: %w", err))
 	}

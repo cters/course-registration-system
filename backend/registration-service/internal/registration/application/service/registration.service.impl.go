@@ -97,7 +97,7 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 		// currentRegsSemester []*entity.Registration // dùng cho credit check
 	)
 
-	// 📞 Call 1: Lấy thông tin enrollment của sinh viên từ Auth Service
+	// Call 1: Lấy thông tin enrollment của sinh viên từ Auth Service
 	// Dữ liệu cần thiết: academic year, student type, max credits, English certificate
 	// Lỗi không thể recover → trả về lỗi internal server
 		// enrollmentFacts, err := r.authClient.GetStudentEnrollmentFacts(ctx, &authproto.GetStudentEnrollmentFactsRequest{
@@ -116,9 +116,6 @@ func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.Register
 	// studentAcademicYear := enrollmentFacts.Facts.AcademicYear
 	// studentType := enrollmentFacts.Facts.StudentType
 	// studentMaxCredits := enrollmentFacts.Facts.MaxCredits // Reserved for future use in credit validatio
-
-	// Use singleflight to deduplicate requests
-	// requestGroup := &singleflight.Group{}
 
 	// Khởi tạo Error group
 	g, gCtx := errgroup.WithContext(ctx)

@@ -2,11 +2,14 @@ package cache
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
@@ -22,6 +25,7 @@ const (
 
 	// PeriodInfoCacheTTL: 24 hours for period info (changes once per period)
 	PeriodInfoCacheTTL = 24 * time.Hour
+	RegistrationPeriodCacheTTL = 24 * time.Hour
 	periodInfoKeyPrefix = "period_info:"
 
 	// RegistrationPeriodsCacheTTL: 24 hours for registration periods list (changes rarely)
@@ -264,6 +268,67 @@ func (cs *cacheService) InvalidateClassFact(ctx context.Context, classID int32) 
 	return nil
 }
 
+func (cs *cacheService) GetRegistrationPeriodById(ctx context.Context, periodID int32) (*dto.RegistrationPeriodsRes, error) {
+	if cs.redisClient == nil {
+		cs.logger.Warn("Redis client not available, fetching from repository directly")
+		return cs.buildRegistrationPeriodDTO(ctx, periodID)
+	}
+
+	cacheKey := fmt.Sprintf("registration_period_dto:v1:%d", periodID)
+
+	// ---- Cache hit ----
+	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+	if err == nil {
+		var dtoRes dto.RegistrationPeriodsRes
+		if err := json.Unmarshal([]byte(cachedData), &dtoRes); err == nil {
+			return &dtoRes, nil
+		}
+
+		cs.logger.Warn(
+			"Failed to unmarshal cached registration period DTO",
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+	} else if err != redis.Nil {
+		cs.logger.Warn(
+			"Redis get failed",
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+	}
+
+	// ---- Cache miss ----
+	dtoRes, err := cs.buildRegistrationPeriodDTO(ctx, periodID)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := json.Marshal(dtoRes)
+	if err != nil {
+		cs.logger.Warn(
+			"Failed to marshal registration period DTO for caching",
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+		return dtoRes, nil
+	}
+
+	if err := cs.redisClient.Set(
+		ctx,
+		cacheKey,
+		data,
+		RegistrationPeriodCacheTTL,
+	).Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to cache registration period DTO",
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+	}
+
+	return dtoRes, nil
+}
+
 // GetPeriodInfo retrieves period info from cache or fetches from repository
 func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*entity.RegistrationPeriods, error) {
 	if cs.redisClient == nil {
@@ -458,26 +523,46 @@ func (cs *cacheService) InvalidateSemesterInfo(ctx context.Context, semesterID i
 	return nil
 }
 
-// GetRegistrationPeriods retrieves all registration periods from cache or fetches from repository
-func (cs *cacheService) GetRegistrationPeriods(ctx context.Context) ([]*entity.RegistrationPeriods, error) {
+// GetRegistrationPeriods retrieves all registration periods from cache as immutable DTOs
+// Returns cached DTOs directly - no allocations on cache hit, only deserialization once
+func (cs *cacheService) GetRegistrationPeriods(ctx context.Context) ([]*dto.RegistrationPeriodsRes, error) {
 	if cs.redisClient == nil {
 		cs.logger.Warn("Redis client not available, fetching from repository directly")
-		return cs.periodRepo.GetRegistrationPeriods(ctx)
+		periods, err := cs.periodRepo.GetRegistrationPeriods(ctx)
+		if err != nil {
+			return nil, err
+		}
+		// Convert entities to DTOs
+		dtos := make([]*dto.RegistrationPeriodsRes, len(periods))
+		for i, p := range periods {
+			dtos[i] = &dto.RegistrationPeriodsRes{
+				PeriodID:          p.PeriodID,
+				SemesterID:        p.SemesterID,
+				SemesterCode:      p.SemesterCode,
+				SemesterName:      p.SemesterName,
+				PeriodName:        p.PeriodName,
+				PeriodDescription: p.PeriodDescription,
+				StartDate:         p.StartDate,
+				EndDate:           p.EndDate,
+				IsActive:          p.IsActive,
+			}
+		}
+		return dtos, nil
 	}
 
-	// Try to get from cache
+	// Try to get DTOs from cache
 	cachedData, err := cs.redisClient.Get(ctx, registrationPeriodsKey).Result()
 	if err == nil {
-		// Cache hit
-		var periods []*entity.RegistrationPeriods
-		if err := json.Unmarshal([]byte(cachedData), &periods); err != nil {
+		// Cache hit - unmarshal cached DTOs directly (no conversion needed)
+		var periodDTOs []*dto.RegistrationPeriodsRes
+		if err := json.Unmarshal([]byte(cachedData), &periodDTOs); err != nil {
 			cs.logger.Warn(
 				"Failed to unmarshal cached registration periods",
 				zap.Error(err),
 			)
 			// Continue to fetch from source on unmarshal error
 		} else {
-			return periods, nil
+			return periodDTOs, nil
 		}
 	} else if err != redis.Nil {
 		// Redis error (not miss), log but continue
@@ -487,20 +572,36 @@ func (cs *cacheService) GetRegistrationPeriods(ctx context.Context) ([]*entity.R
 		)
 	}
 
-	// Cache miss or error - fetch from repository
+	// Cache miss or error - fetch entities from repository
 	periods, err := cs.periodRepo.GetRegistrationPeriods(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get registration periods from repository: %w", err)
 	}
 
-	// Cache the result
-	data, err := json.Marshal(periods)
+	// Convert entities to DTOs once
+	periodDTOs := make([]*dto.RegistrationPeriodsRes, len(periods))
+	for i, p := range periods {
+		periodDTOs[i] = &dto.RegistrationPeriodsRes{
+			PeriodID:          p.PeriodID,
+			SemesterID:        p.SemesterID,
+			SemesterCode:      p.SemesterCode,
+			SemesterName:      p.SemesterName,
+			PeriodName:        p.PeriodName,
+			PeriodDescription: p.PeriodDescription,
+			StartDate:         p.StartDate,
+			EndDate:           p.EndDate,
+			IsActive:          p.IsActive,
+		}
+	}
+
+	// Cache the converted DTOs
+	data, err := json.Marshal(periodDTOs)
 	if err != nil {
 		cs.logger.Warn(
-			"Failed to marshal registration periods for caching",
+			"Failed to marshal registration periods DTOs for caching",
 			zap.Error(err),
 		)
-		return periods, nil
+		return periodDTOs, nil
 	}
 
 	if err := cs.redisClient.Set(ctx, registrationPeriodsKey, data, RegistrationPeriodsCacheTTL).Err(); err != nil {
@@ -508,14 +609,9 @@ func (cs *cacheService) GetRegistrationPeriods(ctx context.Context) ([]*entity.R
 			"Failed to cache registration periods",
 			zap.Error(err),
 		)
-	} else {
-		// cs.logger.Debug(
-		// 	"Registration periods cached successfully",
-		// 	zap.Duration("ttl", RegistrationPeriodsCacheTTL),
-		// )
 	}
 
-	return periods, nil
+	return periodDTOs, nil
 }
 
 // InvalidateRegistrationPeriods removes registration periods list from cache
@@ -533,4 +629,42 @@ func (cs *cacheService) InvalidateRegistrationPeriods(ctx context.Context) error
 	}
 
 	return nil
+}
+
+func (cs *cacheService) buildRegistrationPeriodDTO(
+	ctx context.Context,
+	periodID int32,
+) (*dto.RegistrationPeriodsRes, error) {
+
+	period, err := cs.periodRepo.GetRegistrationPeriodById(ctx, periodID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewNotFoundError("period not found")
+		}
+		return nil, response.NewInternalServerError(
+			fmt.Errorf("get period info: %w", err),
+		)
+	}
+
+	semester, err := cs.semesterRepo.GetSemesterById(ctx, period.SemesterID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, response.NewNotFoundError("semester not found")
+		}
+		return nil, response.NewInternalServerError(
+			fmt.Errorf("get semester info: %w", err),
+		)
+	}
+
+	return &dto.RegistrationPeriodsRes{
+		PeriodID:          period.PeriodID,
+		SemesterID:        period.SemesterID,
+		SemesterCode:      semester.SemesterCode,
+		SemesterName:      semester.SemesterName,
+		PeriodName:        period.PeriodName,
+		PeriodDescription: period.PeriodDescription,
+		StartDate:         period.StartDate,
+		EndDate:           period.EndDate,
+		IsActive:          period.IsActive,
+	}, nil
 }

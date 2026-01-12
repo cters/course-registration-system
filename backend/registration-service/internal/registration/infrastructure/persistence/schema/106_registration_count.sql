@@ -8,10 +8,10 @@ CREATE TABLE
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_registration_count_updated 
+CREATE INDEX IF NOT EXISTS idx_registration_count_updated 
     ON go_registration_count(updated_at DESC);
 
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_registration_count_count 
+CREATE INDEX IF NOT EXISTS idx_registration_count_count 
     ON go_registration_count(registration_count DESC)
     WHERE registration_count > 0;
 
