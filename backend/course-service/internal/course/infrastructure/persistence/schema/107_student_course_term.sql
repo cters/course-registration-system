@@ -19,14 +19,15 @@ CREATE TABLE
     );
 
 -- Create indexes for common queries
-CREATE INDEX idx_student_course_term_student_id ON go_student_course_term(student_id);
-CREATE INDEX idx_student_course_term_course_id ON go_student_course_term(course_id);
-CREATE INDEX idx_student_course_term_subject_id ON go_student_course_term(subject_id);
-CREATE INDEX idx_student_course_term_semester_id ON go_student_course_term(semester_id);
-CREATE INDEX idx_student_course_term_student_semester ON go_student_course_term(student_id, semester_id);
-CREATE INDEX idx_student_course_term_student_status ON go_student_course_term(student_id, status);
-CREATE INDEX idx_student_course_term_student_course ON go_student_course_term(student_id, course_id);
-CREATE INDEX idx_student_course_term_student_subject ON go_student_course_term(student_id, subject_id);
+CREATE INDEX idx_student_semester_registration 
+ON go_student_course_term (student_id, semester_id, registration_date DESC);
+
+CREATE INDEX idx_student_course_semester 
+ON go_student_course_term (student_id, course_id, semester_id);
+
+CREATE INDEX idx_student_passed_courses 
+ON go_student_course_term (student_id) 
+WHERE status = 'completed';
 
 -- +goose StatementEnd
 -- +goose Down
