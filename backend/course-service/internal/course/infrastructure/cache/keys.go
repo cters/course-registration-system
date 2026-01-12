@@ -23,6 +23,9 @@ const (
 	classDetailsPrefix = "class:details:"      // GetClassDetails: full details
 	classesListPrefix  = "classes:course:list:" // GetClassesByCourseID: list with all fields
 	
+	// Enrollment counts cache: per-course
+	enrollmentCountsPrefix = "enrollment:counts:course:"
+	
 	// Sentinel value for not found results to prevent negative caching issues
 	NotFoundSentinel = "NOT_FOUND"
 )
@@ -74,6 +77,11 @@ func BuildClassDetailsKey(classID int32) string {
 
 func BuildClassesListKey(courseID int32) string {
 	return classesListPrefix + itoa(courseID)
+}
+
+// Build enrollment counts cache key for a course
+func BuildEnrollmentCountsCacheKey(courseID int32) string {
+	return enrollmentCountsPrefix + itoa(courseID)
 }
 
 func itoa(v int32) string {

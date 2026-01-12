@@ -268,7 +268,7 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndSemesterId(ctx context.Context, sub
 			cacheModels = append(cacheModels, *cache.MapSearchCourseToCacheSummary(&appdto.SearchCoursesBySubjectCodeAppDTO{
 				CourseID:          ec.CourseID,
 				SubjectID:         ec.SubjectID,
-				SemesterID:    ec.SemesterID,
+				SemesterID:    	   ec.SemesterID,
 				SubjectTitle:      ec.SubjectTitle,
 				SubjectCredit:     ec.SubjectCredit,
 			}))

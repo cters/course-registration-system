@@ -19,6 +19,9 @@ const (
 	// GetClassesByCourseID
 	ClassesListTTL = 10 * time.Minute
 
+	// ✅ Enrollment counts: shorter TTL since it changes frequently
+	EnrollmentCountsTTL = 30 * time.Second
+
 	// Negative caching: NOT_FOUND sentinel to prevent repeated DB queries
 	NotFoundTTL = 1 * time.Minute
 )

@@ -431,20 +431,50 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 				return s.redisClient.Expire(ctxAsync, redisCacheKey, cache.ClassesListTTL).Err()
 			})
 			
-			// Fetch enrollment counts from Registration Service (not cached - hot row)
+			// Fetch enrollment counts from cache or registration service
 			if len(dtoClasses) > 0 {
 				classIDs := make([]int32, 0, len(dtoClasses))
 				for _, class := range dtoClasses {
 					classIDs = append(classIDs, class.ClassID)
 				}
 				
-				enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
+				// Try cache first
+				enrollmentCacheKey := cache.BuildEnrollmentCountsCacheKey(courseID)
+				var enrollmentCounts *registration.GetClassEnrollmentCountsResponse
+				cachedEnrollmentData, err := s.redisClient.Get(ctx, enrollmentCacheKey).Bytes()
+				if err == nil {
+					// Cache hit
+					if err := serialization.JSON.Unmarshal(cachedEnrollmentData, &enrollmentCounts); err == nil {
+						// Update classes with cached enrollment counts
+						if enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+							for _, class := range dtoClasses {
+								if count, exists := enrollmentCounts.Enrollments[class.ClassID]; exists {
+									class.ClassEnrollment = count
+								}
+							}
+						}
+						return dtoClasses, nil
+					}
+					// Corrupted cache, continue to fetch from service
+				}
+				
+				// Cache miss or error - fetch from registration service
+				enrollmentCounts, err = s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
 					ClassIDs: classIDs,
 				})
 				if err != nil {
 					s.logger.Warn("Failed to fetch enrollment counts from registration service", zap.Error(err))
-					// Continue with cached enrollment counts (default 0 if not present)
+					// Continue with default enrollment counts (0 if not present)
 				} else if enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+					// Cache enrollment counts async (30 second TTL)
+					s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+						if data, err := serialization.JSON.Marshal(enrollmentCounts); err == nil {
+							return s.redisClient.Set(ctxAsync, enrollmentCacheKey, data, cache.EnrollmentCountsTTL).Err()
+						}
+						return nil
+					})
+					
+					// Update classes with enrollment counts
 					for _, class := range dtoClasses {
 						if count, exists := enrollmentCounts.Enrollments[class.ClassID]; exists {
 							class.ClassEnrollment = count
@@ -589,6 +619,15 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 						cacheModel.ClassEnrollment = count
 					}
 				}
+				
+				// Cache enrollment counts async (30 second TTL)
+				enrollmentCacheKey := cache.BuildEnrollmentCountsCacheKey(courseID)
+				s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+					if data, err := serialization.JSON.Marshal(enrollmentCounts); err == nil {
+						return s.redisClient.Set(ctxAsync, enrollmentCacheKey, data, cache.EnrollmentCountsTTL).Err()
+					}
+					return nil
+				})
 			}
 		}
 
