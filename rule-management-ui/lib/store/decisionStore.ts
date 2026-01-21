@@ -63,6 +63,13 @@ interface DecisionEditorState {
     successMessage: string | null;
   };
 
+  // Auto-save state
+  autoSaveState: {
+    enabled: boolean;
+    lastSavedAt: Date | null;
+    nextSaveAt: Date | null;
+  };
+
   // Computed
   isDirty: boolean;
   hasErrors: boolean;
@@ -91,6 +98,11 @@ interface DecisionEditorState {
   setSaveError: (error: string | null) => void;
   setSaveSuccess: (message: string | null) => void;
   endSave: () => void;
+
+  // Actions - Auto-save
+  setAutoSaveEnabled: (enabled: boolean) => void;
+  setLastSavedAt: (date: Date | null) => void;
+  setNextSaveAt: (date: Date | null) => void;
 }
 
 export const useDecisionStore = create<DecisionEditorState>()(
@@ -118,11 +130,18 @@ export const useDecisionStore = create<DecisionEditorState>()(
       successMessage: null,
     },
 
+    autoSaveState: {
+      enabled: true, // Default to enabled
+      lastSavedAt: null,
+      nextSaveAt: null,
+    },
+
     isDirty: false,
     hasErrors: false,
 
     // Draft actions
     initializeDraft: (decision: DecisionDraft) => {
+      const state = get();
       set({
         draft: decision,
         originalDefinition: decision.definition,
@@ -142,6 +161,11 @@ export const useDecisionStore = create<DecisionEditorState>()(
           isSaving: false,
           error: null,
           successMessage: null,
+        },
+        autoSaveState: {
+          ...state.autoSaveState, // Preserve enabled preference
+          lastSavedAt: new Date(), // Mark as just saved on load
+          nextSaveAt: null,
         },
       });
     },
@@ -315,6 +339,34 @@ export const useDecisionStore = create<DecisionEditorState>()(
         },
       }));
     },
+
+    // Auto-save actions
+    setAutoSaveEnabled: (enabled: boolean) => {
+      set((state) => ({
+        autoSaveState: {
+          ...state.autoSaveState,
+          enabled,
+        },
+      }));
+    },
+
+    setLastSavedAt: (date: Date | null) => {
+      set((state) => ({
+        autoSaveState: {
+          ...state.autoSaveState,
+          lastSavedAt: date,
+        },
+      }));
+    },
+
+    setNextSaveAt: (date: Date | null) => {
+      set((state) => ({
+        autoSaveState: {
+          ...state.autoSaveState,
+          nextSaveAt: date,
+        },
+      }));
+    },
   }))
 );
 
@@ -329,6 +381,8 @@ export const usePublishStateSelector = () =>
   useDecisionStore((state) => state.publishState);
 export const useSaveStateSelector = () =>
   useDecisionStore((state) => state.saveState);
+export const useAutoSaveStateSelector = () =>
+  useDecisionStore((state) => state.autoSaveState);
 export const useIsDirtySelector = () =>
   useDecisionStore((state) => state.isDirty);
 export const useHasErrorsSelector = () =>

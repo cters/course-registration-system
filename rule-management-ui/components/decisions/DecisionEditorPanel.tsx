@@ -22,10 +22,33 @@ import type {
 interface DecisionEditorPanelOwnProps extends Omit<DecisionEditorPanelProps, 'onSave' | 'onPublish'> {
   isDirty: boolean;
   saveError?: string | null;
+  isTesting?: boolean;
+  // Auto-save props
+  isAutoSaveEnabled?: boolean;
+  lastSavedAt?: string | null;
+  onToggleAutoSave?: () => void;
+  // Deactivate props
+  isDeactivating?: boolean;
+  canDeactivate?: boolean;
+  // Clone props
+  isCloning?: boolean;
+  canClone?: boolean;
+  // Edit name props (legacy modal - deprecated)
+  isEditingName?: boolean;
+  onEditName?: () => void;
+  // Inline editable title props
+  decisionName?: string;
+  decisionStatus?: 'draft' | 'published' | 'archived';
+  onTitleSave?: (newName: string) => Promise<void>;
+  // Callbacks
   onValidate: () => Promise<void>;
   onSave: () => Promise<void>;
   onPublish: () => void;
+  onTest?: () => void;
   onDiscard?: () => void;
+  onDeactivate?: () => void;
+  onClone?: () => void;
+  onHistory?: () => void;
 }
 
 export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
@@ -36,13 +59,32 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
   isValidating = false,
   isSaving = false,
   isPublishing = false,
+  isTesting = false,
+  isDeactivating = false,
+  canDeactivate = false,
+  isCloning = false,
+  canClone = true,
+  isEditingName = false,
   disabled = false,
   saveError,
+  isAutoSaveEnabled,
+  lastSavedAt,
+  onToggleAutoSave,
+  // Inline title props
+  decisionName,
+  decisionStatus = 'draft',
+  onTitleSave,
+  // Callbacks
   onChange,
   onValidate,
   onSave,
   onPublish,
+  onTest,
   onDiscard,
+  onDeactivate,
+  onClone,
+  onEditName,
+  onHistory,
 }) => {
   const hasErrors = validationErrors.length > 0;
   
@@ -81,15 +123,35 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
           isDirty={isDirty}
           isSaving={isSaving}
           isPublishing={isPublishing}
+          isTesting={isTesting}
+          isDeactivating={isDeactivating}
+          isCloning={isCloning}
+          isEditingName={isEditingName}
           canValidate={!disabled}
           canSave={isDirty && !disabled && !hasErrors}
           canPublish={!isDirty && !hasErrors && !disabled}
+          canTest={!disabled}
+          canDeactivate={canDeactivate}
+          canClone={canClone && !disabled}
           publishDisabledReason={publishDisabledReason}
           saveError={saveError}
+          isAutoSaveEnabled={isAutoSaveEnabled}
+          lastSavedAt={lastSavedAt}
+          onToggleAutoSave={onToggleAutoSave}
+          // Inline editable title
+          decisionName={decisionName}
+          decisionStatus={decisionStatus}
+          onTitleSave={onTitleSave}
+          // Callbacks
           onValidate={onValidate}
           onSave={onSave}
           onPublish={onPublish}
+          onTest={onTest}
           onDiscard={onDiscard}
+          onDeactivate={onDeactivate}
+          onClone={onClone}
+          onEditName={onEditName}
+          onHistory={onHistory}
         />
       </div>
 

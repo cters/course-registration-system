@@ -21,16 +21,23 @@ import {
   isGraphReadyForPublish,
   validateGraphStructure,
 } from '@/lib/utils/decisionGraphValidation';
+import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { DecisionEditorPanel } from './DecisionEditorPanel';
+import { AuditHistoryPanel } from './AuditHistoryPanel';
 // import {DecisionEditorPanelDebug as DecisionEditorPanel} from './DecisionEditorPanel.debug';
 import { PublishConfirmModal } from '@/components/modals/PublishConfirmModal';
+import { DeactivateConfirmModal } from '@/components/modals/DeactivateConfirmModal';
+import { CloneDecisionModal } from '@/components/modals/CloneDecisionModal';
+import { EditNameModal } from '@/components/modals/EditNameModal';
 import { ErrorModal } from '@/components/modals/ErrorModal';
 import { SuccessToast } from '@/components/modals/SuccessToast';
+import { TestExecutionModal } from '@/components/modals/TestExecutionModal';
 import type {
   DecisionGraphType,
   ValidationError,
   ValidationResult,
 } from '@/lib/types/jdm-editor.interface';
+import type { TestDecisionResult } from '@/lib/api/decisionApiClient';
 
 interface DecisionEditorContainerProps {
   decisionId: string;
@@ -69,6 +76,27 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isLoadingDecision, setIsLoadingDecision] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Test execution state
+  const [showTestModal, setShowTestModal] = useState(false);
+  const [isTesting, setIsTesting] = useState(false);
+  const [testResult, setTestResult] = useState<TestDecisionResult | null>(null);
+  const [testError, setTestError] = useState<string | null>(null);
+
+  // Deactivate state
+  const [showDeactivateModal, setShowDeactivateModal] = useState(false);
+  const [isDeactivating, setIsDeactivating] = useState(false);
+
+  // Clone state
+  const [showCloneModal, setShowCloneModal] = useState(false);
+  const [isCloning, setIsCloning] = useState(false);
+
+  // Edit Name state
+  const [showEditNameModal, setShowEditNameModal] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
+
+  // History state
+  const [showHistoryPanel, setShowHistoryPanel] = useState(false);
 
   // Debounced validation ref
   const validateDebounced = useRef<ReturnType<typeof debounce> | undefined>(undefined);
@@ -189,16 +217,20 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
   /**
    * Handle save draft
    * Saves current definition to backend
+   * Used by both manual save and auto-save
    */
-  const handleSaveDraft = useCallback(async () => {
+  const handleSaveDraft = useCallback(async (isAutoSave: boolean = false) => {
     if (!draft) return;
 
     try {
       setIsSaving(true);
-      setSaveError(null);
+      if (!isAutoSave) {
+        setSaveError(null);
+      }
 
-      // Validate before saving
-      if (validation.errors.length > 0) {
+      // For manual save, validate before saving
+      // Auto-save skips validation check since it saves silently
+      if (!isAutoSave && validation.errors.length > 0) {
         setSaveError('Fix validation errors before saving');
         return;
       }
@@ -220,17 +252,40 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
         definition: updated.definition,
       });
 
-      // Show success
-      setSuccessMessage('Decision saved successfully!');
-      setTimeout(() => setSuccessMessage(null), 3000);
+      // Show success only for manual saves
+      if (!isAutoSave) {
+        setSuccessMessage('Decision saved successfully!');
+        setTimeout(() => setSuccessMessage(null), 3000);
+      }
     } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : 'Failed to save decision'
-      );
+      // Only show error for manual saves; auto-save fails silently
+      if (!isAutoSave) {
+        setSaveError(
+          error instanceof Error ? error.message : 'Failed to save decision'
+        );
+      } else {
+        console.warn('Auto-save failed:', error);
+      }
+      throw error; // Re-throw for auto-save hook to handle
     } finally {
       setIsSaving(false);
     }
   }, [draft, validation, decisionId, userId, initializeDraft]);
+
+  // Auto-save hook - saves automatically when dirty
+  const {
+    isAutoSaveEnabled,
+    timeSinceLastSave,
+    toggleAutoSave,
+  } = useAutoSave({
+    onSave: () => handleSaveDraft(true), // true = isAutoSave
+    enabled: !validation.errors.length, // Only auto-save when no validation errors
+  });
+
+  // Manual save wrapper
+  const handleManualSave = useCallback(async () => {
+    await handleSaveDraft(false);
+  }, [handleSaveDraft]);
 
   /**
    * Handle discard changes
@@ -340,6 +395,263 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
     setPublishValidationErrors(null);
   }, []);
 
+  /**
+   * Handle deactivate button click
+   * Shows confirmation modal
+   */
+  const handleDeactivate = useCallback(() => {
+    if (!draft) return;
+
+    // Only allow deactivation if decision is currently published (active)
+    if (draft.metadata.status !== 'published') {
+      setSaveError('Decision is not currently published/active');
+      return;
+    }
+
+    // Show confirmation modal
+    setShowDeactivateModal(true);
+  }, [draft]);
+
+  /**
+   * Handle deactivate confirmation
+   * Called when user confirms deactivation in modal
+   */
+  const handleDeactivateConfirm = useCallback(async () => {
+    if (!draft) return;
+
+    try {
+      setShowDeactivateModal(false);
+      setIsDeactivating(true);
+
+      // Call deactivate API
+      await decisionApiClient.deactivateDecision(decisionId);
+
+      setIsDeactivating(false);
+
+      // Update local state to reflect inactive status
+      setDraftMetadata({
+        ...draft.metadata,
+        status: 'draft', // inactive maps to draft in frontend terminology
+      });
+
+      // Show success
+      setSuccessMessage('Decision deactivated successfully');
+      setTimeout(() => setSuccessMessage(null), 3000);
+    } catch (error) {
+      setIsDeactivating(false);
+      setSaveError(
+        error instanceof Error ? error.message : 'Failed to deactivate decision'
+      );
+    }
+  }, [draft, decisionId, setDraftMetadata]);
+
+  // Handle deactivate modal close
+  const handleDeactivateCancel = useCallback(() => {
+    setShowDeactivateModal(false);
+  }, []);
+
+  /**
+   * Handle clone button click
+   * Shows the clone modal
+   */
+  const handleClone = useCallback(() => {
+    if (!draft) return;
+    setShowCloneModal(true);
+  }, [draft]);
+
+  /**
+   * Handle clone confirmation
+   * Called when user confirms clone in modal
+   */
+  const handleCloneConfirm = useCallback(async (options: { name?: string; description?: string }) => {
+    if (!draft) return;
+
+    try {
+      setIsCloning(true);
+
+      // Call clone API
+      const clonedDecision = await decisionApiClient.cloneDecision(decisionId, options);
+
+      setIsCloning(false);
+      setShowCloneModal(false);
+
+      // Show success message
+      setSuccessMessage(`Decision cloned successfully as "${clonedDecision.name}"`);
+
+      // Navigate to the new cloned decision
+      // Note: In a real app, you'd use router.push or similar
+      window.location.href = `/decisions/${clonedDecision.id}`;
+    } catch (error) {
+      setIsCloning(false);
+      setSaveError(
+        error instanceof Error 
+          ? error.message 
+          : 'Failed to clone decision'
+      );
+    }
+  }, [draft, decisionId]);
+
+  // Handle clone modal close
+  const handleCloneCancel = useCallback(() => {
+    setShowCloneModal(false);
+  }, []);
+
+  /**
+   * Handle edit name button click
+   * Opens the edit name modal (legacy - kept for backward compatibility)
+   */
+  const handleOpenEditNameModal = useCallback(() => {
+    setShowEditNameModal(true);
+  }, []);
+
+  /**
+   * Handle inline title save
+   * Saves the decision name directly without modal
+   * Uses editDecisionName API endpoint dedicated for name updates
+   */
+  const handleInlineTitleSave = useCallback(
+    async (newName: string) => {
+      if (!draft) return;
+
+      setIsEditingName(true);
+      try {
+        // Use dedicated edit-name endpoint which supports name-only updates
+        const result = await decisionApiClient.editDecisionName(
+          draft.decisionId, 
+          newName,
+          userId
+        );
+        
+        // Update the draft with new name
+        setDraftMetadata({
+          name: result.name,
+          description: draft.metadata.description,
+          status: draft.metadata.status,
+        });
+
+        setSuccessMessage('Name updated');
+        setTimeout(() => {
+          setSuccessMessage(null);
+        }, 2000);
+      } catch (error) {
+        console.error('Failed to edit name:', error);
+        // Re-throw for the inline edit component to handle
+        throw error;
+      } finally {
+        setIsEditingName(false);
+      }
+    },
+    [draft, userId, setDraftMetadata]
+  );
+
+  /**
+   * Handle edit name confirmation (legacy modal)
+   */
+  const handleEditNameConfirm = useCallback(
+    async (newName: string) => {
+      if (!draft) return;
+
+      setIsEditingName(true);
+      try {
+        const result = await decisionApiClient.editDecisionName(draft.decisionId, newName);
+        
+        // Update the draft with new name
+        setDraftMetadata({
+          name: result.name,
+          description: draft.metadata.description,
+          status: draft.metadata.status,
+        });
+
+        setSuccessMessage('Decision name updated successfully');
+        setShowEditNameModal(false);
+        
+        // Invalidate list cache by refreshing
+        setTimeout(() => {
+          setSuccessMessage(null);
+        }, 3000);
+      } catch (error) {
+        console.error('Failed to edit name:', error);
+        setSaveError(error instanceof Error ? error.message : 'Failed to edit decision name');
+      } finally {
+        setIsEditingName(false);
+      }
+    },
+    [draft, setDraftMetadata]
+  );
+
+  /**
+   * Handle edit name modal close
+   */
+  const handleEditNameCancel = useCallback(() => {
+    setShowEditNameModal(false);
+  }, []);
+
+  /**
+   * Handle history button click
+   * Opens the audit history panel
+   */
+  const handleOpenHistory = useCallback(() => {
+    setShowHistoryPanel(true);
+  }, []);
+
+  /**
+   * Handle history panel close
+   */
+  const handleCloseHistory = useCallback(() => {
+    setShowHistoryPanel(false);
+  }, []);
+
+  /**
+   * Handle test button click
+   * Opens the test execution modal
+   */
+  const handleOpenTestModal = useCallback(() => {
+    setShowTestModal(true);
+    setTestResult(null);
+    setTestError(null);
+  }, []);
+
+  /**
+   * Handle test modal close
+   */
+  const handleCloseTestModal = useCallback(() => {
+    setShowTestModal(false);
+  }, []);
+
+  /**
+   * Handle test execution
+   * Executes the current draft definition with provided input
+   */
+  const handleTestExecute = useCallback(async (input: Record<string, unknown>, includeTrace: boolean) => {
+    if (!draft) return;
+
+    try {
+      setIsTesting(true);
+      setTestError(null);
+      setTestResult(null);
+
+      const result = await decisionApiClient.testDecision(
+        draft.definition,
+        input,
+        includeTrace
+      );
+
+      setTestResult(result);
+
+      // Show success message if valid
+      if (result.valid) {
+        setSuccessMessage('Test executed successfully!');
+        setTimeout(() => setSuccessMessage(null), 2000);
+      }
+    } catch (error) {
+      setTestError(
+        error instanceof Error ? error.message : 'Test execution failed'
+      );
+    } finally {
+      setIsTesting(false);
+    }
+  }, [draft]);
+
   // Loading state
   if (isLoadingDecision) {
     return (
@@ -387,13 +699,31 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
           isValidating={validation.isValidating}
           isSaving={isSaving}
           isPublishing={publishState.isPublishing}
+          isTesting={isTesting}
+          isDeactivating={isDeactivating}
+          canDeactivate={draft.metadata.status === 'published'}
+          isCloning={isCloning}
+          canClone={true}
+          isEditingName={isEditingName}
           disabled={readOnly}
           onChange={handleEditorChange}
           onValidate={handleManualValidate}
-          onSave={handleSaveDraft}
+          onSave={handleManualSave}
           onPublish={handlePublish}
+          onTest={handleOpenTestModal}
           onDiscard={handleDiscardChanges}
+          onDeactivate={handleDeactivate}
+          onClone={handleClone}
+          onEditName={handleOpenEditNameModal}
+          onHistory={handleOpenHistory}
           saveError={saveError}
+          isAutoSaveEnabled={isAutoSaveEnabled}
+          lastSavedAt={timeSinceLastSave}
+          onToggleAutoSave={toggleAutoSave}
+          // Inline editable title
+          decisionName={draft.metadata.name}
+          decisionStatus={draft.metadata.status}
+          onTitleSave={handleInlineTitleSave}
         />
       </div>
 
@@ -429,6 +759,52 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
         message={successMessage || ''}
         duration={3000}
         onDismiss={() => setSuccessMessage(null)}
+      />
+
+      {/* Test Execution Modal */}
+      <TestExecutionModal
+        isOpen={showTestModal}
+        isExecuting={isTesting}
+        result={testResult}
+        error={testError}
+        onExecute={handleTestExecute}
+        onClose={handleCloseTestModal}
+      />
+
+      {/* Deactivate Confirmation Modal */}
+      <DeactivateConfirmModal
+        isOpen={showDeactivateModal}
+        decision={draft}
+        isLoading={isDeactivating}
+        onConfirm={handleDeactivateConfirm}
+        onCancel={handleDeactivateCancel}
+      />
+
+      {/* Clone Decision Modal */}
+      <CloneDecisionModal
+        isOpen={showCloneModal}
+        decision={draft}
+        isLoading={isCloning}
+        onConfirm={handleCloneConfirm}
+        onCancel={handleCloneCancel}
+      />
+
+      {/* Edit Name Modal */}
+      <EditNameModal
+        isOpen={showEditNameModal}
+        decision={draft}
+        isLoading={isEditingName}
+        onConfirm={handleEditNameConfirm}
+        onCancel={handleEditNameCancel}
+      />
+
+      {/* Audit History Panel */}
+      <AuditHistoryPanel
+        isOpen={showHistoryPanel}
+        decisionId={decisionId}
+        decisionName={draft?.metadata?.name}
+        onClose={handleCloseHistory}
+        onFetchHistory={decisionApiClient.getDecisionHistory}
       />
     </div>
   );

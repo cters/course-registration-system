@@ -56,10 +56,10 @@ export const DecisionMetadataForm: React.FC<DecisionMetadataFormProps> = ({
           onChange={(e) => onNameChange(e.target.value)}
           disabled={disabled}
           placeholder="Enter decision name"
-          className={`w-full px-3 py-2 border rounded-md text-sm font-normal transition ${
+          className={`w-full px-3 py-2 border rounded-md text-sm font-normal transition text-black ${
             errors.name
-              ? 'border-red-500 bg-red-50 text-red-900'
-              : 'border-gray-300 text-gray-900'
+              ? 'border-red-500 bg-red-50'
+              : 'border-gray-300'
           } ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'hover:border-gray-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'}`}
         />
         {errors.name && (
@@ -85,10 +85,10 @@ export const DecisionMetadataForm: React.FC<DecisionMetadataFormProps> = ({
           disabled={disabled}
           placeholder="Enter decision description (optional)"
           rows={3}
-          className={`w-full px-3 py-2 border rounded-md text-sm font-normal transition resize-none ${
+          className={`w-full px-3 py-2 border rounded-md text-sm font-normal transition resize-none text-black ${
             errors.description
-              ? 'border-red-500 bg-red-50 text-red-900'
-              : 'border-gray-300 text-gray-900'
+              ? 'border-red-500 bg-red-50'
+              : 'border-gray-300'
           } ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'hover:border-gray-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'}`}
         />
         {errors.description && (
