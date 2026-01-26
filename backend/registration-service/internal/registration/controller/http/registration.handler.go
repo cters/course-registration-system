@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator"
+	"go.uber.org/zap"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/event"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
@@ -25,6 +26,7 @@ type RegistrationHandler struct {
 	cookieManager *auth.CookieManager         // Quản lý cookies
 	tokenManager  *auth.TokenManager          // Quản lý JWT tokens
 	eventBus      event.EventBus              // Gửi events tới client (real-time updates)
+	logger        *zap.Logger                 // Structured logging
 }
 
 // Enroll godoc
@@ -40,7 +42,7 @@ type RegistrationHandler struct {
 // @Failure 409 {object} response.APIError "Already registered"
 // @Router /registration/register [post]
 func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err error) {
-	// 🔑 Lấy token từ cookie hoặc Authorization header
+	// Lấy token từ cookie hoặc Authorization header
 	// Có thể fail nếu: Cookie không tồn tại, cookie corrupt, etc.
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
@@ -53,7 +55,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		}
 	}
 	
-	// 🔐 Parse JWT token để lấy claims (user info)
+	// Parse JWT token để lấy claims (user info)
 	// Extract: UserID, email, roles, exp, iat, etc.
 	tokenClaims, err := rh.tokenManager.ParseJwtTokenSubject(token)
 	if err != nil {
@@ -74,19 +76,25 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		}
 	}
 
+	// PRE-CHECK: Verify student is not already registered for this class
+	// This must happen synchronously in the handler so we can return error immediately
+	if status, err := rh.service.CheckUserRegisteredClass(ctx, req.ClassId, req.StudentId); err != nil || status != http.StatusOK {
+		return nil, response.NewConflictError(fmt.Sprintf("student %s already registered class %d", req.StudentId, req.ClassId))
+	}
+
 	go func(courseID int32, userID int32) {
 		// Background processing context
 		// Timeout: 10 giây (để prevent hang/zombie goroutines)
 		btx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		// 📢 Tạo event template (sẽ update status sau)
+		// Tạo event template (sẽ update status sau)
 		ev := event.RegistrationEvent{
 			CourseID:           courseID,
 			RegistrationStatus: "ENROLLED", // Default: success
 		}
 		
-		// 🔄 Gọi service layer - xử lý 6 phases (Phase 1-6)
+		// Gọi service layer - xử lý 3 phases (Phase 1-3)
 		// Nếu fail ở bất kì phase nào → set error status
 		err := rh.service.Enroll(btx, &req)
 		if err != nil {
@@ -94,14 +102,14 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 			ev.Error = err.Error()
 		}
 		
-		// 📤 Gửi event qua EventBus tới client
+		// Gửi event qua EventBus tới client
 		// EventBus maintain channel cho mỗi user
 		ch := rh.eventBus.GetChannel(userID)
 		select {
 		case ch <- ev:
-			// ✅ Event sent successfully
+			// Event sent successfully
 		default:
-			// ⚠️  Channel full hoặc client không listening
+			// Channel full hoặc client không listening
 			// Non-blocking: ignore, không error
 		}
 	}(req.CourseId, tokenClaims.UserID)
@@ -214,43 +222,65 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 		return
 	}
 
-	ch := rh.eventBus.GetChannel(tokenClaims.UserID)
-	defer rh.eventBus.RemoveChannel(tokenClaims.UserID)
+	userID := tokenClaims.UserID
+	ch := rh.eventBus.GetChannel(userID)
+	defer func() {
+		// 5.1 Cleanup: Phát hiện kết nối bị đóng, unsubscribe để giải phóng bộ nhớ
+		rh.eventBus.RemoveChannel(userID)
+	}()
 
 	w := ctx.Writer
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no") // Disable buffering for proxies
 	flusher, _ := w.(http.Flusher)
 
-	// Add 30-second timeout for SSE connection
-	timeout := time.NewTimer(30 * time.Second)
+	// 5.2 Timeout: 30 phút max để tránh zombie connection
+	timeout := time.NewTimer(30 * time.Minute)
 	defer timeout.Stop()
 
-	// Add heartbeat every 15 seconds to keep connection alive
-	heartbeat := time.NewTicker(15 * time.Second)
+	// Heartbeat mỗi 30 giây để giữ kết nối sống
+	heartbeat := time.NewTicker(30 * time.Second)
 	defer heartbeat.Stop()
 
 	for {
 		select {
+		// 5.1 Disconnection: Phát hiện kết nối bị đóng từ client
 		case <-ctx.Request.Context().Done():
+			// Log disconnection
+			rh.logger.Info("SSE connection closed by client",
+				zap.Int32("user_id", userID),
+			)
 			return
+
+		// 5.2 Timeout: Kết nối quá lâu không có hoạt động
 		case <-timeout.C:
-			// Connection timeout after 30 seconds without event
-			ctx.AbortWithStatusJSON(http.StatusGatewayTimeout, gin.H{
-				"error": "SSE connection timeout - no events received",
-			})
+			rh.logger.Info("SSE connection timeout after 30 minutes",
+				zap.Int32("user_id", userID),
+			)
+			// Send timeout event before closing
+			_, _ = fmt.Fprintf(w, "event: timeout\ndata: {\"error\": \"SSE connection timeout after 30 minutes, please reconnect\"}\n\n")
+			flusher.Flush()
 			return
+
+		// Heartbeat: Giữ kết nối sống và phát hiện disconnection
 		case <-heartbeat.C:
 			// Send heartbeat comment to keep connection alive
 			_, _ = fmt.Fprintf(w, ": heartbeat\n\n")
 			flusher.Flush()
+
+		// Event from EventBus
 		case event := <-ch:
-			timeout.Reset(30 * time.Second)  // Reset timeout when event arrives
+			// Reset timeout when event arrives
+			timeout.Reset(30 * time.Minute)
+			
 			data, _ := json.Marshal(event)
 			_, _ = fmt.Fprintf(w, "event: registration\ndata: %s\n\n", data)
 			flusher.Flush()
-			return  // Close connection after sending event
+			
+			// Don't close connection after event - allow continuous streaming
+			// This enables multiple events to be sent to the same client
 		}
 	}
 }
@@ -370,12 +400,14 @@ func NewRegistrationHandler(
 	cookieManager *auth.CookieManager,
 	tokenManager *auth.TokenManager,
 	eventBus event.EventBus,
+	logger *zap.Logger,
 ) *RegistrationHandler {
 	return &RegistrationHandler{
 		service:       service,
 		cookieManager: cookieManager,
 		tokenManager:  tokenManager,
 		eventBus:      eventBus,
+		logger:        logger,
 	}
 }
 
