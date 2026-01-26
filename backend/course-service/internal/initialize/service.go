@@ -56,6 +56,8 @@ func InitClass(
 	cacheExecutor *cache.AsyncCacheExecutor,
 ) *http.ClassHandler {
 	classRepo := repo.NewClassRepository(dbClients.WriteDB, dbClients.ReadDB)
+	studentCourseTermRepo := repo.NewStudentCourseTermRepository(dbClients.WriteDB, dbClients.ReadDB)
+	prerequisiteRepo := repo.NewPrerequisiteRepository(dbClients.WriteDB, dbClients.ReadDB)
 
 	// Initialize Auth Client
 	authClient, err := client.NewAuthClient(config.AuthServiceURL)
@@ -75,7 +77,7 @@ func InitClass(
 	}
 	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient, cacheExecutor)
 	
-	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, scheduleService, authClient, registrationClient, logger, redisClient, cacheExecutor)
+	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, scheduleService, authClient, registrationClient, logger, redisClient, cacheExecutor, studentCourseTermRepo, prerequisiteRepo)
 	handler := http.NewClassHandler(classService)
 	return handler
 }
