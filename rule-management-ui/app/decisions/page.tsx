@@ -11,11 +11,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   listDecisions, 
+  deleteDecision,
   type ListDecisionsParams, 
   type DecisionListItem,
   type PaginationMeta 
 } from '@/lib/api/decisionApiClient';
 import { Pagination } from '@/components/common/Pagination';
+import { DeleteConfirmModal } from '@/components/modals/DeleteConfirmModal';
 
 type SortField = 'name' | 'created_at' | 'updated_at';
 type SortOrder = 'asc' | 'desc';
@@ -34,6 +36,12 @@ export default function DecisionsListPage() {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Delete modal state
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [decisionToDelete, setDecisionToDelete] = useState<DecisionListItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteSuccess, setDeleteSuccess] = useState<string | null>(null);
 
   // Get params from URL
   const page = parseInt(searchParams.get('page') || '1', 10);
@@ -117,6 +125,37 @@ export default function DecisionsListPage() {
 
   const handleStatusFilter = (newStatus: 'active' | 'inactive' | null) => {
     updateParams({ status: newStatus, page: 1 });
+  };
+
+  // Delete handlers
+  const handleDeleteClick = (decision: DecisionListItem) => {
+    setDecisionToDelete(decision);
+    setDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!decisionToDelete) return;
+
+    setIsDeleting(true);
+    try {
+      await deleteDecision(decisionToDelete.id);
+      setDeleteSuccess(`Decision "${decisionToDelete.name}" deleted successfully`);
+      setDeleteModalOpen(false);
+      setDecisionToDelete(null);
+      // Refresh the list
+      fetchDecisions();
+      // Clear success message after 3 seconds
+      setTimeout(() => setDeleteSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete decision');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteModalOpen(false);
+    setDecisionToDelete(null);
   };
 
   // Format date
@@ -374,27 +413,48 @@ export default function DecisionsListPage() {
                         {decision.status || 'draft'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">
+                    {/* <td className="px-6 py-4 text-sm text-gray-500">
                       <div>{formatDate(decision.created_at)}</div>
                       <div className="text-xs text-gray-400">by {decision.created_by}</div>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">
                       <div>{formatDate(decision.last_updated_at)}</div>
                       <div className="text-xs text-gray-400">by {decision.last_updated_by}</div>
-                    </td>
+                    </td> */}
                     <td className="px-6 py-4 text-right text-sm font-medium">
-                      <Link
-                        href={`/decisions/${decision.id}/edit`}
-                        className="text-blue-600 hover:text-blue-800"
-                      >
-                        Edit
-                      </Link>
+                      <div className="flex items-center justify-end gap-3">
+                        <Link
+                          href={`/decisions/${decision.id}/edit`}
+                          className="text-blue-600 hover:text-blue-800"
+                        >
+                          Edit
+                        </Link>
+                        <button
+                          onClick={() => handleDeleteClick(decision)}
+                          className="text-red-600 hover:text-red-800"
+                          title="Delete decision"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
+
+          {/* Success message */}
+          {deleteSuccess && (
+            <div className="p-4 bg-green-50 border-t border-green-200">
+              <div className="flex items-center gap-2 text-green-700">
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+                <span>{deleteSuccess}</span>
+              </div>
+            </div>
+          )}
 
           {/* Pagination */}
           {!isLoading && decisions.length > 0 && (
@@ -410,6 +470,16 @@ export default function DecisionsListPage() {
           )}
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmModal
+        key={`${decisionToDelete?.id ?? 'none'}-${deleteModalOpen ? 'open' : 'closed'}`}
+        isOpen={deleteModalOpen}
+        decision={decisionToDelete}
+        isLoading={isDeleting}
+        onConfirm={handleDeleteConfirm}
+        onCancel={handleDeleteCancel}
+      />
     </div>
   );
 }

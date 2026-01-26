@@ -60,6 +60,7 @@ const encodePayload = (payload: DecisionGraphType): string => {
 export interface DecisionApiResponse {
   id: string;
   name: string;
+  key: string;
   description: string;
   payload: string; // Base64 encoded payload
   created_by: string;
@@ -79,6 +80,7 @@ export interface DecisionApiResponse {
 export interface DecisionApiResponseDecoded {
   id: string;
   name: string;
+  key: string;
   description: string;
   definition: DecisionGraphType; // Decoded payload
   created_by: string;
@@ -138,6 +140,7 @@ export interface PaginationMeta {
 export interface DecisionListItem {
   id: string;
   name: string;
+  key: string;
   description: string;
   status?: string;
   created_by: string;
@@ -189,6 +192,7 @@ export async function listDecisions(
     decisions: Array<{
       id: number;
       name: string;
+      key: string;
       description: string;
       status?: string;
       created_by: string;
@@ -208,6 +212,7 @@ export async function listDecisions(
     decisions: data.decisions.map((d) => ({
       id: String(d.id),
       name: d.name,
+      key: d.key,
       description: d.description,
       status: d.status,
       created_by: d.created_by,
@@ -345,6 +350,7 @@ export async function getDecision(decisionId: string): Promise<DecisionApiRespon
   return {
     id: data.id,
     name: data.name,
+    key: data.key,
     description: data.description,
     definition,
     created_by: data.created_by,
@@ -398,6 +404,7 @@ export async function updateDecision(
   return {
     id: data.id,
     name: data.name,
+    key: data.key,
     description: data.description,
     definition,
     created_by: data.created_by,
@@ -494,6 +501,7 @@ export async function publishDecision(
   return {
     id: data.id,
     name: data.name,
+    key: data.key,
     description: data.description,
     definition,
     created_by: data.created_by,
@@ -545,6 +553,7 @@ export async function createDecision(
   return {
     id: data.id,
     name: data.name,
+    key: data.key,
     description: data.description,
     definition,
     created_by: data.created_by,
@@ -677,6 +686,7 @@ export async function deactivateDecision(
   return {
     id: data.id,
     name: data.name,
+    key: data.key,
     description: data.description,
     definition: {} as DecisionGraphType, // Status-only response
     created_by: data.created_by,
@@ -735,6 +745,7 @@ export async function editDecisionName(
   return {
     id: data.id,
     name: data.name,
+    key: data.key,
     description: data.description,
     definition,
     created_by: data.created_by,
@@ -781,6 +792,7 @@ export async function cloneDecision(
   return {
     id: data.id,
     name: data.name,
+    key: data.key,
     description: data.description,
     definition,
     created_by: data.created_by,

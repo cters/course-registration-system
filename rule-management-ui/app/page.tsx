@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { deleteDecision } from '@/lib/api/decisionApiClient';
+import { DeleteConfirmModal, type DeleteDecisionInfo } from '@/components/modals/DeleteConfirmModal';
 
 interface Decision {
   id?: string | number;
@@ -22,6 +24,10 @@ export default function Home() {
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [isLoadingDecisions, setIsLoadingDecisions] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [decisionToDelete, setDecisionToDelete] = useState<DeleteDecisionInfo | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteSuccess, setDeleteSuccess] = useState<string | null>(null);
 
   // Debounce search input to avoid excessive API calls
   useEffect(() => {
@@ -33,72 +39,72 @@ export default function Home() {
   }, [searchName]);
 
   // Fetch decisions from API (server-side search)
-  useEffect(() => {
-    const fetchDecisions = async () => {
-      try {
-        setIsLoadingDecisions(true);
-        setError(null);
-        
-        const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || '';
-        const params = new URLSearchParams();
-        if (debouncedSearch.trim()) {
-          params.set('search', debouncedSearch.trim());
-        }
-        const queryString = params.toString();
-        const url = baseUrl 
-          ? `${baseUrl}/decisions${queryString ? `?${queryString}` : ''}`
-          : `/decisions${queryString ? `?${queryString}` : ''}`;
-        
-        const response = await fetch(url, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to fetch decisions');
-        }
-
-        const data = await response.json();
-
-        // Handle various response formats from backend
-        let decisionsList: Decision[] = [];
-        if (Array.isArray(data)) {
-          decisionsList = data;
-        } else if (data && typeof data === 'object') {
-          // Check for wrapped response format (status, message, data)
-          if (data.data && typeof data.data === 'object') {
-            const wrappedData = data.data;
-            if (Array.isArray(wrappedData)) {
-              decisionsList = wrappedData;
-            } else if (wrappedData.Decisions && Array.isArray(wrappedData.Decisions)) {
-              decisionsList = wrappedData.Decisions;
-            } else if (wrappedData.decisions && Array.isArray(wrappedData.decisions)) {
-              decisionsList = wrappedData.decisions;
-            }
-          }
-          // Direct response format (no wrapper)
-          else if (data.Decisions && Array.isArray(data.Decisions)) {
-            decisionsList = data.Decisions;
-          } else if (data.decisions && Array.isArray(data.decisions)) {
-            decisionsList = data.decisions;
-          }
-        }
-
-        // Ensure it's always an array
-        setDecisions(Array.isArray(decisionsList) ? decisionsList : []);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to fetch decisions';
-        setError(message);
-        console.error('Error fetching decisions:', err);
-      } finally {
-        setIsLoadingDecisions(false);
+  const fetchDecisions = useCallback(async () => {
+    try {
+      setIsLoadingDecisions(true);
+      setError(null);
+      
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+      const params = new URLSearchParams();
+      if (debouncedSearch.trim()) {
+        params.set('search', debouncedSearch.trim());
       }
-    };
+      const queryString = params.toString();
+      const url = baseUrl 
+        ? `${baseUrl}/decisions${queryString ? `?${queryString}` : ''}`
+        : `/decisions${queryString ? `?${queryString}` : ''}`;
+      
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
 
-    fetchDecisions();
+      if (!response.ok) {
+        throw new Error('Failed to fetch decisions');
+      }
+
+      const data = await response.json();
+
+      // Handle various response formats from backend
+      let decisionsList: Decision[] = [];
+      if (Array.isArray(data)) {
+        decisionsList = data;
+      } else if (data && typeof data === 'object') {
+        // Check for wrapped response format (status, message, data)
+        if (data.data && typeof data.data === 'object') {
+          const wrappedData = data.data;
+          if (Array.isArray(wrappedData)) {
+            decisionsList = wrappedData;
+          } else if (wrappedData.Decisions && Array.isArray(wrappedData.Decisions)) {
+            decisionsList = wrappedData.Decisions;
+          } else if (wrappedData.decisions && Array.isArray(wrappedData.decisions)) {
+            decisionsList = wrappedData.decisions;
+          }
+        }
+        // Direct response format (no wrapper)
+        else if (data.Decisions && Array.isArray(data.Decisions)) {
+          decisionsList = data.Decisions;
+        } else if (data.decisions && Array.isArray(data.decisions)) {
+          decisionsList = data.decisions;
+        }
+      }
+
+      // Ensure it's always an array
+      setDecisions(Array.isArray(decisionsList) ? decisionsList : []);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to fetch decisions';
+      setError(message);
+      console.error('Error fetching decisions:', err);
+    } finally {
+      setIsLoadingDecisions(false);
+    }
   }, [debouncedSearch]);
+
+  useEffect(() => {
+    fetchDecisions();
+  }, [fetchDecisions]);
 
   const handleSearchKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && searchName.trim()) {
@@ -113,6 +119,40 @@ export default function Home() {
 
   const handleDecisionClick = (id: string) => {
     router.push(`/decisions/${id}/edit`);
+  };
+
+  const handleDeleteClick = (decision: Decision) => {
+    if (!decision.id) return;
+    setDecisionToDelete({
+      id: String(decision.id),
+      name: decision.name || 'Unnamed',
+      status: decision.status,
+      created_by: decision.createdBy,
+    });
+    setDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!decisionToDelete) return;
+
+    setIsDeleting(true);
+    try {
+      await deleteDecision(decisionToDelete.id);
+      setDeleteSuccess(`Decision "${decisionToDelete.name}" deleted successfully`);
+      setDeleteModalOpen(false);
+      setDecisionToDelete(null);
+      await fetchDecisions();
+      setTimeout(() => setDeleteSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete decision');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteModalOpen(false);
+    setDecisionToDelete(null);
   };
 
   const getStatusBadgeColor = (status: string) => {
@@ -269,6 +309,13 @@ export default function Home() {
                           >
                             Edit
                           </button>
+                          <button
+                            onClick={() => handleDeleteClick(decision)}
+                            className="px-4 py-1.5 bg-red-600 text-white text-sm rounded-md font-medium hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 transition-colors"
+                            aria-label={`Delete decision: ${decisionName}`}
+                          >
+                            Delete
+                          </button>
                         </div>
                       </div>
                     </li>
@@ -277,6 +324,17 @@ export default function Home() {
               </ul>
             )}
           </section>
+
+          {deleteSuccess && (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4" role="status" aria-live="polite">
+              <div className="flex items-start gap-3">
+                <svg className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+                <p className="text-sm text-green-800">{deleteSuccess}</p>
+              </div>
+            </div>
+          )}
 
           {/* Help tip */}
           <aside className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3" aria-label="Helpful tip">
@@ -289,6 +347,15 @@ export default function Home() {
           </aside>
         </div>
       </main>
+
+      <DeleteConfirmModal
+        key={`${decisionToDelete?.id ?? 'none'}-${deleteModalOpen ? 'open' : 'closed'}`}
+        isOpen={deleteModalOpen}
+        decision={decisionToDelete}
+        isLoading={isDeleting}
+        onConfirm={handleDeleteConfirm}
+        onCancel={handleDeleteCancel}
+      />
     </div>
   );
 }

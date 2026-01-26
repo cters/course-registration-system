@@ -2,17 +2,20 @@
  * Decision Editor Panel
  * 
  * Layout component combining:
+ * - Fact Dictionary sidebar (left, collapsible)
  * - Editor toolbar with action buttons
  * - JDM Editor wrapper
- * - Validation sidebar with error/warning display
+ * - Validation sidebar (right, collapsible)
  */
 
 'use client';
 
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import JdmEditorWrapper from '@/components/editor/JdmEditorWrapper';
 import { ValidationSidebar } from '@/components/editor/ValidationSidebar';
 import { EditorToolbar } from '@/components/editor/EditorToolbar';
+import { FactSidebar } from '@/components/facts/FactSidebar';
+import { ENROLLMENT_FACT_DICTIONARY } from '@/lib/types/fact-dictionary.types';
 import type {
   DecisionGraphType,
   ValidationError,
@@ -86,6 +89,25 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
   onEditName,
   onHistory,
 }) => {
+  // Sidebar visibility state
+  const [isFactSidebarVisible, setIsFactSidebarVisible] = useState(true);
+  const [isValidationSidebarVisible, setIsValidationSidebarVisible] = useState(true);
+
+  // Sidebar toggle handlers
+  const handleToggleFactSidebar = useCallback(() => {
+    setIsFactSidebarVisible(prev => !prev);
+  }, []);
+
+  const handleToggleValidationSidebar = useCallback(() => {
+    setIsValidationSidebarVisible(prev => !prev);
+  }, []);
+
+  // Track last copied variable path (for potential future use)
+  const [lastCopiedPath, setLastCopiedPath] = useState<string | null>(null);
+  const handleVariableCopied = useCallback((path: string) => {
+    setLastCopiedPath(path);
+  }, []);
+
   const hasErrors = validationErrors.length > 0;
   
   // Determine publish button disable reason
@@ -114,7 +136,7 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
 
   return (
     <div className="w-full h-full flex flex-col flex-1 min-h-0 bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-      {/* 
+      {/*
         Toolbar: Fixed height, doesn't participate in flex
         flex-shrink-0: Prevents compression even with min-h-0 on parent
       */}
@@ -142,6 +164,11 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
           decisionName={decisionName}
           decisionStatus={decisionStatus}
           onTitleSave={onTitleSave}
+          // Sidebar toggles
+          isFactSidebarVisible={isFactSidebarVisible}
+          isValidationSidebarVisible={isValidationSidebarVisible}
+          onToggleFactSidebar={handleToggleFactSidebar}
+          onToggleValidationSidebar={handleToggleValidationSidebar}
           // Callbacks
           onValidate={onValidate}
           onSave={onSave}
@@ -155,7 +182,7 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
         />
       </div>
 
-      {/* 
+      {/*
         Main content area: Takes remaining space after toolbar
         flex-1: Grows to fill available space
         min-h-0: Critical! Allows flex children to shrink below content height
@@ -163,12 +190,29 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
       */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* 
+          Fact Dictionary sidebar (left):
+          w-72: Fixed width (288px ~ 25% of typical editor width)
+          overflow-auto: Scrolls if content exceeds height
+          flex-shrink-0: Doesn't shrink below its width
+          Collapsible via isFactSidebarVisible state
+        */}
+        {isFactSidebarVisible && (
+          <div className="w-72 overflow-hidden bg-white border-r border-gray-200 flex-shrink-0 transition-all duration-200">
+            <FactSidebar
+              dictionary={ENROLLMENT_FACT_DICTIONARY}
+              onVariableCopied={handleVariableCopied}
+              className="h-full"
+            />
+          </div>
+        )}
+
+        {/* 
           Editor container: 
           flex-1: Takes most of the space
           min-h-0: Allows children (DecisionGraph) to properly flex
           overflow-hidden: Prevents horizontal scroll
         */}
-        <div className="w-full flex-1 min-h-0 overflow-hidden border-r border-gray-200">
+        <div className="flex-1 min-h-0 overflow-hidden">
           <JdmEditorWrapper
             value={definition}
             onChange={onChange}
@@ -177,19 +221,22 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
         </div>
 
         {/* 
-          Validation sidebar:
+          Validation sidebar (right):
           w-80: Fixed width
           overflow-auto: Scrolls if content exceeds height
           flex-shrink-0: Doesn't shrink below its width
+          Collapsible via isValidationSidebarVisible state
         */}
-        <div className="w-80 overflow-auto bg-gray-50 border-l border-gray-200 flex-shrink-0">
-          <ValidationSidebar
-            errors={validationErrors}
-            warnings={validationWarnings}
-            isValidating={isValidating}
-            isDirty={isDirty}
-          />
-        </div>
+        {isValidationSidebarVisible && (
+          <div className="w-80 overflow-auto bg-gray-50 border-l border-gray-200 flex-shrink-0 transition-all duration-200">
+            <ValidationSidebar
+              errors={validationErrors}
+              warnings={validationWarnings}
+              isValidating={isValidating}
+              isDirty={isDirty}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
