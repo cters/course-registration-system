@@ -47,6 +47,8 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	classRepo := courseinfra.NewClassRepository(dbConn, dbConn)
 	scheduleRepo := courseinfra.NewScheduleRepository(dbConn, dbConn)
 	subjectRepo := courseinfra.NewSubjectRepository(dbConn, dbConn)
+	studentCourseTermRepo := courseinfra.NewStudentCourseTermRepository(dbConn, dbConn)
+	prerequisiteRepo := courseinfra.NewPrerequisiteRepository(dbConn, dbConn)
 	classDomainSvc := coursedomainsvc.NewClassDomainService()
 	asyncExecutor := cache.NewAsyncExecutor(10, 100*time.Millisecond, zap.NewNop())
 
@@ -71,7 +73,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	courseInfoService := courseappsvc.CourseInfoImpl(courseRepo, asyncExecutor, subjectRepo, cfg, logger, redisClient)
 	courseAdminService := courseappsvc.CourseAdminImpl(courseRepo, subjectRepo, cfg, logger, redisClient, asyncExecutor)
 	scheduleService := courseappsvc.ScheduleServiceImpl(scheduleRepo, mockRegistrationClient, logger, redisClient, asyncExecutor)
-	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, scheduleService, mockAuthClient, mockRegistrationClient, logger, redisClient, asyncExecutor)
+	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, scheduleService, mockAuthClient, mockRegistrationClient, logger, redisClient, asyncExecutor, studentCourseTermRepo, prerequisiteRepo)
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{SecretKey: "test-secret", TokenExpiration: 15 * time.Minute})
