@@ -8,7 +8,7 @@ volumes:
   postgres_registration:
   redis_data:
   redis_sentinel_data:
-  postgres_flowable:
+  # postgres_flowable:
 
 services:
   nginx:
@@ -236,49 +236,49 @@ services:
     networks:
       - local-networks
 
-  flowable-rest:
-    image: flowable/flowable-rest:7.2.0
-    container_name: flowable_rest
-    ports:
-      - "8080:8080"
-    environment:
-      - SERVER_PORT=8080
-      - SPRING_DATASOURCE_DRIVER-CLASS-NAME=org.postgresql.Driver
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-flowable:5432/flowable_db
-      - SPRING_DATASOURCE_USERNAME=flowable_user
-      - SPRING_DATASOURCE_PASSWORD=flowable_pass
-      - FLOWABLE_COMMON_APP_IDM-ADMIN_USER=admin
-      - FLOWABLE_COMMON_APP_IDM-ADMIN_PASSWORD=test
-      - FLOWABLE_REST_APP_CORS_ENABLED=true
-      - FLOWABLE_REST_APP_CORS_ALLOW_CREDENTIALS=true
-      - FLOWABLE_REST_APP_CORS_ALLOWED_ORIGINS=http://localhost:3000
-      - FLOWABLE_REST_APP_CORS_ALLOWED_HEADERS=*
-      - FLOWABLE_REST_APP_CORS_ALLOWED_METHODS=GET,POST,PUT,PATCH,DELETE,OPTIONS
-      - FLOWABLE_REST_APP_CORS_EXPOSED_HEADERS=Location
-    depends_on:
-      postgres-flowable:
-        condition: service_healthy
-    networks:
-      - local-networks
+  # flowable-rest:
+  #   image: flowable/flowable-rest:7.2.0
+  #   container_name: flowable_rest
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     - SERVER_PORT=8080
+  #     - SPRING_DATASOURCE_DRIVER-CLASS-NAME=org.postgresql.Driver
+  #     - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-flowable:5432/flowable_db
+  #     - SPRING_DATASOURCE_USERNAME=flowable_user
+  #     - SPRING_DATASOURCE_PASSWORD=flowable_pass
+  #     - FLOWABLE_COMMON_APP_IDM-ADMIN_USER=admin
+  #     - FLOWABLE_COMMON_APP_IDM-ADMIN_PASSWORD=test
+  #     - FLOWABLE_REST_APP_CORS_ENABLED=true
+  #     - FLOWABLE_REST_APP_CORS_ALLOW_CREDENTIALS=true
+  #     - FLOWABLE_REST_APP_CORS_ALLOWED_ORIGINS=http://localhost:3000
+  #     - FLOWABLE_REST_APP_CORS_ALLOWED_HEADERS=*
+  #     - FLOWABLE_REST_APP_CORS_ALLOWED_METHODS=GET,POST,PUT,PATCH,DELETE,OPTIONS
+  #     - FLOWABLE_REST_APP_CORS_EXPOSED_HEADERS=Location
+  #   depends_on:
+  #     postgres-flowable:
+  #       condition: service_healthy
+  #   networks:
+  #     - local-networks
 
-  postgres-flowable:
-    image: postgres:18.0
-    container_name: postgres_flowable
-    environment:
-      POSTGRES_USER: flowable_user
-      POSTGRES_PASSWORD: flowable_pass
-      POSTGRES_DB: flowable_db
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U flowable_user"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-    ports:
-      - "5435:5432"
-    volumes:
-      - postgres_flowable:/var/lib/postgresql/18/docker
-    networks:
-      - local-networks
+  # postgres-flowable:
+  #   image: postgres:18.0
+  #   container_name: postgres_flowable
+  #   environment:
+  #     POSTGRES_USER: flowable_user
+  #     POSTGRES_PASSWORD: flowable_pass
+  #     POSTGRES_DB: flowable_db
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U flowable_user"]
+  #     interval: 5s
+  #     timeout: 3s
+  #     retries: 5
+  #   ports:
+  #     - "5435:5432"
+  #   volumes:
+  #     - postgres_flowable:/var/lib/postgresql/18/docker
+  #   networks:
+  #     - local-networks
 
   postgres-init-auth:
       image: kng1259/crs-goose:0.0.1-refactor
@@ -343,6 +343,27 @@ services:
     networks:
       - local-networks
 
+  postgres-init-decision:
+    image: kng1259/crs-goose:0.0.1-refactor
+    container_name: postgres_init_decision
+    restart: "no"
+    depends_on:
+      postgres-decision:
+        condition: service_healthy
+    command:
+      [
+        "goose",
+        "-dir",
+        "/migrations/decision",
+        "postgres",
+        "host=postgres-decision port=5432 user=decision_user password=decision_pass dbname=decision_db sslmode=disable",
+        "up",
+      ]
+    volumes:
+      - ./backend/decision-service/internal/decision/infrastructure/persistence/decision/schema:/migrations/decision
+    networks:
+      - local-networks
+
   postgres-seed-data:
     image: postgres:18.0
     container_name: postgres_seed_data
@@ -353,6 +374,8 @@ services:
       postgres-init-course:
         condition: service_completed_successfully
       postgres-init-registration:
+        condition: service_completed_successfully
+      postgres-init-decision:
         condition: service_completed_successfully
     volumes:
       - ./loadtesting/faker/data:/data
