@@ -7,8 +7,11 @@ import (
 )
 
 type RegistrationPeriodService interface {
-	// Lấy hết danh sách đợt đăng ký
-	GetRegistrationPeriods(ctx context.Context) ([]*dto.RegistrationPeriodsRes, error)
+	// Lấy hết danh sách đợt đăng ký với hỗ trợ lọc và phân trang
+	GetRegistrationPeriodsWithFilter(ctx context.Context, filter *dto.GetRegistrationPeriodsFilterReq) (*dto.PaginatedRegistrationPeriodsRes, error)
+
+	// Lấy hết danh sách đợt đăng ký, optionally filtered by active status (deprecated, use GetRegistrationPeriodsWithFilter)
+	GetRegistrationPeriods(ctx context.Context, isActive *bool) ([]*dto.RegistrationPeriodsRes, error)
 
 	// Tạo đợt đăng ký
 	CreateRegistrationPeriod(ctx context.Context, req *dto.CreateRegistrationPeriodReq) (*dto.RegistrationPeriodsRes, error)

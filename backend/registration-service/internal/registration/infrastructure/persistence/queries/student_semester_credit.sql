@@ -84,6 +84,16 @@ DO UPDATE SET
 WHERE 
     (go_student_semester_credit.total_credits + EXCLUDED.total_credits) <= go_student_semester_credit.max_credits;
 
+-- name: IncrementStudentCredits :exec
+INSERT INTO go_student_semester_credit 
+    (student_id, semester_id, total_credits, max_credits, created_at, updated_at)
+VALUES 
+    ($1, $2, $3, $4, NOW(), NOW())
+ON CONFLICT (student_id, semester_id) 
+DO UPDATE SET 
+    total_credits = go_student_semester_credit.total_credits + EXCLUDED.total_credits,
+    updated_at = NOW();
+
 -- name: AtomicDecrementStudentCredits :execrows
 UPDATE go_student_semester_credit
 SET 

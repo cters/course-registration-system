@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/saga"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/enrollment"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	domainerrors "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/errors"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/schedule"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
-	infraService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/service"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
@@ -34,12 +34,18 @@ type registrationService struct {
 	redisClient       *redis.Client
 	courseClient      course.CourseServiceClient
 	authClient        authproto.AuthServiceClient
-	validationService service.RegistrationValidationService
-	dmnService        infraService.RegistrationDMNService
 	cacheService      service.CacheService
 	singleflightGroup singleflight.Group
 	logChan           chan *entity.RegistrationLog
+	
+	// Schedule Conflict Service - detects schedule conflicts
+	conflictService   *schedule.ConflictService
+
+	// Soft Rule Evaluator - evaluates policy-based rules via JDM
+	softRuleEvaluator service.SoftRuleEvaluator
 }
+
+const logChannelBufferSize = 1000
 
 // GetRegistrationResults implements RegistrationService.
 func (r *registrationService) GetRegistrationResults(ctx context.Context, periodID int32) ([]*dto.RegistrationResult, error) {
@@ -75,312 +81,410 @@ func (r *registrationService) CheckUserRegisteredClass(ctx context.Context, clas
 }
 
 // Enroll đăng ký một sinh viên vào một lớp học.
-func (r *registrationService) Enroll(ctx context.Context, regisReq *dto.RegisterClassReq) error {
+//
+// ENROLLMENT FLOW:
+// ┌─────────────────────────────────────────────────────────────────────────┐
+// │ 1. Build Snapshot (I/O)                                                 │
+// │    └── Fetch all data needed for decision making                        │
+// │                                                                         │
+// │ 2. Evaluate HARD RULES (Pure, Fast, Non-overridable)                   │
+// │    ├── checkPrerequisite() - O(1) bitmask check                        │
+// │    ├── checkScheduleConflict() - overlap detection                      │
+// │    └── FAIL FAST if any hard rule violated                             │
+// │                                                                         │
+// │ 3. Evaluate SOFT RULES (JDM, Policy-based)                             │
+// │    ├── Build DecisionContext                                            │
+// │    ├── Call Decision Service (JDM)                                      │
+// │    └── Return ALLOW / DENY / ALLOW_WITH_WARNING                        │
+// │                                                                         │
+// │ 4. Execute Saga (if approved)                                          │
+// └─────────────────────────────────────────────────────────────────────────┘
+
+func (r *registrationService) Enroll(ctx context.Context, req *dto.RegisterClassReq) error {
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 1: INPUT VALIDATION
+	// PHASE 1 — SNAPSHOT CONSTRUCTION (I/O Allowed)
 	// ════════════════════════════════════════════════════════════════════════
-	if regisReq == nil {
-		return response.NewValidationError("payload are required")
+	snapshot, err := r.buildEnrollmentSnapshot(ctx, req)
+	if err != nil {
+		return err 
 	}
 
-	if regisReq.RegistrationDate.IsZero() {
-		regisReq.RegistrationDate = time.Now()
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 2 — HARD RULES EVALUATION (Pure, Deterministic, Non-overridable)
+	// Hard rules are system invariants that CANNOT be bypassed by JDM
+	// ════════════════════════════════════════════════════════════════════════
+	hardResult := r.evaluateHardRules(ctx, snapshot, req)
+	if !hardResult.Passed {
+		return r.buildHardRuleError(hardResult)
 	}
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 2: PARALLEL DATA FETCHING (Period & Class Info)
+	// PHASE 3 — SOFT RULES EVALUATION (JDM)
 	// ════════════════════════════════════════════════════════════════════════
+	var softResult enrollment.SoftRuleResult
+	
+	if r.softRuleEvaluator == nil {
+		// Soft rule evaluator not configured - bypass soft rules, just ALLOW
+		r.logger.Debug("Soft rule evaluator not configured - skipping soft rules evaluation")
+		softResult = enrollment.NewSoftRuleResultAllow()
+	} else {
+		// Soft rule evaluator configured - evaluate via JDM
+		var err error
+		softResult, err = r.evaluateSoftRules(ctx, snapshot, req)
+		if err != nil {
+			r.logger.Error("Soft rule evaluation failed",
+				zap.String("student_id", snapshot.StudentID),
+				zap.Error(err),
+			)
+			// Graceful degradation: allow enrollment if JDM evaluation fails
+			softResult = enrollment.NewSoftRuleResultAllow()
+		}
+	}
+
+	if softResult.IsDenied() {
+		return r.buildSoftRuleError(softResult)
+	}
+
+	// Return warnings if any
+	// if softResult.HasWarnings() {}
+
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 4 — EXECUTION (DB Transaction)
+	// Only reached if both hard and soft rules pass
+	// ════════════════════════════════════════════════════════════════════════
+	return r.executeEnrollmentTx(ctx, snapshot, req)
+}
+
+// executeEnrollmentTx performs the actual enrollment using a single DB transaction
+func (r *registrationService) executeEnrollmentTx(ctx context.Context, snapshot *enrollment.EnrollmentSnapshot, req *dto.RegisterClassReq) error {
+	// Get period info for transaction input
+	periodInfo, err := r.cacheService.GetPeriodInfo(ctx, req.PeriodId)
+	if err != nil {
+		return response.NewInternalServerError(fmt.Errorf("get period info: %w", err))
+	}
+
+	// Execute enrollment in single ACID transaction
+	txInput := &repository.EnrollmentTxInput{
+		StudentID:      req.StudentId,
+		ClassID:        req.ClassId,
+		CourseID:       req.CourseId,
+		PeriodID:       req.PeriodId,
+		SemesterID:     periodInfo.SemesterID,
+		SubjectID:      snapshot.CourseID,
+		SubjectCredits: int32(snapshot.SubjectCredits),
+		MaxCredits:     int32(snapshot.MaxAllowedCredits),
+		GroupClass:     req.GroupClass,
+		TheoryCapacity: int32(snapshot.TheoryCapacity),
+	}
+
+	txResult, err := r.regisRepo.ExecuteEnrollmentTx(ctx, txInput)
+	if err != nil {
+		r.logger.Error(
+			"Enrollment transaction failed",
+			zap.String("student_id", req.StudentId),
+			zap.Int32("class_id", req.ClassId),
+			zap.Error(err),
+		)
+
+		// Map domain errors to HTTP responses
+		if errors.Is(err, domainerrors.ErrClassFull) {
+			return response.NewConflictError("Class is full or unavailable")
+		}
+
+		return response.NewInternalServerError(fmt.Errorf("enrollment failed: %w", err))
+	}
+
+	// Success - audit log
+	select {
+	case r.logChan <- &entity.RegistrationLog{
+		RegistrationID: txResult.RegistrationID,
+		Action:         fmt.Sprintf("Enroll %s - Class %d, Group %s", snapshot.CourseID, req.ClassId, req.GroupClass),
+	}:
+	default:
+		r.logger.Warn("Log channel full, dropping log", zap.Int32("registration_id", txResult.RegistrationID))
+	}
+
+	return nil
+}
+
+// buildEnrollmentSnapshot builds an immutable EnrollmentSnapshot from external services
+// This is PHASE 1 - I/O is allowed here
+func (r *registrationService) buildEnrollmentSnapshot(ctx context.Context, req *dto.RegisterClassReq) (*enrollment.EnrollmentSnapshot, error) {
+	r.logger.Debug("=== SNAPSHOT BUILD START ===",
+		zap.String("student_id", req.StudentId),
+		zap.Int32("class_id", req.ClassId),
+		zap.Int32("period_id", req.PeriodId),
+	)
+	
+	if req.RegistrationDate.IsZero() {
+		req.RegistrationDate = time.Now()
+	}
+
 	var (
-		periodInfo *entity.RegistrationPeriods
-		// registeredClassIDs []int32
-		classResp *course.GetClassFactResponse
-		// currentRegsSemester []*entity.Registration // dùng cho credit check
+		enrollmentFacts  *course.GetEnrollmentFactsResponse
+		studentFacts     *authproto.GetStudentEnrollmentFactsResponse
+		existingClassIDs []int32
 	)
 
-	// Call 1: Lấy thông tin enrollment của sinh viên từ Auth Service
-	// Dữ liệu cần thiết: academic year, student type, max credits, English certificate
-	// Lỗi không thể recover → trả về lỗi internal server
-		// enrollmentFacts, err := r.authClient.GetStudentEnrollmentFacts(ctx, &authproto.GetStudentEnrollmentFactsRequest{
-	// 	StudentId: regisReq.StudentId,
-	// })
-	// if err != nil {
-	// 	r.logger.Error("GetStudentEnrollmentFacts failed",
-	// 		zap.String("student_id", regisReq.StudentId),
-	// 		zap.Error(err),
-	// 	)
-	// 	return response.NewInternalServerError(fmt.Errorf("failed to get student enrollment facts: %w", err))
-	// }
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 1a: Fetch existing registrations FIRST (local DB, fast)
+	// This is needed as input for GetEnrollmentFacts
+	// ════════════════════════════════════════════════════════════════════════
+	r.logger.Debug("Phase 1a: Fetching existing registrations from DB")
+	existingRegs, err := r.regisRepo.GetRegistrationsByStudentIdAndPeriodId(ctx, req.StudentId, req.PeriodId)
+	if err != nil {
+		r.logger.Error("Phase 1a FAILED: GetRegistrationsByStudentIdAndPeriodId failed",
+			zap.String("student_id", req.StudentId),
+			zap.Int32("period_id", req.PeriodId),
+			zap.Error(err),
+		)
+		return nil, fmt.Errorf("get existing registrations: %w", err)
+	}
+	r.logger.Debug("Phase 1a SUCCESS: Fetched existing registrations",
+		zap.Int("count", len(existingRegs)),
+		zap.Any("existing_class_ids", existingClassIDs),
+	)
+	
+	existingClassIDs = make([]int32, 0, len(existingRegs))
+	for _, reg := range existingRegs {
+		existingClassIDs = append(existingClassIDs, reg.ClassID)
+	}
 
-	// // Extract facts for later use
-	// hasEnglishCertificate := enrollmentFacts.Facts.HasEnglishCertificate
-	// studentAcademicYear := enrollmentFacts.Facts.AcademicYear
-	// studentType := enrollmentFacts.Facts.StudentType
-	// studentMaxCredits := enrollmentFacts.Facts.MaxCredits // Reserved for future use in credit validatio
-
-	// Khởi tạo Error group
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 1b: Parallel fetch external services (now we have existingClassIDs)
+	// ════════════════════════════════════════════════════════════════════════
+	r.logger.Debug("Phase 1b: Starting parallel fetch from Auth & Course services")
 	g, gCtx := errgroup.WithContext(ctx)
 
+	// Fetch student facts from Auth Service (gRPC)
 	g.Go(func() error {
-		v, err, _ := r.singleflightGroup.Do(fmt.Sprintf("period: %d", regisReq.PeriodId), func() (interface{}, error) {
-			// Use cache service to get period info with caching
-			periodInfo, err := r.cacheService.GetPeriodInfo(gCtx, regisReq.PeriodId)
-			if err != nil {
-				return nil, fmt.Errorf("get period failed: %w", err)
-			}
-			return periodInfo, nil
+		r.logger.Debug("Phase 1b-Auth: Fetching from Auth Service",
+			zap.String("student_id", req.StudentId),
+		)
+		resp, fetchErr := r.authClient.GetStudentEnrollmentFacts(gCtx, &authproto.GetStudentEnrollmentFactsRequest{
+			StudentId: req.StudentId,
 		})
-		if err != nil {
-			return err
+		if fetchErr != nil {
+			r.logger.Error("Phase 1b-Auth FAILED",
+				zap.String("student_id", req.StudentId),
+				zap.Error(fetchErr),
+			)
+			return response.NewInternalServerError(fmt.Errorf("failed to get student enrollment facts: %w", fetchErr))
 		}
-		if v == nil {
-			return fmt.Errorf("period info response is nil")
-		}
-		var ok bool
-		periodInfo, ok = v.(*entity.RegistrationPeriods)
-		if !ok {
-			return fmt.Errorf("invalid period info response type: expected *entity.RegistrationPeriods, got %T", v)
-		}
+		r.logger.Debug("Phase 1b-Auth SUCCESS",
+			zap.String("student_type", resp.Facts.StudentType),
+			zap.Int32("max_credits", resp.Facts.MaxCredits),
+		)
+		studentFacts = resp
 		return nil
 	})
 
+	// Combines: ClassFact + StudentPassedMask + SubjectPrereqMask + RegisteringSubjectsMask
 	g.Go(func() error {
-		v, err, _ := r.singleflightGroup.Do(fmt.Sprintf("class:%d", regisReq.ClassId), func() (interface{}, error) {
-			// Use cache service to get class fact with caching
-			classResp, err := r.cacheService.GetClassFact(gCtx, regisReq.ClassId)
-			if err != nil {
-				return nil, fmt.Errorf("get class fact failed: %w", err)
-			}
-			return classResp, nil
+		r.logger.Debug("Phase 1b-Course: Fetching from Course Service",
+			zap.String("student_id", req.StudentId),
+			zap.Int32("class_id", req.ClassId),
+			zap.Int("existing_class_count", len(existingClassIDs)),
+		)
+		resp, fetchErr := r.courseClient.GetEnrollmentFacts(gCtx, &course.GetEnrollmentFactsRequest{
+			StudentId:        req.StudentId,
+			ClassId:          req.ClassId,
+			ExistingClassIds: existingClassIDs, // Pass existing registrations for RegisteringSubjectsMask
 		})
-		if err != nil {
-			return fmt.Errorf("get class fact: %w", err)
+		if fetchErr != nil {
+			r.logger.Error("Phase 1b-Course FAILED",
+				zap.String("student_id", req.StudentId),
+				zap.Int32("class_id", req.ClassId),
+				zap.Error(fetchErr),
+			)
+			return fmt.Errorf("get enrollment facts: %w", fetchErr)
 		}
-		if v == nil {
-			return fmt.Errorf("class fact response is nil")
-		}
-		var ok bool
-		classResp, ok = v.(*course.GetClassFactResponse)
-		if !ok {
-			return fmt.Errorf("invalid class fact response type: expected *course.GetClassFactResponse, got %T", v)
-		}
+		r.logger.Debug("Phase 1b-Course SUCCESS",
+			zap.String("subject_id", resp.SubjectId),
+			zap.Int32("subject_credits", resp.SubjectCredits),
+			zap.Uint64("required_mask", resp.RequiredMask),
+			zap.Uint64("parallel_mask", resp.ParallelMask),
+		)
+		enrollmentFacts = resp
 		return nil
 	})
 
 	if err := g.Wait(); err != nil {
-		return err
+		r.logger.Error("Phase 1b FAILED: Parallel fetch failed", zap.Error(err))
+		return nil, err
 	}
-
-	if classResp == nil {
-		return response.NewInternalServerError(fmt.Errorf("class information not available"))
-	}
-	if periodInfo == nil {
-		return response.NewInternalServerError(fmt.Errorf("registration period not available"))
-	}
-
-	subjectCredits := int32(classResp.SubjectCredits)
-	subjectID := classResp.SubjectID
-	// subjectLevel := classResp.SubjectLevel
-
-	// Get course prerequisite information via batch call to course service
-	// prerequisiteInfo, err := r.courseClient.GetStudentPrerequisiteInfo(ctx, &course.GetStudentPrerequisiteInfoRequest{
-	// 	StudentId: regisReq.StudentId,
-	// 	SubjectId: subjectID,
-	// })
-	// if err != nil {
-	// 	r.logger.Error("GetStudentPrerequisiteInfo failed",
-	// 		zap.String("student_id", regisReq.StudentId),
-	// 		zap.Error(err),
-	// 	)
-	// 	return response.NewInternalServerError(fmt.Errorf("failed to get prerequisite info: %w", err))
-	// }
-
-	// Calculate EnrollSameTerm: check if any corequisite is not yet completed
-	// enrollSameTerm := calculateEnrollSameTerm(prerequisiteInfo, registeredClassIDs)
+	r.logger.Debug("Phase 1b SUCCESS: All parallel fetches completed")
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 3: DMN
+	// PHASE 2: Build snapshot (CPU only, no I/O)
 	// ════════════════════════════════════════════════════════════════════════
-	// // Xây dựng DMN input template cơ bản
-	// // Các trường này sẽ được điền vào DMN decision model
-	// dmnInputBase := &infraService.EnrollmentDecisionInput{
-	// 	StudentAcademicYear:           studentAcademicYear,                                                       // Khoá của sinh viên (e.g., 2021, 2022)
-	// 	StudentType:                   studentType,                                                               // Loại sinh viên (chính quy, vừa làm vừa học, etc.)
-	// 	AcademicStatus:                "GOOD",                                                                    // Tình trạng học tập (TODO: fetch from student data)
-	// 	CourseLevel:                   subjectLevel,                                                              // Cấp độ môn học (1, 2, 3, 4, etc.)
-	// 	CourseRelationType:            "",                                                                        // Loại quan hệ môn học (TODO: set based on course type)
-	// 	TotalRegisteredCredits:        totalRegisteredCredits,                                                    // Tổng credits nếu thêm môn này
-	// 	AccumulatedCreditRatio:        float32(prerequisiteInfo.TotalCreditsEarned) / float32(studentMaxCredits), // Tỉ lệ credits đã hoàn thành
-	// 	ForeignLanguageRequirementMet: hasEnglishCertificate,                                                     // Đã có chứng chỉ ngoại ngữ?
-	// 	DisciplineCompleted:           false,                                                                     // Đã hoàn thành kỉ luật? (TODO: fetch from data)
-	// 	SpecialApproval:               true,                                                                      // Có phê duyệt đặc biệt? (TODO: fetch from data)
-	// 	EnrollSameTerm:                enrollSameTerm,                                                            // Có thể đăng ký cùng kì với corequisite?
-	// 	GraduationCourseType:          "",                                                                        // Loại môn tốt nghiệp? (TODO: set based on course)
-	// }
-	// // CASE 1: Nếu có tiên quyết - Evaluate từng cái với AND logic
-	// // Logic: Tất cả tiên quyết phải được approved, 1 rejection → STOP
-	// if len(prerequisiteInfo.PrerequisiteSubjects) > 0 {
-	// 	finalApproved := true
-	// 	finalReason := ""
-	// 	// Duyệt qua từng tiên quyết
-	// 	for _, prereq := range prerequisiteInfo.PrerequisiteSubjects {
-	// 		// Tạo DMN input cho tiên quyết này
-	// 		// Copy base template và fill thông tin tiên quyết cụ thể
-	// 		dmnInput := *dmnInputBase
-	// 		dmnInput.RequiredCourseTaken = prereq.HasTaken   // Sinh viên đã học tiên quyết chưa?
-	// 		dmnInput.RequiredCoursePassed = prereq.HasPassed // Sinh viên đã pass tiên quyết chưa?
-	// 		// Gọi DMN service để đánh giá
-	// 		// DMN sẽ kiểm tra tất cả business rules và trả về decision
-	// 		dmnResult, err := r.dmnService.EvaluateEnrollment(ctx, &dmnInput)
-	// 		if err != nil {
-	// 			r.logger.Error("DMN evaluation failed for prerequisite",
-	// 				zap.String("student_id", regisReq.StudentId),
-	// 				zap.String("subject_name", prereq.SubjectName),
-	// 				zap.Error(err),
-	// 			)
-	// 			return err
-	// 		}
-	// 		// ❌ AND logic: Tất cả tiên quyết phải được approved
-	// 		// Nếu 1 tiên quyết fail → reject luôn (không check tiếp)
-	// 		if !dmnResult.Approved {
-	// 			finalApproved = false
-	// 			finalReason = fmt.Sprintf("Tiên quyết '%s' không được phép: %s", prereq.SubjectName, dmnResult.Reason)
-	// 			r.logger.Warn("Prerequisite rejected by DMN",
-	// 				zap.String("student_id", regisReq.StudentId),
-	// 				zap.String("reason", finalReason),
-	// 			)
-	// 			break // Stop on first rejection
-	// 		}
-	// 	}
-	// 	// ❌ Nếu có tiên quyết bị reject
-	// 	if !finalApproved {
-	// 		// return response.NewConflictError(map[string]any{
-	// 		// 	"code":   "DMN_REJECTED",
-	// 		// 	"reason": dmnResult.Reason,
-	// 		// })
-	// 		return response.NewConflictError(fmt.Sprintf("DMN rejected: %s", finalReason))
-	// 	}
-	// 	// Tất cả tiên quyết đã passed
-	// 	r.logger.Info("All prerequisites approved by DMN",
-	// 		zap.String("student_id", regisReq.StudentId),
-	// 	)
-	// } else {
-	// 	// CASE 2: Không có tiên quyết - Evaluate một lần duy nhất
-	// 	// Set RequiredCourseTaken/Passed = true (giả sử đã thỏa mãn)
-	// 	// Vì không có tiên quyết → không cần check
-	// 	dmnInputBase.RequiredCourseTaken = true
-	// 	dmnInputBase.RequiredCoursePassed = true
-	// 	// Gọi DMN service
-	// 	dmnResult, err := r.dmnService.EvaluateEnrollment(ctx, dmnInputBase)
-	// 	if err != nil {
-	// 		r.logger.Error("DMN evaluation failed",
-	// 			zap.String("student_id", regisReq.StudentId),
-	// 			zap.Error(err),
-	// 		)
-	// 		return err
-	// 	}
-	// 	// ❌ Kiểm tra DMN decision
-	// 	if !dmnResult.Approved {
-	// 		r.logger.Warn("Enrollment rejected by DMN rules",
-	// 			zap.String("student_id", regisReq.StudentId),
-	// 			zap.String("reason", dmnResult.Reason),
-	// 		)
-	// 		// return response.NewConflictError(map[string]any{
-	// 		// 	"code":   "DMN_REJECTED",
-	// 		// 	"reason": dmnResult.Reason,
-	// 		// })
-	// 		return response.NewConflictError(fmt.Sprintf("DMN rejected: %s", dmnResult.Reason))
-	// 	}
-	// }
-	// // Tất cả DMN rules đã passed - Có thể tiếp tục lưu dữ liệu
-	// r.logger.Info("Enrollment approved by DMN",
-	// 	zap.String("student_id", regisReq.StudentId),
-	// )
-
-	maxCredits := int32(21) // Default max credits / semester
+	r.logger.Debug("Phase 2: Building snapshot from fetched data")
 	
-	// TODO: Get max_credits from student profile (ví dụ: SV xuất sắc 25 tín chỉ)
+	// Pre-compute prerequisite check results for JDM
+	meetsRequired := enrollmentFacts.RequiredMask == 0 || 
+		(enrollmentFacts.PassedSubjectsMask&enrollmentFacts.RequiredMask) == enrollmentFacts.RequiredMask
 	
-	// Create saga input with capacity constraints from class fact
-	sagaInput := &saga.EnrollSagaInput{
-		StudentID:        regisReq.StudentId,
-		ClassID:          regisReq.ClassId,
-		CourseID:         regisReq.CourseId,
-		PeriodID:         regisReq.PeriodId,
-		SemesterID:       periodInfo.SemesterID,
-		SubjectID:        subjectID,
-		SubjectCredits:   subjectCredits,
-		MaxCredits:       maxCredits,
-		GroupClass:       regisReq.GroupClass,
-		RegistrationDate: regisReq.RegistrationDate,
-		TheoryCapacity:   int32(classResp.TheoryCapacity),
-		PracticeCapacity: int32(classResp.PracticeCapacity),
+	meetsParallel := enrollmentFacts.ParallelMask == 0 ||
+		((enrollmentFacts.PassedSubjectsMask|enrollmentFacts.RegisteringSubjectsMask)&enrollmentFacts.ParallelMask) == enrollmentFacts.ParallelMask
+
+	// Calculate enrolled credits from existing registrations
+	enrolledCredits := 0
+	for _, reg := range existingRegs {
+		// Use SubjectCredits from each registration if available
+		enrolledCredits += int(reg.SubjectCredits)
 	}
 
-	// Create and execute saga
-	enrollSaga := saga.NewEnrollSaga(r.logger, r.regisRepo, r.cacheService)
-	sagaResult := enrollSaga.Execute(ctx, sagaInput)
+	r.logger.Debug("Phase 2: Computed prerequisites",
+		zap.Bool("meets_required", meetsRequired),
+		zap.Bool("meets_parallel", meetsParallel),
+		zap.Int("enrolled_credits", enrolledCredits),
+	)
 
-	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 4: HANDLE SAGA RESULT
-	// ════════════════════════════════════════════════════════════════════════
-	if !sagaResult.Success {
-		// Saga failed - all completed steps were rolled back
-		r.logger.Error(
-			"Enrollment saga failed",
-			zap.String("student_id", regisReq.StudentId),
-			zap.String("failed_step", sagaResult.FailedStep.Name()),
-			zap.Error(sagaResult.Error),
+	// Build the immutable snapshot
+	snapshot := &enrollment.EnrollmentSnapshot{
+		// Student facts
+		StudentID:         req.StudentId,
+		StudentType:       studentFacts.Facts.StudentType,
+		AcademicStatus:    "GOOD", // Default, can be fetched from auth service if needed
+		TotalCredits:      int(enrollmentFacts.TotalCreditsEarned),
+		EnrolledCredit:    enrolledCredits,
+		MaxAllowedCredits: int(studentFacts.Facts.MaxCredits),
+		AcademicYear:      int(studentFacts.Facts.AcademicYear),
+
+		// Course & Class facts
+		CourseID:       enrollmentFacts.SubjectId,
+		ClassID:        req.ClassId,
+		SubjectCredits: int(enrollmentFacts.SubjectCredits),
+		CapacityLeft:   int(enrollmentFacts.TheoryCapacity),
+		SubjectLevel:   int(enrollmentFacts.SubjectLevel),
+		TheoryCapacity: int(enrollmentFacts.TheoryCapacity),
+
+		// Pre-computed bitmasks for O(1) prerequisite checking (internal)
+		RequiresMask:            enrollmentFacts.RequiredMask,
+		ParallelMask:            enrollmentFacts.ParallelMask,
+		StudentPassedMask:       enrollmentFacts.PassedSubjectsMask,
+		RegisteringSubjectsMask: enrollmentFacts.RegisteringSubjectsMask,
+		ExistingClassIDs:        existingClassIDs,
+
+		// Derived fields for JDM (computed booleans)
+		MeetsPrerequisites: meetsRequired,
+		MeetsCorequisites:  meetsParallel,
+	}
+
+	r.logger.Debug("=== SNAPSHOT BUILD SUCCESS ===",
+		zap.String("student_id", snapshot.StudentID),
+		zap.String("course_id", snapshot.CourseID),
+		zap.Int("subject_level", snapshot.SubjectLevel),
+	)
+
+	return snapshot, nil
+}
+
+// ============================================================================
+// HARD RULES EVALUATION
+// ============================================================================
+func (r *registrationService) evaluateHardRules(ctx context.Context, snapshot *enrollment.EnrollmentSnapshot, req *dto.RegisterClassReq) enrollment.HardRuleResult {
+	// 1. Check prerequisites (O(1) bitmask check)
+	prereqResult := enrollment.CheckPrerequisiteHardRule(snapshot)
+	if !prereqResult.Passed {
+		return prereqResult
+	}
+
+	// 2. Check schedule conflicts
+	hasConflict, conflictDetail := r.checkScheduleConflictInternal(ctx, snapshot, req)
+	
+	scheduleResult := enrollment.CheckScheduleConflictHardRule(hasConflict, conflictDetail)
+	if !scheduleResult.Passed {
+		return scheduleResult
+	}
+
+	return enrollment.NewHardRuleResultPass()
+}
+
+// checkScheduleConflictInternal checks for schedule conflicts and returns structured result
+// This is called by evaluateHardRules()
+func (r *registrationService) checkScheduleConflictInternal(ctx context.Context, snapshot *enrollment.EnrollmentSnapshot, req *dto.RegisterClassReq) (bool, *enrollment.ScheduleConflictDetail) {
+	// Skip if conflict service is not configured
+	if r.conflictService == nil {
+		return false, nil
+	}
+
+	// No existing registrations = no conflict possible
+	if len(snapshot.ExistingClassIDs) == 0 {
+		return false, nil
+	}
+
+	// Check conflicts using ConflictService
+	conflictResult, err := r.conflictService.CheckConflict(ctx, schedule.ConflictCheckRequest{
+		CandidateClassIDs: []int32{req.ClassId},
+		ExistingClassIDs:  snapshot.ExistingClassIDs,
+	})
+	if err != nil {
+		r.logger.Warn("Schedule conflict check failed, assuming no conflict",
+			zap.Error(err),
 		)
-
-		// Check for business logic errors
-		if errors.Is(sagaResult.Error, domainerrors.ErrCreditLimitExceeded) {
-			return response.NewConflictError("Student credit limit exceeded")
-		}
-		if errors.Is(sagaResult.Error, domainerrors.ErrClassFull) {
-			return response.NewConflictError("Class is full or unavailable")
-		}
-
-		// Check if any compensation failed (system may be inconsistent)
-		if len(sagaResult.RollbackErrors) > 0 {
-			r.logger.Error(
-				"Saga rollback incomplete - system may be in inconsistent state",
-				zap.String("student_id", regisReq.StudentId),
-				zap.Int("compensation_errors", len(sagaResult.RollbackErrors)),
-			)
-			return response.NewInternalServerError(
-				fmt.Errorf("enrollment failed and rollback was incomplete: %w", sagaResult.Error),
-			)
-		}
-
-		// All compensations succeeded - saga is consistent but enrollment failed
-		return response.NewInternalServerError(fmt.Errorf("enrollment failed: %w", sagaResult.Error))
+		return false, nil
 	}
 
-	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 5: SUCCESS - LOGGING
-	// ════════════════════════════════════════════════════════════════════════
-	// Extract the registration ID from the last step's state
-	var registrationID int32
-	if lastStepName := "CreateRegistration"; lastStepName != "" {
-		if state, ok := sagaResult.CompletedStates[lastStepName]; ok {
-			if id, ok := state["registration_id"].(int32); ok {
-				registrationID = id
-			}
+	if !conflictResult.HasConflict {
+		return false, nil
+	}
+
+	// Build conflict detail
+	var detail *enrollment.ScheduleConflictDetail
+	if d := conflictResult.ConflictDetails; d != nil {
+		detail = &enrollment.ScheduleConflictDetail{
+			CandidateClassID: d.CandidateClassID,
+			ExistingClassID:  d.ConflictClassID,
+			DayOfWeek:        d.DayOfWeek,
+		}
+		if len(d.CandidatePeriods) >= 2 {
+			detail.CandidateStart = d.CandidatePeriods[0]
+			detail.CandidateEnd = d.CandidatePeriods[1]
+		}
+		if len(d.ConflictPeriods) >= 2 {
+			detail.ExistingStart = d.ConflictPeriods[0]
+			detail.ExistingEnd = d.ConflictPeriods[1]
 		}
 	}
 
-	// Non-blocking audit log
-	select {
-	case r.logChan <- &entity.RegistrationLog{
-		RegistrationID: registrationID,
-		Action:         fmt.Sprintf("Enroll %s (%d credits) - Class %d, Group %s", subjectID, subjectCredits, regisReq.ClassId, regisReq.GroupClass),
-	}:
-	default:
-		// Drop log if channel is full to prevent blocking
-		r.logger.Warn("Log channel full, dropping log", zap.Int32("registration_id", registrationID))
+	return true, detail
+}
+
+// buildHardRuleError converts HardRuleResult to HTTP error response
+func (r *registrationService) buildHardRuleError(result enrollment.HardRuleResult) error {
+	if result.Passed {
+		return nil
 	}
 
-	return nil
+	violation := result.FirstViolation()
+	if violation == nil {
+		return response.NewConflictError("HARD_RULE_VIOLATION: Unknown violation")
+	}
+
+	// Build error message with rule type prefix
+	return response.NewConflictError(fmt.Sprintf("%s: %s", violation.Rule, violation.Message))
+}
+
+// ============================================================================
+// SOFT RULES EVALUATION (JDM)
+// ============================================================================
+func (r *registrationService) evaluateSoftRules(ctx context.Context, snapshot *enrollment.EnrollmentSnapshot, req *dto.RegisterClassReq) (enrollment.SoftRuleResult, error) {
+	return r.softRuleEvaluator.EvaluateSoftRules(ctx, snapshot)
+}
+
+// buildSoftRuleError converts SoftRuleResult to HTTP error response
+func (r *registrationService) buildSoftRuleError(result enrollment.SoftRuleResult) error {
+	if result.IsAllowed() {
+		return nil
+	}
+
+	message := "POLICY_VIOLATION: Enrollment denied by policy"
+	if len(result.Reasons) > 0 {
+		message = fmt.Sprintf("POLICY_VIOLATION: %s", result.Reasons[0])
+	}
+
+	return response.NewConflictError(message)
 }
 
 func (r *registrationService) startLogWorker() {
@@ -413,15 +517,11 @@ func (r *registrationService) flushLogs(logs []*entity.RegistrationLog) {
 		return
 	}
 
-	// Since we don't have a batch insert query, we loop.
-	// But we do it in a single goroutine, saving connections.
-	// Ideally, we should use a transaction here.
+	// Use batch insert for better performance
 	ctx := context.Background()
-	for _, log := range logs {
-		_, err := r.logRepo.CreateRegistrationLog(ctx, log)
-		if err != nil {
-			r.logger.Error("Failed to create registration log", zap.Error(err))
-		}
+	err := r.logRepo.CreateRegistrationLogsBatch(ctx, logs)
+	if err != nil {
+		r.logger.Error("Failed to create registration logs batch", zap.Error(err))
 	}
 }
 
@@ -517,13 +617,6 @@ func (r *registrationService) GetRegistrationsByStudentId(ctx context.Context, s
 
 // GetStudentRegisteredClassesInPeriod implements RegistrationService.
 func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Context, studentID string, periodID int32) ([]*dto.DetailedClassInfo, error) {
-	if studentID == "" || periodID == 0 {
-		return nil, response.NewValidationError(map[string]string{
-			"student_id": "required",
-			"period_id":  "required",
-		})
-	}
-
 	registrations, err := r.regisRepo.GetRegistrationsByStudentIdAndPeriodId(ctx, studentID, periodID)
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("get registrations by student/period: %w", err))
@@ -533,11 +626,11 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 		return []*dto.DetailedClassInfo{}, nil
 	}
 
-	period_detail, err := r.periodRepo.GetRegistrationPeriodById(ctx, periodID)
+	periodDetail, err := r.periodRepo.GetRegistrationPeriodById(ctx, periodID)
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("get registration period: %w", err))
 	}
-	if period_detail == nil {
+	if periodDetail == nil {
 		return nil, response.NewNotFoundError("registration period")
 	}
 
@@ -577,6 +670,10 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 			// Group schedules by class ID
 			schedulesByClassID = make(map[int32][]dto.ScheduleInfo)
 			for _, sched := range schedResp.Schedules {
+				weeks := ""
+				if sched.GetScheduleWeeks() != nil {
+					weeks = sched.GetScheduleWeeks().GetWeeksString()
+				}
 				schedulesByClassID[sched.ClassID] = append(schedulesByClassID[sched.ClassID], dto.ScheduleInfo{
 					ScheduleID:   sched.ScheduleID,
 					DayOfWeek:    int16(sched.DayOfWeek),
@@ -586,7 +683,7 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 					RoomName:     sched.RoomName,
 					RoomBuilding: sched.RoomBuilding,
 					Campus:       sched.Campus,
-					Weeks:        sched.Weeks,
+					Weeks:        weeks,
 				})
 			}
 		} else {
@@ -608,14 +705,14 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 			RegistrationStatus: string(reg.RegistrationStatus),
 			RegistrationDate:   reg.RegistrationDate.Format(time.RFC3339),
 
-			// Period info (ổn định, gán một lần)
-			PeriodID:          period_detail.PeriodID,
-			SemesterID:        period_detail.SemesterID,
-			PeriodName:        period_detail.PeriodName,
-			PeriodDescription: period_detail.PeriodDescription,
-			StartDate:         period_detail.StartDate,
-			EndDate:           period_detail.EndDate,
-			IsActive:          period_detail.IsActive,
+			// Period info
+			PeriodID:          periodDetail.PeriodID,
+			SemesterID:        periodDetail.SemesterID,
+			PeriodName:        periodDetail.PeriodName,
+			PeriodDescription: periodDetail.PeriodDescription,
+			StartDate:         periodDetail.StartDate,
+			EndDate:           periodDetail.EndDate,
+			IsActive:          periodDetail.IsActive,
 			Schedules:         schedulesByClassID[reg.ClassID],
 		}
 
@@ -633,21 +730,24 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 					zap.Error(e))
 			} else if resp != nil && resp.Class != nil {
 				cls := resp.Class
-			item.SubjectCode = cls.SubjectId
-			item.SubjectName = cls.SubjectName
-			item.Language = cls.Language
-			item.GroupClass = cls.GroupClass
-			item.TheoryLecturer = cls.TheoryLecturer
-			item.PracticeLecturer = cls.PracticeLecturer
-			item.TheoryCapacity = cls.TheoryCapacity
-			item.PracticeCapacity = cls.PracticeCapacity
-			// Get enrollment count from database (pre-fetched above)
-			item.CurrentEnrollment = enrollmentCountsByClassID[reg.ClassID]
-			
-			// Update schedules from gRPC response if available
+				item.SubjectCode = cls.SubjectId
+				item.SubjectName = cls.SubjectName
+				item.Language = cls.Language
+				item.GroupClass = cls.GroupClass
+				item.TheoryLecturer = cls.TheoryLecturer
+				item.PracticeLecturer = cls.PracticeLecturer
+				item.TheoryCapacity = cls.TheoryCapacity
+				item.PracticeCapacity = cls.PracticeCapacity
+				item.CurrentEnrollment = enrollmentCountsByClassID[reg.ClassID]
+
+				// Update schedules from gRPC response if available
 				if len(cls.Schedules) > 0 {
 					schedules := make([]dto.ScheduleInfo, 0, len(cls.Schedules))
 					for _, sched := range cls.Schedules {
+						weeks := ""
+						if sched.GetScheduleWeeks() != nil {
+							weeks = sched.GetScheduleWeeks().GetWeeksString()
+						}
 						schedules = append(schedules, dto.ScheduleInfo{
 							ScheduleID:   sched.ScheduleID,
 							DayOfWeek:    int16(sched.DayOfWeek),
@@ -657,7 +757,7 @@ func (r *registrationService) GetStudentRegisteredClassesInPeriod(ctx context.Co
 							RoomName:     sched.RoomName,
 							RoomBuilding: sched.RoomBuilding,
 							Campus:       sched.Campus,
-							Weeks:        sched.Weeks,
+							Weeks:        weeks,
 						})
 					}
 					item.Schedules = schedules
@@ -703,10 +803,12 @@ func NewRegistrationService(
 	redisClient *redis.Client,
 	courseClient course.CourseServiceClient,
 	authClient authproto.AuthServiceClient,
-	validationService service.RegistrationValidationService,
-	dmnService infraService.RegistrationDMNService,
 	cacheService service.CacheService,
+	conflictService *schedule.ConflictService,
+	softRuleEvaluator service.SoftRuleEvaluator,
 ) RegistrationService {
+	// Initialize engine with default rules
+	
 	svc := &registrationService{
 		regisRepo:         regisRepo,
 		logRepo:           logRepo,
@@ -716,41 +818,19 @@ func NewRegistrationService(
 		redisClient:       redisClient,
 		courseClient:      courseClient,
 		authClient:        authClient,
-		validationService: validationService,
-		dmnService:        dmnService,
 		cacheService:      cacheService,
-		logChan:           make(chan *entity.RegistrationLog, 1000), // Buffer 1000 logs
+		conflictService:   conflictService,
+		logChan:           make(chan *entity.RegistrationLog, logChannelBufferSize), // Buffer 1000 logs
+		softRuleEvaluator: softRuleEvaluator,
 	}
 
 	// Start log worker
 	go svc.startLogWorker()
 
+	logger.Info("Registration service initialized with default rule engine",
+		zap.Bool("soft_rule_evaluator_enabled", softRuleEvaluator != nil),
+		zap.Bool("conflict_service_enabled", conflictService != nil),
+	)
+
 	return svc
-}
-
-// Logic:
-// - If there are corequisite subjects, check if student has already taken/registered them
-// - Returns true if student must enroll corequisites in the same term (not yet completed)
-// - Returns false if all corequisites are already completed or no corequisites exist
-func calculateEnrollSameTerm(prerequisiteInfo *course.GetStudentPrerequisiteInfoResponse, registeredClassIDs []int32) bool {
-	// If there are no corequisite subjects, no need to enroll in same term
-	if len(prerequisiteInfo.CorequisiteSubjects) == 0 {
-		return false
-	}
-
-	// Check each corequisite subject
-	for _, coreq := range prerequisiteInfo.CorequisiteSubjects {
-		// If corequisite has already been taken and passed, skip
-		if coreq.HasTaken && coreq.HasPassed {
-			continue
-		}
-
-		// If corequisite hasn't been taken yet, it must be enrolled in same term
-		if !coreq.HasTaken {
-			return true
-		}
-	}
-
-	// All corequisites are already completed or taken
-	return false
 }

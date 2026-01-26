@@ -7,8 +7,29 @@ package sqlc
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
+
+const countRegistrationPeriodsFiltered = `-- name: CountRegistrationPeriodsFiltered :one
+SELECT COUNT(*)
+FROM go_registration_periods as p
+JOIN go_semester as s ON p.semester_id = s.semester_id
+WHERE ($1::int4 IS NULL OR p.semester_id = $1::int4)
+  AND ($2::boolean IS NULL OR p.is_active = $2::boolean)
+`
+
+type CountRegistrationPeriodsFilteredParams struct {
+	SemesterID sql.NullInt32
+	IsActive   sql.NullBool
+}
+
+func (q *Queries) CountRegistrationPeriodsFiltered(ctx context.Context, arg CountRegistrationPeriodsFilteredParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRegistrationPeriodsFiltered, arg.SemesterID, arg.IsActive)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const createRegistrationPeriod = `-- name: CreateRegistrationPeriod :one
 INSERT INTO go_registration_periods (semester_id, period_name, period_description, start_date, end_date, is_active) 
@@ -74,7 +95,6 @@ const getRegistrationPeriods = `-- name: GetRegistrationPeriods :many
 SELECT p.period_id, p.semester_id, p.period_name, p.period_description, p.start_date, p.end_date, p.is_active, p.created_at, p.updated_at, s.semester_code, s.semester_name
 FROM go_registration_periods as p
 JOIN go_semester as s ON p.semester_id = s.semester_id
-WHERE s.is_active = TRUE
 `
 
 type GetRegistrationPeriodsRow struct {
@@ -100,6 +120,133 @@ func (q *Queries) GetRegistrationPeriods(ctx context.Context) ([]GetRegistration
 	var items []GetRegistrationPeriodsRow
 	for rows.Next() {
 		var i GetRegistrationPeriodsRow
+		if err := rows.Scan(
+			&i.PeriodID,
+			&i.SemesterID,
+			&i.PeriodName,
+			&i.PeriodDescription,
+			&i.StartDate,
+			&i.EndDate,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.SemesterCode,
+			&i.SemesterName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getRegistrationPeriodsByActive = `-- name: GetRegistrationPeriodsByActive :many
+SELECT p.period_id, p.semester_id, p.period_name, p.period_description, p.start_date, p.end_date, p.is_active, p.created_at, p.updated_at, s.semester_code, s.semester_name
+FROM go_registration_periods as p
+JOIN go_semester as s ON p.semester_id = s.semester_id
+WHERE p.is_active = $1
+`
+
+type GetRegistrationPeriodsByActiveRow struct {
+	PeriodID          int32
+	SemesterID        int32
+	PeriodName        string
+	PeriodDescription string
+	StartDate         time.Time
+	EndDate           time.Time
+	IsActive          bool
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	SemesterCode      string
+	SemesterName      string
+}
+
+func (q *Queries) GetRegistrationPeriodsByActive(ctx context.Context, isActive bool) ([]GetRegistrationPeriodsByActiveRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRegistrationPeriodsByActive, isActive)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRegistrationPeriodsByActiveRow
+	for rows.Next() {
+		var i GetRegistrationPeriodsByActiveRow
+		if err := rows.Scan(
+			&i.PeriodID,
+			&i.SemesterID,
+			&i.PeriodName,
+			&i.PeriodDescription,
+			&i.StartDate,
+			&i.EndDate,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.SemesterCode,
+			&i.SemesterName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getRegistrationPeriodsFiltered = `-- name: GetRegistrationPeriodsFiltered :many
+SELECT p.period_id, p.semester_id, p.period_name, p.period_description, p.start_date, p.end_date, p.is_active, p.created_at, p.updated_at, s.semester_code, s.semester_name
+FROM go_registration_periods as p
+JOIN go_semester as s ON p.semester_id = s.semester_id
+WHERE ($3::int4 IS NULL OR p.semester_id = $3::int4)
+  AND ($4::boolean IS NULL OR p.is_active = $4::boolean)
+ORDER BY p.start_date DESC
+LIMIT $1 OFFSET $2
+`
+
+type GetRegistrationPeriodsFilteredParams struct {
+	Limit      int32
+	Offset     int32
+	SemesterID sql.NullInt32
+	IsActive   sql.NullBool
+}
+
+type GetRegistrationPeriodsFilteredRow struct {
+	PeriodID          int32
+	SemesterID        int32
+	PeriodName        string
+	PeriodDescription string
+	StartDate         time.Time
+	EndDate           time.Time
+	IsActive          bool
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	SemesterCode      string
+	SemesterName      string
+}
+
+func (q *Queries) GetRegistrationPeriodsFiltered(ctx context.Context, arg GetRegistrationPeriodsFilteredParams) ([]GetRegistrationPeriodsFilteredRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRegistrationPeriodsFiltered,
+		arg.Limit,
+		arg.Offset,
+		arg.SemesterID,
+		arg.IsActive,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRegistrationPeriodsFilteredRow
+	for rows.Next() {
+		var i GetRegistrationPeriodsFilteredRow
 		if err := rows.Scan(
 			&i.PeriodID,
 			&i.SemesterID,

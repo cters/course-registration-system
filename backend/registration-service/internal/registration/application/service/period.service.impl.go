@@ -45,9 +45,26 @@ func (r *registrationPeriodService) CloseRegistrationPeriod(ctx context.Context,
 	if periodID == 0 {
 		return response.NewValidationError("period_id is required")
 	}
+
+	// Get period to know the semester for cache invalidation
+	period, err := r.periodRepo.GetRegistrationPeriodById(ctx, periodID)
+	if err != nil {
+		return response.NewInternalServerError(fmt.Errorf("get registration period: %w", err))
+	}
+
 	if err := r.periodRepo.SetRegistrationPeriodActive(ctx, periodID, false); err != nil {
 		return response.NewInternalServerError(fmt.Errorf("close registration period: %w", err))
 	}
+
+	// Invalidate semester-specific cache
+	if err := r.cacheService.InvalidateRegistrationPeriodsBySemester(ctx, period.SemesterID); err != nil {
+		r.logger.Warn(
+			"Failed to invalidate registration periods cache after close",
+			zap.Int32("semester_id", period.SemesterID),
+			zap.Error(err),
+		)
+	}
+
 	return nil
 }
 
@@ -96,6 +113,16 @@ func (r *registrationPeriodService) CreateRegistrationPeriod(ctx context.Context
 		return nil, response.NewInternalServerError(fmt.Errorf("create registration period: %w", err))
 	}
 
+	// Invalidate semester-specific cache
+	if err := r.cacheService.InvalidateRegistrationPeriodsBySemester(ctx, req.SemesterID); err != nil {
+		r.logger.Warn(
+			"Failed to invalidate registration periods cache after create",
+			zap.Int32("semester_id", req.SemesterID),
+			zap.Error(err),
+		)
+		// Don't fail the operation if cache invalidation fails
+	}
+
 	return &dto.RegistrationPeriodsRes{
 		PeriodID:          createdPeriod.PeriodID,
 		SemesterID:        createdPeriod.SemesterID,
@@ -129,11 +156,46 @@ func (r *registrationPeriodService) GetRegistrationPeriodById(ctx context.Contex
 	return v.(*dto.RegistrationPeriodsRes), nil
 }
 
+// GetRegistrationPeriodsWithFilter implements [RegistrationPeriodService].
+func (r *registrationPeriodService) GetRegistrationPeriodsWithFilter(ctx context.Context, filter *dto.GetRegistrationPeriodsFilterReq) (*dto.PaginatedRegistrationPeriodsRes, error) {
+	if filter == nil {
+		return nil, response.NewValidationError("filter is required")
+	}
+
+	// Set defaults
+	if filter.Page == 0 {
+		filter.Page = 1
+	}
+	if filter.Limit == 0 {
+		filter.Limit = 20
+	}
+	if filter.Limit > 100 {
+		filter.Limit = 100
+	}
+
+	// Use cache service for filtered queries (with singleflight for deduplication)
+	v, err, _ := r.sf.Do(
+		fmt.Sprintf("GetRegistrationPeriodsFiltered:sem_%v:act_%v:p_%d:l_%d", filter.SemesterID, filter.IsActive, filter.Page, filter.Limit),
+		func() (interface{}, error) {
+			return r.cacheService.GetRegistrationPeriodsFiltered(ctx, filter)
+		},
+	)
+
+	if err != nil {
+		return nil, response.NewInternalServerError(fmt.Errorf("get registration periods: %w", err))
+	}
+
+	return v.(*dto.PaginatedRegistrationPeriodsRes), nil
+}
+
 // GetRegistrationPeriods implements [RegistrationPeriodService].
-func (r *registrationPeriodService) GetRegistrationPeriods(ctx context.Context) ([]*dto.RegistrationPeriodsRes, error) {
-	v, err, _ := r.sf.Do("GetRegistrationPeriods", func() (interface{}, error) {
-		return r.cacheService.GetRegistrationPeriods(ctx)
-	})
+func (r *registrationPeriodService) GetRegistrationPeriods(ctx context.Context, isActive *bool) ([]*dto.RegistrationPeriodsRes, error) {
+	v, err, _ := r.sf.Do(
+		fmt.Sprintf("GetRegistrationPeriods:%v", isActive),
+		func() (interface{}, error) {
+			return r.cacheService.GetRegistrationPeriods(ctx, isActive)
+		},
+	)
 
 	if err != nil {
 		return nil, response.NewInternalServerError(fmt.Errorf("get registration periods: %w", err))
@@ -147,9 +209,26 @@ func (r *registrationPeriodService) OpenRegistrationPeriod(ctx context.Context, 
 	if periodID == 0 {
 		return response.NewValidationError("period_id is required")
     }
+
+	// Get period to know the semester for cache invalidation
+	period, err := r.periodRepo.GetRegistrationPeriodById(ctx, periodID)
+	if err != nil {
+		return response.NewInternalServerError(fmt.Errorf("get registration period: %w", err))
+	}
+
     if err := r.periodRepo.SetRegistrationPeriodActive(ctx, periodID, true); err != nil {
 		return response.NewInternalServerError(fmt.Errorf("open registration period: %w", err))
     }
+
+	// Invalidate semester-specific cache
+	if err := r.cacheService.InvalidateRegistrationPeriodsBySemester(ctx, period.SemesterID); err != nil {
+		r.logger.Warn(
+			"Failed to invalidate registration periods cache after open",
+			zap.Int32("semester_id", period.SemesterID),
+			zap.Error(err),
+		)
+	}
+
     return nil
 }
 

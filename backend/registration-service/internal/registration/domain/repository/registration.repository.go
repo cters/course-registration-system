@@ -68,6 +68,35 @@ type RegistrationRepository interface {
 	GetRegistrationCounts(ctx context.Context, classIDs []int32) (map[int32]int32, error)
 
 	UpsertRegistrationCount(ctx context.Context, classID int32) (int32, error)
+
+	// ═══════════════════════════════════════════════════════════════════════════
+	// ExecuteEnrollmentTx: Single DB Transaction replacing Saga Pattern
+	// ═══════════════════════════════════════════════════════════════════════════
+	// Executes all enrollment operations in a single ACID transaction:
+	//   1. Reserve student credits (increment + check limit)
+	//   2. Reserve class slot (increment + check capacity)
+	//   3. Create registration record
+	// On any failure, entire transaction is rolled back automatically.
+	ExecuteEnrollmentTx(ctx context.Context, input *EnrollmentTxInput) (*EnrollmentTxResult, error)
+}
+
+// EnrollmentTxInput contains all data needed for enrollment transaction
+type EnrollmentTxInput struct {
+	StudentID        string
+	ClassID          int32
+	CourseID         int32
+	PeriodID         int32
+	SemesterID       int32
+	SubjectID        string
+	SubjectCredits   int32
+	MaxCredits       int32  // Student's max allowed credits
+	GroupClass       string
+	TheoryCapacity   int32  // Class capacity
+}
+
+// EnrollmentTxResult contains the result of successful enrollment
+type EnrollmentTxResult struct {
+	RegistrationID int32
 }
 
 // RegistrationChangeClassRequest holds parameters for optimistic locking update

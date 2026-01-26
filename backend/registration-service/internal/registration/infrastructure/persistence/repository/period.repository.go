@@ -66,11 +66,91 @@ func (r *registrationPeriodRepository) GetRegistrationPeriodById(ctx context.Con
 }
 
 // GetRegistrationPeriods implements [repository.RegistrationPeriodRepository].
-func (r *registrationPeriodRepository) GetRegistrationPeriods(ctx context.Context) ([]*entity.RegistrationPeriods, error) {
-	results, err := r.readQueries.GetRegistrationPeriods(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get registration by ID: %w", err)
+func (r *registrationPeriodRepository) GetRegistrationPeriods(ctx context.Context, isActive *bool) ([]*entity.RegistrationPeriods, error) {
+	var registrationPeriods []*entity.RegistrationPeriods
+
+	if isActive != nil {
+		// Use filtered query when active status is specified
+		results, err := r.readQueries.GetRegistrationPeriodsByActive(ctx, *isActive)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get registration periods: %w", err)
+		}
+
+		for _, result := range results {
+			registrationPeriods = append(registrationPeriods, &entity.RegistrationPeriods{
+				PeriodID:          result.PeriodID,
+				SemesterID:        result.SemesterID,
+				SemesterCode:      result.SemesterCode,
+				SemesterName:      result.SemesterName,
+				PeriodName:        result.PeriodName,
+				PeriodDescription: result.PeriodDescription,
+				StartDate:         result.StartDate,
+				EndDate:           result.EndDate,
+				IsActive:          result.IsActive,
+			})
+		}
+	} else {
+		// Use unfiltered query when no filter is specified
+		results, err := r.readQueries.GetRegistrationPeriods(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get registration periods: %w", err)
+		}
+
+		for _, result := range results {
+			registrationPeriods = append(registrationPeriods, &entity.RegistrationPeriods{
+				PeriodID:          result.PeriodID,
+				SemesterID:        result.SemesterID,
+				SemesterCode:      result.SemesterCode,
+				SemesterName:      result.SemesterName,
+				PeriodName:        result.PeriodName,
+				PeriodDescription: result.PeriodDescription,
+				StartDate:         result.StartDate,
+				EndDate:           result.EndDate,
+				IsActive:          result.IsActive,
+			})
+		}
 	}
+
+	return registrationPeriods, nil
+}
+
+// GetRegistrationPeriodsWithFilter implements [repository.RegistrationPeriodRepository].
+func (r *registrationPeriodRepository) GetRegistrationPeriodsWithFilter(ctx context.Context, semesterID *int32, isActive *bool, offset int64, limit int32) ([]*entity.RegistrationPeriods, int64, error) {
+	// Convert to sql.Null types
+	semesterIDParam := sql.NullInt32{}
+	if semesterID != nil {
+		semesterIDParam = sql.NullInt32{Int32: *semesterID, Valid: true}
+	}
+
+	isActiveParam := sql.NullBool{}
+	if isActive != nil {
+		isActiveParam = sql.NullBool{Bool: *isActive, Valid: true}
+	}
+
+	// Fetch filtered periods
+	filteredParams := sqlc.GetRegistrationPeriodsFilteredParams{
+		Limit:      limit,
+		Offset:     int32(offset),
+		SemesterID: semesterIDParam,
+		IsActive:   isActiveParam,
+	}
+
+	results, err := r.readQueries.GetRegistrationPeriodsFiltered(ctx, filteredParams)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get filtered registration periods: %w", err)
+	}
+
+	// Get total count with same filters
+	countParams := sqlc.CountRegistrationPeriodsFilteredParams{
+		SemesterID: semesterIDParam,
+		IsActive:   isActiveParam,
+	}
+
+	countResult, err := r.readQueries.CountRegistrationPeriodsFiltered(ctx, countParams)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count filtered registration periods: %w", err)
+	}
+
 	var registrationPeriods []*entity.RegistrationPeriods
 	for _, result := range results {
 		registrationPeriods = append(registrationPeriods, &entity.RegistrationPeriods{
@@ -85,7 +165,8 @@ func (r *registrationPeriodRepository) GetRegistrationPeriods(ctx context.Contex
 			IsActive:          result.IsActive,
 		})
 	}
-	return registrationPeriods, nil
+
+	return registrationPeriods, countResult, nil
 }
 
 // SetRegistrationPeriodActive implements [repository.RegistrationPeriodRepository].

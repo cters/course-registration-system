@@ -11,6 +11,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/keepalive"
 )
 
 func Run() (*gin.Engine, string) {
@@ -54,17 +55,47 @@ func Run() (*gin.Engine, string) {
 	}
 
 	// 5> Initialize service clients
-	courseConn, err := grpc.Dial(config.CourseAddr, grpc.WithInsecure())
+	// gRPC connections with production-grade keepalive parameters
+	var courseClient course.CourseServiceClient
+	var authClient authproto.AuthServiceClient
+	
+	courseConn, err := grpc.Dial(
+		config.CourseAddr, 
+		grpc.WithInsecure(),
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(50*1024*1024)),
+		grpc.WithKeepaliveParams(keepalive.ClientParameters{
+			Time:                2 * time.Minute,
+			Timeout:             5 * time.Second,
+			PermitWithoutStream: true,
+		}),
+	)
 	if err != nil {
-		panic(err)
+		logger.Fatal("Failed to connect to Course Service",
+			zap.String("addr", config.CourseAddr),
+			zap.Error(err),
+		)
 	}
-	courseClient := course.NewCourseServiceClient(courseConn)
+	courseClient = course.NewCourseServiceClient(courseConn)
+	logger.Info("Course Service gRPC connection established", zap.String("addr", config.CourseAddr))
 
-	authConn, err := grpc.Dial(config.AuthAddr, grpc.WithInsecure())
+	authConn, err := grpc.Dial(
+		config.AuthAddr,
+		grpc.WithInsecure(),
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(50*1024*1024)),
+		grpc.WithKeepaliveParams(keepalive.ClientParameters{
+			Time:                2 * time.Minute,
+			Timeout:             5 * time.Second,
+			PermitWithoutStream: true,
+		}),
+	)
 	if err != nil {
-		panic(err)
+		logger.Fatal("Failed to connect to Auth Service",
+			zap.String("addr", config.AuthAddr),
+			zap.Error(err),
+		)
 	}
-	authClient := authproto.NewAuthServiceClient(authConn)
+	authClient = authproto.NewAuthServiceClient(authConn)
+	logger.Info("Auth Service gRPC connection established", zap.String("addr", config.AuthAddr))
 
 	// 6> Initialize gRPC server
 	go grpc_server.InitializeGRPCServer(

@@ -24,6 +24,11 @@ var ErrClassFull = errors.New("class is full")
 // HTTP Status: 409 Conflict
 var ErrAlreadyEnrolled = errors.New("student already enrolled in this class")
 
+// ErrAlreadyRegistered is returned when the student is already registered for this class
+// (checked at transaction time to prevent race conditions).
+// HTTP Status: 409 Conflict
+var ErrAlreadyRegistered = errors.New("student already registered for this class")
+
 // ErrInvalidState is returned when an operation is attempted on an entity
 // in an invalid state (e.g., trying to change a cancelled registration).
 // HTTP Status: 422 Unprocessable Entity
@@ -44,6 +49,7 @@ func IsBusinessError(err error) bool {
 	return errors.Is(err, ErrCreditLimitExceeded) ||
 		errors.Is(err, ErrClassFull) ||
 		errors.Is(err, ErrAlreadyEnrolled) ||
+		errors.Is(err, ErrAlreadyRegistered) ||
 		errors.Is(err, ErrInvalidState) ||
 		errors.Is(err, ErrRegistrationNotFound) ||
 		errors.Is(err, ErrClassNotFound)

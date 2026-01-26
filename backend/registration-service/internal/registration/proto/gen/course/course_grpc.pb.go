@@ -27,6 +27,10 @@ const (
 	CourseService_CheckIfStudentTakesSubject_FullMethodName      = "/course.CourseService/CheckIfStudentTakesSubject"
 	CourseService_GetStudentPrerequisiteInfo_FullMethodName      = "/course.CourseService/GetStudentPrerequisiteInfo"
 	CourseService_GetClassFact_FullMethodName                    = "/course.CourseService/GetClassFact"
+	CourseService_GetStudentPassedSubjectsMask_FullMethodName    = "/course.CourseService/GetStudentPassedSubjectsMask"
+	CourseService_GetSubjectPrerequisiteMask_FullMethodName      = "/course.CourseService/GetSubjectPrerequisiteMask"
+	CourseService_GetSubjectsMaskByClassIDs_FullMethodName       = "/course.CourseService/GetSubjectsMaskByClassIDs"
+	CourseService_GetEnrollmentFacts_FullMethodName              = "/course.CourseService/GetEnrollmentFacts"
 )
 
 // CourseServiceClient is the client API for CourseService service.
@@ -41,6 +45,16 @@ type CourseServiceClient interface {
 	CheckIfStudentTakesSubject(ctx context.Context, in *CheckIfStudentTakesSubjectRequest, opts ...grpc.CallOption) (*CheckIfStudentTakesSubjectResponse, error)
 	GetStudentPrerequisiteInfo(ctx context.Context, in *GetStudentPrerequisiteInfoRequest, opts ...grpc.CallOption) (*GetStudentPrerequisiteInfoResponse, error)
 	GetClassFact(ctx context.Context, in *GetClassFactRequest, opts ...grpc.CallOption) (*GetClassFactResponse, error)
+	// Get bitmask of all subjects the student has passed (for O(1) prerequisite checking)
+	GetStudentPassedSubjectsMask(ctx context.Context, in *GetStudentPassedSubjectsMaskRequest, opts ...grpc.CallOption) (*GetStudentPassedSubjectsMaskResponse, error)
+	// Get bitmask representing prerequisite requirements for a subject
+	GetSubjectPrerequisiteMask(ctx context.Context, in *GetSubjectPrerequisiteMaskRequest, opts ...grpc.CallOption) (*GetSubjectPrerequisiteMaskResponse, error)
+	// Get combined bitmask of subjects from a list of class IDs
+	// Used to compute RegisteringSubjectsMask for parallel prerequisite checking
+	GetSubjectsMaskByClassIDs(ctx context.Context, in *GetSubjectsMaskByClassIDsRequest, opts ...grpc.CallOption) (*GetSubjectsMaskByClassIDsResponse, error)
+	// OPTIMIZED: Get ALL facts needed for enrollment in a single gRPC call
+	// Combines: GetClassFact + GetStudentPassedSubjectsMask + GetSubjectPrerequisiteMask
+	GetEnrollmentFacts(ctx context.Context, in *GetEnrollmentFactsRequest, opts ...grpc.CallOption) (*GetEnrollmentFactsResponse, error)
 }
 
 type courseServiceClient struct {
@@ -131,6 +145,46 @@ func (c *courseServiceClient) GetClassFact(ctx context.Context, in *GetClassFact
 	return out, nil
 }
 
+func (c *courseServiceClient) GetStudentPassedSubjectsMask(ctx context.Context, in *GetStudentPassedSubjectsMaskRequest, opts ...grpc.CallOption) (*GetStudentPassedSubjectsMaskResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetStudentPassedSubjectsMaskResponse)
+	err := c.cc.Invoke(ctx, CourseService_GetStudentPassedSubjectsMask_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *courseServiceClient) GetSubjectPrerequisiteMask(ctx context.Context, in *GetSubjectPrerequisiteMaskRequest, opts ...grpc.CallOption) (*GetSubjectPrerequisiteMaskResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSubjectPrerequisiteMaskResponse)
+	err := c.cc.Invoke(ctx, CourseService_GetSubjectPrerequisiteMask_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *courseServiceClient) GetSubjectsMaskByClassIDs(ctx context.Context, in *GetSubjectsMaskByClassIDsRequest, opts ...grpc.CallOption) (*GetSubjectsMaskByClassIDsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSubjectsMaskByClassIDsResponse)
+	err := c.cc.Invoke(ctx, CourseService_GetSubjectsMaskByClassIDs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *courseServiceClient) GetEnrollmentFacts(ctx context.Context, in *GetEnrollmentFactsRequest, opts ...grpc.CallOption) (*GetEnrollmentFactsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetEnrollmentFactsResponse)
+	err := c.cc.Invoke(ctx, CourseService_GetEnrollmentFacts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CourseServiceServer is the server API for CourseService service.
 // All implementations must embed UnimplementedCourseServiceServer
 // for forward compatibility.
@@ -143,6 +197,16 @@ type CourseServiceServer interface {
 	CheckIfStudentTakesSubject(context.Context, *CheckIfStudentTakesSubjectRequest) (*CheckIfStudentTakesSubjectResponse, error)
 	GetStudentPrerequisiteInfo(context.Context, *GetStudentPrerequisiteInfoRequest) (*GetStudentPrerequisiteInfoResponse, error)
 	GetClassFact(context.Context, *GetClassFactRequest) (*GetClassFactResponse, error)
+	// Get bitmask of all subjects the student has passed (for O(1) prerequisite checking)
+	GetStudentPassedSubjectsMask(context.Context, *GetStudentPassedSubjectsMaskRequest) (*GetStudentPassedSubjectsMaskResponse, error)
+	// Get bitmask representing prerequisite requirements for a subject
+	GetSubjectPrerequisiteMask(context.Context, *GetSubjectPrerequisiteMaskRequest) (*GetSubjectPrerequisiteMaskResponse, error)
+	// Get combined bitmask of subjects from a list of class IDs
+	// Used to compute RegisteringSubjectsMask for parallel prerequisite checking
+	GetSubjectsMaskByClassIDs(context.Context, *GetSubjectsMaskByClassIDsRequest) (*GetSubjectsMaskByClassIDsResponse, error)
+	// OPTIMIZED: Get ALL facts needed for enrollment in a single gRPC call
+	// Combines: GetClassFact + GetStudentPassedSubjectsMask + GetSubjectPrerequisiteMask
+	GetEnrollmentFacts(context.Context, *GetEnrollmentFactsRequest) (*GetEnrollmentFactsResponse, error)
 	mustEmbedUnimplementedCourseServiceServer()
 }
 
@@ -176,6 +240,18 @@ func (UnimplementedCourseServiceServer) GetStudentPrerequisiteInfo(context.Conte
 }
 func (UnimplementedCourseServiceServer) GetClassFact(context.Context, *GetClassFactRequest) (*GetClassFactResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetClassFact not implemented")
+}
+func (UnimplementedCourseServiceServer) GetStudentPassedSubjectsMask(context.Context, *GetStudentPassedSubjectsMaskRequest) (*GetStudentPassedSubjectsMaskResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetStudentPassedSubjectsMask not implemented")
+}
+func (UnimplementedCourseServiceServer) GetSubjectPrerequisiteMask(context.Context, *GetSubjectPrerequisiteMaskRequest) (*GetSubjectPrerequisiteMaskResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetSubjectPrerequisiteMask not implemented")
+}
+func (UnimplementedCourseServiceServer) GetSubjectsMaskByClassIDs(context.Context, *GetSubjectsMaskByClassIDsRequest) (*GetSubjectsMaskByClassIDsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetSubjectsMaskByClassIDs not implemented")
+}
+func (UnimplementedCourseServiceServer) GetEnrollmentFacts(context.Context, *GetEnrollmentFactsRequest) (*GetEnrollmentFactsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetEnrollmentFacts not implemented")
 }
 func (UnimplementedCourseServiceServer) mustEmbedUnimplementedCourseServiceServer() {}
 func (UnimplementedCourseServiceServer) testEmbeddedByValue()                       {}
@@ -342,6 +418,78 @@ func _CourseService_GetClassFact_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CourseService_GetStudentPassedSubjectsMask_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetStudentPassedSubjectsMaskRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CourseServiceServer).GetStudentPassedSubjectsMask(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CourseService_GetStudentPassedSubjectsMask_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CourseServiceServer).GetStudentPassedSubjectsMask(ctx, req.(*GetStudentPassedSubjectsMaskRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CourseService_GetSubjectPrerequisiteMask_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSubjectPrerequisiteMaskRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CourseServiceServer).GetSubjectPrerequisiteMask(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CourseService_GetSubjectPrerequisiteMask_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CourseServiceServer).GetSubjectPrerequisiteMask(ctx, req.(*GetSubjectPrerequisiteMaskRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CourseService_GetSubjectsMaskByClassIDs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSubjectsMaskByClassIDsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CourseServiceServer).GetSubjectsMaskByClassIDs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CourseService_GetSubjectsMaskByClassIDs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CourseServiceServer).GetSubjectsMaskByClassIDs(ctx, req.(*GetSubjectsMaskByClassIDsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CourseService_GetEnrollmentFacts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetEnrollmentFactsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CourseServiceServer).GetEnrollmentFacts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CourseService_GetEnrollmentFacts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CourseServiceServer).GetEnrollmentFacts(ctx, req.(*GetEnrollmentFactsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CourseService_ServiceDesc is the grpc.ServiceDesc for CourseService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -380,6 +528,22 @@ var CourseService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetClassFact",
 			Handler:    _CourseService_GetClassFact_Handler,
+		},
+		{
+			MethodName: "GetStudentPassedSubjectsMask",
+			Handler:    _CourseService_GetStudentPassedSubjectsMask_Handler,
+		},
+		{
+			MethodName: "GetSubjectPrerequisiteMask",
+			Handler:    _CourseService_GetSubjectPrerequisiteMask_Handler,
+		},
+		{
+			MethodName: "GetSubjectsMaskByClassIDs",
+			Handler:    _CourseService_GetSubjectsMaskByClassIDs_Handler,
+		},
+		{
+			MethodName: "GetEnrollmentFacts",
+			Handler:    _CourseService_GetEnrollmentFacts_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

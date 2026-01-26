@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
+	domainerrors "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/errors"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/sqlc"
@@ -499,6 +500,96 @@ func (rr *registrationRepository) UpsertRegistrationCount(ctx context.Context, c
 		return 0, fmt.Errorf("failed to upsert registration count for class %d: %w", classID, err)
 	}
 	return result, nil
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ExecuteEnrollmentTx: Single ACID Transaction
+// ═══════════════════════════════════════════════════════════════════════════════
+//
+// This method executes all enrollment operations in a single database transaction:
+//   1. Increment student credits (no limit check)
+//   2. Reserve class slot (atomic increment with capacity check)
+//   3. Create registration record
+//
+// Error handling:
+//   - ErrClassFull: Class has reached capacity
+//   - Other errors: Database/infrastructure failures
+func (rr *registrationRepository) ExecuteEnrollmentTx(
+	ctx context.Context,
+	input *repository.EnrollmentTxInput,
+) (*repository.EnrollmentTxResult, error) {
+	tx, err := rr.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin transaction: %w", err)
+	}
+
+	// Ensure rollback on panic or error
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback()
+			panic(p)
+		}
+	}()
+
+	qtx := rr.writeQueries.WithTx(tx)
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 1: Increment student credits (no limit check in DB)
+	// ─────────────────────────────────────────────────────────────────────────
+	err = qtx.IncrementStudentCredits(ctx, sqlc.IncrementStudentCreditsParams{
+		StudentID:    input.StudentID,
+		SemesterID:   input.SemesterID,
+		TotalCredits: input.SubjectCredits,
+		MaxCredits:   input.MaxCredits,
+	})
+	if err != nil {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("increment student credits: %w", err)
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 2: Reserve class slot (atomic increment with capacity check)
+	// ─────────────────────────────────────────────────────────────────────────
+	slotAffected, err := qtx.AtomicIncrementRegistrationCount(ctx, sqlc.AtomicIncrementRegistrationCountParams{
+		ClassID:           input.ClassID,
+		RegistrationCount: input.TheoryCapacity,
+	})
+	if err != nil {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("increment registration count: %w", err)
+	}
+	if slotAffected == 0 {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("class is full: %w", domainerrors.ErrClassFull)
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 3: Create registration record
+	// ─────────────────────────────────────────────────────────────────────────
+	result, err := qtx.CreateRegistration(ctx, sqlc.CreateRegistrationParams{
+		StudentID:      input.StudentID,
+		ClassID:        input.ClassID,
+		PeriodID:       input.PeriodID,
+		CourseID:       input.CourseID,
+		GroupClass:     input.GroupClass,
+		SubjectCredits: int16(input.SubjectCredits),
+		SubjectID:      input.SubjectID,
+	})
+	if err != nil {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("create registration: %w", err)
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// COMMIT: All operations succeeded
+	// ─────────────────────────────────────────────────────────────────────────
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit transaction: %w", err)
+	}
+
+	return &repository.EnrollmentTxResult{
+		RegistrationID: result.RegistrationID,
+	}, nil
 }
 
 func NewRegistrationRepository(writeDB, readDB *sql.DB) repository.RegistrationRepository {

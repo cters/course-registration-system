@@ -18,6 +18,70 @@ service CourseService {
   rpc GetStudentPrerequisiteInfo(GetStudentPrerequisiteInfoRequest)
       returns (GetStudentPrerequisiteInfoResponse);
   rpc GetClassFact(GetClassFactRequest) returns (GetClassFactResponse);
+
+  // Get bitmask of all subjects the student has passed (for O(1) prerequisite checking)
+  rpc GetStudentPassedSubjectsMask(GetStudentPassedSubjectsMaskRequest)
+      returns (GetStudentPassedSubjectsMaskResponse);
+
+  // Get bitmask representing prerequisite requirements for a subject
+  rpc GetSubjectPrerequisiteMask(GetSubjectPrerequisiteMaskRequest)
+      returns (GetSubjectPrerequisiteMaskResponse);
+
+  // Get combined bitmask of subjects from a list of class IDs
+  // Used to compute RegisteringSubjectsMask for parallel prerequisite checking
+  rpc GetSubjectsMaskByClassIDs(GetSubjectsMaskByClassIDsRequest)
+      returns (GetSubjectsMaskByClassIDsResponse);
+  
+  // OPTIMIZED: Get ALL facts needed for enrollment in a single gRPC call
+  // Combines: GetClassFact + GetStudentPassedSubjectsMask + GetSubjectPrerequisiteMask
+  rpc GetEnrollmentFacts(GetEnrollmentFactsRequest)
+      returns (GetEnrollmentFactsResponse);
+}
+
+// ============================================================================
+// Optimized Single-Call Enrollment Facts
+// ============================================================================
+
+// Request to get all facts needed for enrollment validation in one call
+message GetEnrollmentFactsRequest {
+  string student_id = 1;
+  int32 class_id = 2;
+  // Existing class IDs the student is already registered for (from Registration DB)
+  // Used to compute registering_subjects_mask for parallel prerequisite checking
+  repeated int32 existing_class_ids = 3;
+}
+
+// Response containing ALL facts needed for enrollment decision
+// This replaces 4 separate gRPC calls with 1 optimized call
+message GetEnrollmentFactsResponse {
+  // === Class Facts ===
+  int32 class_id = 1;
+  int32 theory_capacity = 2;
+  int32 practice_capacity = 3;
+  string subject_id = 4;
+  int32 subject_credits = 5;
+  int32 subject_level = 6;
+
+  // === Student's Passed Subjects (for prerequisite checking) ===
+  // 64-bit mask where bit i is set if student passed subject with bitmask_index=i
+  uint64 passed_subjects_mask = 7;
+  // List of subject_ids that were included in the mask (for debugging/logging)
+  repeated string passed_subject_ids = 8;
+  // Total credits earned from passed subjects
+  double total_credits_earned = 9;
+
+  // === Subject's Prerequisite Requirements ===
+  int32 subject_bitmask_index = 10;  // The bitmask index of this subject
+  // Bitmask of required (tiên quyết) prerequisites - ALL must be completed before
+  uint64 required_mask = 11;
+  // Bitmask of parallel (song hành) prerequisites - must be completed OR registering
+  uint64 parallel_mask = 12;
+  // Bitmask of recommended prerequisites - advisory only
+  uint64 recommended_mask = 13;
+
+  // === Registering Subjects Mask (for parallel prerequisite checking) ===
+  // Combined bitmask of subjects from existing_class_ids
+  uint64 registering_subjects_mask = 14;
 }
 
 message GetClassFactRequest { int32 ClassID = 1; }
@@ -95,6 +159,13 @@ message GetSchedulesByClassIDsRequest {
   repeated int32 ClassIDs = 1;
 }
 
+// ScheduleWeeks is a shared value object representing schedule weeks
+// It provides both human-readable format and optimized bitmask for performance
+message ScheduleWeeks {
+  string weeks_string = 1;    // e.g., "35|36|37" - human readable format
+  uint64 weeks_mask = 2;      // bitmask for O(1) week overlap checking
+}
+
 message Schedule {
   int32 ScheduleID = 1;
   int32 ClassID = 2;
@@ -105,7 +176,7 @@ message Schedule {
   string RoomName = 7;
   string RoomBuilding = 8;
   string Campus = 9;
-  string Weeks = 10;
+  ScheduleWeeks schedule_weeks = 10;
 }
 
 message GetSchedulesByClassIDsResponse {
@@ -166,4 +237,54 @@ message GetStudentPrerequisiteInfoResponse {
   repeated PrerequisiteSubjectInfo prerequisite_subjects = 4;
   repeated PrerequisiteSubjectInfo corequisite_subjects = 5;
   repeated PrerequisiteSubjectInfo recommended_subjects = 6;
+}
+
+// ============================================================================
+// Bitmask-based Prerequisite Checking Messages
+// ============================================================================
+
+// Request to get the bitmask of all subjects a student has passed
+message GetStudentPassedSubjectsMaskRequest {
+  string student_id = 1;
+}
+
+// Response containing the bitmask of passed subjects
+// Each bit position corresponds to a subject's bitmask_index in go_subject table
+message GetStudentPassedSubjectsMaskResponse {
+  // 64-bit mask where bit i is set if student passed subject with bitmask_index=i
+  uint64 passed_subjects_mask = 1;
+  // List of subject_ids that were included in the mask (for debugging/logging)
+  repeated string passed_subject_ids = 2;
+  // Total credits earned from passed subjects
+  double total_credits_earned = 3;
+}
+
+// Request to get prerequisite requirements mask for a subject
+message GetSubjectPrerequisiteMaskRequest {
+  string subject_id = 1;
+}
+
+// Response containing prerequisite bitmasks for a subject
+message GetSubjectPrerequisiteMaskResponse {
+  string subject_id = 1;
+  int32 subject_bitmask_index = 2;  // The bitmask index of this subject
+  // Bitmask of required (tiên quyết) prerequisites - ALL must be completed before
+  uint64 required_mask = 3;
+  // Bitmask of parallel (song hành) prerequisites - must be completed OR registering
+  uint64 parallel_mask = 4;
+  // Bitmask of recommended prerequisites - advisory only
+  uint64 recommended_mask = 5;
+}
+
+// Request to get combined subjects bitmask from class IDs
+message GetSubjectsMaskByClassIDsRequest {
+  repeated int32 class_ids = 1;
+}
+
+// Response containing the combined bitmask of subjects
+message GetSubjectsMaskByClassIDsResponse {
+  // Combined bitmask: OR of all subjects' bitmask_index from the given classes
+  uint64 subjects_mask = 1;
+  // List of subject_ids included in the mask (for debugging)
+  repeated string subject_ids = 2;
 }

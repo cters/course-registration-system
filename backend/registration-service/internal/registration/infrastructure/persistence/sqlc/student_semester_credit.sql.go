@@ -103,6 +103,34 @@ func (q *Queries) GetStudentSemesterCredit(ctx context.Context, arg GetStudentSe
 	return total_credits, err
 }
 
+const incrementStudentCredits = `-- name: IncrementStudentCredits :exec
+INSERT INTO go_student_semester_credit 
+    (student_id, semester_id, total_credits, max_credits, created_at, updated_at)
+VALUES 
+    ($1, $2, $3, $4, NOW(), NOW())
+ON CONFLICT (student_id, semester_id) 
+DO UPDATE SET 
+    total_credits = go_student_semester_credit.total_credits + EXCLUDED.total_credits,
+    updated_at = NOW()
+`
+
+type IncrementStudentCreditsParams struct {
+	StudentID    string
+	SemesterID   int32
+	TotalCredits int32
+	MaxCredits   int32
+}
+
+func (q *Queries) IncrementStudentCredits(ctx context.Context, arg IncrementStudentCreditsParams) error {
+	_, err := q.db.ExecContext(ctx, incrementStudentCredits,
+		arg.StudentID,
+		arg.SemesterID,
+		arg.TotalCredits,
+		arg.MaxCredits,
+	)
+	return err
+}
+
 const recalculateDistinctCreditsForSemester = `-- name: RecalculateDistinctCreditsForSemester :exec
 WITH registration_valid AS (
     SELECT DISTINCT

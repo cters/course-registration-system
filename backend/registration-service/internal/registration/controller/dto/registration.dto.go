@@ -47,6 +47,14 @@ type CreateRegistrationPeriodReq struct {
 	IsActive          bool      `json:"is_active" example:"true"`
 }
 
+// GetRegistrationPeriodsFilterReq query parameters for filtering registration periods
+type GetRegistrationPeriodsFilterReq struct {
+	SemesterID  *int32 `form:"semester_id" example:"10"`                                // Filter by semester ID (important)
+	IsActive    *bool  `form:"is_active" example:"true"`                               // Filter by active status
+	Page        int32  `form:"page" binding:"omitempty,min=1" example:"1"`             // Page number (default: 1)
+	Limit       int32  `form:"limit" binding:"omitempty,min=1,max=100" example:"20"`   // Results per page (default: 20, max: 100)
+}
+
 type RegistrationPeriodsRes struct {
 	PeriodID          int32     `json:"period_id"`
 	SemesterID        int32     `json:"semester_id"`
@@ -57,6 +65,15 @@ type RegistrationPeriodsRes struct {
 	StartDate         time.Time `json:"start_date"`
 	EndDate           time.Time `json:"end_date"`
 	IsActive          bool      `json:"is_active"`
+}
+
+// PaginatedRegistrationPeriodsRes paginated response for registration periods
+type PaginatedRegistrationPeriodsRes struct {
+	Data       []*RegistrationPeriodsRes `json:"data"`
+	Total      int64                     `json:"total"`       // Total count of items
+	Page       int32                     `json:"page"`        // Current page
+	Limit      int32                     `json:"limit"`       // Items per page
+	TotalPages int64                     `json:"total_pages"` // Total number of pages
 }
 
 type ChangeClassReq struct {
@@ -347,20 +364,37 @@ type CloseRegistrationPeriodResponse struct {
 	IsActive bool  `json:"is_active"`
 }
 
-type EnrollmentDecisionInput struct {
+type EnrollmentSnapshot struct {
 	StudentID       string     `json:"student_id"`
 	CourseID        int32      `json:"course_id"`
 	ClassID         int32      `json:"class_id"`
 	PeriodID        int32      `json:"period_id"`
+	SubjectID 	 string     `json:"subject_id"`
+
+	MaxCredits 	int32      `json:"max_credits"`
+	SubjectCredits int32      `json:"subject_credits"`
 	CurrentCredits  int32      `json:"current_credits"`
-	MaxCredits      int32      `json:"max_credits"`
-	StudentStatus   string     `json:"student_status"`
-	CurrentSchedule []TimeSlot `json:"current_schedule"`
-	ClassSchedule   []TimeSlot `json:"class_schedule"`
+
+	StudentStatus   string     `json:"student_status"` // "GOOD", "EXECELLENT"
+	StudentAcademicYear int32 `json:"student_academic_year"`
+	StudentType     string     `json:"student_type"`
+
+	SubjectLevel  int32     `json:"subject_level"`
+
+	CurrentSchedule []ScheduleSlot `json:"current_schedule"`
+	ClassSchedule   []ScheduleSlot `json:"class_schedule"`
+
 	FinancialBlock  bool       `json:"financial_block"`
 }
 
-type EnrollmentDecisionOutput struct {
+// ScheduleSlot represents a time slot for schedule conflict detection
+type ScheduleSlot struct {
+	DayOfWeek   int32 `json:"day_of_week"`   // 1=Monday, 2=Tuesday, etc.
+	StartPeriod int32 `json:"start_period"`  // Period number (1-14)
+	EndPeriod   int32 `json:"end_period"`    // Period number (1-14)
+}
+
+type EnrollmentDecision struct {
 	Decision bool   `json:"decision"`
 	Reason   string `json:"reason"`
 }

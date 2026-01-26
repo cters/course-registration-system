@@ -6,3 +6,4 @@ RETURNING log_id, registration_id, action, created_at;
 -- name: DeleteRegistrationLogsByRegistrationID :exec
 DELETE FROM go_registration_logs
 WHERE registration_id = $1;
+

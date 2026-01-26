@@ -32,6 +32,10 @@ const (
 	RegistrationPeriodsCacheTTL = 24 * time.Hour
 	registrationPeriodsKey      = "registration_periods"
 
+	// RegistrationPeriodsFilteredCacheTTL: 1 hour for filtered/paginated results
+	RegistrationPeriodsFilteredCacheTTL = 1 * time.Hour
+	registrationPeriodsFilteredKeyPrefix = "reg_periods"
+
 	// SemesterInfoCacheTTL: 24 hours for semester info (static data, rarely changes)
 	SemesterInfoCacheTTL = 24 * time.Hour
 	semesterInfoKeyPrefix = "semester_info:"
@@ -523,12 +527,34 @@ func (cs *cacheService) InvalidateSemesterInfo(ctx context.Context, semesterID i
 	return nil
 }
 
-// GetRegistrationPeriods retrieves all registration periods from cache as immutable DTOs
-// Returns cached DTOs directly - no allocations on cache hit, only deserialization once
-func (cs *cacheService) GetRegistrationPeriods(ctx context.Context) ([]*dto.RegistrationPeriodsRes, error) {
+func (cs *cacheService) GetRegistrationPeriods(ctx context.Context, isActive *bool) ([]*dto.RegistrationPeriodsRes, error) {
+	if isActive != nil {
+		periods, err := cs.periodRepo.GetRegistrationPeriods(ctx, isActive)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get filtered registration periods from repository: %w", err)
+		}
+		// Convert entities to DTOs
+		dtos := make([]*dto.RegistrationPeriodsRes, len(periods))
+		for i, p := range periods {
+			dtos[i] = &dto.RegistrationPeriodsRes{
+				PeriodID:          p.PeriodID,
+				SemesterID:        p.SemesterID,
+				SemesterCode:      p.SemesterCode,
+				SemesterName:      p.SemesterName,
+				PeriodName:        p.PeriodName,
+				PeriodDescription: p.PeriodDescription,
+				StartDate:         p.StartDate,
+				EndDate:           p.EndDate,
+				IsActive:          p.IsActive,
+			}
+		}
+		return dtos, nil
+	}
+
+	// For unfiltered queries, use cache
 	if cs.redisClient == nil {
 		cs.logger.Warn("Redis client not available, fetching from repository directly")
-		periods, err := cs.periodRepo.GetRegistrationPeriods(ctx)
+		periods, err := cs.periodRepo.GetRegistrationPeriods(ctx, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -573,7 +599,7 @@ func (cs *cacheService) GetRegistrationPeriods(ctx context.Context) ([]*dto.Regi
 	}
 
 	// Cache miss or error - fetch entities from repository
-	periods, err := cs.periodRepo.GetRegistrationPeriods(ctx)
+	periods, err := cs.periodRepo.GetRegistrationPeriods(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get registration periods from repository: %w", err)
 	}
@@ -614,6 +640,139 @@ func (cs *cacheService) GetRegistrationPeriods(ctx context.Context) ([]*dto.Regi
 	return periodDTOs, nil
 }
 
+// buildRegistrationPeriodsFilteredKey creates cache key: reg_periods:sem_{id}:act_{bool}:p_{page}:l_{limit}
+func buildRegistrationPeriodsFilteredKey(semesterID *int32, isActive *bool, page, limit int32) string {
+	semesterPart := "all"
+	if semesterID != nil {
+		semesterPart = fmt.Sprintf("sem_%d", *semesterID)
+	}
+
+	activePart := "any"
+	if isActive != nil {
+		if *isActive {
+			activePart = "act_true"
+		} else {
+			activePart = "act_false"
+		}
+	}
+
+	return fmt.Sprintf("%s:%s:%s:p_%d:l_%d", registrationPeriodsFilteredKeyPrefix, semesterPart, activePart, page, limit)
+}
+
+// GetRegistrationPeriodsFiltered retrieves cached paginated registration periods with filters
+// Cache key format: reg_periods:sem_{id}:act_{bool}:p_{page}:l_{limit}
+// TTL: 1 hour (invalidation handled by semester-based pattern deletion)
+func (cs *cacheService) GetRegistrationPeriodsFiltered(ctx context.Context, filter *dto.GetRegistrationPeriodsFilterReq) (*dto.PaginatedRegistrationPeriodsRes, error) {
+	if filter == nil {
+		return nil, response.NewValidationError("filter is required")
+	}
+
+	// Set defaults
+	if filter.Page == 0 {
+		filter.Page = 1
+	}
+	if filter.Limit == 0 {
+		filter.Limit = 20
+	}
+	if filter.Limit > 100 {
+		filter.Limit = 100
+	}
+
+	cacheKey := buildRegistrationPeriodsFilteredKey(filter.SemesterID, filter.IsActive, filter.Page, filter.Limit)
+
+	// Try to get from cache if Redis is available
+	if cs.redisClient != nil {
+		cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+		if err == nil {
+			// Cache hit - unmarshal and return
+			var result dto.PaginatedRegistrationPeriodsRes
+			if err := json.Unmarshal([]byte(cachedData), &result); err != nil {
+				cs.logger.Warn(
+					"Failed to unmarshal cached registration periods filtered",
+					zap.String("key", cacheKey),
+					zap.Error(err),
+				)
+				// Continue to fetch from DB on unmarshal error
+			} else {
+				return &result, nil
+			}
+		} else if err != redis.Nil {
+			// Redis error (not miss), log but continue
+			cs.logger.Warn(
+				"Redis get failed",
+				zap.String("key", cacheKey),
+				zap.Error(err),
+			)
+		}
+	}
+
+	// Cache miss or Redis unavailable - fetch from repository
+	offset := int64((filter.Page - 1) * filter.Limit)
+
+	periods, total, err := cs.periodRepo.GetRegistrationPeriodsWithFilter(
+		ctx,
+		filter.SemesterID,
+		filter.IsActive,
+		offset,
+		filter.Limit,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get filtered registration periods from repository: %w", err)
+	}
+
+	// Convert entities to DTOs
+	dtos := make([]*dto.RegistrationPeriodsRes, len(periods))
+	for i, p := range periods {
+		dtos[i] = &dto.RegistrationPeriodsRes{
+			PeriodID:          p.PeriodID,
+			SemesterID:        p.SemesterID,
+			SemesterCode:      p.SemesterCode,
+			SemesterName:      p.SemesterName,
+			PeriodName:        p.PeriodName,
+			PeriodDescription: p.PeriodDescription,
+			StartDate:         p.StartDate,
+			EndDate:           p.EndDate,
+			IsActive:          p.IsActive,
+		}
+	}
+
+	// Calculate total pages
+	totalPages := (total + int64(filter.Limit) - 1) / int64(filter.Limit)
+	if totalPages == 0 {
+		totalPages = 1
+	}
+
+	result := &dto.PaginatedRegistrationPeriodsRes{
+		Data:       dtos,
+		Total:      total,
+		Page:       filter.Page,
+		Limit:      filter.Limit,
+		TotalPages: totalPages,
+	}
+
+	// Cache the result if Redis is available
+	if cs.redisClient != nil {
+		data, err := json.Marshal(result)
+		if err != nil {
+			cs.logger.Warn(
+				"Failed to marshal registration periods filtered for caching",
+				zap.Error(err),
+			)
+			return result, nil
+		}
+
+		if err := cs.redisClient.Set(ctx, cacheKey, data, RegistrationPeriodsFilteredCacheTTL).Err(); err != nil {
+			cs.logger.Warn(
+				"Failed to cache registration periods filtered",
+				zap.String("key", cacheKey),
+				zap.Error(err),
+			)
+		}
+	}
+
+	return result, nil
+}
+
 // InvalidateRegistrationPeriods removes registration periods list from cache
 func (cs *cacheService) InvalidateRegistrationPeriods(ctx context.Context) error {
 	if cs.redisClient == nil {
@@ -626,6 +785,54 @@ func (cs *cacheService) InvalidateRegistrationPeriods(ctx context.Context) error
 			zap.Error(err),
 		)
 		return response.NewInternalServerError(fmt.Errorf("failed to invalidate cache: %w", err))
+	}
+
+	return nil
+}
+
+// InvalidateRegistrationPeriodsBySemester invalidates all cached pages for a specific semester
+// Pattern: reg_periods:sem_{semesterID}:*
+// Called when a period is created, updated, or deleted for that semester
+func (cs *cacheService) InvalidateRegistrationPeriodsBySemester(ctx context.Context, semesterID int32) error {
+	if cs.redisClient == nil {
+		return nil
+	}
+
+	// Build pattern: reg_periods:sem_{id}:*
+	pattern := fmt.Sprintf("%s:sem_%d:*", registrationPeriodsFilteredKeyPrefix, semesterID)
+
+	// Use SCAN to find matching keys and delete them
+	iter := cs.redisClient.Scan(ctx, 0, pattern, 0).Iterator()
+	var deletedCount int64 = 0
+
+	for iter.Next(ctx) {
+		key := iter.Val()
+		if err := cs.redisClient.Del(ctx, key).Err(); err != nil {
+			cs.logger.Warn(
+				"Failed to delete cache key",
+				zap.String("key", key),
+				zap.Error(err),
+			)
+		} else {
+			deletedCount++
+		}
+	}
+
+	if err := iter.Err(); err != nil {
+		cs.logger.Warn(
+			"Failed to scan cache keys",
+			zap.Int32("semester_id", semesterID),
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("failed to invalidate cache pattern: %w", err))
+	}
+
+	if deletedCount > 0 {
+		cs.logger.Info(
+			"Invalidated registration periods cache",
+			zap.Int32("semester_id", semesterID),
+			zap.Int64("deleted_keys", deletedCount),
+		)
 	}
 
 	return nil

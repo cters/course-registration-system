@@ -36,6 +36,28 @@ func (l *logRepository) CreateRegistrationLog(ctx context.Context, log *entity.R
 	}, nil
 }
 
+// CreateRegistrationLogsBatch implements [repository.LogRepository].
+func (l *logRepository) CreateRegistrationLogsBatch(ctx context.Context, logs []*entity.RegistrationLog) error {
+	if len(logs) == 0 {
+		return nil
+	}
+
+	// Insert logs one by one in the same goroutine
+	// In production, consider using transaction or batch API if available
+	for _, log := range logs {
+		params := sqlc.CreateRegistrationLogParams{
+			RegistrationID: log.RegistrationID,
+			Action:         log.Action,
+		}
+
+		_, err := l.writeQueries.CreateRegistrationLog(ctx, params)
+		if err != nil {
+			return fmt.Errorf("failed to create registration log in batch: %w", err)
+		}
+	}
+	return nil
+}
+
 // DeleteRegistrationLogsByRegistrationID implements [repository.LogRepository].
 func (l *logRepository) DeleteRegistrationLogsByRegistrationID(ctx context.Context, registrationID int32) error {
 	err := l.writeQueries.DeleteRegistrationLogsByRegistrationID(ctx, registrationID)

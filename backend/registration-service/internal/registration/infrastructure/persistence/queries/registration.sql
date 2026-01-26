@@ -7,6 +7,15 @@ SELECT EXISTS (
       AND registration_status = 'success'
 );
 
+-- name: CheckUserRegisteredClassStrict :one
+SELECT EXISTS (
+    SELECT 1 
+    FROM go_registration 
+    WHERE student_id = $1 
+      AND class_id = $2 
+      AND registration_status IN ('success', 'pending')
+);
+
 -- name: CreateRegistration :one
 INSERT INTO go_registration (
     student_id,

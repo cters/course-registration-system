@@ -49,6 +49,28 @@ func (q *Queries) CheckUserRegisteredClass(ctx context.Context, arg CheckUserReg
 	return exists, err
 }
 
+const checkUserRegisteredClassStrict = `-- name: CheckUserRegisteredClassStrict :one
+SELECT EXISTS (
+    SELECT 1 
+    FROM go_registration 
+    WHERE student_id = $1 
+      AND class_id = $2 
+      AND registration_status IN ('success', 'pending')
+)
+`
+
+type CheckUserRegisteredClassStrictParams struct {
+	StudentID string
+	ClassID   int32
+}
+
+func (q *Queries) CheckUserRegisteredClassStrict(ctx context.Context, arg CheckUserRegisteredClassStrictParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, checkUserRegisteredClassStrict, arg.StudentID, arg.ClassID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const createRegistration = `-- name: CreateRegistration :one
 INSERT INTO go_registration (
     student_id,

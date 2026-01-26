@@ -1,16 +1,22 @@
 package initialize
 
 import (
+	"time"
+
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/schedule"
 	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/cache"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/event"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/flowable"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
+	decision "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/decision"
 	authutil "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 
 	repository "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/repository"
 	infraService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/service"
@@ -37,21 +43,38 @@ func InitRegistration(
 	periodRepo := repository.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)
 	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
 	
-	// Khởi tạo domain services cho validation
-	scheduleDetector := domainService.NewScheduleConflictDetector()
-	validationService := domainService.NewRegistrationValidationService(
-		periodRepo,
-		regisRepo,
-		courseClient,
-		scheduleDetector,
-	)
-	
-	// Khởi tạo DMN service
-	dmnClient := createDMNClient(config, logger)
-	dmnService := infraService.NewRegistrationDMNService(dmnClient, logger)
-	
 	// Khởi tạo Cache service
 	cacheService := cache.NewCacheService(redisClient, courseClient, periodRepo, semesterRepo, regisRepo, logger)
+	
+	// Khởi tạo Schedule Conflict Service
+	// Uses gRPC to fetch schedules from course-service and caches them
+	conflictService := schedule.NewConflictServiceWithGRPC(courseClient, redisClient)
+	logger.Info("Schedule conflict service initialized")
+	
+	// Khởi tạo Soft Rule Evaluator (JDM)
+	var softRuleEvaluator domainService.SoftRuleEvaluator
+	if config.DecisionServiceURL != "" {
+		conn, err := grpc.Dial(
+			config.DecisionServiceURL,
+			grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(50*1024*1024)),
+			grpc.WithKeepaliveParams(keepalive.ClientParameters{
+				Time:                2 * time.Minute,
+				Timeout:             5 * time.Second,
+				PermitWithoutStream: true,
+			}),
+		)
+		if err != nil {
+			logger.Warn("Failed to connect to Decision Service, soft rules will be disabled", 
+				zap.String("addr", config.DecisionServiceURL), zap.Error(err))
+		} else {
+			decisionClient := decision.NewDecisionServiceClient(conn)
+			softRuleEvaluator = infraService.NewJDMSoftRuleEvaluator(decisionClient, logger)
+			logger.Info("Soft rule evaluator initialized", zap.String("decision_service_url", config.DecisionServiceURL))
+		}
+	} else {
+		logger.Warn("Decision Service URL not configured, soft rules disabled")
+	}
 	
 	appService := service.NewRegistrationService(
 		regisRepo,
@@ -62,12 +85,12 @@ func InitRegistration(
 		redisClient,
 		courseClient,
 		authClient,
-		validationService,
-		dmnService,
 		cacheService,
+		conflictService,
+		softRuleEvaluator,
 	)
 	eventBus := event.NewEventBus()
-	handler := http.NewRegistrationHandler(appService, cookieManager, tokenManager, eventBus)
+	handler := http.NewRegistrationHandler(appService, cookieManager, tokenManager, eventBus, logger)
 	return handler
 }
 
@@ -121,15 +144,4 @@ func InitPeriod(
 	)
 	handler := http.NewRegistrationPeriodHandler(service, cookieManager, tokenManager)
 	return handler
-}
-
-// Helper function to create DMN client
-func createDMNClient(config setting.Config, logger *zap.Logger) flowable.DecisionEvaluator {
-	return flowable.NewClient(
-		config.FlowableBaseURL,
-		config.FlowableUsername,
-		config.FlowablePassword,
-		config.FlowableDecisionKey,
-		logger,
-	)
 }

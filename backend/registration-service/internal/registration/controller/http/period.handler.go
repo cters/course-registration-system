@@ -141,16 +141,38 @@ func (rr *RegistrationPeriodHandler) CreateRegistrationPeriod(ctx *gin.Context) 
 
 // GetRegistrationPeriods godoc
 // @Summary Get registration periods
-// @Description Lấy danh sách đợt đăng ký môn học
+// @Description Lấy danh sách đợt đăng ký môn học với hỗ trợ lọc và phân trang
 // @Tags Registration Period 
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.StatusResponse{data=[]dto.RegistrationPeriodsRes} "List of registration periods"
+	// @Param semester_id query integer false "Lọc theo ID kỳ học"
+	// @Param is_active query boolean false "Lọc theo trạng thái (true/false)"
+	// @Param page query integer false "Trang hiện tại" default(1)
+	// @Param limit query integer false "Số bản ghi mỗi trang" default(20)
+// @Success 200 {object} response.StatusResponse{data=dto.PaginatedRegistrationPeriodsRes} "Paginated list of registration periods"
 // @Failure 400 {object} response.APIError "Invalid request data"
 // @Failure 500 {object} response.APIError "Failed to get registration periods"
 // @Router /period [get]
 func (rr *RegistrationPeriodHandler) GetRegistrationPeriods(ctx *gin.Context) (res interface{}, err error) {
-	periods, err := rr.periodService.GetRegistrationPeriods(ctx.Request.Context())
+	var filter dto.GetRegistrationPeriodsFilterReq
+	if err := ctx.ShouldBindQuery(&filter); err != nil {
+		return nil, response.NewValidationError(err.Error())
+	}
+
+	// Set default pagination values
+	if filter.Page == 0 {
+		filter.Page = 1
+	}
+	if filter.Limit == 0 {
+		filter.Limit = 20
+	}
+
+	// Ensure limit doesn't exceed maximum
+	if filter.Limit > 100 {
+		filter.Limit = 100
+	}
+
+	periods, err := rr.periodService.GetRegistrationPeriodsWithFilter(ctx.Request.Context(), &filter)
 	if err != nil {
 		return nil, response.AsAPIError(err)
 	}
