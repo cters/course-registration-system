@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"testing"
 	"time"
@@ -17,16 +18,28 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/middleware"
 	regappsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
 	httphandler "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
-	domainsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/schedule"
 	infraCache "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/cache"
 	regevent "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/event"
 	reginfra "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/repository"
+	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
+)
+
+// gRPC client connections (initialized once in TestMain)
+var (
+	courseClient course.CourseServiceClient
+	authClient   authproto.AuthServiceClient
+	courseConn   *grpc.ClientConn
+	authConn     *grpc.ClientConn
 )
 
 // StandardResponse represents the standard API response structure
@@ -37,7 +50,49 @@ type StandardResponse struct {
 	Metadata interface{}     `json:"metadata,omitempty"`
 }
 
+// initGRPCClients initializes gRPC clients for course-service and auth-service
+func initGRPCClients() error {
+	courseAddr := getEnvDefault("TEST_COURSE_GRPC_ADDR", "localhost:50052")
+	authAddr := getEnvDefault("TEST_AUTH_GRPC_ADDR", "localhost:50051")
+
+	var err error
+
+	// Connect to course-service
+	courseConn, err = grpc.Dial(courseAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("failed to connect to course-service at %s: %w", courseAddr, err)
+	}
+	courseClient = course.NewCourseServiceClient(courseConn)
+
+	// Connect to auth-service
+	authConn, err = grpc.Dial(authAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("failed to connect to auth-service at %s: %w", authAddr, err)
+	}
+	authClient = authproto.NewAuthServiceClient(authConn)
+
+	return nil
+}
+
+// closeGRPCClients closes gRPC connections
+func closeGRPCClients() {
+	if courseConn != nil {
+		courseConn.Close()
+	}
+	if authConn != nil {
+		authConn.Close()
+	}
+}
+
+func getEnvDefault(key, defaultVal string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return defaultVal
+}
+
 // newRouter builds a fresh Gin router wired with real services backed by the test database.
+// Uses real gRPC clients for course-service and auth-service if available.
 func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	dbConn, err := sql.Open("postgres", dsn)
 	require.NoError(t, err)
@@ -49,31 +104,49 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	registrationRepo := reginfra.NewRegistrationRepository(dbConn, dbConn)
 	logRepo := reginfra.NewLogRepository(dbConn, dbConn)
 
-	
 	mredis, err := miniredis.Run()
 	require.NoError(t, err)
-	
+
 	redisClient := redis.NewClient(&redis.Options{Addr: mredis.Addr()})
-	
+
 	logger, _ := zap.NewDevelopment()
 	defer logger.Sync()
-	
+
 	cfg := setting.Config{
 		SecretKey:     "test-secret",
 		JwtExpiration: 15 * time.Minute,
 		RedisExpire:   15,
 	}
+
+	// Create cache service with course client for gRPC calls
+	cacheService := infraCache.NewCacheService(redisClient, courseClient, periodRepo, semesterRepo, registrationRepo, logger)
 	
 	// Create application services
-	cacheService := infraCache.NewCacheService(redisClient, nil, periodRepo, semesterRepo, registrationRepo, logger)
 	semesterService := regappsvc.NewSemesterService(semesterRepo, cfg, logger, redisClient)
 	periodService := regappsvc.NewRegistrationPeriodService(periodRepo, semesterRepo, cacheService, cfg, logger, redisClient)
-	
-	// Create domain services for validation
-	scheduleDetector := domainsvc.NewScheduleConflictDetector()
-	validationService := domainsvc.NewRegistrationValidationService(periodRepo, registrationRepo, nil, scheduleDetector)
-	
-	registrationService := regappsvc.NewRegistrationService(registrationRepo, logRepo, periodRepo, cfg, logger, redisClient, nil, nil, validationService, nil, cacheService)
+
+	// Create schedule conflict service for hard rule checking
+	// Only create if courseClient is available (for gRPC calls to get schedules)
+	var conflictService *schedule.ConflictService
+	if courseClient != nil {
+		conflictService = schedule.NewConflictServiceL1Only(courseClient)
+	}
+
+	// Create registration service with real gRPC clients
+	// Note: SoftRuleEvaluator is nil (Decision Service integration not needed for tests)
+	registrationService := regappsvc.NewRegistrationService(
+		registrationRepo,
+		logRepo,
+		periodRepo,
+		cfg,
+		logger,
+		redisClient,
+		courseClient, // real gRPC client for course data
+		authClient,   // real gRPC client for student data
+		cacheService,
+		conflictService, // schedule conflict service for hard rule tests
+		nil, // SoftRuleEvaluator - not needed for hard rule tests
+	)
 	eventBus := regevent.NewEventBus()
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)
@@ -87,7 +160,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	// Register handlers
 	semesterHandler := httphandler.NewSemesterHandler(semesterService, cookieMgr, tokenManager)
 	periodHandler := httphandler.NewRegistrationPeriodHandler(periodService, cookieMgr, tokenManager)
-	registrationHandler := httphandler.NewRegistrationHandler(registrationService, cookieMgr, tokenManager, eventBus)
+	registrationHandler := httphandler.NewRegistrationHandler(registrationService, cookieMgr, tokenManager, eventBus, logger)
 
 	httphandler.RegisterSemesterRoutes(v1, semesterHandler)
 	httphandler.RegisterRegistrationPeriodRoutes(v1, periodHandler)

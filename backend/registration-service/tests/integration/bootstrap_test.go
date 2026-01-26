@@ -117,6 +117,14 @@ func TestMain(m *testing.M) {
 	}
 	require.NoError(nil, db.Ping())
 
+	// Initialize gRPC clients for course-service and auth-service
+	// These are optional - tests will work without them but with limited functionality
+	if err := initGRPCClients(); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: failed to initialize gRPC clients: %v\n", err)
+		fmt.Fprintln(os.Stderr, "tests will run with nil gRPC clients (hard rule tests may be skipped)")
+	}
+	defer closeGRPCClients()
+
 	// wait a short moment so external services (if any) are ready
 	time.Sleep(150 * time.Millisecond)
 

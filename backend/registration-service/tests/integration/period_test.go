@@ -40,8 +40,8 @@ func TestAPI_CreateRegistrationPeriod_Success(t *testing.T) {
 		SemesterID:        semID, // Use newly created semester
 		PeriodName:        "Đợt đăng ký test",
 		PeriodDescription: "Test registration period",
-		StartDate:         time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-		EndDate:           time.Date(2026, 1, 15, 23, 59, 59, 0, time.UTC),
+		StartDate:         time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC),
+		EndDate:           time.Date(2026, 8, 15, 23, 59, 59, 0, time.UTC),
 		IsActive:          true,
 	}
 
