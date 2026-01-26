@@ -38,7 +38,7 @@ func RegisterDecisionRoutes(rg *gin.RouterGroup, handler *DecisionHandler) {
 		decisionsGroup.POST("/:id/clone", response.Wrap(handler.CloneDecision))
 
 		// Decision edit name endpoint (update name only)
-		decisionsGroup.POST("/:id/edit-name", response.Wrap(handler.EditName))
+		decisionsGroup.POST("/:id/edit-name", response.Wrap(handler.RenameDecision))
 
 		// Decision history and rollback
 		decisionsGroup.GET("/:id/history", response.Wrap(handler.GetDecisionHistory))

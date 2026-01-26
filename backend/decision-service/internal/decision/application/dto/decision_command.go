@@ -94,8 +94,8 @@ type CloneDecisionCommand struct {
 	ClonedBy    string // User performing the clone
 }
 
-// EditNameCommand contains data for editing a decision's name
-type EditNameCommand struct {
+// RenameDecisionCommand contains data for editing a decision's name
+type RenameDecisionCommand struct {
 	ID       int
 	Name     string
 	EditedBy string

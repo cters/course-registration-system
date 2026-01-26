@@ -11,22 +11,22 @@ import (
 	"go.uber.org/zap"
 )
 
-// EditNameUseCase handles editing a decision's name
-type EditNameUseCase struct {
+// RenameDecisionUseCase handles renaming a decision's name
+type RenameDecisionUseCase struct {
 	unitOfWork   port.UnitOfWork
 	cacheManager port.CacheManager
 	publisher    port.EventPublisher
 	logger       *zap.Logger
 }
 
-// NewEditNameUseCase creates a new EditNameUseCase
-func NewEditNameUseCase(
+// NewRenameDecisionUseCase creates a new RenameDecisionUseCase
+func NewRenameDecisionUseCase(
 	unitOfWork port.UnitOfWork,
 	cacheManager port.CacheManager,
 	publisher port.EventPublisher,
 	logger *zap.Logger,
-) *EditNameUseCase {
-	return &EditNameUseCase{
+) *RenameDecisionUseCase {
+	return &RenameDecisionUseCase{
 		unitOfWork:   unitOfWork,
 		cacheManager: cacheManager,
 		publisher:    publisher,
@@ -34,12 +34,12 @@ func NewEditNameUseCase(
 	}
 }
 
-// Execute edits a decision's name
-func (uc *EditNameUseCase) Execute(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error) {
+// Execute renames a decision's name
+func (uc *RenameDecisionUseCase) Execute(ctx context.Context, cmd dto.RenameDecisionCommand) (*dto.DecisionResult, error) {
 	// 1. Begin transaction
 	tx, err := uc.unitOfWork.Begin(ctx)
 	if err != nil {
-		return nil, NewTransactionError("edit_name", err)
+		return nil, NewTransactionError("rename_decision", err)
 	}
 	defer tx.Rollback()
 
@@ -65,10 +65,10 @@ func (uc *EditNameUseCase) Execute(ctx context.Context, cmd dto.EditNameCommand)
 		return nil, NewInternalError("failed to update decision", err)
 	}
 
-	// 6. Create audit log for name edit
+	// 6. Create audit log for name rename
 	auditLog := &domainDecision.DecisionAuditLog{
 		DecisionName: cmd.Name,
-		Action:       "NAME_EDITED",
+		Action:       "NAME_RENAMED",
 		Actor:        cmd.EditedBy,
 		BeforeHash:   decision.PayloadHash(),
 		AfterHash:    decision.PayloadHash(),
@@ -106,7 +106,7 @@ func (uc *EditNameUseCase) Execute(ctx context.Context, cmd dto.EditNameCommand)
 }
 
 // invalidateCacheAfterCommit invalidates cache after name edit
-func (uc *EditNameUseCase) invalidateCacheAfterCommit(dec *domainDecision.DecisionDefinition) {
+func (uc *RenameDecisionUseCase) invalidateCacheAfterCommit(dec *domainDecision.DecisionDefinition) {
 	// Invalidate cache for old and new name references
 	if err := uc.cacheManager.InvalidateCache(dec.Name()); err != nil {
 		uc.logger.Warn("Failed to invalidate cache",
@@ -117,7 +117,7 @@ func (uc *EditNameUseCase) invalidateCacheAfterCommit(dec *domainDecision.Decisi
 }
 
 // publishEventsAfterCommit publishes domain events after successful commit
-func (uc *EditNameUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
+func (uc *RenameDecisionUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
 	if len(events) == 0 {
 		return
 	}

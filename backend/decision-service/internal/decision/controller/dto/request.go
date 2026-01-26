@@ -70,10 +70,10 @@ type CloneDecisionRequest struct {
 	ClonedBy    string `json:"cloned_by,omitempty"` // Optional: user performing the clone (defaults to context user)
 }
 
-// EditNameRequest contains data for editing a decision's name
+// RenameDecisionRequest contains data for renaming a decision's name
 // Allows renaming an existing decision
-type EditNameRequest struct {
+type RenameDecisionRequest struct {
 	Name      string `json:"name" binding:"required,min=1,max=255"`
-	EditedBy  string `json:"edited_by,omitempty"` // Optional: user performing the edit (defaults to context user)
+	EditedBy  string `json:"edited_by,omitempty"` // Optional: user performing the rename (defaults to context user)
 }
 

@@ -37,7 +37,7 @@ type MockDecisionService struct {
 	DeactivateDecisionFunc  func(ctx context.Context, cmd dto.DeactivateDecisionCommand) (*dto.DecisionResult, error)
 	CloneDecisionFunc       func(ctx context.Context, cmd dto.CloneDecisionCommand) (*dto.DecisionResult, error)
 	GetRuleSnapshotFunc     func(ctx context.Context) (*dto.RuleSnapshotResult, error)
-	EditNameFunc            func(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error)
+	RenameDecisionFunc            func(ctx context.Context, cmd dto.RenameDecisionCommand) (*dto.DecisionResult, error)
 	ExecuteActiveDecisionsFunc func(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error)
 }
 
@@ -132,9 +132,9 @@ func (m *MockDecisionService) CloneDecision(ctx context.Context, cmd dto.CloneDe
 	return nil, nil
 }
 
-func (m *MockDecisionService) EditName(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error) {
-	if m.EditNameFunc != nil {
-		return m.EditNameFunc(ctx, cmd)
+func (m *MockDecisionService) RenameDecision(ctx context.Context, cmd dto.RenameDecisionCommand) (*dto.DecisionResult, error) {
+	if m.RenameDecisionFunc != nil {
+		return m.RenameDecisionFunc(ctx, cmd)
 	}
 	return nil, nil
 }

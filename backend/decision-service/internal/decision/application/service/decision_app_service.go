@@ -33,7 +33,7 @@ type DecisionApplicationService struct {
 	publishDecision     *usecase.PublishDecisionUseCase
 	deactivateDecision  *usecase.DeactivateDecisionUseCase
 	cloneDecision       *usecase.CloneDecisionUseCase
-	editName            *usecase.EditNameUseCase
+	renameDecision            *usecase.RenameDecisionUseCase
 	getRuleSnapshot     *usecase.GetRuleSnapshotUseCase
 	executeActiveDecisions *usecase.ExecuteActiveDecisionsUseCase
 	
@@ -66,7 +66,7 @@ func NewDecisionApplicationService(
 		publishDecision:    usecase.NewPublishDecisionUseCase(unitOfWork, validator, cacheManager, eventPublisher, logger),
 		deactivateDecision: usecase.NewDeactivateDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
 		cloneDecision:      usecase.NewCloneDecisionUseCase(unitOfWork, validator, cacheManager, eventPublisher, logger),
-		editName:           usecase.NewEditNameUseCase(unitOfWork, cacheManager, eventPublisher, logger),
+		renameDecision:           usecase.NewRenameDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
 		getRuleSnapshot:    usecase.NewGetRuleSnapshotUseCase(unitOfWork, logger),
 		executeActiveDecisions: usecase.NewExecuteActiveDecisionsUseCase(unitOfWork, zenExecutor, logger),
 		logger:             logger,
@@ -155,9 +155,9 @@ func (s *DecisionApplicationService) CloneDecision(ctx context.Context, cmd dto.
 	return s.cloneDecision.Execute(ctx, cmd)
 }
 
-// EditName edits the name of an existing decision
-func (s *DecisionApplicationService) EditName(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error) {
-	return s.editName.Execute(ctx, cmd)
+// RenameDecision edits the name of an existing decision
+func (s *DecisionApplicationService) RenameDecision(ctx context.Context, cmd dto.RenameDecisionCommand) (*dto.DecisionResult, error) {
+	return s.renameDecision.Execute(ctx, cmd)
 }
 
 // GetRuleSnapshot retrieves the compiled rule snapshot for enrollment validation

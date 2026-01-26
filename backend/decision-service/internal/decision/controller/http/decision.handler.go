@@ -540,34 +540,34 @@ func (h *DecisionHandler) CloneDecision(ctx *gin.Context) (interface{}, error) {
 	}, nil
 }
 
-// EditName godoc
-// @Summary Edit decision name
+// RenameDecision godoc
+// @Summary Rename decision
 // @Description Update the name of an existing decision
 // @Tags Decisions
 // @Accept json
 // @Produce json
 // @Security BearerAuth
 // @Param id path int true "Decision ID"
-// @Param payload body controllerdto.EditNameRequest true "New name"
+// @Param payload body controllerdto.RenameDecisionRequest true "New name"
 // @Success 200 {object} response.StatusResponse{data=controllerdto.DecisionWithPayloadResult}
 // @Failure 400 {object} response.APIResponse
 // @Failure 404 {object} response.APIResponse
 // @Failure 500 {object} response.APIResponse
-// @Router /decisions/{id}/edit-name [post]
-func (h *DecisionHandler) EditName(ctx *gin.Context) (interface{}, error) {
+// @Router /decisions/{id}/rename [post]
+func (h *DecisionHandler) RenameDecision(ctx *gin.Context) (interface{}, error) {
 	id, err := parseIDParam(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	var req controllerdto.EditNameRequest
+	var req controllerdto.RenameDecisionRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request body", err.Error())
 	}
 
 	userID := getUserIDFromContext(ctx)
-	cmd := mapper.ToEditNameCommand(id, req, userID)
-	_, err = h.service.EditName(ctx.Request.Context(), cmd)
+	cmd := mapper.ToRenameDecisionCommand(id, req, userID)
+	_, err = h.service.RenameDecision(ctx.Request.Context(), cmd)
 	if err != nil {
 		return nil, mapApplicationError(err)
 	}

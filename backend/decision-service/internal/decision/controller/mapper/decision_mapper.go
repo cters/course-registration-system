@@ -289,13 +289,13 @@ func ToCloneDecisionCommand(sourceID int, req controllerdto.CloneDecisionRequest
 	}
 }
 
-// ToEditNameCommand maps HTTP request to application command
-func ToEditNameCommand(id int, req controllerdto.EditNameRequest, userID string) appDto.EditNameCommand {
+// ToRenameDecisionCommand maps HTTP request to application command
+func ToRenameDecisionCommand(id int, req controllerdto.RenameDecisionRequest, userID string) appDto.RenameDecisionCommand {
 	editedBy := req.EditedBy
 	if editedBy == "" {
 		editedBy = userID
 	}
-	return appDto.EditNameCommand{
+	return appDto.RenameDecisionCommand{
 		ID:       id,
 		Name:     req.Name,
 		EditedBy: editedBy,
