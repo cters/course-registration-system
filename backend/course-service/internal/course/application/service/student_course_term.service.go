@@ -46,6 +46,20 @@ type StudentCourseTermService interface {
 
 	// GetStudentPrerequisiteInfo gets comprehensive prerequisite info for a student
 	GetStudentPrerequisiteInfo(ctx context.Context, studentID string, subjectID string) (*entity.StudentPrerequisiteInfo, error)
+
+	// GetStudentPassedSubjectsMask returns bitmask of all subjects a student has passed
+	// Each bit position corresponds to a subject's bitmask_index
+	GetStudentPassedSubjectsMask(ctx context.Context, studentID string) (*StudentPassedMaskResult, error)
+
+	// GetSubjectPrerequisiteMask returns prerequisite bitmasks for a subject
+	GetSubjectPrerequisiteMask(ctx context.Context, subjectID string) (*repository.SubjectPrerequisiteMasks, error)
+}
+
+// StudentPassedMaskResult contains the computed bitmask and metadata
+type StudentPassedMaskResult struct {
+	PassedSubjectsMask  uint64
+	PassedSubjectIDs    []string
+	TotalCreditsEarned  float64
 }
 
 type studentCourseTermService struct {
@@ -185,4 +199,36 @@ func (s *studentCourseTermService) populateStudentSubjectStatus(ctx context.Cont
 	}
 
 	return subjects
+}
+
+// GetStudentPassedSubjectsMask computes the bitmask of all subjects a student has passed
+// Each bit i is set if student has passed the subject with bitmask_index = i
+func (s *studentCourseTermService) GetStudentPassedSubjectsMask(ctx context.Context, studentID string) (*StudentPassedMaskResult, error) {
+	// Get all passed subjects with their bitmask indices
+	passedSubjects, err := s.repo.GetStudentPassedSubjectsWithBitmaskIndex(ctx, studentID)
+	if err != nil {
+		return nil, err
+	}
+
+	result := &StudentPassedMaskResult{
+		PassedSubjectsMask:  0,
+		PassedSubjectIDs:    make([]string, 0, len(passedSubjects)),
+		TotalCreditsEarned:  0,
+	}
+
+	// Compute the bitmask by ORing each subject's bit position
+	for _, subject := range passedSubjects {
+		if subject.BitmaskIndex >= 0 && subject.BitmaskIndex < 64 {
+			result.PassedSubjectsMask |= uint64(1) << uint(subject.BitmaskIndex)
+			result.PassedSubjectIDs = append(result.PassedSubjectIDs, subject.SubjectID)
+			result.TotalCreditsEarned += subject.Credits
+		}
+	}
+
+	return result, nil
+}
+
+// GetSubjectPrerequisiteMask returns prerequisite bitmasks for a subject
+func (s *studentCourseTermService) GetSubjectPrerequisiteMask(ctx context.Context, subjectID string) (*repository.SubjectPrerequisiteMasks, error) {
+	return s.prerequisiteRepo.GetSubjectPrerequisiteMasks(ctx, subjectID)
 }

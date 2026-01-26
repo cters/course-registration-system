@@ -161,6 +161,7 @@ type CacheableScheduleSummary struct {
 	RoomBuilding string `json:"room_building"`
 	Campus       string `json:"campus"`
 	Weeks        string `json:"weeks"`
+	WeeksMask    int64  `json:"weeks_mask"` // Bitmask: bit (week-1) = 1 if schedule occurs in that week
 }
 
 // Key: "schedules:classes:{classID1},{classID2},...{classIDN}"
@@ -284,4 +285,44 @@ type CacheableClassFullInList struct {
 	CreatedAt            string                     `json:"created_at"` // ISO 8601
 	UpdatedAt            string                     `json:"updated_at"` // ISO 8601
 	Schedules            []CacheableScheduleSummary `json:"schedules"`  // EMBEDDED
+}
+
+// ============================================================================
+// ENROLLMENT FACTS CACHE MODELS
+// ============================================================================
+
+// CacheableClassFact caches class capacity and subject info for enrollment validation
+// Format: classfact:{class_id}
+// TTL: 1 hour (ClassFactTTL) - rarely changes during registration period
+// Use case: Enrollment capacity checking
+type CacheableClassFact struct {
+	ClassID          int32  `json:"class_id"`
+	TheoryCapacity   int32  `json:"theory_capacity"`
+	PracticeCapacity int32  `json:"practice_capacity"`
+	SubjectID        string `json:"subject_id"`
+	SubjectCredits   int16  `json:"subject_credits"`
+	SubjectLevel     int16  `json:"subject_level"`
+}
+
+// CacheableSubjectPrereqMask caches prerequisite bitmasks for O(1) validation
+// Format: subject:prereq:{subject_id}
+// TTL: 24 hours (SubjectPrereqMaskTTL) - curriculum data is static
+// Use case: Prerequisite checking during enrollment
+type CacheableSubjectPrereqMask struct {
+	SubjectID       string `json:"subject_id"`
+	BitmaskIndex    int16  `json:"bitmask_index"`    // This subject's bit position (0-63)
+	RequiredMask    uint64 `json:"required_mask"`    // Bitmask of tiên quyết subjects
+	ParallelMask    uint64 `json:"parallel_mask"`    // Bitmask of song hành subjects
+	RecommendedMask uint64 `json:"recommended_mask"` // Bitmask of recommended subjects
+}
+
+// CacheableStudentPassedMask caches student's academic progress for enrollment validation
+// Format: student:passed:{student_id}
+// TTL: 5 minutes (StudentPassedMaskTTL) - may change when grades finalized
+// Use case: Prerequisite and credit validation during enrollment
+type CacheableStudentPassedMask struct {
+	StudentID          string   `json:"student_id"`
+	PassedSubjectsMask uint64   `json:"passed_subjects_mask"` // Bitmask of passed subjects
+	PassedSubjectIDs   []string `json:"passed_subject_ids"`   // List of passed subject IDs
+	TotalCreditsEarned float64  `json:"total_credits_earned"` // Total credits accumulated
 }

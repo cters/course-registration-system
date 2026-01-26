@@ -10,6 +10,7 @@ SELECT
     s.room_id,
     s.campus,
     s.weeks,
+    s.weeks_mask,
 
     r.room_name,
     r.room_building,

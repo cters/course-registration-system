@@ -24,4 +24,18 @@ const (
 
 	// Negative caching: NOT_FOUND sentinel to prevent repeated DB queries
 	NotFoundTTL = 1 * time.Minute
+
+	// ============================================================================
+	// ENROLLMENT FACTS CACHE TTLs
+	// ============================================================================
+	
+	// ClassFact: class capacity, subject info - rarely changes during registration
+	ClassFactTTL = 1 * time.Hour
+	
+	// SubjectPrerequisiteMasks: curriculum data is static (prerequisite relationships)
+	SubjectPrereqMaskTTL = 24 * time.Hour
+	
+	// StudentPassedSubjectsMask: changes only after grades finalized
+	// Shorter TTL to pick up grade changes within same day
+	StudentPassedMaskTTL = 5 * time.Minute
 )

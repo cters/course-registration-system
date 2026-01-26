@@ -57,21 +57,22 @@ func (s *sScheduleService) GetSchedulesByStudentIdAndPeriodId(ctx context.Contex
 		Schedules: make([]dto.GetScheduleRes, 0, len(*result)),
 	}
 	for _, sched := range *result {
-		output.Schedules = append(output.Schedules, dto.GetScheduleRes{
-			ScheduleID:   sched.ScheduleID,
-			ClassID:      sched.ClassID,
-			SubjectID:    sched.SubjectID,
-			SubjectTitle: sched.SubjectTitle,
-			ClassGroup:   sched.ClassGroup,
-			DayOfWeek:    sched.DayOfWeek,
-			PeriodStart:  sched.PeriodStart,
-			PeriodEnd:    sched.PeriodEnd,
-			RoomID:       sched.RoomID,
-			RoomName:     sched.RoomName,
-			RoomBuilding: sched.RoomBuilding,
-			Campus:       sched.Campus,
-			Weeks:        sched.Weeks,
-		})
+	output.Schedules = append(output.Schedules, dto.GetScheduleRes{
+		ScheduleID:   sched.ScheduleID,
+		ClassID:      sched.ClassID,
+		SubjectID:    sched.SubjectID,
+		SubjectTitle: sched.SubjectTitle,
+		ClassGroup:   sched.ClassGroup,
+		DayOfWeek:    sched.DayOfWeek,
+		PeriodStart:  sched.PeriodStart,
+		PeriodEnd:    sched.PeriodEnd,
+		RoomID:       sched.RoomID,
+		RoomName:     sched.RoomName,
+		RoomBuilding: sched.RoomBuilding,
+		Campus:       sched.Campus,
+		Weeks:		 sched.Weeks,
+		WeeksMask:   sched.WeeksMask,
+	})
 	}
 	return output, nil
 }
@@ -145,7 +146,8 @@ func (s *sScheduleService) GetSchedulesByClassIDs(ctx context.Context, classIDs 
 				RoomName:     sched.RoomName,
 				RoomBuilding: sched.RoomBuilding,
 				Campus:       sched.Campus,
-				Weeks:        sched.Weeks,
+				Weeks:		 sched.Weeks,
+				WeeksMask:   sched.WeeksMask,
 			}
 			output.Schedules = append(output.Schedules, schedRes)
 

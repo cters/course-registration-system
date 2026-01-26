@@ -174,7 +174,8 @@ SELECT
     COALESCE(gr.room_name, 'TBD') as room,
     COALESCE(gs_schedule.campus, 'Main Campus') as campus,
     COALESCE(gr_practice.room_name, 'TBD') as practice_room,
-    COALESCE(gs_schedule.weeks, 'All weeks') as study_week,
+    COALESCE(gs_schedule.weeks, 'TBD') as study_week,
+    COALESCE(gs_schedule.weeks_mask, 0) as weeks_mask,
     gc.theory_instructor_id,
     gc.practice_instructor_id,
     gc.created_at,
@@ -210,6 +211,7 @@ type GetClassDetailsRow struct {
 	Campus               string
 	PracticeRoom         string
 	StudyWeek            string
+	WeeksMask            int64
 	TheoryInstructorID   sql.NullString
 	PracticeInstructorID sql.NullString
 	CreatedAt            sql.NullTime
@@ -241,6 +243,7 @@ func (q *Queries) GetClassDetails(ctx context.Context, classID int32) (GetClassD
 		&i.Campus,
 		&i.PracticeRoom,
 		&i.StudyWeek,
+		&i.WeeksMask,
 		&i.TheoryInstructorID,
 		&i.PracticeInstructorID,
 		&i.CreatedAt,
@@ -451,14 +454,15 @@ SELECT
     gs.room_id as schedule_room_id,
     gs.campus,
     gs.weeks,
+    gs.weeks_mask,
     gr.room_name,
     gr.room_building,
     subj.subject_title
     
 FROM go_class gc
 LEFT JOIN go_schedule gs ON gc.class_id = gs.class_id
+JOIN go_subject subj ON gs.subject_id = subj.subject_id
 LEFT JOIN go_room gr ON gs.room_id = gr.room_id
-LEFT JOIN go_subject subj ON gs.subject_id = subj.subject_id
 WHERE gc.course_id = $1
 ORDER BY gc.class_id, gs.schedule_id
 `
@@ -491,9 +495,10 @@ type GetClassesWithSchedulesByCourseRow struct {
 	ScheduleRoomID       sql.NullInt32
 	Campus               sql.NullString
 	Weeks                sql.NullString
+	WeeksMask            sql.NullInt64
 	RoomName             sql.NullString
 	RoomBuilding         sql.NullString
-	SubjectTitle         sql.NullString
+	SubjectTitle         string
 }
 
 func (q *Queries) GetClassesWithSchedulesByCourse(ctx context.Context, courseID int32) ([]GetClassesWithSchedulesByCourseRow, error) {
@@ -533,6 +538,7 @@ func (q *Queries) GetClassesWithSchedulesByCourse(ctx context.Context, courseID 
 			&i.ScheduleRoomID,
 			&i.Campus,
 			&i.Weeks,
+			&i.WeeksMask,
 			&i.RoomName,
 			&i.RoomBuilding,
 			&i.SubjectTitle,

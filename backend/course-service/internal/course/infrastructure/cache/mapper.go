@@ -142,7 +142,8 @@ func MapScheduleToScheduleSummary(schedule *dto.GetScheduleRes) *CacheableSchedu
 		RoomName:     schedule.RoomName,
 		RoomBuilding: schedule.RoomBuilding,
 		Campus:       schedule.Campus,
-		Weeks:        schedule.Weeks,
+		Weeks: 			schedule.Weeks,
+		WeeksMask:   schedule.WeeksMask,
 	}
 }
 
@@ -162,6 +163,7 @@ func MapScheduleSummaryToScheduleRes(summary *CacheableScheduleSummary) *dto.Get
 		RoomBuilding: summary.RoomBuilding,
 		Campus:       summary.Campus,
 		Weeks:        summary.Weeks,
+		WeeksMask:   summary.WeeksMask,
 	}
 }
 
@@ -194,6 +196,7 @@ func MapCacheableClassWithSchedulesToClassRes(cached *CacheableClassWithSchedule
             RoomBuilding: s.RoomBuilding,
             Campus:       s.Campus,
             Weeks:        s.Weeks,
+            WeeksMask:   s.WeeksMask,
         }
     }
 
@@ -236,6 +239,7 @@ func MapClassResToCacheableClassWithSchedules(classRes *dto.GetClassRes) *Cachea
             RoomBuilding: s.RoomBuilding,
             Campus:       s.Campus,
             Weeks:        s.Weeks,
+            WeeksMask:   s.WeeksMask,
         }
     }
 

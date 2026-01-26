@@ -24,6 +24,7 @@ SELECT
     s.room_id,
     s.campus,
     s.weeks,
+    s.weeks_mask,
 
     r.room_name,
     r.room_building,
@@ -49,6 +50,7 @@ type GetScheduleByClassIDsRow struct {
 	RoomID       int32
 	Campus       string
 	Weeks        sql.NullString
+	WeeksMask    int64
 	RoomName     sql.NullString
 	RoomBuilding sql.NullString
 	SubjectTitle sql.NullString
@@ -74,6 +76,7 @@ func (q *Queries) GetScheduleByClassIDs(ctx context.Context, dollar_1 []int32) (
 			&i.RoomID,
 			&i.Campus,
 			&i.Weeks,
+			&i.WeeksMask,
 			&i.RoomName,
 			&i.RoomBuilding,
 			&i.SubjectTitle,

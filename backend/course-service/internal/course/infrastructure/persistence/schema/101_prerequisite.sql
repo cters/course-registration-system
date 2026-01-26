@@ -5,7 +5,7 @@ CREATE TABLE
         subject_id VARCHAR(10) NOT NULL,
         prerequisite_id VARCHAR(255) NOT NULL,
         prerequisite_type VARCHAR(20) CHECK (
-            prerequisite_type IN ('prerequisite', 'corequisite', 'recommended')
+            prerequisite_type IN ('prerequisite', 'corequisite', 'recommendation')
         ),
         PRIMARY KEY (subject_id, prerequisite_id),
         CONSTRAINT fk_go_prerequisite_subject_id FOREIGN KEY (subject_id) REFERENCES go_subject (subject_id) ON DELETE CASCADE,

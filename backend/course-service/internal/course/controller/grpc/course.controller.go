@@ -74,7 +74,10 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 				RoomName:     schedule.RoomName,
 				RoomBuilding: schedule.RoomBuilding,
 				Campus:       schedule.Campus,
-				Weeks:        schedule.Weeks,
+				ScheduleWeeks: &course.ScheduleWeeks{
+					WeeksString: schedule.Weeks,
+					WeeksMask:   uint64(schedule.WeeksMask),
+				},
 			})
 		}
 	}
@@ -124,7 +127,10 @@ func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClass
 					RoomName:     schedule.RoomName,
 					RoomBuilding: schedule.RoomBuilding,
 					Campus:       schedule.Campus,
-					Weeks:        schedule.Weeks,
+					ScheduleWeeks: &course.ScheduleWeeks{
+						WeeksString: schedule.Weeks,
+						WeeksMask:   uint64(schedule.WeeksMask),
+					},
 				})
 			}
 		}
@@ -166,7 +172,10 @@ func (s *CourseServer) GetSchedulesByClassIDs(ctx context.Context, req *course.G
 			RoomName:     sched.RoomName,
 			RoomBuilding: sched.RoomBuilding,
 			Campus:       sched.Campus,
-			Weeks:        sched.Weeks,
+			ScheduleWeeks: &course.ScheduleWeeks{
+				WeeksString: sched.Weeks,
+				WeeksMask:   uint64(sched.WeeksMask),
+			},
 		})
 	}
 
@@ -278,6 +287,103 @@ func (s *CourseServer) GetClassFact(ctx context.Context, req *course.GetClassFac
 		SubjectID:        classFact.SubjectID,
 		SubjectCredits:   int32(classFact.SubjectCredits),
 		SubjectLevel:     int32(classFact.SubjectLevel),
+	}, nil
+}
+
+// GetStudentPassedSubjectsMask returns the bitmask of all subjects a student has passed
+// This enables O(1) prerequisite checking in Registration Service
+func (s *CourseServer) GetStudentPassedSubjectsMask(ctx context.Context, req *course.GetStudentPassedSubjectsMaskRequest) (*course.GetStudentPassedSubjectsMaskResponse, error) {
+	if req.StudentId == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "student_id is required")
+	}
+
+	result, err := s.studentCourseTermService.GetStudentPassedSubjectsMask(ctx, req.StudentId)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get student passed subjects mask: %v", err)
+	}
+
+	return &course.GetStudentPassedSubjectsMaskResponse{
+		PassedSubjectsMask:  result.PassedSubjectsMask,
+		PassedSubjectIds:    result.PassedSubjectIDs,
+		TotalCreditsEarned:  result.TotalCreditsEarned,
+	}, nil
+}
+
+// GetSubjectPrerequisiteMask returns the prerequisite bitmasks for a subject
+// This enables O(1) prerequisite checking using bitwise AND operation
+func (s *CourseServer) GetSubjectPrerequisiteMask(ctx context.Context, req *course.GetSubjectPrerequisiteMaskRequest) (*course.GetSubjectPrerequisiteMaskResponse, error) {
+	if req.SubjectId == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "subject_id is required")
+	}
+
+	masks, err := s.studentCourseTermService.GetSubjectPrerequisiteMask(ctx, req.SubjectId)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get subject prerequisite mask: %v", err)
+	}
+
+	return &course.GetSubjectPrerequisiteMaskResponse{
+		SubjectId:           masks.SubjectID,
+		SubjectBitmaskIndex: int32(masks.BitmaskIndex),
+		RequiredMask:        masks.RequiredMask,
+		ParallelMask:        masks.ParallelMask,
+		RecommendedMask:     masks.RecommendedMask,
+	}, nil
+}
+
+// GetSubjectsMaskByClassIDs returns combined bitmask of subjects for given class IDs
+func (s *CourseServer) GetSubjectsMaskByClassIDs(ctx context.Context, req *course.GetSubjectsMaskByClassIDsRequest) (*course.GetSubjectsMaskByClassIDsResponse, error) {
+	if len(req.ClassIds) == 0 {
+		return &course.GetSubjectsMaskByClassIDsResponse{
+			SubjectsMask: 0,
+		}, nil
+	}
+
+	result, err := s.classService.GetSubjectsMaskByClassIDs(ctx, req.ClassIds)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get subjects mask: %v", err)
+	}
+
+	return &course.GetSubjectsMaskByClassIDsResponse{
+		SubjectsMask: result.SubjectsMask,
+		SubjectIds:   result.SubjectIDs,
+	}, nil
+}
+
+// GetEnrollmentFacts returns ALL facts needed for enrollment in a single gRPC call
+// This optimizes enrollment validation from 4 separate calls to 1 call
+// Combines: GetClassFact + GetStudentPassedSubjectsMask + GetSubjectPrerequisiteMask + GetSubjectsMaskByClassIDs
+func (s *CourseServer) GetEnrollmentFacts(ctx context.Context, req *course.GetEnrollmentFactsRequest) (*course.GetEnrollmentFactsResponse, error) {
+	if req.StudentId == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "student_id is required")
+	}
+	if req.ClassId == 0 {
+		return nil, status.Errorf(codes.InvalidArgument, "class_id is required")
+	}
+
+	facts, err := s.classService.GetEnrollmentFacts(ctx, req.StudentId, req.ClassId, req.ExistingClassIds)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get enrollment facts: %v", err)
+	}
+
+	return &course.GetEnrollmentFactsResponse{
+		// Class facts
+		ClassId:          facts.ClassID,
+		TheoryCapacity:   facts.TheoryCapacity,
+		PracticeCapacity: facts.PracticeCapacity,
+		SubjectId:        facts.SubjectID,
+		SubjectCredits:   facts.SubjectCredits,
+		SubjectLevel:     facts.SubjectLevel,
+		// Student passed subjects
+		PassedSubjectsMask:  facts.PassedSubjectsMask,
+		PassedSubjectIds:    facts.PassedSubjectIDs,
+		TotalCreditsEarned:  facts.TotalCreditsEarned,
+		// Subject prerequisites
+		SubjectBitmaskIndex: facts.SubjectBitmaskIndex,
+		RequiredMask:        facts.RequiredMask,
+		ParallelMask:        facts.ParallelMask,
+		RecommendedMask:     facts.RecommendedMask,
+		// Registering subjects mask
+		RegisteringSubjectsMask: facts.RegisteringSubjectsMask,
 	}, nil
 }
 

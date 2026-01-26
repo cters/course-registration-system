@@ -82,6 +82,8 @@ func InitializeGRPCServer(
 		logger,
 		redisClient,
 		cacheExecutor,
+		studentCourseTermRepo,
+		prerequisiteRepo,
 	)
 
 	// scheduleService := service.ScheduleServiceImpl(

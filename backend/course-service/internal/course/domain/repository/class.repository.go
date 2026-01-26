@@ -35,4 +35,14 @@ type ClassRepository interface {
 	GetClassWithDetails(ctx context.Context, classID int32) (*entity.ClassDetails, error)
 
 	GetClassFact(ctx context.Context, classID int32) (*entity.ClassFact, error)
+
+	// GetSubjectsBitmaskByClassIDs returns the combined bitmask of subjects from given class IDs
+	// Used for computing RegisteringSubjectsMask in prerequisite checking
+	GetSubjectsBitmaskByClassIDs(ctx context.Context, classIDs []int32) (*SubjectsMaskResult, error)
+}
+
+// SubjectsMaskResult contains the computed subjects bitmask from class IDs
+type SubjectsMaskResult struct {
+	SubjectsMask uint64
+	SubjectIDs   []string
 }

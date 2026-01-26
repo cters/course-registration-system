@@ -71,6 +71,8 @@ type GoSchedule struct {
 	RoomName      sql.NullString
 	Building      sql.NullString
 	DayOfWeekName sql.NullString
+	// Bitmask encoding of weeks. Bit (week-1) = 1 if schedule occurs in that week. E.g., week 35 → bit 34 set.
+	WeeksMask int64
 }
 
 type GoStudentCourseTerm struct {

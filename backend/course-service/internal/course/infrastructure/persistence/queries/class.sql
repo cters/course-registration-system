@@ -51,13 +51,14 @@ SELECT
     gs.room_id as schedule_room_id,
     gs.campus,
     gs.weeks,
+    gs.weeks_mask,
     gr.room_name,
     gr.room_building,
     subj.subject_title
     
 FROM go_class gc
-JOIN go_subject subj ON gs.subject_id = subj.subject_id
 LEFT JOIN go_schedule gs ON gc.class_id = gs.class_id
+JOIN go_subject subj ON gs.subject_id = subj.subject_id
 LEFT JOIN go_room gr ON gs.room_id = gr.room_id
 WHERE gc.course_id = $1
 ORDER BY gc.class_id, gs.schedule_id;
@@ -109,7 +110,8 @@ SELECT
     COALESCE(gr.room_name, 'TBD') as room,
     COALESCE(gs_schedule.campus, 'Main Campus') as campus,
     COALESCE(gr_practice.room_name, 'TBD') as practice_room,
-    COALESCE(gs_schedule.weeks, 'All weeks') as study_week,
+    COALESCE(gs_schedule.weeks, 'TBD') as study_week,
+    COALESCE(gs_schedule.weeks_mask, 0) as weeks_mask,
     gc.theory_instructor_id,
     gc.practice_instructor_id,
     gc.created_at,

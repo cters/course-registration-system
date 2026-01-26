@@ -57,3 +57,62 @@ func (r *prerequisiteRepository) GetPrerequisitesByType(ctx context.Context, sub
 	}
 	return result, rows.Err()
 }
+
+// GetSubjectPrerequisiteMasks returns the bitmask indices for all prerequisites of a subject
+// This computes:
+// - RequiredMask: OR of all required (tiên quyết) subjects' bitmask indices
+// - ParallelMask: OR of all corequisite (song hành) subjects' bitmask indices
+// - RecommendedMask: OR of all recommended subjects' bitmask indices
+func (r *prerequisiteRepository) GetSubjectPrerequisiteMasks(ctx context.Context, subjectID string) (*repository.SubjectPrerequisiteMasks, error) {
+	// First, get the subject's own bitmask_index
+	var result repository.SubjectPrerequisiteMasks
+	result.SubjectID = subjectID
+
+	subjectQuery := `SELECT COALESCE(bitmask_index, -1) FROM go_subject WHERE subject_id = $1`
+	err := r.readDB.QueryRowContext(ctx, subjectQuery, subjectID).Scan(&result.BitmaskIndex)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("subject not found: %s", subjectID)
+		}
+		return nil, fmt.Errorf("failed to get subject bitmask index: %w", err)
+	}
+
+	// Query to get all prerequisites with their bitmask indices and types
+	query := `
+SELECT 
+    p.prerequisite_type,
+    COALESCE(s.bitmask_index, -1) as prereq_bitmask_index
+FROM go_prerequisite p
+INNER JOIN go_subject s ON p.prerequisite_id = s.subject_id
+WHERE p.subject_id = $1 AND s.bitmask_index IS NOT NULL
+ORDER BY p.prerequisite_type, s.bitmask_index
+`
+	rows, err := r.readDB.QueryContext(ctx, query, subjectID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get prerequisite masks: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var prereqType string
+		var bitmaskIndex int16
+		err = rows.Scan(&prereqType, &bitmaskIndex)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan prerequisite: %w", err)
+		}
+
+		if bitmaskIndex >= 0 && bitmaskIndex < 64 {
+			mask := uint64(1) << uint(bitmaskIndex)
+			switch prereqType {
+			case "prerequisite":
+				result.RequiredMask |= mask
+			case "corequisite":
+				result.ParallelMask |= mask
+			case "recommended":
+				result.RecommendedMask |= mask
+			}
+		}
+	}
+
+	return &result, rows.Err()
+}

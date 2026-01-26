@@ -348,16 +348,47 @@ return totalCredits, nil
 }
 
 func (r *studentCourseTermRepository) HasStudentPassedSubject(ctx context.Context, studentID string, subjectID string) (bool, error) {
-query := `
+	query := `
 SELECT EXISTS(
 SELECT 1 FROM go_student_course_term
 WHERE student_id = $1 AND subject_id = $2 AND status = 'completed' AND grade >= 3.0
 )
 `
-var passed bool
-err := r.readDB.QueryRowContext(ctx, query, studentID, subjectID).Scan(&passed)
-if err != nil {
-return false, fmt.Errorf("failed to check if student passed subject: %w", err)
+	var passed bool
+	err := r.readDB.QueryRowContext(ctx, query, studentID, subjectID).Scan(&passed)
+	if err != nil {
+		return false, fmt.Errorf("failed to check if student passed subject: %w", err)
+	}
+	return passed, nil
 }
-return passed, nil
+
+// GetStudentPassedSubjectsWithBitmaskIndex returns all passed subjects with their bitmask indices
+// This is used to compute the StudentPassedMask for O(1) prerequisite checking
+func (r *studentCourseTermRepository) GetStudentPassedSubjectsWithBitmaskIndex(ctx context.Context, studentID string) ([]repository.PassedSubjectInfo, error) {
+	query := `
+SELECT DISTINCT s.subject_id, s.bitmask_index, s.subject_credit
+FROM go_student_course_term sct
+INNER JOIN go_subject s ON sct.subject_id = s.subject_id
+WHERE sct.student_id = $1 
+  AND sct.status = 'completed' 
+  AND sct.grade >= 4.0
+  AND s.bitmask_index IS NOT NULL
+ORDER BY s.bitmask_index
+`
+	rows, err := r.readDB.QueryContext(ctx, query, studentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get student passed subjects: %w", err)
+	}
+	defer rows.Close()
+
+	var result []repository.PassedSubjectInfo
+	for rows.Next() {
+		var info repository.PassedSubjectInfo
+		err = rows.Scan(&info.SubjectID, &info.BitmaskIndex, &info.Credits)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan passed subject: %w", err)
+		}
+		result = append(result, info)
+	}
+	return result, rows.Err()
 }

@@ -26,17 +26,17 @@ func (sr *scheduleRepository) GetSchedulesByClassIDs(ctx context.Context, classI
 	var scheduleEntities []entity.Schedule
 	for _, s := range schedules {
 		scheduleEntities = append(scheduleEntities, entity.Schedule{
-			ScheduleID: s.ScheduleID,
-			ClassID:    s.ClassID,
-			SubjectID: s.SubjectID,
-			ClassGroup: s.ClassGroup,
-			DayOfWeek:  s.DayOfWeek,
-			PeriodStart: s.PeriodStart,
-			PeriodEnd:   s.PeriodEnd,
-			RoomID:    s.RoomID,
-			Campus:    s.Campus,
-			Weeks:     *utils.FromNullString(s.Weeks),
-			RoomName:  *utils.FromNullString(s.RoomName),
+			ScheduleID:   s.ScheduleID,
+			ClassID:      s.ClassID,
+			SubjectID:    s.SubjectID,
+			ClassGroup:   s.ClassGroup,
+			DayOfWeek:    s.DayOfWeek,
+			PeriodStart:  s.PeriodStart,
+			PeriodEnd:    s.PeriodEnd,
+			RoomID:       s.RoomID,
+			Campus:       s.Campus,
+			WeeksMask:    s.WeeksMask, // Direct bitmask passthrough
+			RoomName:     *utils.FromNullString(s.RoomName),
 			RoomBuilding: *utils.FromNullString(s.RoomBuilding),
 			SubjectTitle: *utils.FromNullString(s.SubjectTitle),
 		})

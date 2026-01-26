@@ -51,4 +51,22 @@ type StudentCourseTermRepository interface {
 
 	// HasStudentPassedSubject checks if student has passed a specific subject
 	HasStudentPassedSubject(ctx context.Context, studentID string, subjectID string) (bool, error)
+
+	// GetStudentPassedSubjectsWithBitmaskIndex returns all passed subjects with their bitmask indices
+	// Used for O(1) prerequisite checking via bitmasks
+	GetStudentPassedSubjectsWithBitmaskIndex(ctx context.Context, studentID string) ([]PassedSubjectInfo, error)
+}
+
+// PassedSubjectInfo contains subject info for bitmask calculation
+type PassedSubjectInfo struct {
+	SubjectID    string
+	BitmaskIndex int16 // 0-63 for 64-bit bitmask
+	Credits      float64
+}
+
+// SubjectBitmaskInfo contains subject bitmask info for a class
+type SubjectBitmaskInfo struct {
+	ClassID      int32
+	SubjectID    string
+	BitmaskIndex int16
 }

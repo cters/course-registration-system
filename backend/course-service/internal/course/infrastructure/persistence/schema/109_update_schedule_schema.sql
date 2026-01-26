@@ -2,7 +2,7 @@
 -- +goose StatementBegin
 -- Thêm các cột mới vào bảng go_schedule để có đầy đủ thông tin lịch học
 ALTER TABLE go_schedule 
-ADD COLUMN IF NOT EXISTS time_slot VARCHAR(20), -- VD: "7:30-9:30", "13:30-15:30"
+ADD COLUMN IF NOT EXISTS time_slot VARCHAR(20), -- VD: "7:00-9:50", "13:00-15:50"
 ADD COLUMN IF NOT EXISTS room_name VARCHAR(100), -- Tên phòng học
 ADD COLUMN IF NOT EXISTS building VARCHAR(100); -- Tòa nhà
 

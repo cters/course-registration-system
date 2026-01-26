@@ -206,10 +206,11 @@ func (cr *classRepository) GetClassesWithSchedulesByCourse(ctx context.Context, 
 				PeriodEnd:    row.PeriodEnd.Int16,
 				RoomID:       row.ScheduleRoomID.Int32,
 				Campus:       row.Campus.String,
-				Weeks:        row.Weeks.String,
+				Weeks: 		row.Weeks.String,
+				WeeksMask:    row.WeeksMask.Int64, // Direct bitmask passthrough
 				RoomName:     row.RoomName.String,
 				RoomBuilding: row.RoomBuilding.String,
-				SubjectTitle: row.SubjectTitle.String,
+				SubjectTitle: row.SubjectTitle,
 			}
 		}
 
@@ -352,4 +353,49 @@ func NewClassRepository(writeDB *sql.DB, readDB *sql.DB) repository.ClassReposit
 		writeQueries: sqlc.New(writeDB),
 		readQueries:  sqlc.New(readDB),
 	}
+}
+
+// GetSubjectsBitmaskByClassIDs returns the combined bitmask of subjects from given class IDs
+// This is used to compute RegisteringSubjectsMask for parallel prerequisite checking
+func (cr *classRepository) GetSubjectsBitmaskByClassIDs(ctx context.Context, classIDs []int32) (*repository.SubjectsMaskResult, error) {
+	if len(classIDs) == 0 {
+		return &repository.SubjectsMaskResult{
+			SubjectsMask: 0,
+			SubjectIDs:   []string{},
+		}, nil
+	}
+
+	// Query to get distinct subjects with their bitmask indices from the given classes
+	query := `
+SELECT DISTINCT s.subject_id, s.bitmask_index
+FROM go_class c
+INNER JOIN go_subject s ON c.subject_id = s.subject_id
+WHERE c.class_id = ANY($1) AND s.bitmask_index IS NOT NULL
+ORDER BY s.bitmask_index
+`
+	rows, err := cr.readDB.QueryContext(ctx, query, classIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get subjects by class IDs: %w", err)
+	}
+	defer rows.Close()
+
+	result := &repository.SubjectsMaskResult{
+		SubjectsMask: 0,
+		SubjectIDs:   make([]string, 0),
+	}
+
+	for rows.Next() {
+		var subjectID string
+		var bitmaskIndex int16
+		if err := rows.Scan(&subjectID, &bitmaskIndex); err != nil {
+			return nil, fmt.Errorf("failed to scan subject: %w", err)
+		}
+
+		if bitmaskIndex >= 0 && bitmaskIndex < 64 {
+			result.SubjectsMask |= uint64(1) << uint(bitmaskIndex)
+			result.SubjectIDs = append(result.SubjectIDs, subjectID)
+		}
+	}
+
+	return result, rows.Err()
 }
