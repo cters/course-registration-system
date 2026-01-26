@@ -20,13 +20,13 @@ import (
 // Test Helpers
 // ============================================================================
 
-// setupService creates a test instance of the DecisionService with mocks
+// setupService creates a test instance of the DecisionApplicationService with mocks
 func setupService(
 	unitOfWork port.UnitOfWork,
 	validator decision.DecisionValidator,
 	eventPublisher port.EventPublisher,
 	cacheManager port.CacheManager,
-) service.DecisionService {
+) *service.DecisionApplicationService {
 	logger, _ := zap.NewDevelopment()
 	config := setting.Config{} // Use default config for tests
 	mockZenExecutor := &mocks.MockZenEngineExecutor{} // Add mock executor

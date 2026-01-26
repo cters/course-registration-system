@@ -40,4 +40,25 @@ type DecisionApplicationService interface {
 
 	// ExecuteDecision executes a decision using Zen Engine with provided input
 	ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error)
+
+	// ExecuteActiveDecisions executes all active decisions with provided input
+	ExecuteActiveDecisions(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error)
+
+	// TestDecision tests a draft decision payload without persisting
+	TestDecision(ctx context.Context, cmd dto.TestDecisionCommand) (*dto.TestDecisionResult, error)
+
+	// PublishDecision atomically saves and publishes a decision
+	PublishDecision(ctx context.Context, cmd dto.PublishDecisionCommand) (*dto.DecisionResult, error)
+
+	// DeactivateDecision deactivates (soft-disables) a decision
+	DeactivateDecision(ctx context.Context, cmd dto.DeactivateDecisionCommand) (*dto.DecisionResult, error)
+
+	// CloneDecision creates a copy of an existing decision with a new identity
+	CloneDecision(ctx context.Context, cmd dto.CloneDecisionCommand) (*dto.DecisionResult, error)
+
+	// RenameDecision edits the name of an existing decision
+	RenameDecision(ctx context.Context, cmd dto.RenameDecisionCommand) (*dto.DecisionResult, error)
+
+	// GetRuleSnapshot retrieves the compiled rule snapshot for enrollment validation
+	GetRuleSnapshot(ctx context.Context) (*dto.RuleSnapshotResult, error)
 }

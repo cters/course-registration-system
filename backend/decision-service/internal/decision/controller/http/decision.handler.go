@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/dto"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/port"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/usecase"
 	controllerdto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/mapper"
@@ -19,11 +19,11 @@ import (
 // ============================================================================
 
 type DecisionHandler struct {
-	service service.DecisionService
+	service port.DecisionApplicationService
 }
 
 // NewDecisionHandler creates a new DecisionHandler
-func NewDecisionHandler(service service.DecisionService) *DecisionHandler {
+func NewDecisionHandler(service port.DecisionApplicationService) *DecisionHandler {
 	return &DecisionHandler{
 		service: service,
 	}

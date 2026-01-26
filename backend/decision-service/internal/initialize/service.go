@@ -21,7 +21,7 @@ func InitDecision(
 	db *sql.DB, 
 	logger *zap.Logger,
 	redisClient *redis.Client,
-) service.DecisionService {
+) *service.DecisionApplicationService {
 	unitOfWorkInstance := postgres.NewUnitOfWork(db)
 	validator := decision.DecisionValidator{}
 	eventPublisher := messagingRedis.NewEventPublisher(redisClient)

@@ -6,7 +6,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/port"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/usecase"
 	pb "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/proto/gen/decision"
 	"go.uber.org/zap"
@@ -20,12 +20,12 @@ import (
 // This is a thin adapter that delegates to application layer ports
 type DecisionGrpcServer struct {
 	pb.UnimplementedDecisionServiceServer
-	service service.DecisionService
+	service port.DecisionApplicationService
 	logger  *zap.Logger
 }
 
 // NewDecisionGrpcServer creates a new gRPC server instance
-func NewDecisionGrpcServer(service service.DecisionService, logger *zap.Logger) *DecisionGrpcServer {
+func NewDecisionGrpcServer(service port.DecisionApplicationService, logger *zap.Logger) *DecisionGrpcServer {
 	return &DecisionGrpcServer{
 		service: service,
 		logger:  logger,
