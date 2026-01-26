@@ -13,15 +13,32 @@ func RegisterDecisionRoutes(rg *gin.RouterGroup, handler *DecisionHandler) {
 		// CRUD operations
 		decisionsGroup.POST("", response.Wrap(handler.CreateDecision))
 		decisionsGroup.GET("", response.Wrap(handler.ListDecisions))
-		decisionsGroup.GET("/:id", response.Wrap(handler.GetDecision))           // Get by ID
-		decisionsGroup.PUT("/:id", response.Wrap(handler.UpdateDecision))         // Update by ID
-		decisionsGroup.DELETE("/:id", response.Wrap(handler.DeleteDecision))      // Delete by ID
 
 		// Validation endpoint (no auth required for validation-only)
 		decisionsGroup.POST("/validate", response.Wrap(handler.ValidateDecision))
 
+		// Test/Sandbox execution endpoint (no persistence, for testing payloads before saving)
+		decisionsGroup.POST("/test", response.Wrap(handler.TestDecision))
+
+		// Routes with :id parameter (must come after static routes to avoid conflicts)
+		decisionsGroup.GET("/:id", response.Wrap(handler.GetDecision))           // Get by ID
+		decisionsGroup.PUT("/:id", response.Wrap(handler.UpdateDecision))         // Update by ID
+		decisionsGroup.DELETE("/:id", response.Wrap(handler.DeleteDecision))      // Delete by ID
+
 		// Decision execution endpoint
 		decisionsGroup.POST("/:id/execute", response.Wrap(handler.ExecuteDecision))
+
+		// Decision publish endpoint (atomic save + status change to active)
+		decisionsGroup.POST("/:id/publish", response.Wrap(handler.PublishDecision))
+
+		// Decision deactivate endpoint (soft-disable, sets status to inactive)
+		decisionsGroup.POST("/:id/deactivate", response.Wrap(handler.DeactivateDecision))
+
+		// Decision clone endpoint (copy decision with new identity)
+		decisionsGroup.POST("/:id/clone", response.Wrap(handler.CloneDecision))
+
+		// Decision edit name endpoint (update name only)
+		decisionsGroup.POST("/:id/edit-name", response.Wrap(handler.EditName))
 
 		// Decision history and rollback
 		decisionsGroup.GET("/:id/history", response.Wrap(handler.GetDecisionHistory))

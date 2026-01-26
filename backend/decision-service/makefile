@@ -58,11 +58,8 @@ test-clean:
 
 # gRPC proto generation
 proto:
-	@echo "Generating gRPC code from proto files..."
-	protoc --go_out=. --go_opt=paths=source_relative \
-		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
-		internal/decision/proto/*.proto
-	@echo "Proto files generated successfully"
+	@echo "Generating gRPC code..."
+	protoc --go_out=internal/decision/proto --go-grpc_out=internal/decision/proto internal/decision/proto/*.proto
 
 test-grpc:
 	@echo "Running gRPC tests..."

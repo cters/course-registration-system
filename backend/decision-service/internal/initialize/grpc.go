@@ -7,7 +7,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 	grpcController "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/grpc"
-	pb "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/proto"
+	pb "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/proto/gen/decision"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/pkg"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"

@@ -33,6 +33,12 @@ type MockDecisionService struct {
 	GetDecisionHistoryFunc  func(ctx context.Context, query dto.GetDecisionHistoryQuery) (*dto.DecisionHistoryResult, error)
 	ListDecisionsFunc       func(ctx context.Context, query dto.ListDecisionsQuery) (*dto.ListDecisionsResult, error)
 	ExecuteDecisionFunc     func(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error)
+	ExecuteActiveDecisionsFunc func(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error)
+	TestDecisionFunc        func(ctx context.Context, cmd dto.TestDecisionCommand) (*dto.TestDecisionResult, error)
+	PublishDecisionFunc     func(ctx context.Context, cmd dto.PublishDecisionCommand) (*dto.DecisionResult, error)
+	DeactivateDecisionFunc  func(ctx context.Context, cmd dto.DeactivateDecisionCommand) (*dto.DecisionResult, error)
+	CloneDecisionFunc       func(ctx context.Context, cmd dto.CloneDecisionCommand) (*dto.DecisionResult, error)
+	EditNameFunc            func(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error)
 }
 
 func (m *MockDecisionService) CreateDecision(ctx context.Context, cmd dto.CreateDecisionCommand) (*dto.DecisionResult, error) {
@@ -94,6 +100,52 @@ func (m *MockDecisionService) ListDecisions(ctx context.Context, query dto.ListD
 func (m *MockDecisionService) ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error) {
 	if m.ExecuteDecisionFunc != nil {
 		return m.ExecuteDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) GetRuleSnapshot(ctx context.Context) (*dto.RuleSnapshotResult, error) {
+	return nil, nil
+}
+
+func (m *MockDecisionService) TestDecision(ctx context.Context, cmd dto.TestDecisionCommand) (*dto.TestDecisionResult, error) {
+	if m.TestDecisionFunc != nil {
+		return m.TestDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) PublishDecision(ctx context.Context, cmd dto.PublishDecisionCommand) (*dto.DecisionResult, error) {
+	if m.PublishDecisionFunc != nil {
+		return m.PublishDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) DeactivateDecision(ctx context.Context, cmd dto.DeactivateDecisionCommand) (*dto.DecisionResult, error) {
+	if m.DeactivateDecisionFunc != nil {
+		return m.DeactivateDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) CloneDecision(ctx context.Context, cmd dto.CloneDecisionCommand) (*dto.DecisionResult, error) {
+	if m.CloneDecisionFunc != nil {
+		return m.CloneDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) EditName(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error) {
+	if m.EditNameFunc != nil {
+		return m.EditNameFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) ExecuteActiveDecisions(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error) {
+	if m.ExecuteActiveDecisionsFunc != nil {
+		return m.ExecuteActiveDecisionsFunc(ctx, cmd)
 	}
 	return nil, nil
 }

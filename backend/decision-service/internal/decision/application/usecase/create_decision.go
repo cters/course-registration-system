@@ -60,8 +60,8 @@ func (uc *CreateDecisionUseCase) Execute(ctx context.Context, cmd dto.CreateDeci
 		return nil, NewAlreadyExistsError(cmd.Name)
 	}
 
-	// 4. Create domain aggregate
-	decisionAggregate, err := domainDecision.NewDecisionDefinition(cmd.Name, cmd.Description, cmd.Payload, cmd.CreatedBy)
+	// 4. Create domain aggregate (key will be auto-generated from name if empty)
+	decisionAggregate, err := domainDecision.NewDecisionDefinition(cmd.Name, cmd.Key, cmd.Description, cmd.Payload, cmd.CreatedBy)
 	if err != nil {
 		return nil, NewInternalError("failed to create decision", err)
 	}

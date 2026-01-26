@@ -14,7 +14,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/usecase"
 	grpcController "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/grpc"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/domain/decision"
-	pb "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/proto"
+	pb "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/proto/gen/decision"
 	"go.uber.org/zap"
 )
 
@@ -23,14 +23,34 @@ import (
 // ============================================================================
 
 type MockDecisionService struct {
-	ExecuteDecisionFunc  func(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error)
-	ValidateDecisionFunc func(ctx context.Context, cmd dto.ValidateDecisionCommand) (*dto.ValidationResult, error)
-	GetDecisionFunc      func(ctx context.Context, query dto.GetDecisionQuery) (*dto.DecisionWithPayloadResult, error)
+	CreateDecisionFunc      func(ctx context.Context, cmd dto.CreateDecisionCommand) (*dto.DecisionResult, error)
+	UpdateDecisionFunc      func(ctx context.Context, cmd dto.UpdateDecisionCommand) (*dto.DecisionResult, error)
+	ValidateDecisionFunc    func(ctx context.Context, cmd dto.ValidateDecisionCommand) (*dto.ValidationResult, error)
+	RollbackDecisionFunc    func(ctx context.Context, cmd dto.RollbackDecisionCommand) (*dto.RollbackResult, error)
+	DeleteDecisionFunc      func(ctx context.Context, cmd dto.DeleteDecisionCommand) error
+	GetDecisionFunc         func(ctx context.Context, query dto.GetDecisionQuery) (*dto.DecisionWithPayloadResult, error)
+	GetDecisionHistoryFunc  func(ctx context.Context, query dto.GetDecisionHistoryQuery) (*dto.DecisionHistoryResult, error)
+	ListDecisionsFunc       func(ctx context.Context, query dto.ListDecisionsQuery) (*dto.ListDecisionsResult, error)
+	ExecuteDecisionFunc     func(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error)
+	TestDecisionFunc        func(ctx context.Context, cmd dto.TestDecisionCommand) (*dto.TestDecisionResult, error)
+	PublishDecisionFunc     func(ctx context.Context, cmd dto.PublishDecisionCommand) (*dto.DecisionResult, error)
+	DeactivateDecisionFunc  func(ctx context.Context, cmd dto.DeactivateDecisionCommand) (*dto.DecisionResult, error)
+	CloneDecisionFunc       func(ctx context.Context, cmd dto.CloneDecisionCommand) (*dto.DecisionResult, error)
+	GetRuleSnapshotFunc     func(ctx context.Context) (*dto.RuleSnapshotResult, error)
+	EditNameFunc            func(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error)
+	ExecuteActiveDecisionsFunc func(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error)
 }
 
-func (m *MockDecisionService) ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error) {
-	if m.ExecuteDecisionFunc != nil {
-		return m.ExecuteDecisionFunc(ctx, cmd)
+func (m *MockDecisionService) CreateDecision(ctx context.Context, cmd dto.CreateDecisionCommand) (*dto.DecisionResult, error) {
+	if m.CreateDecisionFunc != nil {
+		return m.CreateDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) UpdateDecision(ctx context.Context, cmd dto.UpdateDecisionCommand) (*dto.DecisionResult, error) {
+	if m.UpdateDecisionFunc != nil {
+		return m.UpdateDecisionFunc(ctx, cmd)
 	}
 	return nil, nil
 }
@@ -42,6 +62,20 @@ func (m *MockDecisionService) ValidateDecision(ctx context.Context, cmd dto.Vali
 	return nil, nil
 }
 
+func (m *MockDecisionService) RollbackDecision(ctx context.Context, cmd dto.RollbackDecisionCommand) (*dto.RollbackResult, error) {
+	if m.RollbackDecisionFunc != nil {
+		return m.RollbackDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) DeleteDecision(ctx context.Context, cmd dto.DeleteDecisionCommand) error {
+	if m.DeleteDecisionFunc != nil {
+		return m.DeleteDecisionFunc(ctx, cmd)
+	}
+	return nil
+}
+
 func (m *MockDecisionService) GetDecision(ctx context.Context, query dto.GetDecisionQuery) (*dto.DecisionWithPayloadResult, error) {
 	if m.GetDecisionFunc != nil {
 		return m.GetDecisionFunc(ctx, query)
@@ -49,23 +83,73 @@ func (m *MockDecisionService) GetDecision(ctx context.Context, query dto.GetDeci
 	return nil, nil
 }
 
-// Stub implementations for other required methods
-func (m *MockDecisionService) CreateDecision(ctx context.Context, cmd dto.CreateDecisionCommand) (*dto.DecisionResult, error) {
-	return nil, nil
-}
-func (m *MockDecisionService) UpdateDecision(ctx context.Context, cmd dto.UpdateDecisionCommand) (*dto.DecisionResult, error) {
-	return nil, nil
-}
-func (m *MockDecisionService) DeleteDecision(ctx context.Context, cmd dto.DeleteDecisionCommand) error {
-	return nil
-}
-func (m *MockDecisionService) RollbackDecision(ctx context.Context, cmd dto.RollbackDecisionCommand) (*dto.RollbackResult, error) {
-	return nil, nil
-}
 func (m *MockDecisionService) GetDecisionHistory(ctx context.Context, query dto.GetDecisionHistoryQuery) (*dto.DecisionHistoryResult, error) {
+	if m.GetDecisionHistoryFunc != nil {
+		return m.GetDecisionHistoryFunc(ctx, query)
+	}
 	return nil, nil
 }
+
 func (m *MockDecisionService) ListDecisions(ctx context.Context, query dto.ListDecisionsQuery) (*dto.ListDecisionsResult, error) {
+	if m.ListDecisionsFunc != nil {
+		return m.ListDecisionsFunc(ctx, query)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error) {
+	if m.ExecuteDecisionFunc != nil {
+		return m.ExecuteDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) TestDecision(ctx context.Context, cmd dto.TestDecisionCommand) (*dto.TestDecisionResult, error) {
+	if m.TestDecisionFunc != nil {
+		return m.TestDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) PublishDecision(ctx context.Context, cmd dto.PublishDecisionCommand) (*dto.DecisionResult, error) {
+	if m.PublishDecisionFunc != nil {
+		return m.PublishDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) DeactivateDecision(ctx context.Context, cmd dto.DeactivateDecisionCommand) (*dto.DecisionResult, error) {
+	if m.DeactivateDecisionFunc != nil {
+		return m.DeactivateDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) CloneDecision(ctx context.Context, cmd dto.CloneDecisionCommand) (*dto.DecisionResult, error) {
+	if m.CloneDecisionFunc != nil {
+		return m.CloneDecisionFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) EditName(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error) {
+	if m.EditNameFunc != nil {
+		return m.EditNameFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) GetRuleSnapshot(ctx context.Context) (*dto.RuleSnapshotResult, error) {
+	if m.GetRuleSnapshotFunc != nil {
+		return m.GetRuleSnapshotFunc(ctx)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionService) ExecuteActiveDecisions(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error) {
+	if m.ExecuteActiveDecisionsFunc != nil {
+		return m.ExecuteActiveDecisionsFunc(ctx, cmd)
+	}
 	return nil, nil
 }
 

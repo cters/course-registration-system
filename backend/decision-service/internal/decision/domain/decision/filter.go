@@ -13,6 +13,7 @@ package decision
 type DecisionFilter struct {
 	// Search filters
 	NameContains        *string
+	KeyEquals           *string // Filter by exact key match (e.g., "enroll")
 	CreatedByUser       *string
 	UpdatedByUser       *string
 	StatusEquals        *string // "active" or "inactive"

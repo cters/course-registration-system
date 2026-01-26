@@ -54,6 +54,91 @@ func (d DecisionDescription) Value() string {
 	return string(d)
 }
 
+// DecisionKey is a value object representing a decision's unique key (camelCase identifier)
+type DecisionKey string
+
+func NewDecisionKey(value string) (DecisionKey, error) {
+	if value == "" {
+		return "", ErrEmptyDecisionKey
+	}
+	if len(value) > 255 {
+		return "", ErrDecisionKeyTooLong
+	}
+	// Key should be alphanumeric and camelCase (starts with lowercase letter)
+	if !isValidKey(value) {
+		return "", ErrInvalidDecisionKey
+	}
+	return DecisionKey(value), nil
+}
+
+func (k DecisionKey) Value() string {
+	return string(k)
+}
+
+// isValidKey checks if the key is a valid identifier (alphanumeric, camelCase)
+func isValidKey(key string) bool {
+	if len(key) == 0 {
+		return false
+	}
+	// First character must be a lowercase letter
+	if key[0] < 'a' || key[0] > 'z' {
+		return false
+	}
+	// Rest can be alphanumeric
+	for i := 1; i < len(key); i++ {
+		c := key[i]
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+			return false
+		}
+	}
+	return true
+}
+
+// GenerateKeyFromName creates a camelCase key from a decision name
+// Example: "Course Eligibility Check" -> "courseEligibilityCheck"
+func GenerateKeyFromName(name string) string {
+	if name == "" {
+		return ""
+	}
+	
+	var result []byte
+	capitalizeNext := false
+	isFirstChar := true
+	
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		
+		// Skip non-alphanumeric characters, but mark next char for capitalization
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+			capitalizeNext = true
+			continue
+		}
+		
+		if isFirstChar {
+			// First character is always lowercase
+			if c >= 'A' && c <= 'Z' {
+				result = append(result, c+32) // Convert to lowercase
+			} else {
+				result = append(result, c)
+			}
+			isFirstChar = false
+		} else if capitalizeNext {
+			// Capitalize this character
+			if c >= 'a' && c <= 'z' {
+				result = append(result, c-32) // Convert to uppercase
+			} else {
+				result = append(result, c)
+			}
+			capitalizeNext = false
+		} else {
+			// Keep original case for continuity, but lowercase if it's start of a word
+			result = append(result, c)
+		}
+	}
+	
+	return string(result)
+}
+
 // DecisionPayload is a value object encapsulating the decision definition
 // Contains the actual decision logic/data
 type DecisionPayload struct {
@@ -169,6 +254,7 @@ type DecisionDefinition struct {
 
 	// Core properties
 	name        DecisionName
+	key         DecisionKey // Unique camelCase identifier for programmatic access
 	description DecisionDescription
 	payload     DecisionPayload
 	hash        PayloadHash
@@ -192,15 +278,27 @@ type DecisionDefinition struct {
 
 // NewDecisionDefinition creates a new decision aggregate with validation
 // This is the only way to create a valid decision (factory pattern)
+// If key is empty, it will be auto-generated from the name using camelCase
 // Returns the aggregate and any validation errors
 func NewDecisionDefinition(
 	name string,
+	key string,
 	description string,
 	payload []byte,
 	createdBy string,
 ) (*DecisionDefinition, error) {
 	// Validate all inputs using value objects
 	decisionName, err := NewDecisionName(name)
+	if err != nil {
+		return nil, err
+	}
+
+	// If key is empty, generate from name
+	if key == "" {
+		key = GenerateKeyFromName(name)
+	}
+	
+	decisionKey, err := NewDecisionKey(key)
 	if err != nil {
 		return nil, err
 	}
@@ -225,6 +323,7 @@ func NewDecisionDefinition(
 	now := time.Now().UTC()
 	decision := &DecisionDefinition{
 		name:              decisionName,
+		key:               decisionKey,
 		description:       decisionDesc,
 		payload:           decisionPayload,
 		hash:              hash,
@@ -256,6 +355,7 @@ func NewDecisionDefinition(
 func ReconstructDecisionDefinition(
 	id int,
 	name string,
+	key string,
 	description string,
 	payload []byte,
 	status string,
@@ -272,6 +372,7 @@ func ReconstructDecisionDefinition(
 	return &DecisionDefinition{
 		id:              DecisionID(id),
 		name:            DecisionName(name),
+		key:             DecisionKey(key),
 		description:     DecisionDescription(description),
 		payload:         DecisionPayload{data: payload},
 		hash:            NewPayloadHash(payload),
@@ -344,6 +445,70 @@ func (d *DecisionDefinition) UpdateDescription(description string, updatedBy str
 	d.description = newDesc
 	d.lastUpdatedBy = updatedBy
 	d.lastUpdatedAt = time.Now().UTC()
+
+	return nil
+}
+
+// UpdateName updates the decision name
+// Enforces invariant: Cannot update inactive decisions
+// Enforces invariant: Name cannot be empty
+func (d *DecisionDefinition) UpdateName(newName string, updatedBy string) error {
+	// Invariant: Cannot modify inactive decision
+	if d.status == Inactive {
+		return ErrInactiveDecision
+	}
+
+	// Validate new name
+	decisionName, err := NewDecisionName(newName)
+	if err != nil {
+		return err
+	}
+
+	if updatedBy == "" {
+		return ErrEmptyUpdatedBy
+	}
+
+	// Update aggregate state
+	d.name = decisionName
+	d.lastUpdatedBy = updatedBy
+	d.lastUpdatedAt = time.Now().UTC()
+	d.eTag = computeETag(d.hash.SHA256(), d.lastUpdatedAt)
+
+	// Raise domain event
+	d.raiseEvent(NewDecisionNameEditedEvent(
+		int(d.id),
+		newName,
+		updatedBy,
+		d.lastUpdatedAt,
+	))
+
+	return nil
+}
+
+// UpdateKey updates the decision key
+// Enforces invariant: Cannot update inactive decisions
+// Enforces invariant: Key must be valid camelCase identifier
+func (d *DecisionDefinition) UpdateKey(newKey string, updatedBy string) error {
+	// Invariant: Cannot modify inactive decision
+	if d.status == Inactive {
+		return ErrInactiveDecision
+	}
+
+	// Validate new key
+	decisionKey, err := NewDecisionKey(newKey)
+	if err != nil {
+		return err
+	}
+
+	if updatedBy == "" {
+		return ErrEmptyUpdatedBy
+	}
+
+	// Update aggregate state
+	d.key = decisionKey
+	d.lastUpdatedBy = updatedBy
+	d.lastUpdatedAt = time.Now().UTC()
+	d.eTag = computeETag(d.hash.SHA256(), d.lastUpdatedAt)
 
 	return nil
 }
@@ -451,6 +616,11 @@ func (d *DecisionDefinition) ID() int {
 // Name returns the decision name as a string
 func (d *DecisionDefinition) Name() string {
 	return d.name.Value()
+}
+
+// Key returns the decision key as a string
+func (d *DecisionDefinition) Key() string {
+	return d.key.Value()
 }
 
 // Description returns the decision description as a string

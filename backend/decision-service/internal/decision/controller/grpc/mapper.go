@@ -3,9 +3,9 @@ package grpc
 import (
 	"encoding/json"
 
-	"google.golang.org/protobuf/types/known/structpb"
 	appDto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/dto"
-	pb "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/proto"
+	pb "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/proto/gen/decision"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 // ============================================================================
@@ -65,6 +65,63 @@ func ToExecuteDecisionErrorResponse(err error) *pb.ExecuteDecisionResponse {
 		Success: false,
 		Errors:  []*pb.ErrorDetail{errorDetail},
 	}
+}
+
+// ToExecuteActiveDecisionsCommand maps gRPC request to application command
+func ToExecuteActiveDecisionsCommand(req *pb.ExecuteActiveDecisionsRequest) (appDto.ExecuteActiveDecisionsCommand, error) {
+	// Convert protobuf Struct to map[string]interface{}
+	input := make(map[string]interface{})
+	if req.Input != nil {
+		input = req.Input.AsMap()
+	}
+
+	return appDto.ExecuteActiveDecisionsCommand{
+		Input:    input,
+		Metadata: req.Metadata,
+		Key:      req.Key,
+	}, nil
+}
+
+// ToExecuteActiveDecisionsResponse maps application result to gRPC response
+func ToExecuteActiveDecisionsResponse(result *appDto.ExecuteActiveDecisionsResult) (*pb.ExecuteActiveDecisionsResponse, error) {
+	// Convert map[string]interface{} to protobuf Struct
+	resultStruct, err := structpb.NewStruct(result.Output)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert decision results
+	decisionResults := make([]*pb.DecisionExecutionResult, 0, len(result.Results))
+	for _, dr := range result.Results {
+		decisionOutput, err := structpb.NewStruct(dr.Output)
+		if err != nil {
+			return nil, err
+		}
+
+		decisionResults = append(decisionResults, &pb.DecisionExecutionResult{
+			DecisionId:   int32(dr.DecisionID),
+			DecisionName: dr.DecisionName,
+			Success:      dr.Success,
+			Result:       decisionOutput,
+		})
+	}
+
+	// Extract timestamp if available
+	var executedAt int64
+	if result.ExecutedAt != nil {
+		// Try to convert executed_at to int64
+		if ts, ok := result.ExecutedAt.(int64); ok {
+			executedAt = ts
+		}
+	}
+
+	return &pb.ExecuteActiveDecisionsResponse{
+		Success:    true,
+		Result:     resultStruct,
+		Decisions:  decisionResults,
+		Errors:     nil,
+		ExecutedAt: executedAt,
+	}, nil
 }
 
 // ToValidateDecisionCommand maps gRPC request to application command

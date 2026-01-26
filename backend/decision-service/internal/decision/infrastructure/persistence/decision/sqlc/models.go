@@ -41,6 +41,7 @@ type DecisionDefinition struct {
 	LastUpdatedAt sql.NullTime
 	CreatedBy     string
 	CreatedAt     sql.NullTime
+	Key           sql.NullString
 }
 
 type DecisionRollbackLog struct {

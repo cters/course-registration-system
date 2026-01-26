@@ -1,6 +1,8 @@
 package mapper
 
 import (
+	"encoding/base64"
+
 	appDto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/dto"
 	controllerdto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/dto"
 )
@@ -15,6 +17,7 @@ import (
 func ToCreateDecisionCommand(req controllerdto.CreateDecisionRequest) appDto.CreateDecisionCommand {
 	return appDto.CreateDecisionCommand{
 		Name:        req.Name,
+		Key:         req.Key,
 		Description: req.Description,
 		Payload:     req.Payload,
 		CreatedBy:   req.CreatedBy,
@@ -86,6 +89,7 @@ func ToDecisionResult(result *appDto.DecisionResult) *controllerdto.DecisionResu
 	return &controllerdto.DecisionResult{
 		ID:            result.ID,
 		Name:          result.Name,
+		Key:           result.Key,
 		Description:   result.Description,
 		PayloadHash:   result.PayloadHash,
 		ContentHash:   result.ContentHash,
@@ -108,6 +112,7 @@ func ToDecisionWithPayloadResult(result *appDto.DecisionWithPayloadResult) *cont
 		DecisionResult: controllerdto.DecisionResult{
 			ID:            result.DecisionResult.ID,
 			Name:          result.DecisionResult.Name,
+			Key:           result.DecisionResult.Key,
 			Description:   result.DecisionResult.Description,
 			PayloadHash:   result.DecisionResult.PayloadHash,
 			ContentHash:   result.DecisionResult.ContentHash,
@@ -171,6 +176,7 @@ func ToListDecisionsResult(result *appDto.ListDecisionsResult) *controllerdto.Li
 		Total:     result.Total,
 		Limit:     result.Limit,
 		Offset:    result.Offset,
+		HasMore:   result.HasMore,
 	}
 }
 
@@ -208,3 +214,91 @@ func ToExecuteDecisionResult(result *appDto.ExecuteDecisionResult) *controllerdt
 		ExecutedAt: result.ExecutedAt,
 	}
 }
+
+// ToTestDecisionCommand maps HTTP request to application command
+func ToTestDecisionCommand(req controllerdto.TestDecisionRequest) appDto.TestDecisionCommand {
+	// Decode base64 payload to bytes
+	decodedPayload, err := base64.StdEncoding.DecodeString(req.Payload)
+	if err != nil {
+		// If decoding fails, use the raw string as fallback (will fail validation later)
+		decodedPayload = []byte(req.Payload)
+	}
+
+	return appDto.TestDecisionCommand{
+		Payload: decodedPayload,
+		Input:   req.Input,
+		Trace:   req.Trace,
+	}
+}
+
+// ToTestDecisionResult maps application result to HTTP DTO
+func ToTestDecisionResult(result *appDto.TestDecisionResult) *controllerdto.TestDecisionResult {
+	var trace []controllerdto.TraceEntry
+	if result.Trace != nil {
+		trace = make([]controllerdto.TraceEntry, 0, len(result.Trace))
+		for _, t := range result.Trace {
+			trace = append(trace, controllerdto.TraceEntry{
+				NodeID:   t.NodeID,
+				NodeType: t.NodeType,
+				Input:    t.Input,
+				Output:   t.Output,
+			})
+		}
+	}
+
+	return &controllerdto.TestDecisionResult{
+		Output:          result.Output,
+		Trace:           trace,
+		ExecutionTimeMs: result.ExecutionTimeMs,
+		Valid:           result.Valid,
+		Error:           result.Error,
+	}
+}
+
+// ToPublishDecisionCommand maps HTTP request to application command
+func ToPublishDecisionCommand(id int, req controllerdto.PublishDecisionRequest, userID string) appDto.PublishDecisionCommand {
+	return appDto.PublishDecisionCommand{
+		ID:          id,
+		Name:        req.Name,
+		Description: req.Description,
+		Payload:     req.Payload,
+		PublishedBy: userID,
+	}
+}
+
+// ToDeactivateDecisionCommand maps HTTP request to application command
+func ToDeactivateDecisionCommand(id int, userID string) appDto.DeactivateDecisionCommand {
+	return appDto.DeactivateDecisionCommand{
+		ID:            id,
+		DeactivatedBy: userID,
+	}
+}
+
+// ToCloneDecisionCommand maps HTTP request to application command
+func ToCloneDecisionCommand(sourceID int, req controllerdto.CloneDecisionRequest, userID string) appDto.CloneDecisionCommand {
+	clonedBy := req.ClonedBy
+	if clonedBy == "" {
+		clonedBy = userID
+	}
+	return appDto.CloneDecisionCommand{
+		SourceID:    sourceID,
+		Name:        req.Name,
+		Key:         req.Key,
+		Description: req.Description,
+		ClonedBy:    clonedBy,
+	}
+}
+
+// ToEditNameCommand maps HTTP request to application command
+func ToEditNameCommand(id int, req controllerdto.EditNameRequest, userID string) appDto.EditNameCommand {
+	editedBy := req.EditedBy
+	if editedBy == "" {
+		editedBy = userID
+	}
+	return appDto.EditNameCommand{
+		ID:       id,
+		Name:     req.Name,
+		EditedBy: editedBy,
+	}
+}
+

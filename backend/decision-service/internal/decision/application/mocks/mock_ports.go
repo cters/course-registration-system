@@ -351,3 +351,35 @@ func (m *MockZenEngineExecutor) GetDecisionMetadata(payload []byte) (map[string]
 	}
 	return make(map[string]interface{}), nil
 }
+
+// ============================================================================
+// Mock DecisionValidator
+// ============================================================================
+
+type MockDecisionValidator struct {
+	ValidateForCreateFunc   func(name, description string, payload []byte) decision.ValidationResult
+	ValidatePayloadFunc     func(payload []byte) decision.ValidationResult
+	ValidateForUpdateFunc   func(payload []byte) decision.ValidationResult
+}
+
+func (m *MockDecisionValidator) ValidateForCreate(name, description string, payload []byte) decision.ValidationResult {
+	if m.ValidateForCreateFunc != nil {
+		return m.ValidateForCreateFunc(name, description, payload)
+	}
+	return decision.ValidationResult{IsValid: true}
+}
+
+func (m *MockDecisionValidator) ValidatePayload(payload []byte) decision.ValidationResult {
+	if m.ValidatePayloadFunc != nil {
+		return m.ValidatePayloadFunc(payload)
+	}
+	return decision.ValidationResult{IsValid: true}
+}
+
+func (m *MockDecisionValidator) ValidateForUpdate(payload []byte) decision.ValidationResult {
+	if m.ValidateForUpdateFunc != nil {
+		return m.ValidateForUpdateFunc(payload)
+	}
+	return decision.ValidationResult{IsValid: true}
+}
+

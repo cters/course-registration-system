@@ -36,6 +36,7 @@ func newDecisionRepositoryWithQueries(queries *sqlc.Queries) decision.DecisionRe
 func (r *decisionRepository) Save(ctx context.Context, decision *decision.DecisionDefinition) error {
 	params := sqlc.CreateDecisionDefinitionParams{
 		Name:          decision.Name(),
+		Key:           toNullString(decision.Key()),
 		Description:   toNullString(decision.Description()),
 		Payload:       decision.Payload(),
 		PayloadHash:   decision.PayloadHash(),
@@ -62,7 +63,9 @@ func (r *decisionRepository) Save(ctx context.Context, decision *decision.Decisi
 // Update updates an existing decision definition
 func (r *decisionRepository) Update(ctx context.Context, decision *decision.DecisionDefinition) error {
 	params := sqlc.UpdateDecisionDefinitionParams{
+		ID:            int32(decision.ID()),
 		Name:          decision.Name(),
+		Key:           toNullString(decision.Key()),
 		Description:   toNullString(decision.Description()),
 		Payload:       decision.Payload(),
 		PayloadHash:   decision.PayloadHash(),
@@ -118,13 +121,38 @@ func (r *decisionRepository) FindAll(ctx context.Context, filter *decision.Decis
 	var rows []sqlc.DecisionDefinition
 	var err error
 
-	if filter.StatusEquals != nil {
+	hasStatus := filter.StatusEquals != nil
+	hasSearch := filter.NameContains != nil && *filter.NameContains != ""
+	hasKey := filter.KeyEquals != nil && *filter.KeyEquals != ""
+
+	switch {
+	case hasStatus && hasKey:
+		rows, err = r.queries.ListDecisionDefinitionsByStatusAndKey(ctx, sqlc.ListDecisionDefinitionsByStatusAndKeyParams{
+			Status: toNullString(*filter.StatusEquals),
+			Key:    toNullString(*filter.KeyEquals),
+			Limit:  limit,
+			Offset: offset,
+		})
+	case hasStatus && hasSearch:
+		rows, err = r.queries.ListDecisionDefinitionsByStatusAndSearch(ctx, sqlc.ListDecisionDefinitionsByStatusAndSearchParams{
+			Status:  toNullString(*filter.StatusEquals),
+			Column2: toNullString(*filter.NameContains),
+			Limit:   limit,
+			Offset:  offset,
+		})
+	case hasStatus:
 		rows, err = r.queries.ListDecisionDefinitionsByStatus(ctx, sqlc.ListDecisionDefinitionsByStatusParams{
 			Status: toNullString(*filter.StatusEquals),
 			Limit:  limit,
 			Offset: offset,
 		})
-	} else {
+	case hasSearch:
+		rows, err = r.queries.ListDecisionDefinitionsBySearch(ctx, sqlc.ListDecisionDefinitionsBySearchParams{
+			Column1: toNullString(*filter.NameContains),
+			Limit:   limit,
+			Offset:  offset,
+		})
+	default:
 		rows, err = r.queries.ListDecisionDefinitions(ctx, sqlc.ListDecisionDefinitionsParams{
 			Limit:  limit,
 			Offset: offset,
@@ -336,6 +364,7 @@ func toDomainDecision(row sqlc.DecisionDefinition) *decision.DecisionDefinition 
 	result, _ := decision.ReconstructDecisionDefinition(
 		int(row.ID),
 		row.Name,
+		fromNullString(row.Key),
 		fromNullString(row.Description),
 		row.Payload,
 		statusStr,

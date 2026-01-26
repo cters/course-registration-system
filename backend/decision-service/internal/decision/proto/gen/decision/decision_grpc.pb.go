@@ -19,9 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DecisionService_ExecuteDecision_FullMethodName  = "/decision.DecisionService/ExecuteDecision"
-	DecisionService_ValidateDecision_FullMethodName = "/decision.DecisionService/ValidateDecision"
-	DecisionService_GetDecision_FullMethodName      = "/decision.DecisionService/GetDecision"
+	DecisionService_ExecuteDecision_FullMethodName        = "/decision.DecisionService/ExecuteDecision"
+	DecisionService_ExecuteActiveDecisions_FullMethodName = "/decision.DecisionService/ExecuteActiveDecisions"
+	DecisionService_ValidateDecision_FullMethodName       = "/decision.DecisionService/ValidateDecision"
+	DecisionService_GetDecision_FullMethodName            = "/decision.DecisionService/GetDecision"
+	DecisionService_GetRuleSnapshot_FullMethodName        = "/decision.DecisionService/GetRuleSnapshot"
+	DecisionService_StreamRuleUpdates_FullMethodName      = "/decision.DecisionService/StreamRuleUpdates"
 )
 
 // DecisionServiceClient is the client API for DecisionService service.
@@ -30,10 +33,18 @@ const (
 type DecisionServiceClient interface {
 	// ExecuteDecision executes a decision by ID with provided input data
 	ExecuteDecision(ctx context.Context, in *ExecuteDecisionRequest, opts ...grpc.CallOption) (*ExecuteDecisionResponse, error)
+	// ExecuteActiveDecisions executes all active decisions with provided input data
+	// Decision Service determines which decisions to execute based on status
+	ExecuteActiveDecisions(ctx context.Context, in *ExecuteActiveDecisionsRequest, opts ...grpc.CallOption) (*ExecuteActiveDecisionsResponse, error)
 	// ValidateDecision validates a decision payload without executing it
 	ValidateDecision(ctx context.Context, in *ValidateDecisionRequest, opts ...grpc.CallOption) (*ValidateDecisionResponse, error)
 	// GetDecision retrieves a decision by ID
 	GetDecision(ctx context.Context, in *GetDecisionRequest, opts ...grpc.CallOption) (*GetDecisionResponse, error)
+	// GetRuleSnapshot retrieves the compiled rule snapshot for enrollment validation
+	// Used by Registration Service to get pre-compiled rules for fast evaluation
+	GetRuleSnapshot(ctx context.Context, in *GetRuleSnapshotRequest, opts ...grpc.CallOption) (*GetRuleSnapshotResponse, error)
+	// StreamRuleUpdates streams rule updates to subscribers (for real-time sync)
+	StreamRuleUpdates(ctx context.Context, in *StreamRuleUpdatesRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[RuleUpdateEvent], error)
 }
 
 type decisionServiceClient struct {
@@ -48,6 +59,16 @@ func (c *decisionServiceClient) ExecuteDecision(ctx context.Context, in *Execute
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ExecuteDecisionResponse)
 	err := c.cc.Invoke(ctx, DecisionService_ExecuteDecision_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *decisionServiceClient) ExecuteActiveDecisions(ctx context.Context, in *ExecuteActiveDecisionsRequest, opts ...grpc.CallOption) (*ExecuteActiveDecisionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ExecuteActiveDecisionsResponse)
+	err := c.cc.Invoke(ctx, DecisionService_ExecuteActiveDecisions_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -74,16 +95,53 @@ func (c *decisionServiceClient) GetDecision(ctx context.Context, in *GetDecision
 	return out, nil
 }
 
+func (c *decisionServiceClient) GetRuleSnapshot(ctx context.Context, in *GetRuleSnapshotRequest, opts ...grpc.CallOption) (*GetRuleSnapshotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRuleSnapshotResponse)
+	err := c.cc.Invoke(ctx, DecisionService_GetRuleSnapshot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *decisionServiceClient) StreamRuleUpdates(ctx context.Context, in *StreamRuleUpdatesRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[RuleUpdateEvent], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &DecisionService_ServiceDesc.Streams[0], DecisionService_StreamRuleUpdates_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[StreamRuleUpdatesRequest, RuleUpdateEvent]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type DecisionService_StreamRuleUpdatesClient = grpc.ServerStreamingClient[RuleUpdateEvent]
+
 // DecisionServiceServer is the server API for DecisionService service.
 // All implementations must embed UnimplementedDecisionServiceServer
 // for forward compatibility.
 type DecisionServiceServer interface {
 	// ExecuteDecision executes a decision by ID with provided input data
 	ExecuteDecision(context.Context, *ExecuteDecisionRequest) (*ExecuteDecisionResponse, error)
+	// ExecuteActiveDecisions executes all active decisions with provided input data
+	// Decision Service determines which decisions to execute based on status
+	ExecuteActiveDecisions(context.Context, *ExecuteActiveDecisionsRequest) (*ExecuteActiveDecisionsResponse, error)
 	// ValidateDecision validates a decision payload without executing it
 	ValidateDecision(context.Context, *ValidateDecisionRequest) (*ValidateDecisionResponse, error)
 	// GetDecision retrieves a decision by ID
 	GetDecision(context.Context, *GetDecisionRequest) (*GetDecisionResponse, error)
+	// GetRuleSnapshot retrieves the compiled rule snapshot for enrollment validation
+	// Used by Registration Service to get pre-compiled rules for fast evaluation
+	GetRuleSnapshot(context.Context, *GetRuleSnapshotRequest) (*GetRuleSnapshotResponse, error)
+	// StreamRuleUpdates streams rule updates to subscribers (for real-time sync)
+	StreamRuleUpdates(*StreamRuleUpdatesRequest, grpc.ServerStreamingServer[RuleUpdateEvent]) error
 	mustEmbedUnimplementedDecisionServiceServer()
 }
 
@@ -97,11 +155,20 @@ type UnimplementedDecisionServiceServer struct{}
 func (UnimplementedDecisionServiceServer) ExecuteDecision(context.Context, *ExecuteDecisionRequest) (*ExecuteDecisionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ExecuteDecision not implemented")
 }
+func (UnimplementedDecisionServiceServer) ExecuteActiveDecisions(context.Context, *ExecuteActiveDecisionsRequest) (*ExecuteActiveDecisionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ExecuteActiveDecisions not implemented")
+}
 func (UnimplementedDecisionServiceServer) ValidateDecision(context.Context, *ValidateDecisionRequest) (*ValidateDecisionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ValidateDecision not implemented")
 }
 func (UnimplementedDecisionServiceServer) GetDecision(context.Context, *GetDecisionRequest) (*GetDecisionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetDecision not implemented")
+}
+func (UnimplementedDecisionServiceServer) GetRuleSnapshot(context.Context, *GetRuleSnapshotRequest) (*GetRuleSnapshotResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetRuleSnapshot not implemented")
+}
+func (UnimplementedDecisionServiceServer) StreamRuleUpdates(*StreamRuleUpdatesRequest, grpc.ServerStreamingServer[RuleUpdateEvent]) error {
+	return status.Errorf(codes.Unimplemented, "method StreamRuleUpdates not implemented")
 }
 func (UnimplementedDecisionServiceServer) mustEmbedUnimplementedDecisionServiceServer() {}
 func (UnimplementedDecisionServiceServer) testEmbeddedByValue()                         {}
@@ -142,6 +209,24 @@ func _DecisionService_ExecuteDecision_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DecisionService_ExecuteActiveDecisions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ExecuteActiveDecisionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DecisionServiceServer).ExecuteActiveDecisions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DecisionService_ExecuteActiveDecisions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DecisionServiceServer).ExecuteActiveDecisions(ctx, req.(*ExecuteActiveDecisionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DecisionService_ValidateDecision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ValidateDecisionRequest)
 	if err := dec(in); err != nil {
@@ -178,6 +263,35 @@ func _DecisionService_GetDecision_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DecisionService_GetRuleSnapshot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRuleSnapshotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DecisionServiceServer).GetRuleSnapshot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DecisionService_GetRuleSnapshot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DecisionServiceServer).GetRuleSnapshot(ctx, req.(*GetRuleSnapshotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DecisionService_StreamRuleUpdates_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(StreamRuleUpdatesRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(DecisionServiceServer).StreamRuleUpdates(m, &grpc.GenericServerStream[StreamRuleUpdatesRequest, RuleUpdateEvent]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type DecisionService_StreamRuleUpdatesServer = grpc.ServerStreamingServer[RuleUpdateEvent]
+
 // DecisionService_ServiceDesc is the grpc.ServiceDesc for DecisionService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -190,6 +304,10 @@ var DecisionService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DecisionService_ExecuteDecision_Handler,
 		},
 		{
+			MethodName: "ExecuteActiveDecisions",
+			Handler:    _DecisionService_ExecuteActiveDecisions_Handler,
+		},
+		{
 			MethodName: "ValidateDecision",
 			Handler:    _DecisionService_ValidateDecision_Handler,
 		},
@@ -197,7 +315,17 @@ var DecisionService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "GetDecision",
 			Handler:    _DecisionService_GetDecision_Handler,
 		},
+		{
+			MethodName: "GetRuleSnapshot",
+			Handler:    _DecisionService_GetRuleSnapshot_Handler,
+		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "StreamRuleUpdates",
+			Handler:       _DecisionService_StreamRuleUpdates_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "internal/decision/proto/decision.proto",
 }

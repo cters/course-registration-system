@@ -26,7 +26,7 @@ const docTemplate = `{
     "paths": {
         "/decisions": {
             "get": {
-                "description": "Retrieve a list of all decisions with optional filters",
+                "description": "Retrieve a list of all decisions with optional filters, pagination, and sorting",
                 "produces": [
                     "application/json"
                 ],
@@ -42,9 +42,15 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Search by name (case-insensitive, partial match)",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "default": 20,
-                        "description": "Maximum number of results",
+                        "description": "Maximum number of results (1-100)",
                         "name": "limit",
                         "in": "query"
                     },
@@ -53,6 +59,20 @@ const docTemplate = `{
                         "default": 0,
                         "description": "Offset for pagination",
                         "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "default": "created_at",
+                        "description": "Sort by field (name, created_at, updated_at)",
+                        "name": "sort_by",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "default": "desc",
+                        "description": "Sort order (asc, desc)",
+                        "name": "sort_order",
                         "in": "query"
                     }
                 ],
@@ -132,6 +152,64 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/decisions/test": {
+            "post": {
+                "description": "Test/execute a decision payload without persisting it. Useful for testing before saving.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Decisions"
+                ],
+                "summary": "Test a decision payload in sandbox mode",
+                "parameters": [
+                    {
+                        "description": "Decision test data with payload and input",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllerdto.TestDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.StatusResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/controllerdto.TestDecisionResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/response.APIResponse"
                         }
@@ -365,6 +443,220 @@ const docTemplate = `{
                 }
             }
         },
+        "/decisions/{id}/clone": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Create a copy of an existing decision with a new identity",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Decisions"
+                ],
+                "summary": "Clone an existing decision",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Source Decision ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Clone options",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllerdto.CloneDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.StatusResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/controllerdto.DecisionWithPayloadResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/decisions/{id}/deactivate": {
+            "post": {
+                "description": "Sets the decision status to inactive without deleting it. Can be reactivated by publishing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Decisions"
+                ],
+                "summary": "Deactivate (soft-disable) a decision",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Decision ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.StatusResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/controllerdto.DecisionResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/decisions/{id}/edit-name": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Update the name of an existing decision",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Decisions"
+                ],
+                "summary": "Edit decision name",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Decision ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New name",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllerdto.EditNameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.StatusResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/controllerdto.DecisionWithPayloadResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/decisions/{id}/execute": {
             "post": {
                 "description": "Execute a decision by ID using the provided input data",
@@ -474,6 +766,77 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/controllerdto.DecisionHistoryResult"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/decisions/{id}/publish": {
+            "post": {
+                "description": "Saves the decision payload and sets status to active in one atomic transaction",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Decisions"
+                ],
+                "summary": "Save and publish a decision atomically",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Decision ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Decision publish data",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllerdto.PublishDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.StatusResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/controllerdto.DecisionWithPayloadResult"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     },
                     "400": {
@@ -608,6 +971,32 @@ const docTemplate = `{
                 }
             }
         },
+        "controllerdto.CloneDecisionRequest": {
+            "type": "object",
+            "properties": {
+                "cloned_by": {
+                    "description": "Optional: user performing the clone (defaults to context user)",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Optional: custom description (defaults to original)",
+                    "type": "string",
+                    "maxLength": 1000
+                },
+                "key": {
+                    "description": "Optional: custom key for the clone (defaults to auto-generated from name)",
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
+                },
+                "name": {
+                    "description": "Optional: custom name for the clone (defaults to \"Original Name (Copy)\")",
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
+                }
+            }
+        },
         "controllerdto.CreateDecisionRequest": {
             "type": "object",
             "required": [
@@ -622,6 +1011,12 @@ const docTemplate = `{
                 "description": {
                     "type": "string",
                     "maxLength": 1000
+                },
+                "key": {
+                    "description": "Optional: camelCase identifier, auto-generated from name if empty",
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
                 },
                 "name": {
                     "type": "string",
@@ -683,6 +1078,9 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "key": {
+                    "type": "string"
+                },
                 "last_updated_at": {
                     "type": "string"
                 },
@@ -730,6 +1128,9 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "key": {
+                    "type": "string"
+                },
                 "last_updated_at": {
                     "type": "string"
                 },
@@ -756,6 +1157,23 @@ const docTemplate = `{
                 },
                 "version_ts": {
                     "type": "string"
+                }
+            }
+        },
+        "controllerdto.EditNameRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "edited_by": {
+                    "description": "Optional: user performing the edit (defaults to context user)",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
                 }
             }
         },
@@ -793,6 +1211,9 @@ const docTemplate = `{
                         "$ref": "#/definitions/controllerdto.DecisionResult"
                     }
                 },
+                "has_more": {
+                    "type": "boolean"
+                },
                 "limit": {
                     "type": "integer"
                 },
@@ -801,6 +1222,34 @@ const docTemplate = `{
                 },
                 "total": {
                     "type": "integer"
+                }
+            }
+        },
+        "controllerdto.PublishDecisionRequest": {
+            "type": "object",
+            "required": [
+                "payload"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 1
+                },
+                "payload": {
+                    "description": "Decision payload",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "published_by": {
+                    "description": "Optional: user performing publish (defaults to context user)",
+                    "type": "string"
                 }
             }
         },
@@ -840,6 +1289,71 @@ const docTemplate = `{
                 },
                 "success": {
                     "type": "boolean"
+                }
+            }
+        },
+        "controllerdto.TestDecisionRequest": {
+            "type": "object",
+            "required": [
+                "input",
+                "payload"
+            ],
+            "properties": {
+                "input": {
+                    "description": "Test input data",
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "payload": {
+                    "description": "Base64 encoded payload",
+                    "type": "string"
+                },
+                "trace": {
+                    "description": "Whether to include execution trace",
+                    "type": "boolean"
+                }
+            }
+        },
+        "controllerdto.TestDecisionResult": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "execution_time_ms": {
+                    "type": "integer"
+                },
+                "output": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "trace": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/controllerdto.TraceEntry"
+                    }
+                },
+                "valid": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "controllerdto.TraceEntry": {
+            "type": "object",
+            "properties": {
+                "input": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "node_type": {
+                    "type": "string"
+                },
+                "output": {
+                    "type": "object",
+                    "additionalProperties": true
                 }
             }
         },

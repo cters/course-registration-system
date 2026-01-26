@@ -22,12 +22,40 @@ definitions:
       reason:
         type: string
     type: object
+  controllerdto.CloneDecisionRequest:
+    properties:
+      cloned_by:
+        description: 'Optional: user performing the clone (defaults to context user)'
+        type: string
+      description:
+        description: 'Optional: custom description (defaults to original)'
+        maxLength: 1000
+        type: string
+      key:
+        description: 'Optional: custom key for the clone (defaults to auto-generated
+          from name)'
+        maxLength: 255
+        minLength: 1
+        type: string
+      name:
+        description: 'Optional: custom name for the clone (defaults to "Original Name
+          (Copy)")'
+        maxLength: 255
+        minLength: 1
+        type: string
+    type: object
   controllerdto.CreateDecisionRequest:
     properties:
       created_by:
         type: string
       description:
         maxLength: 1000
+        type: string
+      key:
+        description: 'Optional: camelCase identifier, auto-generated from name if
+          empty'
+        maxLength: 255
+        minLength: 1
         type: string
       name:
         maxLength: 255
@@ -73,6 +101,8 @@ definitions:
         type: string
       id:
         type: integer
+      key:
+        type: string
       last_updated_at:
         type: string
       last_updated_by:
@@ -104,6 +134,8 @@ definitions:
         type: string
       id:
         type: integer
+      key:
+        type: string
       last_updated_at:
         type: string
       last_updated_by:
@@ -122,6 +154,18 @@ definitions:
         type: string
       version_ts:
         type: string
+    type: object
+  controllerdto.EditNameRequest:
+    properties:
+      edited_by:
+        description: 'Optional: user performing the edit (defaults to context user)'
+        type: string
+      name:
+        maxLength: 255
+        minLength: 1
+        type: string
+    required:
+    - name
     type: object
   controllerdto.ExecuteDecisionRequest:
     properties:
@@ -146,12 +190,34 @@ definitions:
         items:
           $ref: '#/definitions/controllerdto.DecisionResult'
         type: array
+      has_more:
+        type: boolean
       limit:
         type: integer
       offset:
         type: integer
       total:
         type: integer
+    type: object
+  controllerdto.PublishDecisionRequest:
+    properties:
+      description:
+        maxLength: 1000
+        type: string
+      name:
+        maxLength: 255
+        minLength: 1
+        type: string
+      payload:
+        description: Decision payload
+        items:
+          type: integer
+        type: array
+      published_by:
+        description: 'Optional: user performing publish (defaults to context user)'
+        type: string
+    required:
+    - payload
     type: object
   controllerdto.RollbackDecisionRequest:
     properties:
@@ -178,6 +244,51 @@ definitions:
         type: string
       success:
         type: boolean
+    type: object
+  controllerdto.TestDecisionRequest:
+    properties:
+      input:
+        additionalProperties: true
+        description: Test input data
+        type: object
+      payload:
+        description: Base64 encoded payload
+        type: string
+      trace:
+        description: Whether to include execution trace
+        type: boolean
+    required:
+    - input
+    - payload
+    type: object
+  controllerdto.TestDecisionResult:
+    properties:
+      error:
+        type: string
+      execution_time_ms:
+        type: integer
+      output:
+        additionalProperties: true
+        type: object
+      trace:
+        items:
+          $ref: '#/definitions/controllerdto.TraceEntry'
+        type: array
+      valid:
+        type: boolean
+    type: object
+  controllerdto.TraceEntry:
+    properties:
+      input:
+        additionalProperties: true
+        type: object
+      node_id:
+        type: string
+      node_type:
+        type: string
+      output:
+        additionalProperties: true
+        type: object
     type: object
   controllerdto.UpdateDecisionRequest:
     properties:
@@ -261,14 +372,19 @@ info:
 paths:
   /decisions:
     get:
-      description: Retrieve a list of all decisions with optional filters
+      description: Retrieve a list of all decisions with optional filters, pagination,
+        and sorting
       parameters:
       - description: Filter by status (active/inactive)
         in: query
         name: status
         type: string
+      - description: Search by name (case-insensitive, partial match)
+        in: query
+        name: search
+        type: string
       - default: 20
-        description: Maximum number of results
+        description: Maximum number of results (1-100)
         in: query
         name: limit
         type: integer
@@ -277,6 +393,16 @@ paths:
         in: query
         name: offset
         type: integer
+      - default: created_at
+        description: Sort by field (name, created_at, updated_at)
+        in: query
+        name: sort_by
+        type: string
+      - default: desc
+        description: Sort order (asc, desc)
+        in: query
+        name: sort_order
+        type: string
       produces:
       - application/json
       responses:
@@ -442,6 +568,137 @@ paths:
       summary: Update an existing decision
       tags:
       - Decisions
+  /decisions/{id}/clone:
+    post:
+      consumes:
+      - application/json
+      description: Create a copy of an existing decision with a new identity
+      parameters:
+      - description: Source Decision ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Clone options
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/controllerdto.CloneDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.StatusResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/controllerdto.DecisionWithPayloadResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Clone an existing decision
+      tags:
+      - Decisions
+  /decisions/{id}/deactivate:
+    post:
+      consumes:
+      - application/json
+      description: Sets the decision status to inactive without deleting it. Can be
+        reactivated by publishing.
+      parameters:
+      - description: Decision ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.StatusResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/controllerdto.DecisionResult'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Deactivate (soft-disable) a decision
+      tags:
+      - Decisions
+  /decisions/{id}/edit-name:
+    post:
+      consumes:
+      - application/json
+      description: Update the name of an existing decision
+      parameters:
+      - description: Decision ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: New name
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/controllerdto.EditNameRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.StatusResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/controllerdto.DecisionWithPayloadResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      security:
+      - BearerAuth: []
+      summary: Edit decision name
+      tags:
+      - Decisions
   /decisions/{id}/execute:
     post:
       consumes:
@@ -527,6 +784,51 @@ paths:
       summary: Get decision audit history
       tags:
       - Decisions
+  /decisions/{id}/publish:
+    post:
+      consumes:
+      - application/json
+      description: Saves the decision payload and sets status to active in one atomic
+        transaction
+      parameters:
+      - description: Decision ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Decision publish data
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/controllerdto.PublishDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.StatusResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/controllerdto.DecisionWithPayloadResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Save and publish a decision atomically
+      tags:
+      - Decisions
   /decisions/{id}/rollback:
     post:
       consumes:
@@ -571,6 +873,42 @@ paths:
       security:
       - BearerAuth: []
       summary: Rollback a decision to a previous version
+      tags:
+      - Decisions
+  /decisions/test:
+    post:
+      consumes:
+      - application/json
+      description: Test/execute a decision payload without persisting it. Useful for
+        testing before saving.
+      parameters:
+      - description: Decision test data with payload and input
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/controllerdto.TestDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.StatusResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/controllerdto.TestDecisionResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.APIResponse'
+      summary: Test a decision payload in sandbox mode
       tags:
       - Decisions
   /decisions/validate:

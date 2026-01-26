@@ -38,4 +38,31 @@ type DecisionService interface {
 
 	// ExecuteDecision executes a decision using Zen Engine with provided input
 	ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error)
+
+	// ExecuteActiveDecisions executes all active decisions with provided input
+	// Decision Service determines which decisions to execute based on status
+	ExecuteActiveDecisions(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error)
+
+	// TestDecision tests a draft decision payload without persisting
+	// Used for sandbox/preview execution before publishing
+	TestDecision(ctx context.Context, cmd dto.TestDecisionCommand) (*dto.TestDecisionResult, error)
+
+	// PublishDecision atomically saves and publishes a decision
+	// Combines save (payload update) + publish (status change to active) in one transaction
+	PublishDecision(ctx context.Context, cmd dto.PublishDecisionCommand) (*dto.DecisionResult, error)
+
+	// DeactivateDecision deactivates (soft-disables) a decision
+	// Sets status to inactive without deleting the decision
+	DeactivateDecision(ctx context.Context, cmd dto.DeactivateDecisionCommand) (*dto.DecisionResult, error)
+
+	// CloneDecision creates a copy of an existing decision with a new identity
+	// Useful for creating variations without starting from scratch
+	CloneDecision(ctx context.Context, cmd dto.CloneDecisionCommand) (*dto.DecisionResult, error)
+
+	// EditName edits the name of an existing decision
+	EditName(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error)
+
+	// GetRuleSnapshot retrieves the compiled rule snapshot for enrollment validation
+	// Used by Registration Service to get pre-compiled rules for fast evaluation
+	GetRuleSnapshot(ctx context.Context) (*dto.RuleSnapshotResult, error)
 }

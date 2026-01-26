@@ -10,6 +10,9 @@ import (
 
 var (
 	ErrEmptyDecisionName   = errors.New("decision name cannot be empty")
+	ErrEmptyDecisionKey    = errors.New("decision key cannot be empty")
+	ErrDecisionKeyTooLong  = errors.New("decision key exceeds maximum length of 255 characters")
+	ErrInvalidDecisionKey  = errors.New("decision key must be a valid camelCase identifier (alphanumeric, starting with lowercase letter)")
 	ErrEmptyPayload        = errors.New("decision payload cannot be empty")
 	ErrEmptyCreatedBy      = errors.New("created_by cannot be empty")
 	ErrEmptyUpdatedBy      = errors.New("updated_by cannot be empty")

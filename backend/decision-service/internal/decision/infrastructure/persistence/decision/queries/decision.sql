@@ -4,29 +4,34 @@
 
 -- name: CreateDecisionDefinition :one
 INSERT INTO decision_definitions (
-    name, description, payload, payload_hash, payload_size,
+    name, key, description, payload, payload_hash, payload_size,
     version_ts, etag, status, last_updated_by, last_updated_at,
     created_by, created_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
 ) RETURNING *;
 
 -- name: UpdateDecisionDefinition :one
 UPDATE decision_definitions SET
-    description = $2,
-    payload = $3,
-    payload_hash = $4,
-    payload_size = $5,
-    version_ts = $6,
-    etag = $7,
-    status = $8,
-    last_updated_by = $9,
-    last_updated_at = $10
-WHERE name = $1
+    name = $2,
+    key = $3,
+    description = $4,
+    payload = $5,
+    payload_hash = $6,
+    payload_size = $7,
+    version_ts = $8,
+    etag = $9,
+    status = $10,
+    last_updated_by = $11,
+    last_updated_at = $12
+WHERE id = $1
 RETURNING *;
 
 -- name: GetDecisionDefinitionByName :one
 SELECT * FROM decision_definitions WHERE name = $1;
+
+-- name: GetDecisionDefinitionByKey :one
+SELECT * FROM decision_definitions WHERE key = $1;
 
 -- name: GetDecisionDefinitionByID :one
 SELECT * FROM decision_definitions WHERE id = $1;
@@ -42,11 +47,32 @@ WHERE status = $1
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3;
 
+-- name: ListDecisionDefinitionsBySearch :many
+SELECT * FROM decision_definitions
+WHERE name ILIKE '%' || $1 || '%'
+ORDER BY created_at DESC
+LIMIT $2 OFFSET $3;
+
+-- name: ListDecisionDefinitionsByStatusAndSearch :many
+SELECT * FROM decision_definitions
+WHERE status = $1 AND name ILIKE '%' || $2 || '%'
+ORDER BY created_at DESC
+LIMIT $3 OFFSET $4;
+
+-- name: ListDecisionDefinitionsByStatusAndKey :many
+SELECT * FROM decision_definitions
+WHERE status = $1 AND key = $2
+ORDER BY created_at DESC
+LIMIT $3 OFFSET $4;
+
 -- name: DeleteDecisionDefinition :exec
 DELETE FROM decision_definitions WHERE name = $1;
 
 -- name: ExistsDecisionDefinitionByName :one
 SELECT EXISTS(SELECT 1 FROM decision_definitions WHERE name = $1);
+
+-- name: ExistsDecisionDefinitionByKey :one
+SELECT EXISTS(SELECT 1 FROM decision_definitions WHERE key = $1);
 
 -- ============================================================================
 -- Audit Log Queries

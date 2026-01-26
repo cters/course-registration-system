@@ -29,6 +29,13 @@ type DecisionApplicationService struct {
 	rollbackDecision    *usecase.RollbackDecisionUseCase
 	getDecisionHistory  *usecase.GetDecisionHistoryUseCase
 	executeDecision     *usecase.ExecuteDecisionUseCase
+	testDecision        *usecase.TestDecisionUseCase
+	publishDecision     *usecase.PublishDecisionUseCase
+	deactivateDecision  *usecase.DeactivateDecisionUseCase
+	cloneDecision       *usecase.CloneDecisionUseCase
+	editName            *usecase.EditNameUseCase
+	getRuleSnapshot     *usecase.GetRuleSnapshotUseCase
+	executeActiveDecisions *usecase.ExecuteActiveDecisionsUseCase
 	
 	logger *zap.Logger
 }
@@ -55,6 +62,13 @@ func NewDecisionApplicationService(
 		rollbackDecision:   usecase.NewRollbackDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
 		getDecisionHistory: usecase.NewGetDecisionHistoryUseCase(unitOfWork),
 		executeDecision:    usecase.NewExecuteDecisionUseCase(unitOfWork, zenExecutor, logger),
+		testDecision:       usecase.NewTestDecisionUseCase(zenExecutor, logger),
+		publishDecision:    usecase.NewPublishDecisionUseCase(unitOfWork, validator, cacheManager, eventPublisher, logger),
+		deactivateDecision: usecase.NewDeactivateDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
+		cloneDecision:      usecase.NewCloneDecisionUseCase(unitOfWork, validator, cacheManager, eventPublisher, logger),
+		editName:           usecase.NewEditNameUseCase(unitOfWork, cacheManager, eventPublisher, logger),
+		getRuleSnapshot:    usecase.NewGetRuleSnapshotUseCase(unitOfWork, logger),
+		executeActiveDecisions: usecase.NewExecuteActiveDecisionsUseCase(unitOfWork, zenExecutor, logger),
 		logger:             logger,
 	}
 }
@@ -110,4 +124,44 @@ func (s *DecisionApplicationService) ListDecisions(ctx context.Context, query dt
 // ExecuteDecision executes a decision using Zen Engine with provided input
 func (s *DecisionApplicationService) ExecuteDecision(ctx context.Context, cmd dto.ExecuteDecisionCommand) (*dto.ExecuteDecisionResult, error) {
 	return s.executeDecision.Execute(ctx, cmd)
+}
+
+// ExecuteActiveDecisions executes all active decisions with provided input
+func (s *DecisionApplicationService) ExecuteActiveDecisions(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error) {
+	return s.executeActiveDecisions.Execute(ctx, cmd)
+}
+
+// TestDecision tests a draft decision payload without persisting
+// Used for sandbox/preview execution before publishing
+func (s *DecisionApplicationService) TestDecision(ctx context.Context, cmd dto.TestDecisionCommand) (*dto.TestDecisionResult, error) {
+	return s.testDecision.Execute(ctx, cmd)
+}
+
+// PublishDecision atomically saves and publishes a decision
+// Combines save (payload update) + publish (status change to active) in one transaction
+func (s *DecisionApplicationService) PublishDecision(ctx context.Context, cmd dto.PublishDecisionCommand) (*dto.DecisionResult, error) {
+	return s.publishDecision.Execute(ctx, cmd)
+}
+
+// DeactivateDecision deactivates (soft-disables) a decision
+// Sets status to inactive without deleting the decision
+func (s *DecisionApplicationService) DeactivateDecision(ctx context.Context, cmd dto.DeactivateDecisionCommand) (*dto.DecisionResult, error) {
+	return s.deactivateDecision.Execute(ctx, cmd)
+}
+
+// CloneDecision creates a copy of an existing decision with a new identity
+// Useful for creating variations without starting from scratch
+func (s *DecisionApplicationService) CloneDecision(ctx context.Context, cmd dto.CloneDecisionCommand) (*dto.DecisionResult, error) {
+	return s.cloneDecision.Execute(ctx, cmd)
+}
+
+// EditName edits the name of an existing decision
+func (s *DecisionApplicationService) EditName(ctx context.Context, cmd dto.EditNameCommand) (*dto.DecisionResult, error) {
+	return s.editName.Execute(ctx, cmd)
+}
+
+// GetRuleSnapshot retrieves the compiled rule snapshot for enrollment validation
+// Used by Registration Service to get pre-compiled rules for fast evaluation
+func (s *DecisionApplicationService) GetRuleSnapshot(ctx context.Context) (*dto.RuleSnapshotResult, error) {
+	return s.getRuleSnapshot.Execute(ctx)
 }

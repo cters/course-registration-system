@@ -13,6 +13,7 @@ import (
 // CreateDecisionCommand contains data for creating a new decision
 type CreateDecisionCommand struct {
 	Name        string
+	Key         string // Optional: camelCase identifier, auto-generated from name if empty
 	Description string
 	Payload     []byte
 	CreatedBy   string
@@ -51,6 +52,55 @@ type ExecuteDecisionCommand struct {
 	Input      map[string]interface{}
 }
 
+// ExecuteActiveDecisionsCommand contains data for executing all active decisions
+type ExecuteActiveDecisionsCommand struct {
+	Input    map[string]interface{}
+	Metadata map[string]string // Optional metadata for tracing, audit, etc.
+	Key      string            // Optional: filter by decision key (e.g., "enroll")
+}
+
+// TestDecisionCommand contains data for testing a decision with a draft payload
+// This allows users to test decision logic without persisting the decision
+type TestDecisionCommand struct {
+	Payload []byte                 // Raw decision payload (not base64 encoded at this layer)
+	Input   map[string]interface{} // Test input data
+	Trace   bool                   // Whether to include execution trace
+}
+
+// PublishDecisionCommand contains data for atomically saving and publishing a decision
+// This combines save (payload update) + publish (status change to active) in one transaction
+type PublishDecisionCommand struct {
+	ID          int
+	Name        *string // Optional: update name
+	Description *string // Optional: update description
+	Payload     []byte  // Decision payload to save
+	PublishedBy string  // User performing the publish
+}
+
+// DeactivateDecisionCommand contains data for deactivating (soft-disabling) a decision
+// This sets the status to inactive without deleting the decision
+type DeactivateDecisionCommand struct {
+	ID            int
+	DeactivatedBy string // User performing the deactivation
+}
+
+// CloneDecisionCommand contains data for cloning an existing decision
+// Creates a new decision with copied definition and a new identity
+type CloneDecisionCommand struct {
+	SourceID    int    // ID of the decision to clone
+	Name        string // Optional: custom name for the clone (empty = "Original Name (Copy)")
+	Key         string // Optional: custom key for the clone (empty = auto-generated from name)
+	Description string // Optional: custom description (empty = copy original)
+	ClonedBy    string // User performing the clone
+}
+
+// EditNameCommand contains data for editing a decision's name
+type EditNameCommand struct {
+	ID       int
+	Name     string
+	EditedBy string
+}
+
 // GetDecisionQuery contains data for retrieving a decision
 type GetDecisionQuery struct {
 	ID int
@@ -65,9 +115,12 @@ type GetDecisionHistoryQuery struct {
 
 // ListDecisionsQuery contains data for listing decisions
 type ListDecisionsQuery struct {
-	Status *decision.DecisionStatus
-	Limit  int
-	Offset int
+	Status    *decision.DecisionStatus
+	Search    *string
+	Limit     int
+	Offset    int
+	SortBy    string // "name", "created_at", "updated_at" (default: "created_at")
+	SortOrder string // "asc" or "desc" (default: "desc")
 }
 
 // ============================================================================
@@ -78,6 +131,7 @@ type ListDecisionsQuery struct {
 type DecisionResult struct {
 	ID            int
 	Name          string
+	Key           string
 	Description   string
 	PayloadHash   string
 	ContentHash   string
@@ -97,6 +151,7 @@ func NewDecisionResult(decisionDef *decision.DecisionDefinition) *DecisionResult
 	return &DecisionResult{
 		ID:            decisionDef.ID(),
 		Name:          decisionDef.Name(),
+		Key:           decisionDef.Key(),
 		Description:   decisionDef.Description(),
 		PayloadHash:   decisionDef.FullPayloadHash(),
 		ContentHash:   decisionDef.FullContentHash(),
@@ -201,6 +256,7 @@ type ListDecisionsResult struct {
 	Total     int
 	Limit     int
 	Offset    int
+	HasMore   bool
 }
 
 // DecisionHistoryResult is the output DTO for decision history
@@ -217,4 +273,78 @@ type ExecuteDecisionResult struct {
 	DecisionID int
 	Output     map[string]interface{}
 	ExecutedAt interface{}
+}
+
+// ExecuteActiveDecisionsResult is the output DTO for executing all active decisions
+type ExecuteActiveDecisionsResult struct {
+	Results    []DecisionExecutionResultDTO   // Results from each executed decision
+	Output     map[string]interface{}         // Combined output from all decisions
+	ExecutedAt interface{}
+}
+
+// DecisionExecutionResultDTO contains the result of a single decision execution
+type DecisionExecutionResultDTO struct {
+	DecisionID   int
+	DecisionName string
+	Output       map[string]interface{}
+	Success      bool
+	Error        string
+}
+
+// TestDecisionResult is the output DTO for testing a draft decision
+type TestDecisionResult struct {
+	Output          map[string]interface{} // Execution output
+	Trace           []TraceEntry           // Execution trace (if requested)
+	ExecutionTimeMs int64                  // Execution time in milliseconds
+	Valid           bool                   // Whether the payload was valid
+	Error           string                 // Error message if execution failed
+}
+
+// TraceEntry represents a single step in the execution trace
+type TraceEntry struct {
+	NodeID   string                 `json:"node_id"`
+	NodeType string                 `json:"node_type"`
+	Input    map[string]interface{} `json:"input,omitempty"`
+	Output   map[string]interface{} `json:"output,omitempty"`
+}
+
+// ============================================================================
+// Rule Snapshot DTOs - For Registration Service Integration
+// ============================================================================
+
+// RuleSnapshotResult is the output DTO for rule snapshot operations
+type RuleSnapshotResult struct {
+	Version    string
+	Checksum   string
+	CompiledAt time.Time
+
+	// Pre-compiled lookup tables
+	// PrerequisiteLookup   map[uint64]bool
+	// CreditLimitByProgram map[string]int32
+	// LevelRestrictions    map[string]bool
+
+	// Compiled decision payloads
+	CompiledDecisions map[string][]byte
+
+	// Rule definitions
+	Rules []RuleDefinitionDTO
+
+	// Global configuration
+	GlobalConfig GlobalRuleConfigDTO
+}
+
+// RuleDefinitionDTO describes a rule
+type RuleDefinitionDTO struct {
+	ID          string
+	Name        string
+	Description string
+	// Type        string // BITMASK, LOOKUP, COMPARISON, DMN, ZEN
+	IsEnabled   bool
+	// IsCritical  bool
+}
+
+// GlobalRuleConfigDTO contains global rule configuration
+type GlobalRuleConfigDTO struct {
+	DefaultMaxCredits     int32
+	DefaultMinCredits     int32
 }

@@ -292,6 +292,44 @@ func (e *DecisionStatusChangedEvent) ToEventDTO() EventDTO {
 	}
 }
 
+// DecisionNameEditedEvent occurs when a decision's name is edited
+type DecisionNameEditedEvent struct {
+	BaseEvent
+	Name     string
+	EditedBy string
+}
+
+// NewDecisionNameEditedEvent creates a new name edited event
+func NewDecisionNameEditedEvent(
+	id int,
+	name string,
+	editedBy string,
+	occurredAt time.Time,
+) *DecisionNameEditedEvent {
+	event := &DecisionNameEditedEvent{
+		BaseEvent: NewBaseEvent("DecisionNameEdited", ""),
+		Name:      name,
+		EditedBy:  editedBy,
+	}
+	event.BaseEvent.aggregateID = string(rune(id))
+	event.BaseEvent.occurredAt = occurredAt
+	return event
+}
+
+func (e *DecisionNameEditedEvent) ToEventDTO() EventDTO {
+	return EventDTO{
+		EventID:       e.EventID(),
+		EventType:     e.EventType(),
+		OccurredAt:    e.OccurredAt(),
+		AggregateID:   e.AggregateID(),
+		AggregateType: e.AggregateType(),
+		Payload: map[string]interface{}{
+			"name":      e.Name,
+			"edited_by": e.EditedBy,
+		},
+	}
+}
+
 // ==============================
 // Event DTO (Data Transfer Object)
 // ==============================

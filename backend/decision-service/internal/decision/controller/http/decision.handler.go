@@ -180,12 +180,15 @@ func (h *DecisionHandler) DeleteDecision(ctx *gin.Context) (interface{}, error) 
 
 // ListDecisions godoc
 // @Summary List all decisions
-// @Description Retrieve a list of all decisions with optional filters
+// @Description Retrieve a list of all decisions with optional filters, pagination, and sorting
 // @Tags Decisions
 // @Produce json
 // @Param status query string false "Filter by status (active/inactive)"
-// @Param limit query int false "Maximum number of results" default(20)
+// @Param search query string false "Search by name (case-insensitive, partial match)"
+// @Param limit query int false "Maximum number of results (1-100)" default(20)
 // @Param offset query int false "Offset for pagination" default(0)
+// @Param sort_by query string false "Sort by field (name, created_at, updated_at)" default(created_at)
+// @Param sort_order query string false "Sort order (asc, desc)" default(desc)
 // @Success 200 {object} controllerdto.ListDecisionsResult
 // @Failure 400 {object} response.APIResponse
 // @Failure 500 {object} response.APIResponse
@@ -193,6 +196,11 @@ func (h *DecisionHandler) DeleteDecision(ctx *gin.Context) (interface{}, error) 
 func (h *DecisionHandler) ListDecisions(ctx *gin.Context) (interface{}, error) {
 	limit := parseIntQueryParam(ctx, "limit", 20)
 	offset := parseIntQueryParam(ctx, "offset", 0)
+
+	// Validate limit
+	if limit < 1 || limit > 100 {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid limit", "limit must be between 1 and 100")
+	}
 
 	var status *decision.DecisionStatus
 	if statusStr := ctx.Query("status"); statusStr != "" {
@@ -203,10 +211,29 @@ func (h *DecisionHandler) ListDecisions(ctx *gin.Context) (interface{}, error) {
 		status = &s
 	}
 
+	var search *string
+	if searchStr := ctx.Query("search"); searchStr != "" {
+		search = &searchStr
+	}
+
+	// Parse sort parameters
+	sortBy := ctx.DefaultQuery("sort_by", "created_at")
+	if sortBy != "name" && sortBy != "created_at" && sortBy != "updated_at" {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid sort_by", "sort_by must be 'name', 'created_at', or 'updated_at'")
+	}
+
+	sortOrder := ctx.DefaultQuery("sort_order", "desc")
+	if sortOrder != "asc" && sortOrder != "desc" {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid sort_order", "sort_order must be 'asc' or 'desc'")
+	}
+
 	query := dto.ListDecisionsQuery{
-		Status: status,
-		Limit:  limit,
-		Offset: offset,
+		Status:    status,
+		Search:    search,
+		Limit:     limit,
+		Offset:    offset,
+		SortBy:    sortBy,
+		SortOrder: sortOrder,
 	}
 
 	result, err := h.service.ListDecisions(ctx.Request.Context(), query)
@@ -354,6 +381,208 @@ func (h *DecisionHandler) ExecuteDecision(ctx *gin.Context) (interface{}, error)
 		Status:  http.StatusOK,
 		Message: "Decision executed successfully",
 		Data:    mapper.ToExecuteDecisionResult(result),
+	}, nil
+}
+
+// TestDecision godoc
+// @Summary Test a decision payload in sandbox mode
+// @Description Test/execute a decision payload without persisting it. Useful for testing before saving.
+// @Tags Decisions
+// @Accept json
+// @Produce json
+// @Param payload body controllerdto.TestDecisionRequest true "Decision test data with payload and input"
+// @Success 200 {object} response.StatusResponse{data=controllerdto.TestDecisionResult}
+// @Failure 400 {object} response.APIResponse
+// @Failure 500 {object} response.APIResponse
+// @Router /decisions/test [post]
+func (h *DecisionHandler) TestDecision(ctx *gin.Context) (interface{}, error) {
+	var req controllerdto.TestDecisionRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request body", err.Error())
+	}
+
+	cmd := mapper.ToTestDecisionCommand(req)
+	result, err := h.service.TestDecision(ctx.Request.Context(), cmd)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusOK,
+		Message: "Decision tested successfully",
+		Data:    mapper.ToTestDecisionResult(result),
+	}, nil
+}
+
+// PublishDecision godoc
+// @Summary Save and publish a decision atomically
+// @Description Saves the decision payload and sets status to active in one atomic transaction
+// @Tags Decisions
+// @Accept json
+// @Produce json
+// @Param id path int true "Decision ID"
+// @Param payload body controllerdto.PublishDecisionRequest true "Decision publish data"
+// @Success 200 {object} response.StatusResponse{data=controllerdto.DecisionWithPayloadResult}
+// @Failure 400 {object} response.APIResponse
+// @Failure 404 {object} response.APIResponse
+// @Failure 500 {object} response.APIResponse
+// @Router /decisions/{id}/publish [post]
+func (h *DecisionHandler) PublishDecision(ctx *gin.Context) (interface{}, error) {
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var req controllerdto.PublishDecisionRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request body", err.Error())
+	}
+
+	// Override published_by with authenticated user if available
+	userID := getUserIDFromContext(ctx)
+	cmd := mapper.ToPublishDecisionCommand(id, req, userID)
+
+	result, err := h.service.PublishDecision(ctx.Request.Context(), cmd)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusOK,
+		Message: "Decision published successfully",
+		Data:    mapper.ToDecisionResult(result),
+	}, nil
+}
+
+// DeactivateDecision godoc
+// @Summary Deactivate (soft-disable) a decision
+// @Description Sets the decision status to inactive without deleting it. Can be reactivated by publishing.
+// @Tags Decisions
+// @Accept json
+// @Produce json
+// @Param id path int true "Decision ID"
+// @Success 200 {object} response.StatusResponse{data=controllerdto.DecisionResult}
+// @Failure 404 {object} response.APIResponse
+// @Failure 500 {object} response.APIResponse
+// @Router /decisions/{id}/deactivate [post]
+func (h *DecisionHandler) DeactivateDecision(ctx *gin.Context) (interface{}, error) {
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	// Get user from context
+	userID := getUserIDFromContext(ctx)
+	cmd := mapper.ToDeactivateDecisionCommand(id, userID)
+
+	result, err := h.service.DeactivateDecision(ctx.Request.Context(), cmd)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusOK,
+		Message: "Decision deactivated successfully",
+		Data:    mapper.ToDecisionResult(result),
+	}, nil
+}
+
+// CloneDecision godoc
+// @Summary Clone an existing decision
+// @Description Create a copy of an existing decision with a new identity
+// @Tags Decisions
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Source Decision ID"
+// @Param payload body controllerdto.CloneDecisionRequest true "Clone options"
+// @Success 201 {object} response.StatusResponse{data=controllerdto.DecisionWithPayloadResult}
+// @Failure 400 {object} response.APIResponse
+// @Failure 404 {object} response.APIResponse
+// @Failure 409 {object} response.APIResponse
+// @Failure 500 {object} response.APIResponse
+// @Router /decisions/{id}/clone [post]
+func (h *DecisionHandler) CloneDecision(ctx *gin.Context) (interface{}, error) {
+	// Parse source decision ID
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	// Parse request body
+	var req controllerdto.CloneDecisionRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		// Clone can be called with empty body (use defaults)
+		req = controllerdto.CloneDecisionRequest{}
+	}
+
+	// Get user from auth context
+	userID := getUserIDFromContext(ctx)
+
+	// Execute clone
+	cmd := mapper.ToCloneDecisionCommand(id, req, userID)
+	result, err := h.service.CloneDecision(ctx.Request.Context(), cmd)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	// Fetch full decision with payload for response
+	query := mapper.ToGetDecisionQuery(result.ID)
+	fullResult, err := h.service.GetDecision(ctx.Request.Context(), query)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusCreated,
+		Message: "Decision cloned successfully",
+		Data:    mapper.ToDecisionWithPayloadResult(fullResult),
+	}, nil
+}
+
+// EditName godoc
+// @Summary Edit decision name
+// @Description Update the name of an existing decision
+// @Tags Decisions
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "Decision ID"
+// @Param payload body controllerdto.EditNameRequest true "New name"
+// @Success 200 {object} response.StatusResponse{data=controllerdto.DecisionWithPayloadResult}
+// @Failure 400 {object} response.APIResponse
+// @Failure 404 {object} response.APIResponse
+// @Failure 500 {object} response.APIResponse
+// @Router /decisions/{id}/edit-name [post]
+func (h *DecisionHandler) EditName(ctx *gin.Context) (interface{}, error) {
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var req controllerdto.EditNameRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request body", err.Error())
+	}
+
+	userID := getUserIDFromContext(ctx)
+	cmd := mapper.ToEditNameCommand(id, req, userID)
+	_, err = h.service.EditName(ctx.Request.Context(), cmd)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	// Fetch full decision with payload for response
+	query := mapper.ToGetDecisionQuery(id)
+	fullResult, err := h.service.GetDecision(ctx.Request.Context(), query)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusOK,
+		Message: "Decision name updated successfully",
+		Data:    mapper.ToDecisionWithPayloadResult(fullResult),
 	}, nil
 }
 

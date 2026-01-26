@@ -40,6 +40,7 @@ func (b *Base64String) UnmarshalJSON(data []byte) error {
 type DecisionResult struct {
 	ID            int       `json:"id"`
 	Name          string    `json:"name"`
+	Key           string    `json:"key"`
 	Description   string    `json:"description"`
 	PayloadHash   string    `json:"payload_hash"`
 	ContentHash   string    `json:"content_hash"`
@@ -102,6 +103,7 @@ type ListDecisionsResult struct {
 	Total     int               `json:"total"`
 	Limit     int               `json:"limit"`
 	Offset    int               `json:"offset"`
+	HasMore   bool              `json:"has_more"`
 }
 
 // DecisionHistoryResult is the output DTO for decision history
@@ -118,4 +120,21 @@ type ExecuteDecisionResult struct {
 	DecisionID int                    `json:"decision_id"`
 	Output     map[string]interface{} `json:"output"`
 	ExecutedAt interface{}            `json:"executed_at"`
+}
+
+// TestDecisionResult is the output DTO for testing a draft decision
+type TestDecisionResult struct {
+	Output          map[string]interface{} `json:"output,omitempty"`
+	Trace           []TraceEntry           `json:"trace,omitempty"`
+	ExecutionTimeMs int64                  `json:"execution_time_ms"`
+	Valid           bool                   `json:"valid"`
+	Error           string                 `json:"error,omitempty"`
+}
+
+// TraceEntry represents a single step in the execution trace
+type TraceEntry struct {
+	NodeID   string                 `json:"node_id"`
+	NodeType string                 `json:"node_type"`
+	Input    map[string]interface{} `json:"input,omitempty"`
+	Output   map[string]interface{} `json:"output,omitempty"`
 }
