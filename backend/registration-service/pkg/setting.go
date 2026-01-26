@@ -51,10 +51,8 @@ type Config struct {
 	CourseAddr string `mapstructure:"COURSE_ADDR"`
 	AuthAddr   string `mapstructure:"AUTH_ADDR"`
 
-	FlowableBaseURL  string `mapstructure:"FLOWABLE_BASE_URL"`
-	FlowableUsername string `mapstructure:"FLOWABLE_USERNAME"`
-	FlowablePassword string `mapstructure:"FLOWABLE_PASSWORD"`
-	FlowableDecisionKey string `mapstructure:"FLOWABLE_DECISION_KEY"`
-
+	AuthServiceURL  string `mapstructure:"AUTH_SERVICE_URL"`
 	CourseServiceURL string `mapstructure:"COURSE_SERVICE_URL"`
+	DecisionServiceURL string `mapstructure:"DECISION_SERVICE_URL"`
+	DefaultDecisionID int32 `mapstructure:"DEFAULT_DECISION_ID"`
 }
