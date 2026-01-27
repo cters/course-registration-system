@@ -1,7 +1,6 @@
 package initialize
 
 import (
-	"database/sql"
 	"fmt"
 	"net"
 
@@ -17,12 +16,12 @@ import (
 // InitGrpcServer initializes the gRPC server
 func InitGrpcServer(
 	config setting.Config,
-	db *sql.DB,
+	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
 ) *grpc.Server {
 	// Initialize decision service (reuse existing service initialization)
-	decisionService := InitDecision(config, db, logger, redisClient)
+	decisionService := InitDecision(config, dbClients, logger, redisClient)
 
 	// Create gRPC server with decision service
 	decisionGrpcServer := grpcController.NewDecisionGrpcServer(decisionService, logger)

@@ -15,22 +15,36 @@ import (
 
 // unitOfWork implements port.UnitOfWork for PostgreSQL
 type unitOfWork struct {
-	db *sql.DB
+	writeDB *sql.DB
+	readDB  *sql.DB
 }
 
-// NewUnitOfWork creates a new PostgreSQL unit of work
-func NewUnitOfWork(db *sql.DB) port.UnitOfWork {
-	return &unitOfWork{db: db}
+// NewUnitOfWork creates a new PostgreSQL unit of work with separate read and write connections
+func NewUnitOfWork(writeDB, readDB *sql.DB) port.UnitOfWork {
+	return &unitOfWork{
+		writeDB: writeDB,
+		readDB:  readDB,
+	}
 }
 
-// Begin starts a new transaction
+// Begin starts a new transaction using the write database connection
 func (u *unitOfWork) Begin(ctx context.Context) (port.Transaction, error) {
-	tx, err := u.db.BeginTx(ctx, nil)
+	tx, err := u.writeDB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 
 	return newTransaction(tx), nil
+}
+
+// ReadDB returns the read database connection for read-only queries
+func (u *unitOfWork) ReadDB() *sql.DB {
+	return u.readDB
+}
+
+// WriteDB returns the write database connection
+func (u *unitOfWork) WriteDB() *sql.DB {
+	return u.writeDB
 }
 
 // ============================================================================

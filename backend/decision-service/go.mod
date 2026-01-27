@@ -6,7 +6,7 @@ toolchain go1.24.5
 
 require (
 	github.com/golang/protobuf v1.5.4
-	github.com/gorules/zen-go v0.17.1
+	github.com/gorules/zen-go v0.18.0
 	github.com/redis/go-redis/v9 v9.11.0
 	github.com/sqlc-dev/pqtype v0.3.0
 	github.com/stretchr/testify v1.10.0
