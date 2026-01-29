@@ -161,19 +161,21 @@ func (q *Queries) DeleteRegistration(ctx context.Context, registrationID int32) 
 
 const getRegistrationByClassIdAndStudentId = `-- name: GetRegistrationByClassIdAndStudentId :one
 SELECT
-    registration_id,
-    student_id,
-    class_id,
-    period_id,
-    course_id,
-    group_class,
-    subject_credits,
-    subject_id,
-    version,
-    registration_status,
-    registration_date
-FROM go_registration
-WHERE class_id = $1 AND student_id = $2
+    r.registration_id,
+    r.student_id,
+    r.class_id,
+    r.period_id,
+    r.course_id,
+    r.group_class,
+    r.subject_credits,
+    r.subject_id,
+    r.version,
+    r.registration_status,
+    r.registration_date,
+    p.semester_id
+FROM go_registration r
+JOIN go_registration_periods p ON r.period_id = p.period_id
+WHERE r.class_id = $1 AND r.student_id = $2
 LIMIT 1
 `
 
@@ -194,10 +196,9 @@ type GetRegistrationByClassIdAndStudentIdRow struct {
 	Version            int32
 	RegistrationStatus string
 	RegistrationDate   time.Time
+	SemesterID         int32
 }
 
-// NEW: Fetch registration by class and student (used in Withdraw, ChangeClass)
-// Used in: WithdrawRefactored, ChangeClassRefactored
 func (q *Queries) GetRegistrationByClassIdAndStudentId(ctx context.Context, arg GetRegistrationByClassIdAndStudentIdParams) (GetRegistrationByClassIdAndStudentIdRow, error) {
 	row := q.db.QueryRowContext(ctx, getRegistrationByClassIdAndStudentId, arg.ClassID, arg.StudentID)
 	var i GetRegistrationByClassIdAndStudentIdRow
@@ -213,6 +214,7 @@ func (q *Queries) GetRegistrationByClassIdAndStudentId(ctx context.Context, arg 
 		&i.Version,
 		&i.RegistrationStatus,
 		&i.RegistrationDate,
+		&i.SemesterID,
 	)
 	return i, err
 }
@@ -493,40 +495,20 @@ const updateRegistrationChangeClass = `-- name: UpdateRegistrationChangeClass :o
 UPDATE go_registration
 SET
     class_id = $2,
-    subject_credits = $3,
-    subject_id = $4,
     version = version + 1,
     updated_at = NOW()
-WHERE registration_id = $1 AND version = $5
+WHERE registration_id = $1 AND version = $3
 RETURNING registration_id
 `
 
 type UpdateRegistrationChangeClassParams struct {
 	RegistrationID int32
 	ClassID        int32
-	SubjectCredits int16
-	SubjectID      string
 	Version        int32
 }
 
-// NEW: Update registration with optimistic locking on version
-// Used in: ChangeClassRefactored (PHASE 2: update with version check)
-// Returns: registration_id if updated, errors if version mismatch
-// Parameters:
-//
-//	$1: registration_id
-//	$2: new_class_id
-//	$3: new_subject_credits
-//	$4: new_subject_id
-//	$5: old_version (for optimistic locking)
 func (q *Queries) UpdateRegistrationChangeClass(ctx context.Context, arg UpdateRegistrationChangeClassParams) (int32, error) {
-	row := q.db.QueryRowContext(ctx, updateRegistrationChangeClass,
-		arg.RegistrationID,
-		arg.ClassID,
-		arg.SubjectCredits,
-		arg.SubjectID,
-		arg.Version,
-	)
+	row := q.db.QueryRowContext(ctx, updateRegistrationChangeClass, arg.RegistrationID, arg.ClassID, arg.Version)
 	var registration_id int32
 	err := row.Scan(&registration_id)
 	return registration_id, err

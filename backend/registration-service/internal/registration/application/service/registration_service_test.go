@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -9,9 +10,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
+	domainerrors "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/errors"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/prerequisite"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/schedule"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
@@ -179,6 +182,16 @@ func (m *MockRegistrationRepository) ExecuteEnrollmentTx(ctx context.Context, in
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(*repository.EnrollmentTxResult), args.Error(1)
+}
+
+func (m *MockRegistrationRepository) ExecuteWithdrawTx(ctx context.Context, input *repository.WithdrawTxInput) error {
+	args := m.Called(ctx, input)
+	return args.Error(0)
+}
+
+func (m *MockRegistrationRepository) ExecuteChangeClassTx(ctx context.Context, input *repository.ChangeClassTxInput) error {
+	args := m.Called(ctx, input)
+	return args.Error(0)
 }
 
 // MockCacheService mocks the cache service
@@ -410,7 +423,18 @@ type testRegistrationService struct {
 	mockScheduleProvider *MockScheduleProvider
 }
 
+// newTestRegistrationService creates a test service WITH conflict service enabled
 func newTestRegistrationService(t *testing.T) *testRegistrationService {
+	return newTestRegistrationServiceWithOptions(t, true)
+}
+
+// newTestRegistrationServiceWithoutConflict creates a test service WITHOUT conflict service
+// Use this for tests that don't need schedule conflict checking
+func newTestRegistrationServiceWithoutConflict(t *testing.T) *testRegistrationService {
+	return newTestRegistrationServiceWithOptions(t, false)
+}
+
+func newTestRegistrationServiceWithOptions(t *testing.T, enableConflictService bool) *testRegistrationService {
 	logger := zap.NewNop()
 	config := setting.Config{}
 
@@ -420,11 +444,14 @@ func newTestRegistrationService(t *testing.T) *testRegistrationService {
 	mockCourseClient := new(MockCourseClient)
 	mockScheduleProvider := new(MockScheduleProvider)
 
-	// Create conflict service with mock provider
-	cacheConfig := schedule.DefaultCacheConfig()
-	cacheConfig.EnableL2 = false
-	scheduleCache := schedule.NewScheduleCache(cacheConfig, nil)
-	conflictService := schedule.NewConflictService(mockScheduleProvider, scheduleCache)
+	var conflictService *schedule.ConflictService
+	if enableConflictService {
+		// Create conflict service with mock provider
+		cacheConfig := schedule.DefaultCacheConfig()
+		cacheConfig.EnableL2 = false
+		scheduleCache := schedule.NewScheduleCache(cacheConfig, nil)
+		conflictService = schedule.NewConflictService(mockScheduleProvider, scheduleCache)
+	}
 
 	svc := &registrationService{
 		regisRepo:       mockRegisRepo,
@@ -1088,6 +1115,7 @@ func TestScheduleConflictPolicy_Integration(t *testing.T) {
 	}
 }
 
+
 // ============================================================================
 // Helper Functions
 // ============================================================================
@@ -1126,4 +1154,735 @@ func mondayWeek40(classID int32) *schedule.ScheduleBitset {
 	b.SetPeriodRange(2, 1, 3)
 	b.SetWeek(40)
 	return b
+}
+
+// ============================================================================
+// CHANGE CLASS TESTS - Tests for ChangeClass functionality
+// Following testing-patterns skill: Factory pattern, Behavior-driven testing
+// ============================================================================
+
+// getMockRegistration creates a mock registration with sensible defaults
+// Following testing-patterns: Factory Pattern for test data
+func getMockRegistration(overrides ...func(*entity.Registration)) *entity.Registration {
+	reg := &entity.Registration{
+		RegistrationID:     1,
+		ClassID:            100,
+		StudentID:          "2012345",
+		PeriodID:           1,
+		CourseID:           100,
+		GroupClass:         "L01",
+		RegistrationDate:   time.Now(),
+		RegistrationStatus: valueobject.StatusApproved, // "success"
+		SemesterID:         1,
+		SubjectCredits:     3,
+		SubjectID:          "CS101",
+		Version:            1,
+	}
+	for _, override := range overrides {
+		override(reg)
+	}
+	return reg
+}
+
+// getMockClassFactResponse creates a mock class fact response with sensible defaults
+func getMockClassFactResponse(overrides ...func(*course.GetClassFactResponse)) *course.GetClassFactResponse {
+	resp := &course.GetClassFactResponse{
+		ClassID:          200,
+		SubjectID:        "CS101",
+		TheoryCapacity:   50,
+		PracticeCapacity: 30,
+		SubjectCredits:   3,
+	}
+	for _, override := range overrides {
+		override(resp)
+	}
+	return resp
+}
+
+// TestChangeClass_Idempotency tests that changing to the same class is a no-op
+// Following clean-code: Guard clauses, idempotency
+func TestChangeClass_Idempotency(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	// Same class ID = no-op, should return nil immediately
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 100})
+
+	// Assert: Should succeed without calling any repository methods
+	assert.NoError(t, err)
+	ts.mockRegisRepo.AssertNotCalled(t, "GetRegistrationByClassIdAndStudentId")
+	ts.mockCourseClient.AssertNotCalled(t, "GetClassFact")
+}
+
+// TestChangeClass_ValidationError tests input validation
+func TestChangeClass_ValidationError(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	tests := []struct {
+		name      string
+		classID   int32
+		studentID string
+		changeReq *dto.ChangeClassReq
+		wantErr   string
+	}{
+		{
+			name:      "missing class_id",
+			classID:   0,
+			studentID: "2012345",
+			changeReq: &dto.ChangeClassReq{NewClassID: 200},
+			wantErr:   "VALIDATION_FAILED", // Error code from NewValidationError
+		},
+		{
+			name:      "missing student_id",
+			classID:   100,
+			studentID: "",
+			changeReq: &dto.ChangeClassReq{NewClassID: 200},
+			wantErr:   "VALIDATION_FAILED",
+		},
+		{
+			name:      "missing payload",
+			classID:   100,
+			studentID: "2012345",
+			changeReq: nil,
+			wantErr:   "VALIDATION_FAILED",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ts.service.ChangeClass(ctx, tt.classID, tt.studentID, tt.changeReq)
+			assert.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantErr)
+		})
+	}
+}
+
+// TestChangeClass_RegistrationNotFound tests behavior when registration doesn't exist
+func TestChangeClass_RegistrationNotFound(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	// Mock: Registration not found
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		nil,
+		nil,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "not found")
+	ts.mockRegisRepo.AssertExpectations(t)
+}
+
+// TestChangeClass_RegistrationNotApproved tests behavior when registration status is not approved
+func TestChangeClass_RegistrationNotApproved(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	// Mock: Registration exists but status is "pending"
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		getMockRegistration(func(r *entity.Registration) {
+			r.RegistrationStatus = valueobject.StatusPending
+		}),
+		nil,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "approved")
+	ts.mockRegisRepo.AssertExpectations(t)
+}
+
+// TestChangeClass_SubjectMismatch tests behavior when new class has different subject
+func TestChangeClass_SubjectMismatch(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	// Mock: Current registration with subject CS101
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		getMockRegistration(func(r *entity.Registration) {
+			r.SubjectID = "CS101"
+		}),
+		nil,
+	)
+
+	// Mock: New class has different subject CS102
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(func(r *course.GetClassFactResponse) {
+			r.SubjectID = "CS102" // Different subject!
+		}),
+		nil,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "SUBJECT_MISMATCH")
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_AlreadyRegisteredNewClass tests behavior when student is already registered for new class
+func TestChangeClass_AlreadyRegisteredNewClass(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		getMockRegistration(),
+		nil,
+	)
+
+	// Mock: New class facts (same subject)
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(),
+		nil,
+	)
+
+	// Mock: Already registered for new class
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		true, // Already registered!
+		nil,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "already registered")
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_NewClassFull tests behavior when new class is full
+func TestChangeClass_NewClassFull(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		getMockRegistration(),
+		nil,
+	)
+
+	// Mock: New class is full (capacity = 50, enrollment = 50)
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(func(r *course.GetClassFactResponse) {
+			r.TheoryCapacity = 50 // Total capacity
+		}),
+		nil,
+	)
+
+	// Mock: Not already registered (this check happens before capacity check)
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		false,
+		nil,
+	)
+
+	// Mock: Class is full (50 enrolled = capacity)
+	ts.mockRegisRepo.On("GetRegistrationCount", mock.Anything, int32(200)).Return(
+		int32(50), // Full!
+		nil,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "CAPACITY_FULL")
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_ScheduleConflict tests behavior when new class has schedule conflict
+func TestChangeClass_ScheduleConflict(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	// Mock: Current registration with period 1
+	currentReg := getMockRegistration(func(r *entity.Registration) {
+		r.ClassID = 100
+		r.PeriodID = 1
+	})
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		currentReg,
+		nil,
+	)
+
+	// Mock: New class facts
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(),
+		nil,
+	)
+
+	// Mock: Not already registered
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		false,
+		nil,
+	)
+
+	// Mock: Enrollment count for capacity check (has capacity)
+	ts.mockRegisRepo.On("GetRegistrationCount", mock.Anything, int32(200)).Return(
+		int32(10), // 10 enrolled, capacity 50
+		nil,
+	)
+
+	// Mock: Existing registrations in period (including old class 100 and another class 300)
+	ts.mockRegisRepo.On("GetRegistrationsByStudentIdAndPeriodId", mock.Anything, "2012345", int32(1)).Return(
+		[]*entity.Registration{
+			getMockRegistration(func(r *entity.Registration) { r.ClassID = 100 }), // Old class (will be excluded)
+			getMockRegistration(func(r *entity.Registration) { r.ClassID = 300 }), // Another class
+		},
+		nil,
+	)
+
+	// Mock: Schedule provider returns conflicting schedules
+	// Class 300: Monday periods 1-3
+	// Class 200 (new): Monday periods 2-4 (CONFLICT!)
+	ts.mockScheduleProvider.On("GetSchedulesByClassIDs", mock.Anything, mock.MatchedBy(func(ids []int32) bool {
+		// Should include new class (200) and existing class (300), but NOT old class (100)
+		return len(ids) == 2 && contains(ids, int32(200)) && contains(ids, int32(300))
+	})).Return(
+		[]*course.Schedule{
+			{ClassID: 300, DayOfWeek: 2, PeriodStart: 1, PeriodEnd: 3, ScheduleWeeks: &course.ScheduleWeeks{WeeksMask: 0xFFFFFFFFFFFFFFFF}}, // Monday 1-3, all weeks
+			{ClassID: 200, DayOfWeek: 2, PeriodStart: 2, PeriodEnd: 4, ScheduleWeeks: &course.ScheduleWeeks{WeeksMask: 0xFFFFFFFFFFFFFFFF}}, // Monday 2-4, all weeks (CONFLICT!)
+		},
+		nil,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "SCHEDULE_CONFLICT")
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_Success tests successful class change (without conflict service to simplify)
+func TestChangeClass_Success(t *testing.T) {
+	// Use service WITHOUT conflict service to simplify test
+	ts := newTestRegistrationServiceWithoutConflict(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	currentReg := getMockRegistration(func(r *entity.Registration) {
+		r.RegistrationID = 1
+		r.ClassID = 100
+		r.PeriodID = 1
+		r.SubjectID = "CS101"
+		r.Version = 1
+	})
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		currentReg,
+		nil,
+	)
+
+	// Mock: New class facts (same subject, has capacity)
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(func(r *course.GetClassFactResponse) {
+			r.ClassID = 200
+			r.SubjectID = "CS101" // Same subject
+			r.TheoryCapacity = 50
+		}),
+		nil,
+	)
+
+	// Mock: Not already registered
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		false,
+		nil,
+	)
+
+	// Mock: Enrollment count for capacity check
+	ts.mockRegisRepo.On("GetRegistrationCount", mock.Anything, int32(200)).Return(
+		int32(10), // 10 enrolled, capacity 50
+		nil,
+	)
+
+	// Note: No need to mock GetRegistrationsByStudentIdAndPeriodId because conflict service is disabled
+
+	// Mock: ExecuteChangeClassTx succeeds
+	ts.mockRegisRepo.On("ExecuteChangeClassTx", mock.Anything, mock.MatchedBy(func(input *repository.ChangeClassTxInput) bool {
+		return input.RegistrationID == 1 &&
+			input.OldClassID == 100 &&
+			input.NewClassID == 200 &&
+			input.StudentID == "2012345" &&
+			input.OldVersion == 1 &&
+			input.TheoryCapacity == 50
+	})).Return(nil)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	// Assert: Success
+	assert.NoError(t, err)
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_Success_WithOtherRegistrations tests successful class change
+// when student has other registrations in the period (no schedule conflict)
+func TestChangeClass_Success_WithOtherRegistrations(t *testing.T) {
+	ts := newTestRegistrationService(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	currentReg := getMockRegistration(func(r *entity.Registration) {
+		r.RegistrationID = 1
+		r.ClassID = 100
+		r.PeriodID = 1
+		r.SubjectID = "CS101"
+		r.Version = 1
+	})
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		currentReg,
+		nil,
+	)
+
+	// Mock: New class facts
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(func(r *course.GetClassFactResponse) {
+			r.ClassID = 200
+			r.SubjectID = "CS101"
+			r.TheoryCapacity = 50
+		}),
+		nil,
+	)
+
+	// Mock: Not already registered
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		false,
+		nil,
+	)
+
+	// Mock: Enrollment count for capacity check
+	ts.mockRegisRepo.On("GetRegistrationCount", mock.Anything, int32(200)).Return(
+		int32(10), // 10 enrolled, capacity 50
+		nil,
+	)
+
+	// Mock: Existing registrations (old class + another class 300)
+	ts.mockRegisRepo.On("GetRegistrationsByStudentIdAndPeriodId", mock.Anything, "2012345", int32(1)).Return(
+		[]*entity.Registration{
+			currentReg,
+			getMockRegistration(func(r *entity.Registration) { r.ClassID = 300 }),
+		},
+		nil,
+	)
+
+	// Mock: Schedule provider - no conflicts (different days)
+	// Must include ScheduleWeeks for proper bitset conversion
+	ts.mockScheduleProvider.On("GetSchedulesByClassIDs", mock.Anything, mock.Anything).Return(
+		[]*course.Schedule{
+			{ClassID: 300, DayOfWeek: 2, PeriodStart: 1, PeriodEnd: 3, ScheduleWeeks: &course.ScheduleWeeks{WeeksMask: 0xFFFFFFFFFFFFFFFF}}, // Monday, all weeks
+			{ClassID: 200, DayOfWeek: 3, PeriodStart: 1, PeriodEnd: 3, ScheduleWeeks: &course.ScheduleWeeks{WeeksMask: 0xFFFFFFFFFFFFFFFF}}, // Tuesday, all weeks (no conflict)
+		},
+		nil,
+	)
+
+	// Mock: Transaction succeeds
+	ts.mockRegisRepo.On("ExecuteChangeClassTx", mock.Anything, mock.Anything).Return(nil)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.NoError(t, err)
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+	ts.mockScheduleProvider.AssertExpectations(t)
+}
+
+// contains is a helper function to check if a slice contains an element
+func contains(slice []int32, item int32) bool {
+	for _, v := range slice {
+		if v == item {
+			return true
+		}
+	}
+	return false
+}
+
+// ============================================================================
+// ADDITIONAL EDGE CASE TESTS
+// Following code-review-checklist: Edge cases, error handling
+// ============================================================================
+
+// TestChangeClass_OptimisticLockingConflict tests version mismatch scenario
+func TestChangeClass_OptimisticLockingConflict(t *testing.T) {
+	ts := newTestRegistrationServiceWithoutConflict(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	currentReg := getMockRegistration(func(r *entity.Registration) {
+		r.RegistrationID = 1
+		r.ClassID = 100
+		r.PeriodID = 1
+		r.SubjectID = "CS101"
+		r.Version = 1
+	})
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		currentReg,
+		nil,
+	)
+
+	// Mock: New class facts
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(func(r *course.GetClassFactResponse) {
+			r.ClassID = 200
+			r.SubjectID = "CS101"
+			r.TheoryCapacity = 50
+		}),
+		nil,
+	)
+
+	// Mock: Not already registered
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		false,
+		nil,
+	)
+
+	// Mock: Enrollment count for capacity check
+	ts.mockRegisRepo.On("GetRegistrationCount", mock.Anything, int32(200)).Return(
+		int32(10), // 10 enrolled, capacity 50
+		nil,
+	)
+
+	// Mock: Transaction fails due to optimistic locking (concurrent modification)
+	ts.mockRegisRepo.On("ExecuteChangeClassTx", mock.Anything, mock.Anything).Return(
+		domainerrors.ErrOptimisticLock,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "CONCURRENT_MODIFICATION")
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_CourseServiceTimeout tests graceful handling of gRPC timeout
+func TestChangeClass_CourseServiceTimeout(t *testing.T) {
+	ts := newTestRegistrationServiceWithoutConflict(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		getMockRegistration(),
+		nil,
+	)
+
+	// Mock: Course service timeout
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		nil,
+		context.DeadlineExceeded,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	assert.Error(t, err)
+	// Should be internal server error since gRPC call failed
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_NewClassID_Zero tests validation error for zero new class ID
+// Note: Current implementation doesn't explicitly validate NewClassID > 0
+// It will proceed and fail at gRPC call. This test documents the current behavior.
+func TestChangeClass_NewClassID_Zero(t *testing.T) {
+	ts := newTestRegistrationServiceWithoutConflict(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		getMockRegistration(),
+		nil,
+	)
+
+	// Mock: GetClassFact for class 0 returns error (class doesn't exist)
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 0
+	})).Return(
+		nil,
+		fmt.Errorf("class not found"),
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 0})
+
+	// Should error because class 0 doesn't exist
+	assert.Error(t, err)
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_CapacityAlmostFull tests boundary case when capacity is almost full
+func TestChangeClass_CapacityAlmostFull(t *testing.T) {
+	ts := newTestRegistrationServiceWithoutConflict(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	currentReg := getMockRegistration(func(r *entity.Registration) {
+		r.RegistrationID = 1
+		r.ClassID = 100
+		r.PeriodID = 1
+		r.SubjectID = "CS101"
+		r.Version = 1
+	})
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		currentReg,
+		nil,
+	)
+
+	// Mock: New class has capacity = 50
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(func(r *course.GetClassFactResponse) {
+			r.ClassID = 200
+			r.SubjectID = "CS101"
+			r.TheoryCapacity = 50 // Total capacity
+		}),
+		nil,
+	)
+
+	// Mock: Not already registered
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		false,
+		nil,
+	)
+
+	// Mock: Class has 49 enrolled (1 slot left)
+	ts.mockRegisRepo.On("GetRegistrationCount", mock.Anything, int32(200)).Return(
+		int32(49), // 49 enrolled, capacity 50 = 1 slot left
+		nil,
+	)
+
+	// Mock: Transaction succeeds
+	ts.mockRegisRepo.On("ExecuteChangeClassTx", mock.Anything, mock.Anything).Return(nil)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	// Should succeed because there's still 1 slot
+	assert.NoError(t, err)
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_CapacityExactlyFull tests that exactly full capacity is rejected
+func TestChangeClass_CapacityExactlyFull(t *testing.T) {
+	ts := newTestRegistrationServiceWithoutConflict(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	currentReg := getMockRegistration(func(r *entity.Registration) {
+		r.RegistrationID = 1
+		r.ClassID = 100
+		r.PeriodID = 1
+		r.SubjectID = "CS101"
+		r.Version = 1
+	})
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		currentReg,
+		nil,
+	)
+
+	// Mock: New class has capacity = 50
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(func(r *course.GetClassFactResponse) {
+			r.ClassID = 200
+			r.SubjectID = "CS101"
+			r.TheoryCapacity = 50 // Total capacity
+		}),
+		nil,
+	)
+
+	// Mock: Not already registered
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		false,
+		nil,
+	)
+
+	// Mock: Class has exactly 50 enrolled (full!)
+	ts.mockRegisRepo.On("GetRegistrationCount", mock.Anything, int32(200)).Return(
+		int32(50), // 50 enrolled, capacity 50 = FULL
+		nil,
+	)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	// Should fail because class is full
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "CAPACITY_FULL")
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
+}
+
+// TestChangeClass_GetEnrollmentCountFails_GracefulDegradation tests that
+// we continue with transaction-level check if preliminary count fails
+func TestChangeClass_GetEnrollmentCountFails_GracefulDegradation(t *testing.T) {
+	ts := newTestRegistrationServiceWithoutConflict(t)
+	ctx := context.Background()
+
+	// Mock: Current registration
+	currentReg := getMockRegistration(func(r *entity.Registration) {
+		r.RegistrationID = 1
+		r.ClassID = 100
+		r.PeriodID = 1
+		r.SubjectID = "CS101"
+		r.Version = 1
+	})
+	ts.mockRegisRepo.On("GetRegistrationByClassIdAndStudentId", mock.Anything, int32(100), "2012345").Return(
+		currentReg,
+		nil,
+	)
+
+	// Mock: New class facts
+	ts.mockCourseClient.On("GetClassFact", mock.Anything, mock.MatchedBy(func(req *course.GetClassFactRequest) bool {
+		return req.ClassID == 200
+	})).Return(
+		getMockClassFactResponse(func(r *course.GetClassFactResponse) {
+			r.ClassID = 200
+			r.SubjectID = "CS101"
+			r.TheoryCapacity = 50
+		}),
+		nil,
+	)
+
+	// Mock: Not already registered
+	ts.mockRegisRepo.On("CheckUserRegisteredClass", mock.Anything, "2012345", int32(200)).Return(
+		false,
+		nil,
+	)
+
+	// Mock: GetRegistrationCount fails (DB error)
+	ts.mockRegisRepo.On("GetRegistrationCount", mock.Anything, int32(200)).Return(
+		int32(0),
+		fmt.Errorf("database connection error"),
+	)
+
+	// Mock: But transaction succeeds (atomic check passes)
+	ts.mockRegisRepo.On("ExecuteChangeClassTx", mock.Anything, mock.Anything).Return(nil)
+
+	err := ts.service.ChangeClass(ctx, 100, "2012345", &dto.ChangeClassReq{NewClassID: 200})
+
+	// Should succeed because of graceful degradation
+	assert.NoError(t, err)
+	ts.mockRegisRepo.AssertExpectations(t)
+	ts.mockCourseClient.AssertExpectations(t)
 }

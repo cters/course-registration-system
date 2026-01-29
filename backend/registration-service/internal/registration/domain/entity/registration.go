@@ -15,6 +15,7 @@ type Registration struct {
 	GroupClass         string
 	RegistrationDate   time.Time
 	RegistrationStatus valueobject.RegistrationStatus
+	SemesterID 	 	   int32
 	SubjectCredits     int32  // Snapshot of Subject.subject_credit at enrollment time
 	SubjectID          string // Denormalized for audit trail and credit aggregation
 	Version            int32  // Optimistic lock version for ChangeClass operations

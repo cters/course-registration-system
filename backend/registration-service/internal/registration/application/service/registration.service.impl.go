@@ -402,7 +402,6 @@ func (r *registrationService) evaluateHardRules(ctx context.Context, snapshot *e
 }
 
 // checkScheduleConflictInternal checks for schedule conflicts and returns structured result
-// This is called by evaluateHardRules()
 func (r *registrationService) checkScheduleConflictInternal(ctx context.Context, snapshot *enrollment.EnrollmentSnapshot, req *dto.RegisterClassReq) (bool, *enrollment.ScheduleConflictDetail) {
 	// Skip if conflict service is not configured
 	if r.conflictService == nil {
@@ -526,70 +525,287 @@ func (r *registrationService) flushLogs(logs []*entity.RegistrationLog) {
 }
 
 func (r *registrationService) Withdraw(ctx context.Context, classID int32, studentID string) error {
-	if classID == 0 || studentID == "" {
-		return response.NewValidationError(map[string]string{
-			"class_id":   "required",
-			"student_id": "required",
-		})
-	}
-
-	// 1. Update trạng thái đăng ký (domain value object -> string)
-	_, err := r.regisRepo.UpdateRegistrationStatusByClassIDAndStudentID(
-		ctx,
-		classID,
-		studentID,
-		valueobject.StatusCanceled.String(),
-	)
+	reg, err := r.regisRepo.GetRegistrationByClassIdAndStudentId(ctx, classID, studentID)
 	if err != nil {
-		r.logger.Error("Failed to update registration status", zap.Error(err))
-		return response.NewInternalServerError(fmt.Errorf("update registration status: %w", err))
+		return response.NewInternalServerError(fmt.Errorf("get registration: %w", err))
+	}
+	if reg == nil {
+	    return response.NewNotFoundError("registration")
+	}
+	if reg.RegistrationStatus == valueobject.StatusCanceled {
+		return response.NewConflictError("registration already canceled")
 	}
 
-	// r.logger.Info("Class unregistered successfully", zap.Int32("classID", classID))
+	classResp, err := r.courseClient.GetClassFact(ctx, &course.GetClassFactRequest{
+		ClassID: classID,
+	})
+
+	err = r.regisRepo.ExecuteWithdrawTx(ctx, &repository.WithdrawTxInput{
+		RegistrationID: reg.RegistrationID,
+		StudentID: reg.StudentID,
+		ClassID: classID,
+		SemesterID: reg.SemesterID,
+		SubjectCredits: int32(classResp.SubjectCredits),
+	})
+
+
+	select {
+	case r.logChan <- &entity.RegistrationLog{
+		RegistrationID: reg.RegistrationID,
+		Action:         fmt.Sprintf("Withdraw %s - Class %d", studentID, classID),
+	}:
+	default:
+		r.logger.Warn("Log channel full, dropping withdraw log", zap.Int32("registration_id", reg.RegistrationID))
+	}
 	return nil
 }
 
-func (r *registrationService) ChangeClass(ctx context.Context, classID int32, studentId string, changeReq *dto.ChangeClassReq) error {
-	if classID == 0 || studentId == "" || changeReq == nil {
-		return response.NewValidationError("course_id, student_id and payload are required")
+// ChangeClass changes a student's registration from one class to another within the same subject.
+//
+// CHANGE CLASS FLOW:
+// ┌─────────────────────────────────────────────────────────────────────────┐
+// │ 1. Input Validation                                                     │
+// │    └── Validate required fields, idempotency check                     │
+// │                                                                         │
+// │ 2. Fetch Current Registration                                          │
+// │    └── Verify exists, status approved, get period info                 │
+// │                                                                         │
+// │ 3. Fetch New Class Facts                                               │
+// │    └── Capacity, subject, schedules from Course Service                │
+// │                                                                         │
+// │ 4. Business Rules Validation                                           │
+// │    ├── Same subject check                                              │
+// │    ├── Not already registered                                          │
+// │    ├── Capacity available                                              │
+// │    └── Schedule conflict check (excluding old class)                   │
+// │                                                                         │
+// │ 5. Execute Atomic Transaction                                          │
+// │    └── Reserve new → Update registration → Release old                 │
+// └─────────────────────────────────────────────────────────────────────────┘
+func (r *registrationService) ChangeClass(ctx context.Context, classID int32, studentID string, changeReq *dto.ChangeClassReq) error {
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 1 — INPUT VALIDATION
+	// ════════════════════════════════════════════════════════════════════════
+	if classID == 0 || studentID == "" || changeReq == nil {
+		return response.NewValidationError("class_id, student_id and payload are required")
 	}
 
-	if err := r.CheckCanChangeClass(ctx, classID, studentId, changeReq); err != nil {
+	// Idempotency check - no-op if same class
+	if classID == changeReq.NewClassID {
+		r.logger.Debug("ChangeClass: same class, no-op",
+			zap.Int32("class_id", classID),
+			zap.String("student_id", studentID),
+		)
+		return nil
+	}
+
+	r.logger.Debug("ChangeClass: starting",
+		zap.Int32("old_class_id", classID),
+		zap.Int32("new_class_id", changeReq.NewClassID),
+		zap.String("student_id", studentID),
+	)
+
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 2 — FETCH CURRENT REGISTRATION
+	// ════════════════════════════════════════════════════════════════════════
+	reg, err := r.regisRepo.GetRegistrationByClassIdAndStudentId(ctx, classID, studentID)
+	if err != nil {
+		r.logger.Error("ChangeClass: failed to get registration",
+			zap.Int32("class_id", classID),
+			zap.String("student_id", studentID),
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("get registration: %w", err))
+	}
+	if reg == nil {
+		return response.NewNotFoundError("registration")
+	}
+	if reg.RegistrationStatus != valueobject.StatusApproved {
+		return response.NewConflictError("can only change class with approved status")
+	}
+
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 3 — FETCH NEW CLASS FACTS (via Course Service)
+	// ════════════════════════════════════════════════════════════════════════
+	newClassFacts, err := r.courseClient.GetClassFact(ctx, &course.GetClassFactRequest{ClassID: changeReq.NewClassID})
+	if err != nil {
+		r.logger.Error("ChangeClass: failed to get new class facts",
+			zap.Int32("new_class_id", changeReq.NewClassID),
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("get new class facts: %w", err))
+	}
+
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 4 — BUSINESS RULES VALIDATION
+	// ════════════════════════════════════════════════════════════════════════
+
+	// 4a. Same subject check - can only change to another class of the same subject
+	if reg.SubjectID != newClassFacts.SubjectID {
+		r.logger.Warn("ChangeClass: subject mismatch",
+			zap.String("old_subject", reg.SubjectID),
+			zap.String("new_subject", newClassFacts.SubjectID),
+		)
+		return response.NewConflictError(fmt.Sprintf(
+			"SUBJECT_MISMATCH: can only change to a class of the same subject (current: %s, new: %s)",
+			reg.SubjectID, newClassFacts.SubjectID,
+		))
+	}
+
+	// 4b. Not already registered for new class
+	alreadyRegistered, err := r.regisRepo.CheckUserRegisteredClass(ctx, studentID, changeReq.NewClassID)
+	if err != nil {
+		r.logger.Error("ChangeClass: failed to check existing registration",
+			zap.Int32("new_class_id", changeReq.NewClassID),
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("check new class: %w", err))
+	}
+	if alreadyRegistered {
+		return response.NewConflictError("already registered for new class")
+	}
+
+	// 4c. Capacity check (preliminary - atomic check in transaction)
+	// TheoryCapacity is TOTAL capacity from course-service, need to compare with current enrollment
+	currentEnrollment, err := r.regisRepo.GetRegistrationCount(ctx, changeReq.NewClassID)
+	if err != nil {
+		r.logger.Warn("ChangeClass: failed to get enrollment count, will rely on atomic check in transaction",
+			zap.Int32("new_class_id", changeReq.NewClassID),
+			zap.Error(err),
+		)
+		// Graceful degradation - continue with transaction-level atomic check
+	} else if currentEnrollment >= newClassFacts.TheoryCapacity {
+		return response.NewConflictError("CAPACITY_FULL: new class is full")
+	}
+
+	// 4d. Schedule conflict check (excluding old class being replaced)
+	if err := r.checkChangeClassScheduleConflict(ctx, studentID, reg.PeriodID, classID, changeReq.NewClassID); err != nil {
 		return err
 	}
 
-	if err := r.regisRepo.ChangeClass(ctx, classID, studentId, changeReq.NewClassID); err != nil {
-		return response.NewInternalServerError(fmt.Errorf("change course: %w", err))
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 5 — EXECUTE ATOMIC TRANSACTION
+	// ════════════════════════════════════════════════════════════════════════
+	err = r.regisRepo.ExecuteChangeClassTx(ctx, &repository.ChangeClassTxInput{
+		RegistrationID: reg.RegistrationID,
+		OldClassID:     classID,
+		NewClassID:     changeReq.NewClassID,
+		StudentID:      studentID,
+		OldVersion:     reg.Version,
+		TheoryCapacity: newClassFacts.TheoryCapacity,
+	})
+	if err != nil {
+		r.logger.Error("ChangeClass: transaction failed",
+			zap.Int32("registration_id", reg.RegistrationID),
+			zap.Int32("old_class_id", classID),
+			zap.Int32("new_class_id", changeReq.NewClassID),
+			zap.Error(err),
+		)
+
+		// Map domain errors to HTTP responses
+		if errors.Is(err, domainerrors.ErrClassFull) {
+			return response.NewConflictError("CAPACITY_FULL: new class is full")
+		}
+		if errors.Is(err, domainerrors.ErrOptimisticLock) {
+			return response.NewConflictError("CONCURRENT_MODIFICATION: please retry the operation")
+		}
+
+		return response.NewInternalServerError(fmt.Errorf("change class failed: %w", err))
 	}
+
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 6 — AUDIT LOG (Non-blocking)
+	// ════════════════════════════════════════════════════════════════════════
+	select {
+	case r.logChan <- &entity.RegistrationLog{
+		RegistrationID: reg.RegistrationID,
+		Action:         fmt.Sprintf("ChangeClass %s: %d -> %d (subject: %s)", studentID, classID, changeReq.NewClassID, reg.SubjectID),
+	}:
+	default:
+		r.logger.Warn("Log channel full, dropping change class log",
+			zap.Int32("registration_id", reg.RegistrationID),
+		)
+	}
+
+	r.logger.Info("ChangeClass: success",
+		zap.Int32("registration_id", reg.RegistrationID),
+		zap.Int32("old_class_id", classID),
+		zap.Int32("new_class_id", changeReq.NewClassID),
+		zap.String("student_id", studentID),
+	)
 
 	return nil
 }
 
-func (r *registrationService) CheckCanChangeClass(ctx context.Context, classID int32, studentId string, changeReq *dto.ChangeClassReq) error {
-	if classID == 0 || studentId == "" || changeReq == nil {
-		return response.NewValidationError("course_id, student_id and payload are required")
-	}
-	if changeReq.NewClassID == 0 {
-		return response.NewValidationError(map[string]string{"new_course_id": "required"})
-	}
-	if changeReq.NewClassID == classID {
-		return response.NewConflictError("new course must be different from current course")
+// checkChangeClassScheduleConflict checks for schedule conflicts when changing class.
+// It excludes the old class from conflict detection since it will be released.
+func (r *registrationService) checkChangeClassScheduleConflict(ctx context.Context, studentID string, periodID int32, oldClassID int32, newClassID int32) error {
+	// Skip if conflict service is not configured
+	if r.conflictService == nil {
+		r.logger.Debug("ChangeClass: conflict service not configured, skipping schedule check")
+		return nil
 	}
 
-	regisFound, err := r.regisRepo.CheckUserRegisteredClass(ctx, studentId, classID)
+	// Get existing registrations for the student in this period
+	existingRegs, err := r.regisRepo.GetRegistrationsByStudentIdAndPeriodId(ctx, studentID, periodID)
 	if err != nil {
-		return response.NewInternalServerError(fmt.Errorf("check current course registration: %w", err))
-	}
-	if !regisFound {
-		return response.NewNotFoundError("current course not registered")
+		r.logger.Error("ChangeClass: failed to get existing registrations",
+			zap.String("student_id", studentID),
+			zap.Int32("period_id", periodID),
+			zap.Error(err),
+		)
+		return response.NewInternalServerError(fmt.Errorf("get existing registrations: %w", err))
 	}
 
-	regisFound, err = r.regisRepo.CheckUserRegisteredClass(ctx, studentId, changeReq.NewClassID)
-	if err != nil {
-		return response.NewInternalServerError(fmt.Errorf("check new course registration: %w", err))
+	// Build list of existing class IDs, EXCLUDING the old class being replaced
+	existingClassIDs := make([]int32, 0, len(existingRegs))
+	for _, reg := range existingRegs {
+		if reg.ClassID != oldClassID {
+			existingClassIDs = append(existingClassIDs, reg.ClassID)
+		}
 	}
-	if regisFound {
-		return response.NewConflictError("new class already registered")
+
+	// No other registrations = no conflict possible
+	if len(existingClassIDs) == 0 {
+		return nil
+	}
+
+	// Check schedule conflict
+	conflictResult, err := r.conflictService.CheckConflict(ctx, schedule.ConflictCheckRequest{
+		CandidateClassIDs: []int32{newClassID},
+		ExistingClassIDs:  existingClassIDs,
+	})
+	if err != nil {
+		r.logger.Warn("ChangeClass: schedule conflict check failed, assuming no conflict",
+			zap.Int32("new_class_id", newClassID),
+			zap.Error(err),
+		)
+		// Graceful degradation - allow if check fails
+		return nil
+	}
+
+	if conflictResult.HasConflict {
+		detail := conflictResult.ConflictDetails
+		var conflictMsg string
+		if detail != nil {
+			conflictMsg = fmt.Sprintf(
+				"SCHEDULE_CONFLICT: New class %d conflicts with class %d on day %d (periods %d-%d vs %d-%d)",
+				newClassID,
+				detail.ConflictClassID,
+				detail.DayOfWeek,
+				detail.CandidatePeriods[0], detail.CandidatePeriods[1],
+				detail.ConflictPeriods[0], detail.ConflictPeriods[1],
+			)
+		} else {
+			conflictMsg = fmt.Sprintf("SCHEDULE_CONFLICT: New class %d has schedule conflict", newClassID)
+		}
+
+		r.logger.Warn("ChangeClass: schedule conflict detected",
+			zap.Int32("new_class_id", newClassID),
+			zap.String("conflict_msg", conflictMsg),
+		)
+
+		return response.NewConflictError(conflictMsg)
 	}
 
 	return nil

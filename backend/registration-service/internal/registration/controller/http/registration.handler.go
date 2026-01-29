@@ -327,11 +327,6 @@ func (rh *RegistrationHandler) ChangeClass(ctx *gin.Context) (res interface{}, e
 		}
 	}
 
-	err = rh.service.CheckCanChangeClass(ctx.Request.Context(), classID, req.StudentID, &req)
-	if err != nil {
-		return nil, err
-	}
-
 	go func(classID, userID int32) {
 		btx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

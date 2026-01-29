@@ -292,7 +292,6 @@ func (rr *registrationRepository) CreateRegistrationWithTx(ctx context.Context, 
 }
 
 // GetRegistrationByClassIdAndStudentId fetches registration by class and student
-// Used in: WithdrawRefactored, ChangeClassRefactored
 func (rr *registrationRepository) GetRegistrationByClassIdAndStudentId(ctx context.Context, classID int32, studentID string) (*entity.Registration, error) {
 	row, err := rr.readQueries.GetRegistrationByClassIdAndStudentId(ctx, sqlc.GetRegistrationByClassIdAndStudentIdParams{
 		ClassID:   classID,
@@ -315,6 +314,7 @@ func (rr *registrationRepository) GetRegistrationByClassIdAndStudentId(ctx conte
 		GroupClass:         row.GroupClass,
 		SubjectCredits:     int32(row.SubjectCredits),
 		SubjectID:          row.SubjectID,
+		SemesterID: 	   row.SemesterID,
 		Version:            row.Version,
 		RegistrationStatus: valueobject.RegistrationStatus(row.RegistrationStatus),
 		RegistrationDate:   row.RegistrationDate,
@@ -327,8 +327,6 @@ func (rr *registrationRepository) UpdateRegistrationChangeClass(ctx context.Cont
 	result, err := rr.writeQueries.UpdateRegistrationChangeClass(ctx, sqlc.UpdateRegistrationChangeClassParams{
 		RegistrationID:    request.RegistrationID,
 		ClassID:           request.NewClassID,
-		SubjectCredits:    int16(request.NewSubjectCredits),
-		SubjectID:         request.NewSubjectID,
 		Version:           request.OldVersion,
 	})
 
@@ -590,6 +588,128 @@ func (rr *registrationRepository) ExecuteEnrollmentTx(
 	return &repository.EnrollmentTxResult{
 		RegistrationID: result.RegistrationID,
 	}, nil
+}
+
+func (rr *registrationRepository) ExecuteWithdrawTx(ctx context.Context, input *repository.WithdrawTxInput) error {
+	tx, err := rr.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	
+	// Ensure rollback on panic or error
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback()
+			panic(p)
+		}
+	}()
+	qtx := rr.writeQueries.WithTx(tx)
+	
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 1: Release student credits (decrement)
+	// ─────────────────────────────────────────────────────────────────────────
+	err = qtx.DecrementStudentCredits(ctx, sqlc.DecrementStudentCreditsParams{
+		StudentID:    input.StudentID,
+		SemesterID:   input.SemesterID,
+		TotalCredits: input.SubjectCredits,
+	})
+	if err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("decrement student credits: %w", err)
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 2: Release class slot (decrement)
+	// ─────────────────────────────────────────────────────────────────────────
+	_, err = qtx.AtomicDecrementRegistrationCount(ctx, input.ClassID)
+	if err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("decrement registration count: %w", err)
+	}
+	
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 3: Update registration status to 'withdrawn'
+	// ─────────────────────────────────────────────────────────────────────────
+	err = qtx.UpdateRegistrationStatus(ctx, sqlc.UpdateRegistrationStatusParams{
+		RegistrationID:     input.RegistrationID,
+		RegistrationStatus: "withdrawn",
+	})
+	if err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("update registration status: %w", err)
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// COMMIT: All operations succeeded
+	// ─────────────────────────────────────────────────────────────────────────
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+	
+	return nil
+}
+
+func (rr *registrationRepository) ExecuteChangeClassTx(ctx context.Context, input *repository.ChangeClassTxInput) error {
+	tx, err := rr.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	
+	// Ensure rollback on panic or error
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback()
+			panic(p)
+		}
+	}()
+	qtx := rr.writeQueries.WithTx(tx)
+	
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 1: Reserve new class slot (atomic increment with capacity check)
+	// ─────────────────────────────────────────────────────────────────────────
+	slotAffected, err := qtx.AtomicIncrementRegistrationCount(ctx, sqlc.AtomicIncrementRegistrationCountParams{
+		ClassID:           input.NewClassID,
+		RegistrationCount: input.TheoryCapacity,
+	})
+	if err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("increment registration count for new class: %w", err)
+	}
+	if slotAffected == 0 {
+		_ = tx.Rollback()
+		return fmt.Errorf("new class is full: %w", domainerrors.ErrClassFull)
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 2: Update registration to new class
+	// ─────────────────────────────────────────────────────────────────────────
+	_, err = qtx.UpdateRegistrationChangeClass(ctx, sqlc.UpdateRegistrationChangeClassParams{
+		RegistrationID:    input.RegistrationID,
+		ClassID:           input.NewClassID,
+		Version:           input.OldVersion,
+	})
+	if err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("update registration to new class: %w", err)
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// STEP 3: Release old class slot (decrement)
+	// ─────────────────────────────────────────────────────────────────────────	
+	_, err = qtx.AtomicDecrementRegistrationCount(ctx, input.OldClassID)
+	if err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("decrement registration count for old class: %w", err)
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// COMMIT: All operations succeeded
+	// ─────────────────────────────────────────────────────────────────────────
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+	
+	return nil
 }
 
 func NewRegistrationRepository(writeDB, readDB *sql.DB) repository.RegistrationRepository {

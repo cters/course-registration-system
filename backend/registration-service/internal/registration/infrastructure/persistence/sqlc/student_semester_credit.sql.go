@@ -67,6 +67,27 @@ func (q *Queries) AtomicIncrementStudentCredits(ctx context.Context, arg AtomicI
 	return result.RowsAffected()
 }
 
+const decrementStudentCredits = `-- name: DecrementStudentCredits :exec
+UPDATE go_student_semester_credit
+SET 
+    total_credits = total_credits - $3,
+    updated_at = NOW()
+WHERE 
+    student_id = $1
+    AND semester_id = $2
+`
+
+type DecrementStudentCreditsParams struct {
+	StudentID    string
+	SemesterID   int32
+	TotalCredits int32
+}
+
+func (q *Queries) DecrementStudentCredits(ctx context.Context, arg DecrementStudentCreditsParams) error {
+	_, err := q.db.ExecContext(ctx, decrementStudentCredits, arg.StudentID, arg.SemesterID, arg.TotalCredits)
+	return err
+}
+
 const deleteStudentSemesterCredit = `-- name: DeleteStudentSemesterCredit :exec
 DELETE FROM go_student_semester_credit
 WHERE student_id = $1 AND semester_id = $2

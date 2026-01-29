@@ -17,10 +17,7 @@ type RegistrationService interface {
 	Withdraw(ctx context.Context, courseId int32, studentId string) (error)
 
 	// Thay đổi thông tin đăng ký môn học
-	ChangeClass(ctx context.Context, classID int32, studentId string, changeReq *dto.ChangeClassReq) (error)
-
-	// Kiểm tra khả năng thay đổi môn học
-	CheckCanChangeClass(ctx context.Context, classID int32, studentId string, changeReq *dto.ChangeClassReq) (error)
+	ChangeClass(ctx context.Context, classID int32, studentID string, changeReq *dto.ChangeClassReq) (error)
 
 	// Lấy danh sách kết quả đăng ký theo sinh viên
 	GetRegistrationsByStudentId(ctx context.Context, studentID string) ([]*dto.RegistrationRes, error)

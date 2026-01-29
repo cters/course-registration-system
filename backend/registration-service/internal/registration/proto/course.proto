@@ -32,7 +32,6 @@ service CourseService {
   rpc GetSubjectsMaskByClassIDs(GetSubjectsMaskByClassIDsRequest)
       returns (GetSubjectsMaskByClassIDsResponse);
   
-  // OPTIMIZED: Get ALL facts needed for enrollment in a single gRPC call
   // Combines: GetClassFact + GetStudentPassedSubjectsMask + GetSubjectPrerequisiteMask
   rpc GetEnrollmentFacts(GetEnrollmentFactsRequest)
       returns (GetEnrollmentFactsResponse);

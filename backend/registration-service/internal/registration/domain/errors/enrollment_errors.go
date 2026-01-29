@@ -42,6 +42,11 @@ var ErrRegistrationNotFound = errors.New("registration not found")
 // HTTP Status: 404 Not Found
 var ErrClassNotFound = errors.New("class not found")
 
+// ErrOptimisticLock is returned when a concurrent modification is detected
+// (version mismatch during update).
+// HTTP Status: 409 Conflict
+var ErrOptimisticLock = errors.New("concurrent modification detected, please retry")
+
 // IsBusinessError checks if an error is a domain business error.
 // Useful for distinguishing business logic failures (safe to retry) from
 // infrastructure failures (may need different handling).
@@ -52,7 +57,8 @@ func IsBusinessError(err error) bool {
 		errors.Is(err, ErrAlreadyRegistered) ||
 		errors.Is(err, ErrInvalidState) ||
 		errors.Is(err, ErrRegistrationNotFound) ||
-		errors.Is(err, ErrClassNotFound)
+		errors.Is(err, ErrClassNotFound) ||
+		errors.Is(err, ErrOptimisticLock)
 }
 
 // WrappedError wraps a domain error with additional context.

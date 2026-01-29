@@ -103,3 +103,12 @@ WHERE
     student_id = $1
     AND semester_id = $2
     AND total_credits >= $3;
+
+-- name: DecrementStudentCredits :exec
+UPDATE go_student_semester_credit
+SET 
+    total_credits = total_credits - $3,
+    updated_at = NOW()
+WHERE 
+    student_id = $1
+    AND semester_id = $2;

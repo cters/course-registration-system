@@ -69,15 +69,22 @@ type RegistrationRepository interface {
 
 	UpsertRegistrationCount(ctx context.Context, classID int32) (int32, error)
 
-	// ═══════════════════════════════════════════════════════════════════════════
-	// ExecuteEnrollmentTx: Single DB Transaction replacing Saga Pattern
-	// ═══════════════════════════════════════════════════════════════════════════
 	// Executes all enrollment operations in a single ACID transaction:
 	//   1. Reserve student credits (increment + check limit)
 	//   2. Reserve class slot (increment + check capacity)
 	//   3. Create registration record
 	// On any failure, entire transaction is rolled back automatically.
 	ExecuteEnrollmentTx(ctx context.Context, input *EnrollmentTxInput) (*EnrollmentTxResult, error)
+
+	// Executes all withdraw operations in a single ACID transaction:
+	//   1. Release student credits (decrement)
+	//   2. Release class slot (decrement)
+	//   3. Update registration status to 'withdrawn'
+	// On any failure, entire transaction is rolled back automatically.
+	ExecuteWithdrawTx(ctx context.Context, input *WithdrawTxInput) error
+
+	ExecuteChangeClassTx(ctx context.Context, input *ChangeClassTxInput) error
+
 }
 
 // EnrollmentTxInput contains all data needed for enrollment transaction
@@ -92,6 +99,23 @@ type EnrollmentTxInput struct {
 	MaxCredits       int32  // Student's max allowed credits
 	GroupClass       string
 	TheoryCapacity   int32  // Class capacity
+}
+
+type WithdrawTxInput struct {
+	RegistrationID int32
+	StudentID      string
+	ClassID        int32
+	SemesterID     int32
+	SubjectCredits int32
+}
+
+type ChangeClassTxInput struct {
+	RegistrationID    int32
+	StudentID         string
+	OldClassID        int32
+	NewClassID        int32
+	OldVersion        int32
+	TheoryCapacity  	int32
 }
 
 // EnrollmentTxResult contains the result of successful enrollment
