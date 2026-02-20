@@ -149,7 +149,7 @@ VALUES
     (6, 'SP1031', 'L02', 7, 7, 8, 3, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '15:30-17:30', 'B103', 'Building B', 'Saturday'),
     (7, 'MT1003', 'L03', 2, 1, 2, 1, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '7:00-8:50', 'C101', 'Building C', 'Monday'),
     (8, 'CO1007', 'L03', 3, 9, 10, 2, 'BK-DiAn', '35|36|37|38|39|40|41|42|44|45|46|47|48|49|50', '16:30-18:20', 'C102', 'Building C', 'Tuesday');
--- +goose StatementEn
+-- +goose StatementEnd
 -- +goose StatementBegin
 -- Seed data cho go_student_course_term (các môn học từ những kì trước)
 INSERT INTO go_student_course_term (student_id, course_id, subject_id, class_id, semester_id, registration_date, grade, status, subject_credits)

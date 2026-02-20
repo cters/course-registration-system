@@ -63,6 +63,8 @@ export interface DecisionApiResponse {
   key: string;
   description: string;
   payload: string; // Base64 encoded payload
+  input_schema: Record<string, unknown>; // JSONB schema for input validation
+  output_schema: Record<string, unknown>; // JSONB schema for output validation
   created_by: string;
   created_at: string;
   last_updated_by: string;
@@ -83,6 +85,8 @@ export interface DecisionApiResponseDecoded {
   key: string;
   description: string;
   definition: DecisionGraphType; // Decoded payload
+  inputSchema: Record<string, unknown>; // JSONB schema for input validation
+  outputSchema: Record<string, unknown>; // JSONB schema for output validation
   created_by: string;
   created_at: string;
   last_updated_by: string;
@@ -103,6 +107,8 @@ export interface DecisionApiRequest {
     status: 'draft' | 'published' | 'archived';
   };
   definition: DecisionGraphType;
+  inputSchema?: Record<string, unknown>; // Optional JSONB schema for input validation
+  outputSchema?: Record<string, unknown>; // Optional JSONB schema for output validation
 }
 
 export interface ValidationResponse {
@@ -353,6 +359,8 @@ export async function getDecision(decisionId: string): Promise<DecisionApiRespon
     key: data.key,
     description: data.description,
     definition,
+    inputSchema: data.input_schema || {},
+    outputSchema: data.output_schema || {},
     created_by: data.created_by,
     created_at: data.created_at,
     last_updated_by: data.last_updated_by,
@@ -386,6 +394,8 @@ export async function updateDecision(
     body: JSON.stringify({
       description: payload.metadata.description,
       payload: encodedPayload,
+      input_schema: payload.inputSchema || {},
+      output_schema: payload.outputSchema || {},
       updated_by: updatedBy,
     }),
   });
@@ -407,6 +417,8 @@ export async function updateDecision(
     key: data.key,
     description: data.description,
     definition,
+    inputSchema: data.input_schema || {},
+    outputSchema: data.output_schema || {},
     created_by: data.created_by,
     created_at: data.created_at,
     last_updated_by: data.last_updated_by,
@@ -484,6 +496,8 @@ export async function publishDecision(
       name: payload.metadata.name,
       description: payload.metadata.description,
       payload: encodedPayload,
+      input_schema: payload.inputSchema || {},
+      output_schema: payload.outputSchema || {},
     }),
   });
 
@@ -504,6 +518,8 @@ export async function publishDecision(
     key: data.key,
     description: data.description,
     definition,
+    inputSchema: data.input_schema || {},
+    outputSchema: data.output_schema || {},
     created_by: data.created_by,
     created_at: data.created_at,
     last_updated_by: data.last_updated_by,
@@ -536,6 +552,8 @@ export async function createDecision(
       name: payload.metadata.name,
       description: payload.metadata.description,
       payload: encodedPayload,
+      input_schema: payload.inputSchema || {},
+      output_schema: payload.outputSchema || {},
     }),
   });
 
@@ -556,6 +574,8 @@ export async function createDecision(
     key: data.key,
     description: data.description,
     definition,
+    inputSchema: data.input_schema || {},
+    outputSchema: data.output_schema || {},
     created_by: data.created_by,
     created_at: data.created_at,
     last_updated_by: data.last_updated_by,
@@ -700,6 +720,8 @@ export async function deactivateDecision(
     etag: data.etag,
     status: data.status,
     cache_key: data.cache_key,
+    inputSchema: data.input_schema,
+    outputSchema: data.output_schema
   };
 }
 
@@ -759,6 +781,8 @@ export async function editDecisionName(
     etag: data.etag,
     status: data.status,
     cache_key: data.cache_key,
+    inputSchema: data.input_schema,
+    outputSchema: data.output_schema
   };
 }
 
@@ -806,6 +830,8 @@ export async function cloneDecision(
     etag: data.etag,
     status: data.status,
     cache_key: data.cache_key,
+    inputSchema: data.input_schema,
+    outputSchema: data.output_schema
   };
 }
 

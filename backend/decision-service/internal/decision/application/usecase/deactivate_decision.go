@@ -16,7 +16,6 @@ import (
 type DeactivateDecisionUseCase struct {
 	unitOfWork   port.UnitOfWork
 	cacheManager port.CacheManager
-	publisher    port.EventPublisher
 	logger       *zap.Logger
 }
 
@@ -24,13 +23,11 @@ type DeactivateDecisionUseCase struct {
 func NewDeactivateDecisionUseCase(
 	unitOfWork port.UnitOfWork,
 	cacheManager port.CacheManager,
-	publisher port.EventPublisher,
 	logger *zap.Logger,
 ) *DeactivateDecisionUseCase {
 	return &DeactivateDecisionUseCase{
 		unitOfWork:   unitOfWork,
 		cacheManager: cacheManager,
-		publisher:    publisher,
 		logger:       logger,
 	}
 }
@@ -99,10 +96,6 @@ func (uc *DeactivateDecisionUseCase) Execute(ctx context.Context, cmd dto.Deacti
 	// 8. Post-commit: Update cache (invalidate current reference since inactive)
 	uc.invalidateCacheAfterCommit(decision)
 
-	// 9. Post-commit: Publish domain events
-	uc.publishEventsAfterCommit(decision.UncommittedEvents())
-	decision.ClearUncommittedEvents()
-
 	uc.logger.Info("Decision deactivated successfully",
 		zap.String("name", decision.Name()),
 		zap.Int("id", decision.ID()),
@@ -118,20 +111,6 @@ func (uc *DeactivateDecisionUseCase) invalidateCacheAfterCommit(dec *domainDecis
 		uc.logger.Warn("Failed to invalidate cache",
 			zap.Error(err),
 			zap.String("decision", dec.Name()),
-		)
-	}
-}
-
-// publishEventsAfterCommit publishes domain events after successful commit
-func (uc *DeactivateDecisionUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
-	if len(events) == 0 {
-		return
-	}
-
-	if err := uc.publisher.PublishBatch(events); err != nil {
-		uc.logger.Warn("Failed to publish domain events",
-			zap.Error(err),
-			zap.Int("event_count", len(events)),
 		)
 	}
 }

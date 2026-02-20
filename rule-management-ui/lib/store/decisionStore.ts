@@ -34,6 +34,8 @@ export interface DecisionDraft {
     status: 'draft' | 'published' | 'archived';
   };
   definition: DecisionGraphType;
+  inputSchema: Record<string, unknown>; // JSONB schema for input validation
+  outputSchema: Record<string, unknown>; // JSONB schema for output validation
 }
 
 interface DecisionEditorState {
@@ -78,6 +80,8 @@ interface DecisionEditorState {
   initializeDraft: (decision: DecisionDraft) => void;
   setDraftDefinition: (definition: DecisionGraphType) => void;
   setDraftMetadata: (metadata: DecisionDraft['metadata']) => void;
+  setDraftInputSchema: (schema: Record<string, unknown>) => void;
+  setDraftOutputSchema: (schema: Record<string, unknown>) => void;
   resetDraft: () => void;
 
   // Actions - Validation
@@ -197,6 +201,32 @@ export const useDecisionStore = create<DecisionEditorState>()(
               metadata,
             }
           : null,
+      });
+    },
+
+    setDraftInputSchema: (schema: Record<string, unknown>) => {
+      const state = get();
+      set({
+        draft: state.draft
+          ? {
+              ...state.draft,
+              inputSchema: schema,
+            }
+          : null,
+        isDirty: true,
+      });
+    },
+
+    setDraftOutputSchema: (schema: Record<string, unknown>) => {
+      const state = get();
+      set({
+        draft: state.draft
+          ? {
+              ...state.draft,
+              outputSchema: schema,
+            }
+          : null,
+        isDirty: true,
       });
     },
 

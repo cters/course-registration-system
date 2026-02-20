@@ -58,7 +58,9 @@ type DecisionResult struct {
 // DecisionWithPayloadResult includes the full payload as base64 encoded string
 type DecisionWithPayloadResult struct {
 	DecisionResult
-	Payload Base64String `json:"payload"`
+	Payload      Base64String           `json:"payload"`
+	InputSchema  map[string]interface{} `json:"input_schema"`
+	OutputSchema map[string]interface{} `json:"output_schema"`
 }
 
 // ValidationResult is the output DTO for validation operations

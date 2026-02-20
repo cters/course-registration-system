@@ -16,7 +16,6 @@ type UpdateDecisionUseCase struct {
 	unitOfWork   port.UnitOfWork
 	validator    domainDecision.DecisionValidator
 	cacheManager port.CacheManager
-	publisher    port.EventPublisher
 	logger       *zap.Logger
 }
 
@@ -25,14 +24,12 @@ func NewUpdateDecisionUseCase(
 	unitOfWork port.UnitOfWork,
 	validator domainDecision.DecisionValidator,
 	cacheManager port.CacheManager,
-	publisher port.EventPublisher,
 	logger *zap.Logger,
 ) *UpdateDecisionUseCase {
 	return &UpdateDecisionUseCase{
 		unitOfWork:   unitOfWork,
 		validator:    validator,
 		cacheManager: cacheManager,
-		publisher:    publisher,
 		logger:       logger,
 	}
 }
@@ -77,6 +74,19 @@ func (uc *UpdateDecisionUseCase) Execute(ctx context.Context, cmd dto.UpdateDeci
 			return nil, NewInternalError("failed to update description", err)
 		}
 	}
+	if cmd.InputSchema != nil || cmd.OutputSchema != nil {
+		inputSchema := decision.InputSchema()
+		if cmd.InputSchema != nil {
+			inputSchema = *cmd.InputSchema
+		}
+		outputSchema := decision.OutputSchema()
+		if cmd.OutputSchema != nil {
+			outputSchema = *cmd.OutputSchema
+		}
+		if err := decision.UpdateSchemas(inputSchema, outputSchema, cmd.UpdatedBy); err != nil {
+			return nil, NewInternalError("failed to update schemas", err)
+		}
+	}
 
 	// 5. Persist changes
 	if err := tx.DecisionRepository().Update(ctx, decision); err != nil {
@@ -106,10 +116,6 @@ func (uc *UpdateDecisionUseCase) Execute(ctx context.Context, cmd dto.UpdateDeci
 	// 8. Post-commit: Update cache
 	uc.updateCacheAfterCommit(decision)
 
-	// 9. Post-commit: Publish domain events
-	uc.publishEventsAfterCommit(decision.UncommittedEvents())
-	decision.ClearUncommittedEvents()
-
 	uc.logger.Info("Decision updated successfully",
 		zap.String("name", decision.Name()),
 		zap.String("old_hash", beforeHash[:8]),
@@ -134,20 +140,6 @@ func (uc *UpdateDecisionUseCase) updateCacheAfterCommit(dec *domainDecision.Deci
 		uc.logger.Warn("Failed to update current reference",
 			zap.Error(err),
 			zap.String("decision", dec.Name()),
-		)
-	}
-}
-
-// publishEventsAfterCommit publishes domain events after successful commit
-func (uc *UpdateDecisionUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
-	if len(events) == 0 {
-		return
-	}
-
-	if err := uc.publisher.PublishBatch(events); err != nil {
-		uc.logger.Warn("Failed to publish domain events",
-			zap.Error(err),
-			zap.Int("event_count", len(events)),
 		)
 	}
 }

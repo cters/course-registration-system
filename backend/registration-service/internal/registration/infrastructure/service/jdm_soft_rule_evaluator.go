@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/enrollment"
-	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	decision "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/decision"
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -29,7 +29,7 @@ type JDMSoftRuleEvaluator struct {
 }
 
 // Verify interface implementation
-var _ domainService.SoftRuleEvaluator = (*JDMSoftRuleEvaluator)(nil)
+var _ port.SoftRuleEvaluator = (*JDMSoftRuleEvaluator)(nil)
 
 // NewJDMSoftRuleEvaluator creates a new JDM-based soft rule evaluator
 func NewJDMSoftRuleEvaluator(

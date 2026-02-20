@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/period"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils"
@@ -13,9 +13,13 @@ import (
 )
 
 type RegistrationPeriodHandler struct {
-	periodService       service.RegistrationPeriodService
-	cookieManager *auth.CookieManager
-	tokenManager  *auth.TokenManager
+	createPeriodUsecase  *period.CreateRegistrationPeriodUsecase
+	getPeriodByIdUsecase *period.GetRegistrationPeriodByIdUsecase
+	getPeriodsUsecase    *period.GetRegistrationPeriodsUsecase
+	openPeriodUsecase    *period.OpenRegistrationPeriodUsecase
+	closePeriodUsecase   *period.CloseRegistrationPeriodUsecase
+	cookieManager        *auth.CookieManager
+	tokenManager         *auth.TokenManager
 }
 
 // GetRegistrationPeriodById godoc
@@ -37,12 +41,12 @@ func (rr *RegistrationPeriodHandler) GetRegistrationPeriodById(ctx *gin.Context)
 	}
 	periodID := int32(periodIDInt64)
 
-	period, err := rr.periodService.GetRegistrationPeriodById(ctx.Request.Context(), periodID)
+	p, err := rr.getPeriodByIdUsecase.Execute(ctx.Request.Context(), periodID)
 	if err != nil {
 		return nil, response.AsAPIError(err)
 	}
 
-	return period, nil
+	return p, nil
 }
 
 
@@ -64,15 +68,15 @@ func (rr *RegistrationPeriodHandler) CloseRegistrationPeriod(ctx *gin.Context) (
 	}
 	periodID := int32(periodIDInt64)
 
-	if err := rr.periodService.CloseRegistrationPeriod(ctx.Request.Context(), periodID); err != nil {
+	if err := rr.closePeriodUsecase.Execute(ctx.Request.Context(), periodID); err != nil {
 		return nil, response.AsAPIError(err)
 	}
 
-	response := dto.CloseRegistrationPeriodResponse{
+	resp := dto.CloseRegistrationPeriodResponse{
 		PeriodID: periodID,
 		IsActive: false,
 	}
-	return response, nil
+	return resp, nil
 }
 
 
@@ -87,22 +91,22 @@ func (rr *RegistrationPeriodHandler) CloseRegistrationPeriod(ctx *gin.Context) (
 // @Failure 500 {object} response.APIError "Failed to open period"
 // @Router /period/{periodID}/open [patch]
 func (rr *RegistrationPeriodHandler) OpenRegistrationPeriod(ctx *gin.Context) (res interface{}, err error) {
-		periodIDRaw := ctx.Param("periodID")
-		periodIDInt64, err := strconv.ParseInt(periodIDRaw, 10, 32)
-		if err != nil {
+	periodIDRaw := ctx.Param("periodID")
+	periodIDInt64, err := strconv.ParseInt(periodIDRaw, 10, 32)
+	if err != nil {
 		return nil, response.NewValidationError("periodID must be integer")
-		}
-		periodID := int32(periodIDInt64)
+	}
+	periodID := int32(periodIDInt64)
 
-		if err := rr.periodService.OpenRegistrationPeriod(ctx.Request.Context(), periodID); err != nil {
+	if err := rr.openPeriodUsecase.Execute(ctx.Request.Context(), periodID); err != nil {
 		return nil, response.AsAPIError(err)
-		}
+	}
 
-		response := dto.OpenRegistrationPeriodResponse{
-				PeriodID: periodID,
-				IsActive: true,
-		}
-		return response, nil
+	resp := dto.OpenRegistrationPeriodResponse{
+		PeriodID: periodID,
+		IsActive: true,
+	}
+	return resp, nil
 }
 
 
@@ -130,12 +134,12 @@ func (rr *RegistrationPeriodHandler) CreateRegistrationPeriod(ctx *gin.Context) 
 		}
 	}
 	
-	period, err := rr.periodService.CreateRegistrationPeriod(ctx.Request.Context(), &req)
+	p, err := rr.createPeriodUsecase.Execute(ctx.Request.Context(), &req)
 	if err != nil {
 		return nil, response.AsAPIError(err)
 	}
 
-	return response.NewCreatedResponse(period), nil
+	return response.NewCreatedResponse(p), nil
 }
 
 
@@ -172,7 +176,7 @@ func (rr *RegistrationPeriodHandler) GetRegistrationPeriods(ctx *gin.Context) (r
 		filter.Limit = 100
 	}
 
-	periods, err := rr.periodService.GetRegistrationPeriodsWithFilter(ctx.Request.Context(), &filter)
+	periods, err := rr.getPeriodsUsecase.Execute(ctx.Request.Context(), &filter)
 	if err != nil {
 		return nil, response.AsAPIError(err)
 	}
@@ -181,13 +185,21 @@ func (rr *RegistrationPeriodHandler) GetRegistrationPeriods(ctx *gin.Context) (r
 
 
 func NewRegistrationPeriodHandler(
-	periodService service.RegistrationPeriodService,
+	createPeriodUsecase *period.CreateRegistrationPeriodUsecase,
+	getPeriodByIdUsecase *period.GetRegistrationPeriodByIdUsecase,
+	getPeriodsUsecase *period.GetRegistrationPeriodsUsecase,
+	openPeriodUsecase *period.OpenRegistrationPeriodUsecase,
+	closePeriodUsecase *period.CloseRegistrationPeriodUsecase,
 	cookieManager *auth.CookieManager,
 	tokenManager *auth.TokenManager,
 ) *RegistrationPeriodHandler {
 	return &RegistrationPeriodHandler{
-		periodService:       periodService,
-		cookieManager: cookieManager,
-		tokenManager:  tokenManager,
+		createPeriodUsecase:  createPeriodUsecase,
+		getPeriodByIdUsecase: getPeriodByIdUsecase,
+		getPeriodsUsecase:    getPeriodsUsecase,
+		openPeriodUsecase:    openPeriodUsecase,
+		closePeriodUsecase:   closePeriodUsecase,
+		cookieManager:        cookieManager,
+		tokenManager:         tokenManager,
 	}
 }

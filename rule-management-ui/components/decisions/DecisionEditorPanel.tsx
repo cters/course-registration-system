@@ -15,17 +15,20 @@ import JdmEditorWrapper from '@/components/editor/JdmEditorWrapper';
 import { ValidationSidebar } from '@/components/editor/ValidationSidebar';
 import { EditorToolbar } from '@/components/editor/EditorToolbar';
 import { FactSidebar } from '@/components/facts/FactSidebar';
-import { ENROLLMENT_FACT_DICTIONARY } from '@/lib/types/fact-dictionary.types';
+import { ChatPanel } from '@/components/chat/ChatPanel';
 import type {
   DecisionGraphType,
   ValidationError,
   DecisionEditorPanelProps,
 } from '@/lib/types/jdm-editor.interface';
+import type { FactDictionary } from '@/lib/types/fact-dictionary.types';
 
 interface DecisionEditorPanelOwnProps extends Omit<DecisionEditorPanelProps, 'onSave' | 'onPublish'> {
+  decisionId: string;
   isDirty: boolean;
   saveError?: string | null;
   isTesting?: boolean;
+  factDictionary?: FactDictionary | null; // Optional fact dictionary from API schemas
   // Auto-save props
   isAutoSaveEnabled?: boolean;
   lastSavedAt?: string | null;
@@ -55,6 +58,7 @@ interface DecisionEditorPanelOwnProps extends Omit<DecisionEditorPanelProps, 'on
 }
 
 export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
+  decisionId,
   definition,
   isDirty,
   validationErrors = [],
@@ -73,6 +77,7 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
   isAutoSaveEnabled,
   lastSavedAt,
   onToggleAutoSave,
+  factDictionary,
   // Inline title props
   decisionName,
   decisionStatus = 'draft',
@@ -196,10 +201,10 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
           flex-shrink-0: Doesn't shrink below its width
           Collapsible via isFactSidebarVisible state
         */}
-        {isFactSidebarVisible && (
+        {isFactSidebarVisible && factDictionary && (
           <div className="w-72 overflow-hidden bg-white border-r border-gray-200 flex-shrink-0 transition-all duration-200">
             <FactSidebar
-              dictionary={ENROLLMENT_FACT_DICTIONARY}
+              dictionary={factDictionary}
               onVariableCopied={handleVariableCopied}
               className="h-full"
             />
@@ -237,6 +242,9 @@ export const DecisionEditorPanel: React.FC<DecisionEditorPanelOwnProps> = ({
             />
           </div>
         )}
+
+        {/* AI Chat Panel (right, collapsible via Zustand) */}
+        <ChatPanel decisionId={decisionId} />
       </div>
     </div>
   );

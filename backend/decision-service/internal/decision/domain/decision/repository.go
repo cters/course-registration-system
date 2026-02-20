@@ -32,6 +32,10 @@ type DecisionRepository interface {
 	// Returns nil, nil if decision not found
 	FindByName(ctx context.Context, name string) (*DecisionDefinition, error)
 
+	// FindByKey retrieves a decision by its unique key
+	// Returns nil, nil if decision not found
+	FindByKey(ctx context.Context, key DecisionKey) (*DecisionDefinition, error)
+
 	// FindAll retrieves all decisions matching the given filter
 	// Returns empty slice if no decisions match
 	FindAll(ctx context.Context, filter *DecisionFilter) ([]*DecisionDefinition, error)

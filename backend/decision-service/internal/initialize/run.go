@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	agent "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/agent"
 	"go.uber.org/zap"
 )
 
@@ -30,7 +31,7 @@ func Run() (*gin.Engine, string) {
 	}
 
 	// 3> initialize redis
-	ctx, cancel :=  context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	redisClient, err := InitRedis(ctx, RedisConfig{
@@ -49,9 +50,14 @@ func Run() (*gin.Engine, string) {
 		log.Fatalf("Could not initialize database: %v", err)
 	}
 
-	// 5> Initialize router
-	r := InitRouter(config, dbClients, logger, redisClient)
+	// 5> Initialize AI Adapter
+	aiAdapter, err := agent.NewGeminiAdapter(context.Background(), config.GeminiAPIKey, config.GeminiModelName)
+	if err != nil {
+		logger.Fatal("Could not initialize AI Adapter", zap.Error(err))
+	}
 
-	// 6> Initialize other services if needed (e.g., cache, message queue, etc.)
+	// 6> Initialize router (with all routes: decision + agent)
+	r := InitRouter(config, dbClients, logger, redisClient, aiAdapter)
+
 	return r, config.ServerPort
 }

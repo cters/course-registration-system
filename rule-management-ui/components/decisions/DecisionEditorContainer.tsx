@@ -16,6 +16,7 @@ import { decisionApiClient } from '@/lib/api/decisionApiClient';
 import { validationApiClient } from '@/lib/api/validationApiClient';
 import { debounce } from '@/lib/utils/debounce';
 import { cleanOrphanedEdges } from '@/lib/utils/decisionGraphUtils';
+import { jsonSchemaToFactDictionary } from '@/lib/utils/schemaConverter';
 import {
   enrichValidationWithStructuralCheck,
   isGraphReadyForPublish,
@@ -24,6 +25,7 @@ import {
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { DecisionEditorPanel } from './DecisionEditorPanel';
 import { AuditHistoryPanel } from './AuditHistoryPanel';
+import { useChatStore } from '@/lib/store/chatStore';
 // import {DecisionEditorPanelDebug as DecisionEditorPanel} from './DecisionEditorPanel.debug';
 import { PublishConfirmModal } from '@/components/modals/PublishConfirmModal';
 import { DeactivateConfirmModal } from '@/components/modals/DeactivateConfirmModal';
@@ -37,6 +39,7 @@ import type {
   ValidationError,
   ValidationResult,
 } from '@/lib/types/jdm-editor.interface';
+import type { FactDictionary } from '@/lib/types/fact-dictionary.types';
 import type { TestDecisionResult } from '@/lib/api/decisionApiClient';
 
 interface DecisionEditorContainerProps {
@@ -76,6 +79,7 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isLoadingDecision, setIsLoadingDecision] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [factDictionary, setFactDictionary] = useState<FactDictionary | null>(null);
 
   // Test execution state
   const [showTestModal, setShowTestModal] = useState(false);
@@ -149,7 +153,17 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
             status: (decision.status || 'draft') as 'draft' | 'published' | 'archived',
           },
           definition: decision.definition,
+          inputSchema: decision.inputSchema || {},
+          outputSchema: decision.outputSchema || {},
         });
+        
+        // Convert schemas to fact dictionary
+        const dictionary = jsonSchemaToFactDictionary(
+          decision.inputSchema || {},
+          decision.outputSchema || {},
+          decision.name
+        );
+        setFactDictionary(dictionary);
       } catch (error) {
         setLoadError(
           error instanceof Error ? error.message : 'Failed to load decision'
@@ -160,6 +174,42 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
     };
 
     loadDecision();
+  }, [decisionId, initializeDraft]);
+
+  // Wire up chat store's onGraphUpdated callback
+  // When the AI agent modifies the graph via SSE, reload the decision
+  useEffect(() => {
+    useChatStore.getState().setOnGraphUpdated(async () => {
+      try {
+        const decision = await decisionApiClient.getDecision(decisionId);
+        initializeDraft({
+          decisionId: decision.id,
+          metadata: {
+            name: decision.name,
+            description: decision.description,
+            status: (decision.status || 'draft') as 'draft' | 'published' | 'archived',
+          },
+          definition: decision.definition,
+          inputSchema: decision.inputSchema || {},
+          outputSchema: decision.outputSchema || {},
+        });
+        // Refresh fact dictionary
+        const dictionary = jsonSchemaToFactDictionary(
+          decision.inputSchema || {},
+          decision.outputSchema || {},
+          decision.name
+        );
+        setFactDictionary(dictionary);
+        // Trigger re-validation
+        validateDebounced.current?.();
+      } catch (error) {
+        console.error('Failed to reload decision after AI update:', error);
+      }
+    });
+
+    return () => {
+      useChatStore.getState().setOnGraphUpdated(null);
+    };
   }, [decisionId, initializeDraft]);
 
   /**
@@ -250,6 +300,8 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
           status: (updated.status || 'draft') as 'draft' | 'published' | 'archived',
         },
         definition: updated.definition,
+        inputSchema: updated.inputSchema || {},
+        outputSchema: updated.outputSchema || {},
       });
 
       // Show success only for manual saves
@@ -692,6 +744,7 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
       */}
       <div className="flex-1 min-h-0 flex flex-col">
         <DecisionEditorPanel
+          decisionId={decisionId}
           definition={draft.definition}
           isDirty={isDirty}
           validationErrors={validation.errors}
@@ -720,6 +773,7 @@ export const DecisionEditorContainer: React.FC<DecisionEditorContainerProps> = (
           isAutoSaveEnabled={isAutoSaveEnabled}
           lastSavedAt={timeSinceLastSave}
           onToggleAutoSave={toggleAutoSave}
+          factDictionary={factDictionary}
           // Inline editable title
           decisionName={draft.metadata.name}
           decisionStatus={draft.metadata.status}

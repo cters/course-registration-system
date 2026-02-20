@@ -12,19 +12,23 @@ import (
 
 // CreateDecisionCommand contains data for creating a new decision
 type CreateDecisionCommand struct {
-	Name        string
-	Key         string // Optional: camelCase identifier, auto-generated from name if empty
-	Description string
-	Payload     []byte
-	CreatedBy   string
+	Name         string
+	Key          string // Optional: camelCase identifier, auto-generated from name if empty
+	Description  string
+	Payload      []byte
+	CreatedBy    string
+	InputSchema  []byte // Optional: JSON Schema for input validation
+	OutputSchema []byte // Optional: JSON Schema for output validation
 }
 
 // UpdateDecisionCommand contains data for updating an existing decision
 type UpdateDecisionCommand struct {
-	ID          int
-	Description *string
-	Payload     []byte
-	UpdatedBy   string
+	ID           int
+	Description  *string
+	Payload      []byte
+	UpdatedBy    string
+	InputSchema  *[]byte // Optional: update input schema
+	OutputSchema *[]byte // Optional: update output schema
 }
 
 // ValidateDecisionCommand contains data for validating a decision payload
@@ -70,11 +74,13 @@ type TestDecisionCommand struct {
 // PublishDecisionCommand contains data for atomically saving and publishing a decision
 // This combines save (payload update) + publish (status change to active) in one transaction
 type PublishDecisionCommand struct {
-	ID          int
-	Name        *string // Optional: update name
-	Description *string // Optional: update description
-	Payload     []byte  // Decision payload to save
-	PublishedBy string  // User performing the publish
+	ID           int
+	Name         *string // Optional: update name
+	Description  *string // Optional: update description
+	Payload      []byte  // Decision payload to save
+	PublishedBy  string  // User performing the publish
+	InputSchema  *[]byte // Optional: update input schema
+	OutputSchema *[]byte // Optional: update output schema
 }
 
 // DeactivateDecisionCommand contains data for deactivating (soft-disabling) a decision
@@ -144,6 +150,8 @@ type DecisionResult struct {
 	CreatedBy     string
 	CreatedAt     time.Time
 	CacheKey      string
+	InputSchema   []byte
+	OutputSchema  []byte
 }
 
 // NewDecisionResult creates a DecisionResult from a domain DecisionDefinition
@@ -164,6 +172,8 @@ func NewDecisionResult(decisionDef *decision.DecisionDefinition) *DecisionResult
 		CreatedBy:     decisionDef.CreatedBy(),
 		CreatedAt:     decisionDef.CreatedAt(),
 		CacheKey:      decisionDef.CacheKey(),
+		InputSchema:   decisionDef.InputSchema(),
+		OutputSchema:  decisionDef.OutputSchema(),
 	}
 }
 

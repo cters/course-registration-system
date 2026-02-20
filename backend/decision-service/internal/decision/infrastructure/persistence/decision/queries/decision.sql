@@ -6,9 +6,9 @@
 INSERT INTO decision_definitions (
     name, key, description, payload, payload_hash, payload_size,
     version_ts, etag, status, last_updated_by, last_updated_at,
-    created_by, created_at
+    created_by, created_at, input_schema, output_schema
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
 ) RETURNING *;
 
 -- name: UpdateDecisionDefinition :one
@@ -23,7 +23,9 @@ UPDATE decision_definitions SET
     etag = $9,
     status = $10,
     last_updated_by = $11,
-    last_updated_at = $12
+    last_updated_at = $12,
+    input_schema = $13,
+    output_schema = $14
 WHERE id = $1
 RETURNING *;
 

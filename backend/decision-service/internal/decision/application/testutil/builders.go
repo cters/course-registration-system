@@ -6,12 +6,14 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/domain/decision"
 ) // DecisionBuilder provides a fluent interface for building test decision aggregate
 type DecisionBuilder struct {
-	name        string
-	key         string
-	description string
-	payload     []byte
-	createdBy   string
-	id          int
+	name         string
+	key          string
+	description  string
+	payload      []byte
+	createdBy    string
+	id           int
+	inputSchema  []byte
+	outputSchema []byte
 }
 
 // NewDecisionBuilder creates a new builder with sensible defaults
@@ -56,8 +58,31 @@ func (b *DecisionBuilder) WithID(id int) *DecisionBuilder {
 	return b
 }
 
+func (b *DecisionBuilder) WithInputSchema(schema []byte) *DecisionBuilder {
+	b.inputSchema = schema
+	return b
+}
+
+func (b *DecisionBuilder) WithOutputSchema(schema []byte) *DecisionBuilder {
+	b.outputSchema = schema
+	return b
+}
+
 func (b *DecisionBuilder) Build() *decision.DecisionDefinition {
-	d, err := decision.NewDecisionDefinition(b.name, b.key, b.description, b.payload, b.createdBy)
+	// Default empty schemas if not provided
+	inputSchema := b.inputSchema
+	if inputSchema == nil {
+		inputSchema = []byte("{}")
+	}
+	outputSchema := b.outputSchema
+	if outputSchema == nil {
+		outputSchema = []byte("{}")
+	}
+	
+	d, err := decision.NewDecisionDefinition(
+		b.name, b.key, b.description, b.payload, b.createdBy,
+		inputSchema, outputSchema,
+	)
 	if err != nil {
 		panic(fmt.Sprintf("failed to build decision: %v", err))
 	}
@@ -84,7 +109,10 @@ func InvalidDecisionPayload() []byte {
 
 // GetDecisionHash computes the hash of a payload for testing
 func GetDecisionHash(payload []byte) string {
-	d, err := decision.NewDecisionDefinition("temp", "temp", "temp", payload, "test")
+	d, err := decision.NewDecisionDefinition(
+		"temp", "temp", "temp", payload, "test",
+		[]byte("{}"), []byte("{}"),
+	)
 	if err != nil {
 		panic(err)
 	}

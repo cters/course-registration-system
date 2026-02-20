@@ -7,64 +7,43 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/lib/pq"
 )
 
-const atomicDecrementStudentCredits = `-- name: AtomicDecrementStudentCredits :execrows
-UPDATE go_student_semester_credit
-SET 
-    total_credits = total_credits - $3,
-    updated_at = NOW()
-WHERE 
-    student_id = $1
-    AND semester_id = $2
-    AND total_credits >= $3
-`
-
-type AtomicDecrementStudentCreditsParams struct {
-	StudentID    string
-	SemesterID   int32
-	TotalCredits int32
-}
-
-func (q *Queries) AtomicDecrementStudentCredits(ctx context.Context, arg AtomicDecrementStudentCreditsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, atomicDecrementStudentCredits, arg.StudentID, arg.SemesterID, arg.TotalCredits)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const atomicIncrementStudentCredits = `-- name: AtomicIncrementStudentCredits :execrows
-INSERT INTO go_student_semester_credit 
+const bulkIncrementStudentCredits = `-- name: BulkIncrementStudentCredits :exec
+INSERT INTO go_student_semester_credit
     (student_id, semester_id, total_credits, max_credits, created_at, updated_at)
-VALUES 
-    ($1, $2, $3, $4, NOW(), NOW()) -- $3 is the new class credits, $4 is student's max limit
-ON CONFLICT (student_id, semester_id) 
-DO UPDATE SET 
+SELECT
+    unnest($1::varchar[]),
+    unnest($2::int[]),
+    unnest($3::int[]),
+    unnest($4::int[]),
+    NOW(),
+    NOW()
+ON CONFLICT (student_id, semester_id)
+DO UPDATE SET
     total_credits = go_student_semester_credit.total_credits + EXCLUDED.total_credits,
-    updated_at = NOW()
-WHERE 
-    (go_student_semester_credit.total_credits + EXCLUDED.total_credits) <= go_student_semester_credit.max_credits
+    updated_at    = NOW()
+WHERE go_student_semester_credit.total_credits + EXCLUDED.total_credits
+      <= go_student_semester_credit.max_credits
 `
 
-type AtomicIncrementStudentCreditsParams struct {
-	StudentID    string
-	SemesterID   int32
-	TotalCredits int32
-	MaxCredits   int32
+type BulkIncrementStudentCreditsParams struct {
+	StudentIds  []string
+	SemesterIds []int32
+	Credits     []int32
+	MaxCredits  []int32
 }
 
-func (q *Queries) AtomicIncrementStudentCredits(ctx context.Context, arg AtomicIncrementStudentCreditsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, atomicIncrementStudentCredits,
-		arg.StudentID,
-		arg.SemesterID,
-		arg.TotalCredits,
-		arg.MaxCredits,
+func (q *Queries) BulkIncrementStudentCredits(ctx context.Context, arg BulkIncrementStudentCreditsParams) error {
+	_, err := q.db.ExecContext(ctx, bulkIncrementStudentCredits,
+		pq.Array(arg.StudentIds),
+		pq.Array(arg.SemesterIds),
+		pq.Array(arg.Credits),
+		pq.Array(arg.MaxCredits),
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+	return err
 }
 
 const decrementStudentCredits = `-- name: DecrementStudentCredits :exec

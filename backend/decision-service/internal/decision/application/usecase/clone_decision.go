@@ -17,7 +17,6 @@ type CloneDecisionUseCase struct {
 	unitOfWork   port.UnitOfWork
 	validator    domainDecision.DecisionValidator
 	cacheManager port.CacheManager
-	publisher    port.EventPublisher
 	logger       *zap.Logger
 }
 
@@ -26,14 +25,12 @@ func NewCloneDecisionUseCase(
 	unitOfWork port.UnitOfWork,
 	validator domainDecision.DecisionValidator,
 	cacheManager port.CacheManager,
-	publisher port.EventPublisher,
 	logger *zap.Logger,
 ) *CloneDecisionUseCase {
 	return &CloneDecisionUseCase{
 		unitOfWork:   unitOfWork,
 		validator:    validator,
 		cacheManager: cacheManager,
-		publisher:    publisher,
 		logger:       logger,
 	}
 }
@@ -102,6 +99,8 @@ func (uc *CloneDecisionUseCase) Execute(ctx context.Context, cmd dto.CloneDecisi
 		cloneDescription,
 		sourceDecision.Payload(), // Copy the payload
 		cmd.ClonedBy,
+		sourceDecision.InputSchema(),  // Copy input schema
+		sourceDecision.OutputSchema(), // Copy output schema
 	)
 	if err != nil {
 		return nil, NewInternalError("failed to create cloned decision", err)
@@ -137,12 +136,8 @@ func (uc *CloneDecisionUseCase) Execute(ctx context.Context, cmd dto.CloneDecisi
 		return nil, NewTransactionError("clone_decision", err)
 	}
 
-	// 12. Post-commit: Update cache (best effort)
+	// 12. Post-commit: Update cache
 	uc.updateCacheAfterCommit(clonedDecision)
-
-	// 13. Post-commit: Publish domain events (best effort)
-	uc.publishEventsAfterCommit(clonedDecision.UncommittedEvents())
-	clonedDecision.ClearUncommittedEvents()
 
 	uc.logger.Info("Decision cloned successfully",
 		zap.Int("source_id", cmd.SourceID),
@@ -169,20 +164,6 @@ func (uc *CloneDecisionUseCase) updateCacheAfterCommit(dec *domainDecision.Decis
 		uc.logger.Warn("Failed to update current reference",
 			zap.Error(err),
 			zap.String("decision", dec.Name()),
-		)
-	}
-}
-
-// publishEventsAfterCommit publishes domain events after successful commit
-func (uc *CloneDecisionUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
-	if len(events) == 0 {
-		return
-	}
-
-	if err := uc.publisher.PublishBatch(events); err != nil {
-		uc.logger.Warn("Failed to publish domain events",
-			zap.Error(err),
-			zap.Int("event_count", len(events)),
 		)
 	}
 }

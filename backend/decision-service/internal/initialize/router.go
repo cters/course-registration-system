@@ -3,6 +3,8 @@ package initialize
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
+	agentHttp "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/controller/http"
+	agentInfra "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/agent"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/http"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/middleware"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/pkg"
@@ -15,6 +17,7 @@ func InitRouter(
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	aiAdapter *agentInfra.GeminiAdapter,
 ) *gin.Engine {
 	// Initialize the router
 	// This function will set up the routes and middlware for the application
@@ -50,6 +53,7 @@ func InitRouter(
 
 	// === Đăng ký routes theo module
 	v1 := r.Group("/v1/api")
+
 	// Register the decision routes
 	// === DI các handler
 	decisionHandler := InitDecisionHandler(
@@ -59,6 +63,19 @@ func InitRouter(
 		redisClient,
 	)
 	http.RegisterDecisionRoutes(v1, decisionHandler)
+
+	// Register the agent routes
+	agentHandler, err := InitAgentHandler(
+		config,
+		dbClients,
+		logger,
+		aiAdapter,
+	)
+	if err != nil {
+		logger.Fatal("Could not initialize Agent Handler", zap.Error(err))
+	}
+	// agentHttp.RegisterAgentRoutes(v1, agentHandler, config.SecretKey)
+	agentHttp.RegisterAgentRoutesNoAuth(v1, agentHandler)
 
 	return r
 

@@ -1,17 +1,20 @@
 /**
  * Decision Metadata Form
  * 
- * Form for editing decision name, description, and status
+ * Form for editing decision name, description, status, and JSON schemas
  */
 
 'use client';
 
 import React from 'react';
+import { JsonSchemaEditor } from '@/components/editor/JsonSchemaEditor';
 
 export interface DecisionMetadata {
   name: string;
   description: string;
   status: 'draft' | 'published' | 'archived';
+  inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown>;
 }
 
 interface DecisionMetadataFormProps {
@@ -20,11 +23,15 @@ interface DecisionMetadataFormProps {
     name?: string;
     description?: string;
     status?: string;
+    inputSchema?: string;
+    outputSchema?: string;
   };
   disabled?: boolean;
   onNameChange: (name: string) => void;
   onDescriptionChange: (description: string) => void;
   onStatusChange: (status: DecisionMetadata['status']) => void;
+  onInputSchemaChange: (schema: Record<string, unknown>) => void;
+  onOutputSchemaChange: (schema: Record<string, unknown>) => void;
 }
 
 export const DecisionMetadataForm: React.FC<DecisionMetadataFormProps> = ({
@@ -34,6 +41,8 @@ export const DecisionMetadataForm: React.FC<DecisionMetadataFormProps> = ({
   onNameChange,
   onDescriptionChange,
   onStatusChange,
+  onInputSchemaChange,
+  onOutputSchemaChange,
 }) => {
   return (
     <div className="bg-white border border-gray-300 rounded-lg p-6 space-y-4">
@@ -141,6 +150,32 @@ export const DecisionMetadataForm: React.FC<DecisionMetadataFormProps> = ({
             used
           </p>
         </div>
+      </div>
+
+      {/* Input Schema field */}
+      <div>
+        <JsonSchemaEditor
+          label="Input Schema"
+          value={metadata.inputSchema}
+          onChange={onInputSchemaChange}
+          disabled={disabled}
+          error={errors.inputSchema}
+          helpText="Define the expected structure of input data for this decision"
+          placeholder='{"type": "object", "properties": {...}}'
+        />
+      </div>
+
+      {/* Output Schema field */}
+      <div>
+        <JsonSchemaEditor
+          label="Output Schema"
+          value={metadata.outputSchema}
+          onChange={onOutputSchemaChange}
+          disabled={disabled}
+          error={errors.outputSchema}
+          helpText="Define the expected structure of output data from this decision"
+          placeholder='{"type": "object", "properties": {...}}'
+        />
       </div>
 
       {/* Info box */}

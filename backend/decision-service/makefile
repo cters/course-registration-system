@@ -1,12 +1,13 @@
 include .env
 
-GOOSE_DBSTRING ?= "postgresql://$(strip $(DB_USER)):$(strip $(DB_PASSWORD))@$(strip $(DB_HOST)):$(strip $(DB_PORT))/$(strip $(DB_NAME))?sslmode=$(strip $(DB_SSL))"
+GOOSE_DBSTRING ?= "postgresql://decision_user:decision_pass@127.0.0.1:5435/decision_db?sslmode=disable"
 GOOSE_MIGRATION_DIR ?= internal/decision/infrastructure/persistence/decision/schema
+GOOSE_AGENT_MIGRATION_DIR ?= internal/decision-agent/infrastructure/persistence/schema
 GOOSE_DRIVER ?= postgres
 
 APP_NAME := server
 
-all: sqlgen upse swag dev
+all: sqlgen upse-all swag dev
 
 dev: 
 	@echo "Starting development server..."
@@ -18,15 +19,26 @@ create_migration:
 upse:
 	goose $(GOOSE_DRIVER) -dir=$(GOOSE_MIGRATION_DIR) $(GOOSE_DBSTRING) up
 
+upse-agent:
+	goose $(GOOSE_DRIVER) -dir=$(GOOSE_AGENT_MIGRATION_DIR) $(GOOSE_DBSTRING) up
+
+upse-all:
+	@echo "Running all migrations (decision + agent)..."
+	goose $(GOOSE_DRIVER) -dir=$(GOOSE_MIGRATION_DIR) $(GOOSE_DBSTRING) up
+	goose $(GOOSE_DRIVER) -dir=$(GOOSE_AGENT_MIGRATION_DIR) $(GOOSE_DBSTRING) up
+
 downse:
 	goose $(GOOSE_DRIVER) -dir=$(GOOSE_MIGRATION_DIR) $(GOOSE_DBSTRING) reset
+
+downse-agent:
+	goose $(GOOSE_DRIVER) -dir=$(GOOSE_AGENT_MIGRATION_DIR) $(GOOSE_DBSTRING) reset
 
 sqlgen:
 	sqlc generate
 
 swag:
 	@echo "Generating Swagger documentation..."
-	swag init -g ./cmd/server/main.go -d . -o ./cmd/swag/docs
+	swag init -g ./cmd/server/main.go -d . -o ./cmd/swag/docs --parseDependency --parseInternal
 
 # Test commands
 test:
@@ -65,4 +77,4 @@ test-grpc:
 	@echo "Running gRPC tests..."
 	go test ./internal/decision/controller/grpc/... -v -count=1
 
-.PHONY: dev create_migration upse downse sqlgen swag test test-service test-handler test-coverage test-short test-clean proto test-grpc
+.PHONY: dev create_migration upse upse-agent upse-all downse downse-agent sqlgen swag test test-service test-handler test-coverage test-short test-clean proto test-grpc

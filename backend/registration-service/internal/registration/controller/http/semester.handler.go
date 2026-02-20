@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/semester"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils"
@@ -13,9 +13,11 @@ import (
 )
 
 type SemesterHandler struct {
-	service       service.SemesterService
-	cookieManager *auth.CookieManager
-	tokenManager  *auth.TokenManager
+	createSemesterUsecase  *semester.CreateSemesterUsecase
+	listSemestersUsecase   *semester.ListSemestersUsecase
+	getSemesterByIDUsecase *semester.GetSemesterByIDUsecase
+	cookieManager          *auth.CookieManager
+	tokenManager           *auth.TokenManager
 }
 
 // CreateSemester godoc
@@ -42,12 +44,12 @@ func (sh *SemesterHandler) CreateSemester(ctx *gin.Context) (res interface{}, er
 		}
 	}
 
-	semester, err := sh.service.CreateSemester(ctx.Request.Context(), &req)
+	sem, err := sh.createSemesterUsecase.Execute(ctx.Request.Context(), &req)
 	if err != nil {
 		return nil, err
 	}
 
-	return response.NewCreatedResponse(semester), nil
+	return response.NewCreatedResponse(sem), nil
 }
 
 
@@ -63,7 +65,7 @@ func (sh *SemesterHandler) CreateSemester(ctx *gin.Context) (res interface{}, er
 // @Failure 500 {object} response.APIError "Failed to get semester"
 // @Router /semester [get]
 func (sh *SemesterHandler) ListSemesters(ctx *gin.Context) (res interface{}, err error) {
-	semesters, err := sh.service.ListSemesters(ctx.Request.Context())
+	semesters, err := sh.listSemestersUsecase.Execute(ctx.Request.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -89,21 +91,25 @@ func (sh *SemesterHandler) GetSemesterByID(ctx *gin.Context) (res interface{}, e
 		return nil, response.NewValidationError("Invalid semester ID")
 	}	
 
-	semester, err := sh.service.GetSemesterByID(ctx.Request.Context(), int32(semesterIDInt32))
+	sem, err := sh.getSemesterByIDUsecase.Execute(ctx.Request.Context(), int32(semesterIDInt32))
 	if err != nil {
 		return nil, err
 	}
-	return semester, nil
+	return sem, nil
 }
 
 func NewSemesterHandler(
-	service service.SemesterService,
+	createSemesterUsecase *semester.CreateSemesterUsecase,
+	listSemestersUsecase *semester.ListSemestersUsecase,
+	getSemesterByIDUsecase *semester.GetSemesterByIDUsecase,
 	cookieManager *auth.CookieManager,
 	tokenManager *auth.TokenManager,
 ) *SemesterHandler {
 	return &SemesterHandler{
-		service:       service,
-		cookieManager: cookieManager,
-		tokenManager:  tokenManager,
+		createSemesterUsecase:  createSemesterUsecase,
+		listSemestersUsecase:   listSemestersUsecase,
+		getSemesterByIDUsecase: getSemesterByIDUsecase,
+		cookieManager:          cookieManager,
+		tokenManager:           tokenManager,
 	}
 }

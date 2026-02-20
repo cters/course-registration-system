@@ -191,49 +191,49 @@ func (b *ScheduleBitset) Clone() *ScheduleBitset {
 // Schedule Data Transfer Object
 // ============================================================================
 
-// Schedule represents a single schedule entry from Course Service
-type Schedule struct {
-	ScheduleID  int32
-	ClassID     int32
-	DayOfWeek   int32 // 2=Monday to 8=Sunday
-	PeriodStart int32 // 1-12
-	PeriodEnd   int32 // 1-12
-	Weeks       string // "35|36|37|..." or "35,36,37,..."
-}
+// // Schedule represents a single schedule entry from Course Service
+// type Schedule struct {
+// 	ScheduleID  int32
+// 	ClassID     int32
+// 	DayOfWeek   int32 // 2=Monday to 8=Sunday
+// 	PeriodStart int32 // 1-12
+// 	PeriodEnd   int32 // 1-12
+// 	Weeks       string // "35|36|37|..." or "35,36,37,..."
+// }
 
-// ToBitset converts a Schedule to a ScheduleBitset
-func (s *Schedule) ToBitset() *ScheduleBitset {
-	bitset := NewScheduleBitset(s.ClassID)
-	bitset.SetPeriodRange(int(s.DayOfWeek), int(s.PeriodStart), int(s.PeriodEnd))
-	bitset.SetWeeksFromString(s.Weeks)
-	return bitset
-}
+// // ToBitset converts a Schedule to a ScheduleBitset
+// func (s *Schedule) ToBitset() *ScheduleBitset {
+// 	bitset := NewScheduleBitset(s.ClassID)
+// 	bitset.SetPeriodRange(int(s.DayOfWeek), int(s.PeriodStart), int(s.PeriodEnd))
+// 	bitset.SetWeeksFromString(s.Weeks)
+// 	return bitset
+// }
 
-// SchedulesToBitset converts multiple schedules into a single merged bitset
-func SchedulesToBitset(schedules []Schedule, classID int32) *ScheduleBitset {
-	result := NewScheduleBitset(classID)
-	for _, s := range schedules {
-		if s.ClassID == classID {
-			bitset := s.ToBitset()
-			result.Merge(bitset)
-		}
-	}
-	return result
-}
+// // SchedulesToBitset converts multiple schedules into a single merged bitset
+// func SchedulesToBitset(schedules []Schedule, classID int32) *ScheduleBitset {
+// 	result := NewScheduleBitset(classID)
+// 	for _, s := range schedules {
+// 		if s.ClassID == classID {
+// 			bitset := s.ToBitset()
+// 			result.Merge(bitset)
+// 		}
+// 	}
+// 	return result
+// }
 
-// GroupSchedulesByClass groups schedules by class ID and returns map of bitsets
-func GroupSchedulesByClass(schedules []Schedule) map[int32]*ScheduleBitset {
-	result := make(map[int32]*ScheduleBitset)
+// // GroupSchedulesByClass groups schedules by class ID and returns map of bitsets
+// func GroupSchedulesByClass(schedules []Schedule) map[int32]*ScheduleBitset {
+// 	result := make(map[int32]*ScheduleBitset)
 
-	for _, s := range schedules {
-		bitset, exists := result[s.ClassID]
-		if !exists {
-			bitset = NewScheduleBitset(s.ClassID)
-			result[s.ClassID] = bitset
-		}
-		bitset.SetPeriodRange(int(s.DayOfWeek), int(s.PeriodStart), int(s.PeriodEnd))
-		bitset.SetWeeksFromString(s.Weeks)
-	}
+// 	for _, s := range schedules {
+// 		bitset, exists := result[s.ClassID]
+// 		if !exists {
+// 			bitset = NewScheduleBitset(s.ClassID)
+// 			result[s.ClassID] = bitset
+// 		}
+// 		bitset.SetPeriodRange(int(s.DayOfWeek), int(s.PeriodStart), int(s.PeriodEnd))
+// 		bitset.SetWeeksFromString(s.Weeks)
+// 	}
 
-	return result
-}
+// 	return result
+// }

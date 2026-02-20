@@ -12,6 +12,7 @@
 
 import React, { useEffect } from 'react';
 import { InlineEditableTitle } from '@/components/decisions/InlineEditableTitle';
+import { ChatToggleButton } from '@/components/chat/ChatToggleButton';
 
 interface EditorToolbarProps {
   isDirty: boolean;
@@ -501,6 +502,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                   <span className="hidden sm:inline">Validation</span>
                 </button>
               )}
+
+              {/* AI Chat Toggle */}
+              <div className="w-px h-6 bg-gray-200" aria-hidden="true" />
+              <ChatToggleButton />
             </>
           )}
         </div>

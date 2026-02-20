@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
@@ -19,28 +18,16 @@ import (
 )
 
 const (
-	// ClassFactCacheTTL: 1 hour for class fact (changes rarely)
-	ClassFactCacheTTL = 1 * time.Hour
-	classFactKeyPrefix = "class_fact:"
-
-	// PeriodInfoCacheTTL: 24 hours for period info (changes once per period)
-	PeriodInfoCacheTTL = 24 * time.Hour
-	RegistrationPeriodCacheTTL = 24 * time.Hour
+	// Cache key prefixes (co-located with the service that uses them)
+	classFactKeyPrefix  = "class_fact:"
 	periodInfoKeyPrefix = "period_info:"
 
-	// RegistrationPeriodsCacheTTL: 24 hours for registration periods list (changes rarely)
-	RegistrationPeriodsCacheTTL = 24 * time.Hour
-	registrationPeriodsKey      = "registration_periods"
-
-	// RegistrationPeriodsFilteredCacheTTL: 1 hour for filtered/paginated results
-	RegistrationPeriodsFilteredCacheTTL = 1 * time.Hour
+	registrationPeriodsKey               = "registration_periods"
 	registrationPeriodsFilteredKeyPrefix = "reg_periods"
 
-	// SemesterInfoCacheTTL: 24 hours for semester info (static data, rarely changes)
-	SemesterInfoCacheTTL = 24 * time.Hour
 	semesterInfoKeyPrefix = "semester_info:"
 
-	// ClassRemainingSlotsKeyPrefix: Key for remaining slots
+	// ClassRemainingSlotsKeyPrefix is the Redis key format for Lua-based slot tracking
 	ClassRemainingSlotsKeyPrefix = "class:remaining_slots:%d"
 )
 
@@ -122,7 +109,7 @@ func (cs *cacheService) ReserveSlot(ctx context.Context, classID int32, capacity
 	// To avoid thundering herd, we could use a distributed lock, but for now let's try simple SETNX.
 	
 	// 1. Get current registration count from DB
-	currentCount, err := cs.regisRepo.GetRegistrationCount(ctx, classID)
+	currentCount, err := cs.regisRepo.CountByClass(ctx, classID)
 	if err != nil {
 		return fmt.Errorf("failed to get registration count from db: %w", err)
 	}
@@ -134,7 +121,7 @@ func (cs *cacheService) ReserveSlot(ctx context.Context, classID int32, capacity
 
 	// 2. Set NX (only if not exists)
 	// We use SETNX to avoid overwriting if someone else just set it
-	_, err = cs.redisClient.SetNX(ctx, key, remaining, 24*time.Hour).Result()
+	_, err = cs.redisClient.SetNX(ctx, key, remaining, SlotTTL).Result()
 	if err != nil {
 		return fmt.Errorf("redis setnx failed: %w", err)
 	}
@@ -231,7 +218,7 @@ func (cs *cacheService) GetClassFact(ctx context.Context, classID int32) (*cours
 		return classFact, nil
 	}
 
-	if err := cs.redisClient.Set(ctx, cacheKey, data, ClassFactCacheTTL).Err(); err != nil {
+	if err := cs.redisClient.Set(ctx, cacheKey, data, ClassFactTTL).Err(); err != nil {
 		// cs.logger.Warn(
 		// 	"Failed to cache class fact",
 		// 	zap.Int32("class_id", classID),
@@ -242,7 +229,7 @@ func (cs *cacheService) GetClassFact(ctx context.Context, classID int32) (*cours
 		// cs.logger.Debug(
 		// 	"Class fact cached successfully",
 		// 	zap.Int32("class_id", classID),
-		// 	zap.Duration("ttl", ClassFactCacheTTL),
+		// 	zap.Duration("ttl", ClassFactTTL),
 		// )
 	}
 
@@ -321,7 +308,7 @@ func (cs *cacheService) GetRegistrationPeriodById(ctx context.Context, periodID 
 		ctx,
 		cacheKey,
 		data,
-		RegistrationPeriodCacheTTL,
+		PeriodDTOTTL,
 	).Err(); err != nil {
 		cs.logger.Warn(
 			"Failed to cache registration period DTO",
@@ -389,7 +376,7 @@ func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*ent
 		return periodInfo, nil
 	}
 
-	if err := cs.redisClient.Set(ctx, cacheKey, data, PeriodInfoCacheTTL).Err(); err != nil {
+	if err := cs.redisClient.Set(ctx, cacheKey, data, PeriodInfoTTL).Err(); err != nil {
 		cs.logger.Warn(
 			"Failed to cache period info",
 			zap.Int32("period_id", periodID),
@@ -400,7 +387,7 @@ func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*ent
 		// cs.logger.Debug(
 		// 	"Period info cached successfully",
 		// 	zap.Int32("period_id", periodID),
-		// 	zap.Duration("ttl", PeriodInfoCacheTTL),
+		// 	zap.Duration("ttl", PeriodInfoTTL),
 		// )
 	}
 
@@ -486,7 +473,7 @@ func (cs *cacheService) GetSemesterInfo(ctx context.Context, semesterID int32) (
 		return semester, nil
 	}
 
-	if err := cs.redisClient.Set(ctx, cacheKey, data, SemesterInfoCacheTTL).Err(); err != nil {
+	if err := cs.redisClient.Set(ctx, cacheKey, data, SemesterInfoTTL).Err(); err != nil {
 		cs.logger.Warn(
 			"Failed to cache semester info",
 			zap.Int32("semester_id", semesterID),
@@ -497,7 +484,7 @@ func (cs *cacheService) GetSemesterInfo(ctx context.Context, semesterID int32) (
 		// cs.logger.Debug(
 		// 	"Semester info cached successfully",
 		// 	zap.Int32("semester_id", semesterID),
-		// 	zap.Duration("ttl", SemesterInfoCacheTTL),
+		// 	zap.Duration("ttl", SemesterInfoTTL),
 		// )
 	}
 
@@ -630,7 +617,7 @@ func (cs *cacheService) GetRegistrationPeriods(ctx context.Context, isActive *bo
 		return periodDTOs, nil
 	}
 
-	if err := cs.redisClient.Set(ctx, registrationPeriodsKey, data, RegistrationPeriodsCacheTTL).Err(); err != nil {
+	if err := cs.redisClient.Set(ctx, registrationPeriodsKey, data, PeriodListTTL).Err(); err != nil {
 		cs.logger.Warn(
 			"Failed to cache registration periods",
 			zap.Error(err),
@@ -761,7 +748,7 @@ func (cs *cacheService) GetRegistrationPeriodsFiltered(ctx context.Context, filt
 			return result, nil
 		}
 
-		if err := cs.redisClient.Set(ctx, cacheKey, data, RegistrationPeriodsFilteredCacheTTL).Err(); err != nil {
+		if err := cs.redisClient.Set(ctx, cacheKey, data, PeriodFilteredTTL).Err(); err != nil {
 			cs.logger.Warn(
 				"Failed to cache registration periods filtered",
 				zap.String("key", cacheKey),

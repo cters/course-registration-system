@@ -42,18 +42,17 @@ func (l *logRepository) CreateRegistrationLogsBatch(ctx context.Context, logs []
 		return nil
 	}
 
-	// Insert logs one by one in the same goroutine
-	// In production, consider using transaction or batch API if available
-	for _, log := range logs {
-		params := sqlc.CreateRegistrationLogParams{
-			RegistrationID: log.RegistrationID,
-			Action:         log.Action,
-		}
+	params := sqlc.BulkCreateRegistrationLogsParams{
+		RegistrationIds: make([]int32, len(logs)),
+		Actions:         make([]string, len(logs)),
+	}
+	for i, log := range logs {
+		params.RegistrationIds[i] = log.RegistrationID
+		params.Actions[i] = log.Action
+	}
 
-		_, err := l.writeQueries.CreateRegistrationLog(ctx, params)
-		if err != nil {
-			return fmt.Errorf("failed to create registration log in batch: %w", err)
-		}
+	if err := l.writeQueries.BulkCreateRegistrationLogs(ctx, params); err != nil {
+		return fmt.Errorf("failed to bulk create registration logs: %w", err)
 	}
 	return nil
 }

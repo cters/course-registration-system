@@ -15,7 +15,6 @@ type CreateDecisionUseCase struct {
 	unitOfWork   port.UnitOfWork
 	validator    domainDecision.DecisionValidator
 	cacheManager port.CacheManager
-	publisher    port.EventPublisher
 	logger       *zap.Logger
 }
 
@@ -24,14 +23,12 @@ func NewCreateDecisionUseCase(
 	unitOfWork port.UnitOfWork,
 	validator domainDecision.DecisionValidator,
 	cacheManager port.CacheManager,
-	publisher port.EventPublisher,
 	logger *zap.Logger,
 ) *CreateDecisionUseCase {
 	return &CreateDecisionUseCase{
 		unitOfWork:   unitOfWork,
 		validator:    validator,
 		cacheManager: cacheManager,
-		publisher:    publisher,
 		logger:       logger,
 	}
 }
@@ -61,7 +58,15 @@ func (uc *CreateDecisionUseCase) Execute(ctx context.Context, cmd dto.CreateDeci
 	}
 
 	// 4. Create domain aggregate (key will be auto-generated from name if empty)
-	decisionAggregate, err := domainDecision.NewDecisionDefinition(cmd.Name, cmd.Key, cmd.Description, cmd.Payload, cmd.CreatedBy)
+	decisionAggregate, err := domainDecision.NewDecisionDefinition(
+		cmd.Name,
+		cmd.Key,
+		cmd.Description,
+		cmd.Payload,
+		cmd.CreatedBy,
+		cmd.InputSchema,
+		cmd.OutputSchema,
+	)
 	if err != nil {
 		return nil, NewInternalError("failed to create decision", err)
 	}
@@ -95,10 +100,6 @@ func (uc *CreateDecisionUseCase) Execute(ctx context.Context, cmd dto.CreateDeci
 	// 8. Post-commit: Update cache (best effort)
 	uc.updateCacheAfterCommit(decisionAggregate)
 
-	// 9. Post-commit: Publish domain events (best effort)
-	uc.publishEventsAfterCommit(decisionAggregate.UncommittedEvents())
-	decisionAggregate.ClearUncommittedEvents()
-
 	uc.logger.Info("Decision created successfully",
 		zap.String("name", decisionAggregate.Name()),
 		zap.String("hash", decisionAggregate.PayloadHash()[:8]),
@@ -123,20 +124,6 @@ func (uc *CreateDecisionUseCase) updateCacheAfterCommit(dec *domainDecision.Deci
 		uc.logger.Warn("Failed to update current reference",
 			zap.Error(err),
 			zap.String("decision", dec.Name()),
-		)
-	}
-}
-
-// publishEventsAfterCommit publishes domain events after successful commit
-func (uc *CreateDecisionUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
-	if len(events) == 0 {
-		return
-	}
-
-	if err := uc.publisher.PublishBatch(events); err != nil {
-		uc.logger.Warn("Failed to publish domain events",
-			zap.Error(err),
-			zap.Int("event_count", len(events)),
 		)
 	}
 }

@@ -110,43 +110,47 @@ type decisionRepositoryWithQueries struct {
 }
 
 func (r *decisionRepositoryWithQueries) Save(ctx context.Context, decision *decision.DecisionDefinition) error {
-	return newDecisionRepository(r.queries).Save(ctx, decision)
+	return newDecisionRepositoryWithQueries(r.queries).Save(ctx, decision)
 }
 
 func (r *decisionRepositoryWithQueries) Update(ctx context.Context, decision *decision.DecisionDefinition) error {
-	return newDecisionRepository(r.queries).Update(ctx, decision)
+	return newDecisionRepositoryWithQueries(r.queries).Update(ctx, decision)
 }
 
 func (r *decisionRepositoryWithQueries) FindByName(ctx context.Context, name string) (*decision.DecisionDefinition, error) {
-	return newDecisionRepository(r.queries).FindByName(ctx, name)
+	return newDecisionRepositoryWithQueries(r.queries).FindByName(ctx, name)
 }
 
 func (r *decisionRepositoryWithQueries) FindByID(ctx context.Context, id int) (*decision.DecisionDefinition, error) {
-	return newDecisionRepository(r.queries).FindByID(ctx, id)
+	return newDecisionRepositoryWithQueries(r.queries).FindByID(ctx, id)
+}
+
+func (r *decisionRepositoryWithQueries) FindByKey(ctx context.Context, key decision.DecisionKey) (*decision.DecisionDefinition, error) {
+	return newDecisionRepositoryWithQueries(r.queries).FindByKey(ctx, key)
 }
 
 func (r *decisionRepositoryWithQueries) FindAll(ctx context.Context, filter *decision.DecisionFilter) ([]*decision.DecisionDefinition, error) {
-	return newDecisionRepository(r.queries).FindAll(ctx, filter)
+	return newDecisionRepositoryWithQueries(r.queries).FindAll(ctx, filter)
 }
 
 func (r *decisionRepositoryWithQueries) Delete(ctx context.Context, id int, deletedBy string) error {
-	return newDecisionRepository(r.queries).Delete(ctx, id, deletedBy)
+	return newDecisionRepositoryWithQueries(r.queries).Delete(ctx, id, deletedBy)
 }
 
 func (r *decisionRepositoryWithQueries) ExistsByName(ctx context.Context, name string) (bool, error) {
-	return newDecisionRepository(r.queries).ExistsByName(ctx, name)
+	return newDecisionRepositoryWithQueries(r.queries).ExistsByName(ctx, name)
 }
 
 func (r *decisionRepositoryWithQueries) ExistsByID(ctx context.Context, id int) (bool, error) {
-	return newDecisionRepository(r.queries).ExistsByID(ctx, id)
+	return newDecisionRepositoryWithQueries(r.queries).ExistsByID(ctx, id)
 }
 
 func (r *decisionRepositoryWithQueries) GetVersionHistory(ctx context.Context, decisionID int) ([]*decision.DecisionAuditLog, error) {
-	return newDecisionRepository(r.queries).GetVersionHistory(ctx, decisionID)
+	return newDecisionRepositoryWithQueries(r.queries).GetVersionHistory(ctx, decisionID)
 }
 
 func (r *decisionRepositoryWithQueries) Count(ctx context.Context) (int64, error) {
-	return newDecisionRepository(r.queries).Count(ctx)
+	return newDecisionRepositoryWithQueries(r.queries).Count(ctx)
 }
 
 // auditRepositoryWithQueries provides an audit repository using transaction queries

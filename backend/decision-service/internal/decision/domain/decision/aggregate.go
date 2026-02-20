@@ -3,8 +3,11 @@ package decision
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"time"
+
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/aggregates"
 )
 
 // ==============================
@@ -160,6 +163,32 @@ func (p DecisionPayload) Size() int {
 	return len(p.data)
 }
 
+// DecisionSchema is a value object representing JSON Schema for input/output validation
+type DecisionSchema struct {
+	data []byte // JSON Schema definition
+}
+
+func NewDecisionSchema(data []byte) (DecisionSchema, error) {
+	if len(data) == 0 {
+		// Empty schema is allowed, defaults to {}
+		return DecisionSchema{data: []byte("{}")}, nil
+	}
+	// Basic validation: must be valid JSON
+	var temp interface{}
+	if err := json.Unmarshal(data, &temp); err != nil {
+		return DecisionSchema{}, fmt.Errorf("invalid JSON schema: %w", err)
+	}
+	return DecisionSchema{data: data}, nil
+}
+
+func (s DecisionSchema) Value() []byte {
+	return s.data
+}
+
+func (s DecisionSchema) IsEmpty() bool {
+	return len(s.data) == 0 || string(s.data) == "{}"
+}
+
 // DecisionStatus is a value object representing decision lifecycle state
 type DecisionStatus string
 
@@ -258,6 +287,8 @@ type DecisionDefinition struct {
 	description DecisionDescription
 	payload     DecisionPayload
 	hash        PayloadHash
+	inputSchema  DecisionSchema // JSON Schema for input validation
+	outputSchema DecisionSchema // JSON Schema for output validation
 
 	// Metadata
 	status        DecisionStatus
@@ -266,10 +297,6 @@ type DecisionDefinition struct {
 	createdBy     string
 	createdAt     time.Time
 	eTag          string // For HTTP caching
-
-	// Domain events - collected during aggregate lifecycle
-	// These are committed only after successful persistence
-	uncommittedEvents []DomainEvent
 }
 
 // ==============================
@@ -277,15 +304,14 @@ type DecisionDefinition struct {
 // ==============================
 
 // NewDecisionDefinition creates a new decision aggregate with validation
-// This is the only way to create a valid decision (factory pattern)
-// If key is empty, it will be auto-generated from the name using camelCase
-// Returns the aggregate and any validation errors
 func NewDecisionDefinition(
 	name string,
 	key string,
 	description string,
 	payload []byte,
 	createdBy string,
+	inputSchemaData []byte,
+	outputSchemaData []byte,
 ) (*DecisionDefinition, error) {
 	// Validate all inputs using value objects
 	decisionName, err := NewDecisionName(name)
@@ -313,6 +339,16 @@ func NewDecisionDefinition(
 		return nil, err
 	}
 
+	inputSchema, err := NewDecisionSchema(inputSchemaData)
+	if err != nil {
+		return nil, fmt.Errorf("invalid input schema: %w", err)
+	}
+
+	outputSchema, err := NewDecisionSchema(outputSchemaData)
+	if err != nil {
+		return nil, fmt.Errorf("invalid output schema: %w", err)
+	}
+
 	if createdBy == "" {
 		return nil, ErrEmptyCreatedBy
 	}
@@ -327,24 +363,15 @@ func NewDecisionDefinition(
 		description:       decisionDesc,
 		payload:           decisionPayload,
 		hash:              hash,
+		inputSchema:       inputSchema,
+		outputSchema:      outputSchema,
 		status:            Active,
 		lastUpdatedBy:     createdBy,
 		lastUpdatedAt:     now,
 		createdBy:         createdBy,
 		createdAt:         now,
 		eTag:              computeETag(hash.SHA256(), now),
-		uncommittedEvents: make([]DomainEvent, 0),
 	}
-
-	// Raise domain event: Decision was created
-	decision.raiseEvent(NewDecisionCreatedEvent(
-		fmt.Sprintf("%d", decision.id), // Convert ID to string
-		decision.name.Value(),
-		decision.description.Value(),
-		string(decision.payload.Value()), // Convert bytes to string
-		createdBy,
-		decision.status.Value(),
-	))
 
 	return decision, nil
 }
@@ -364,10 +391,15 @@ func ReconstructDecisionDefinition(
 	createdBy string,
 	createdAt time.Time,
 	eTag string,
+	inputSchemaData []byte,
+	outputSchemaData []byte,
 ) (*DecisionDefinition, error) {
 	// These conversions should not fail if data came from database
 	// But we still validate in case of corruption
 	decisionStatus, _ := NewDecisionStatus(status)
+
+	inputSchema, _ := NewDecisionSchema(inputSchemaData)
+	outputSchema, _ := NewDecisionSchema(outputSchemaData)
 
 	return &DecisionDefinition{
 		id:              DecisionID(id),
@@ -376,13 +408,14 @@ func ReconstructDecisionDefinition(
 		description:     DecisionDescription(description),
 		payload:         DecisionPayload{data: payload},
 		hash:            NewPayloadHash(payload),
+		inputSchema:     inputSchema,
+		outputSchema:    outputSchema,
 		status:          decisionStatus,
 		lastUpdatedBy:   lastUpdatedBy,
 		lastUpdatedAt:   lastUpdatedAt,
 		createdBy:       createdBy,
 		createdAt:       createdAt,
 		eTag:            eTag,
-		uncommittedEvents: make([]DomainEvent, 0),
 	}, nil
 }
 
@@ -391,8 +424,6 @@ func ReconstructDecisionDefinition(
 // ==============================
 
 // UpdatePayload updates the decision payload with new content
-// Enforces invariant: Cannot update inactive decisions
-// Enforces invariant: Payload cannot be empty
 func (d *DecisionDefinition) UpdatePayload(newPayload []byte, updatedBy string) error {
 	// Invariant: Cannot modify inactive decision
 	if d.status == Inactive {
@@ -409,24 +440,12 @@ func (d *DecisionDefinition) UpdatePayload(newPayload []byte, updatedBy string) 
 		return ErrEmptyUpdatedBy
 	}
 
-	// Capture state before update for event
-	oldPayload := d.payload
-
 	// Update aggregate state
 	d.payload = newDecisionPayload
 	d.hash = NewPayloadHash(newPayload)
 	d.lastUpdatedBy = updatedBy
 	d.lastUpdatedAt = time.Now().UTC()
 	d.eTag = computeETag(d.hash.SHA256(), d.lastUpdatedAt)
-
-	// Raise domain event
-	d.raiseEvent(NewDecisionUpdatedEvent(
-		fmt.Sprintf("%d", d.id),
-		string(oldPayload.Value()),
-		string(newDecisionPayload.Value()),
-		updatedBy,
-		d.hash.SHA256(),
-	))
 
 	return nil
 }
@@ -450,8 +469,6 @@ func (d *DecisionDefinition) UpdateDescription(description string, updatedBy str
 }
 
 // UpdateName updates the decision name
-// Enforces invariant: Cannot update inactive decisions
-// Enforces invariant: Name cannot be empty
 func (d *DecisionDefinition) UpdateName(newName string, updatedBy string) error {
 	// Invariant: Cannot modify inactive decision
 	if d.status == Inactive {
@@ -474,20 +491,10 @@ func (d *DecisionDefinition) UpdateName(newName string, updatedBy string) error 
 	d.lastUpdatedAt = time.Now().UTC()
 	d.eTag = computeETag(d.hash.SHA256(), d.lastUpdatedAt)
 
-	// Raise domain event
-	d.raiseEvent(NewDecisionNameEditedEvent(
-		int(d.id),
-		newName,
-		updatedBy,
-		d.lastUpdatedAt,
-	))
-
 	return nil
 }
 
 // UpdateKey updates the decision key
-// Enforces invariant: Cannot update inactive decisions
-// Enforces invariant: Key must be valid camelCase identifier
 func (d *DecisionDefinition) UpdateKey(newKey string, updatedBy string) error {
 	// Invariant: Cannot modify inactive decision
 	if d.status == Inactive {
@@ -510,6 +517,15 @@ func (d *DecisionDefinition) UpdateKey(newKey string, updatedBy string) error {
 	d.lastUpdatedAt = time.Now().UTC()
 	d.eTag = computeETag(d.hash.SHA256(), d.lastUpdatedAt)
 
+	return nil
+}
+
+func (d *DecisionDefinition) UpdateGraph(graph *aggregates.DecisionGraph) error {
+	jsonBytes, err := graph.ToJSON()
+	if err != nil {
+		return err
+	}
+	d.payload = DecisionPayload{data: jsonBytes}
 	return nil
 }
 
@@ -540,8 +556,6 @@ func (d *DecisionDefinition) Deactivate(updatedBy string) error {
 }
 
 // RollbackTo rolls back the decision to a previous version
-// Enforces invariant: Cannot rollback to same version
-// Enforces invariant: Hash must match the payload
 func (d *DecisionDefinition) RollbackTo(
 	targetPayload []byte,
 	targetHash string,
@@ -567,9 +581,6 @@ func (d *DecisionDefinition) RollbackTo(
 		return ErrHashMismatch
 	}
 
-	// Capture state before rollback
-	oldHash := d.hash
-
 	// Update aggregate state to the previous version
 	now := time.Now().UTC()
 	d.payload = DecisionPayload{data: targetPayload}
@@ -577,15 +588,6 @@ func (d *DecisionDefinition) RollbackTo(
 	d.lastUpdatedBy = rolledBackBy
 	d.lastUpdatedAt = now
 	d.eTag = computeETag(d.hash.SHA256(), now)
-
-	// Raise domain event
-	d.raiseEvent(NewDecisionRolledBackEvent(
-		fmt.Sprintf("%d", d.id),
-		oldHash.SHA256(),
-		d.hash.SHA256(),
-		rolledBackBy,
-		reason,
-	))
 
 	return nil
 }
@@ -596,11 +598,6 @@ func (d *DecisionDefinition) Delete(deletedBy string) error {
 		return ErrEmptyUpdatedBy
 	}
 
-	d.raiseEvent(NewDecisionDeletedEvent(
-		fmt.Sprintf("%d", d.id),
-		deletedBy,
-		"Decision deleted",
-	))
 	return nil
 }
 
@@ -668,6 +665,44 @@ func (d *DecisionDefinition) IsActive() bool {
 	return d.status == Active
 }
 
+// InputSchema returns the input schema for validation
+func (d *DecisionDefinition) InputSchema() []byte {
+	return d.inputSchema.Value()
+}
+
+// OutputSchema returns the output schema for validation
+func (d *DecisionDefinition) OutputSchema() []byte {
+	return d.outputSchema.Value()
+}
+
+// UpdateSchemas updates input and output schemas
+func (d *DecisionDefinition) UpdateSchemas(inputSchemaData, outputSchemaData []byte, updatedBy string) error {
+	if d.status == Inactive {
+		return ErrInactiveDecision
+	}
+
+	inputSchema, err := NewDecisionSchema(inputSchemaData)
+	if err != nil {
+		return fmt.Errorf("invalid input schema: %w", err)
+	}
+
+	outputSchema, err := NewDecisionSchema(outputSchemaData)
+	if err != nil {
+		return fmt.Errorf("invalid output schema: %w", err)
+	}
+
+	if updatedBy == "" {
+		return ErrEmptyUpdatedBy
+	}
+
+	d.inputSchema = inputSchema
+	d.outputSchema = outputSchema
+	d.lastUpdatedBy = updatedBy
+	d.lastUpdatedAt = time.Now().UTC()
+
+	return nil
+}
+
 // ==============================
 // Compatibility Methods (for application layer)
 // ==============================
@@ -684,7 +719,6 @@ func (d *DecisionDefinition) PayloadHash() string {
 
 // Content hash for quick comparison
 func (d *DecisionDefinition) FullContentHash() string {
-	// Compute MD5 for compatibility - using first 16 chars of SHA256
 	md5Hash := sha256.Sum256(d.payload.Value())
 	return fmt.Sprintf("md5:%s", hex.EncodeToString(md5Hash[:8]))
 }
@@ -705,25 +739,6 @@ func (d *DecisionDefinition) CacheKey() string {
 	return ck.Value()
 }
 
-// ==============================
-// Domain Events Management
-// ==============================
-
-// raiseEvent adds an uncommitted event to the aggregate
-func (d *DecisionDefinition) raiseEvent(event DomainEvent) {
-	d.uncommittedEvents = append(d.uncommittedEvents, event)
-}
-
-// UncommittedEvents returns all events that have not yet been persisted
-func (d *DecisionDefinition) UncommittedEvents() []DomainEvent {
-	return d.uncommittedEvents
-}
-
-// ClearUncommittedEvents clears all events after persistence
-// Called by the repository after successfully saving
-func (d *DecisionDefinition) ClearUncommittedEvents() {
-	d.uncommittedEvents = make([]DomainEvent, 0)
-}
 
 // SetID sets the ID of the aggregate (used by repository after insert)
 func (d *DecisionDefinition) SetID(id int) {
@@ -742,16 +757,12 @@ func computeSHA256(data []byte) string {
 }
 
 // computeMD5 computes MD5 hash of data
-// Used for quick payload comparison (lighter than SHA256)
 func computeMD5(data []byte) string {
-	// Using SHA256 prefix for security; MD5 is not cryptographically secure
-	// but we use it for cache keys only, not security-critical hashing
 	hash := sha256.Sum256(data)
 	return hex.EncodeToString(hash[:8]) // First 8 chars of SHA256
 }
 
 // computeETag computes HTTP ETag for caching
-// Combines payload hash and timestamp for strong caching headers
 func computeETag(payloadHash string, versionTS time.Time) string {
 	hash := sha256.Sum256([]byte(payloadHash + versionTS.String()))
 	return hex.EncodeToString(hash[:])

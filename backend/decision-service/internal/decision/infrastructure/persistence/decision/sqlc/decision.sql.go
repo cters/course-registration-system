@@ -76,10 +76,10 @@ const createDecisionDefinition = `-- name: CreateDecisionDefinition :one
 INSERT INTO decision_definitions (
     name, key, description, payload, payload_hash, payload_size,
     version_ts, etag, status, last_updated_by, last_updated_at,
-    created_by, created_at
+    created_by, created_at, input_schema, output_schema
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
-) RETURNING id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
+) RETURNING id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema
 `
 
 type CreateDecisionDefinitionParams struct {
@@ -96,6 +96,8 @@ type CreateDecisionDefinitionParams struct {
 	LastUpdatedAt sql.NullTime
 	CreatedBy     string
 	CreatedAt     sql.NullTime
+	InputSchema   json.RawMessage
+	OutputSchema  json.RawMessage
 }
 
 // ============================================================================
@@ -116,6 +118,8 @@ func (q *Queries) CreateDecisionDefinition(ctx context.Context, arg CreateDecisi
 		arg.LastUpdatedAt,
 		arg.CreatedBy,
 		arg.CreatedAt,
+		arg.InputSchema,
+		arg.OutputSchema,
 	)
 	var i DecisionDefinition
 	err := row.Scan(
@@ -133,6 +137,8 @@ func (q *Queries) CreateDecisionDefinition(ctx context.Context, arg CreateDecisi
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.Key,
+		&i.InputSchema,
+		&i.OutputSchema,
 	)
 	return i, err
 }
@@ -261,7 +267,7 @@ func (q *Queries) GetAuditLogByID(ctx context.Context, id uuid.UUID) (DecisionAu
 }
 
 const getDecisionDefinitionByID = `-- name: GetDecisionDefinitionByID :one
-SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key FROM decision_definitions WHERE id = $1
+SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema FROM decision_definitions WHERE id = $1
 `
 
 func (q *Queries) GetDecisionDefinitionByID(ctx context.Context, id int32) (DecisionDefinition, error) {
@@ -282,12 +288,14 @@ func (q *Queries) GetDecisionDefinitionByID(ctx context.Context, id int32) (Deci
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.Key,
+		&i.InputSchema,
+		&i.OutputSchema,
 	)
 	return i, err
 }
 
 const getDecisionDefinitionByKey = `-- name: GetDecisionDefinitionByKey :one
-SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key FROM decision_definitions WHERE key = $1
+SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema FROM decision_definitions WHERE key = $1
 `
 
 func (q *Queries) GetDecisionDefinitionByKey(ctx context.Context, key sql.NullString) (DecisionDefinition, error) {
@@ -308,12 +316,14 @@ func (q *Queries) GetDecisionDefinitionByKey(ctx context.Context, key sql.NullSt
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.Key,
+		&i.InputSchema,
+		&i.OutputSchema,
 	)
 	return i, err
 }
 
 const getDecisionDefinitionByName = `-- name: GetDecisionDefinitionByName :one
-SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key FROM decision_definitions WHERE name = $1
+SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema FROM decision_definitions WHERE name = $1
 `
 
 func (q *Queries) GetDecisionDefinitionByName(ctx context.Context, name string) (DecisionDefinition, error) {
@@ -334,6 +344,8 @@ func (q *Queries) GetDecisionDefinitionByName(ctx context.Context, name string) 
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.Key,
+		&i.InputSchema,
+		&i.OutputSchema,
 	)
 	return i, err
 }
@@ -387,7 +399,7 @@ func (q *Queries) ListAuditLogsByDecisionName(ctx context.Context, arg ListAudit
 }
 
 const listDecisionDefinitions = `-- name: ListDecisionDefinitions :many
-SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key FROM decision_definitions
+SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema FROM decision_definitions
 ORDER BY created_at DESC
 LIMIT $1 OFFSET $2
 `
@@ -421,6 +433,8 @@ func (q *Queries) ListDecisionDefinitions(ctx context.Context, arg ListDecisionD
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.Key,
+			&i.InputSchema,
+			&i.OutputSchema,
 		); err != nil {
 			return nil, err
 		}
@@ -436,7 +450,7 @@ func (q *Queries) ListDecisionDefinitions(ctx context.Context, arg ListDecisionD
 }
 
 const listDecisionDefinitionsBySearch = `-- name: ListDecisionDefinitionsBySearch :many
-SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key FROM decision_definitions
+SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema FROM decision_definitions
 WHERE name ILIKE '%' || $1 || '%'
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3
@@ -472,6 +486,8 @@ func (q *Queries) ListDecisionDefinitionsBySearch(ctx context.Context, arg ListD
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.Key,
+			&i.InputSchema,
+			&i.OutputSchema,
 		); err != nil {
 			return nil, err
 		}
@@ -487,7 +503,7 @@ func (q *Queries) ListDecisionDefinitionsBySearch(ctx context.Context, arg ListD
 }
 
 const listDecisionDefinitionsByStatus = `-- name: ListDecisionDefinitionsByStatus :many
-SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key FROM decision_definitions
+SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema FROM decision_definitions
 WHERE status = $1
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3
@@ -523,6 +539,8 @@ func (q *Queries) ListDecisionDefinitionsByStatus(ctx context.Context, arg ListD
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.Key,
+			&i.InputSchema,
+			&i.OutputSchema,
 		); err != nil {
 			return nil, err
 		}
@@ -538,7 +556,7 @@ func (q *Queries) ListDecisionDefinitionsByStatus(ctx context.Context, arg ListD
 }
 
 const listDecisionDefinitionsByStatusAndKey = `-- name: ListDecisionDefinitionsByStatusAndKey :many
-SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key FROM decision_definitions
+SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema FROM decision_definitions
 WHERE status = $1 AND key = $2
 ORDER BY created_at DESC
 LIMIT $3 OFFSET $4
@@ -580,6 +598,8 @@ func (q *Queries) ListDecisionDefinitionsByStatusAndKey(ctx context.Context, arg
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.Key,
+			&i.InputSchema,
+			&i.OutputSchema,
 		); err != nil {
 			return nil, err
 		}
@@ -595,7 +615,7 @@ func (q *Queries) ListDecisionDefinitionsByStatusAndKey(ctx context.Context, arg
 }
 
 const listDecisionDefinitionsByStatusAndSearch = `-- name: ListDecisionDefinitionsByStatusAndSearch :many
-SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key FROM decision_definitions
+SELECT id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema FROM decision_definitions
 WHERE status = $1 AND name ILIKE '%' || $2 || '%'
 ORDER BY created_at DESC
 LIMIT $3 OFFSET $4
@@ -637,6 +657,8 @@ func (q *Queries) ListDecisionDefinitionsByStatusAndSearch(ctx context.Context, 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.Key,
+			&i.InputSchema,
+			&i.OutputSchema,
 		); err != nil {
 			return nil, err
 		}
@@ -709,9 +731,11 @@ UPDATE decision_definitions SET
     etag = $9,
     status = $10,
     last_updated_by = $11,
-    last_updated_at = $12
+    last_updated_at = $12,
+    input_schema = $13,
+    output_schema = $14
 WHERE id = $1
-RETURNING id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key
+RETURNING id, name, description, payload, payload_hash, payload_size, version_ts, etag, status, last_updated_by, last_updated_at, created_by, created_at, key, input_schema, output_schema
 `
 
 type UpdateDecisionDefinitionParams struct {
@@ -727,6 +751,8 @@ type UpdateDecisionDefinitionParams struct {
 	Status        sql.NullString
 	LastUpdatedBy string
 	LastUpdatedAt sql.NullTime
+	InputSchema   json.RawMessage
+	OutputSchema  json.RawMessage
 }
 
 func (q *Queries) UpdateDecisionDefinition(ctx context.Context, arg UpdateDecisionDefinitionParams) (DecisionDefinition, error) {
@@ -743,6 +769,8 @@ func (q *Queries) UpdateDecisionDefinition(ctx context.Context, arg UpdateDecisi
 		arg.Status,
 		arg.LastUpdatedBy,
 		arg.LastUpdatedAt,
+		arg.InputSchema,
+		arg.OutputSchema,
 	)
 	var i DecisionDefinition
 	err := row.Scan(
@@ -760,6 +788,8 @@ func (q *Queries) UpdateDecisionDefinition(ctx context.Context, arg UpdateDecisi
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.Key,
+		&i.InputSchema,
+		&i.OutputSchema,
 	)
 	return i, err
 }
