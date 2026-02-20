@@ -121,10 +121,11 @@ func TestAPI_GetRegistrationPeriods_Success(t *testing.T) {
 	assert.Equal(t, 200, code)
 	assertSuccess(t, respBody)
 
-	var res []dto.RegistrationPeriodsRes
+	// The handler returns PaginatedRegistrationPeriodsRes (paginated wrapper)
+	var res dto.PaginatedRegistrationPeriodsRes
 	extractData(t, respBody, &res)
 	// From seed data, we should have at least 4 periods
-	assert.Greater(t, len(res), 0)
+	assert.Greater(t, len(res.Data), 0)
 }
 
 func TestAPI_OpenRegistrationPeriod_Success(t *testing.T) {

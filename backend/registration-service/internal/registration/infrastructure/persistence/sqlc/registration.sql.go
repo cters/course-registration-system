@@ -8,7 +8,115 @@ package sqlc
 import (
 	"context"
 	"time"
+
+	"github.com/lib/pq"
 )
+
+const bulkCreateRegistrations = `-- name: BulkCreateRegistrations :many
+INSERT INTO go_registration (
+    student_id,
+    class_id,
+    period_id,
+    course_id,
+    group_class,
+    subject_credits,
+    subject_id,
+    version,
+    registration_status,
+    registration_date
+)
+SELECT
+    unnest($1::varchar[]),
+    unnest($2::int[]),
+    unnest($3::int[]),
+    unnest($4::int[]),
+    unnest($5::varchar[]),
+    unnest($6::smallint[]),
+    unnest($7::varchar[]),
+    0,
+    'success',
+    NOW()
+ON CONFLICT DO NOTHING
+RETURNING
+    registration_id,
+    student_id,
+    class_id,
+    period_id,
+    course_id,
+    group_class,
+    subject_credits,
+    subject_id,
+    version,
+    registration_status,
+    registration_date
+`
+
+type BulkCreateRegistrationsParams struct {
+	StudentIds     []string
+	ClassIds       []int32
+	PeriodIds      []int32
+	CourseIds      []int32
+	GroupClasses   []string
+	SubjectCredits []int16
+	SubjectIds     []string
+}
+
+type BulkCreateRegistrationsRow struct {
+	RegistrationID     int32
+	StudentID          string
+	ClassID            int32
+	PeriodID           int32
+	CourseID           int32
+	GroupClass         string
+	SubjectCredits     int16
+	SubjectID          string
+	Version            int32
+	RegistrationStatus string
+	RegistrationDate   time.Time
+}
+
+func (q *Queries) BulkCreateRegistrations(ctx context.Context, arg BulkCreateRegistrationsParams) ([]BulkCreateRegistrationsRow, error) {
+	rows, err := q.db.QueryContext(ctx, bulkCreateRegistrations,
+		pq.Array(arg.StudentIds),
+		pq.Array(arg.ClassIds),
+		pq.Array(arg.PeriodIds),
+		pq.Array(arg.CourseIds),
+		pq.Array(arg.GroupClasses),
+		pq.Array(arg.SubjectCredits),
+		pq.Array(arg.SubjectIds),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BulkCreateRegistrationsRow
+	for rows.Next() {
+		var i BulkCreateRegistrationsRow
+		if err := rows.Scan(
+			&i.RegistrationID,
+			&i.StudentID,
+			&i.ClassID,
+			&i.PeriodID,
+			&i.CourseID,
+			&i.GroupClass,
+			&i.SubjectCredits,
+			&i.SubjectID,
+			&i.Version,
+			&i.RegistrationStatus,
+			&i.RegistrationDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const changeClass = `-- name: ChangeClass :exec
 UPDATE go_registration

@@ -4,12 +4,18 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/builder"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/enrollment"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
+	perioduc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/period"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/registration"
+	semesteruc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/semester"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/schedule"
-	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/cache"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/event"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/provider"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	decision "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/decision"
@@ -39,20 +45,19 @@ func InitRegistration(
 		TokenExpiration: config.JwtExpiration,
 	})
 	regisRepo := repository.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
-	logRepo := repository.NewLogRepository(dbClients.WriteDB, dbClients.ReadDB)
 	periodRepo := repository.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)
 	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
 	
-	// Khởi tạo Cache service
+	// Cache service
 	cacheService := cache.NewCacheService(redisClient, courseClient, periodRepo, semesterRepo, regisRepo, logger)
 	
-	// Khởi tạo Schedule Conflict Service
-	// Uses gRPC to fetch schedules from course-service and caches them
-	conflictService := schedule.NewConflictServiceWithGRPC(courseClient, redisClient)
-	logger.Info("Schedule conflict service initialized")
+	// Schedule infrastructure components
+	scheduleCache := cache.NewScheduleCache(cache.DefaultCacheConfig(), redisClient)
+	scheduleProvider := provider.NewScheduleProvider(courseClient, scheduleCache)
+	conflictDomainService := schedule.NewConflictService()
 	
-	// Khởi tạo Soft Rule Evaluator (JDM)
-	var softRuleEvaluator domainService.SoftRuleEvaluator
+	// Soft Rule Evaluator (JDM)
+	var softRuleEvaluator port.SoftRuleEvaluator
 	if config.DecisionServiceURL != "" {
 		conn, err := grpc.Dial(
 			config.DecisionServiceURL,
@@ -76,21 +81,54 @@ func InitRegistration(
 		logger.Warn("Decision Service URL not configured, soft rules disabled")
 	}
 	
-	appService := service.NewRegistrationService(
-		regisRepo,
-		logRepo,
-		periodRepo,
-		config,
-		logger,
-		redisClient,
-		courseClient,
-		authClient,
-		cacheService,
-		conflictService,
+	// Log channel for async audit logs
+	logChan := make(chan *entity.RegistrationLog, 1000)
+
+	// Async cache executor for post-write cache invalidation
+	asyncExecutor := cache.NewAsyncExecutor(100, 2*time.Second, logger)
+	
+	// Build usecases
+	snapshotBuilder := builder.NewEnrollmentSnapshotBuilder(regisRepo, authClient, courseClient, logger)
+	hardEvaluator := enrollment.NewHardRuleEvaluator(logger, scheduleProvider, conflictDomainService)
+	
+	enrollmentUsecase := registration.NewEnrollmentUseCase(
+		snapshotBuilder,
+		hardEvaluator,
 		softRuleEvaluator,
+		cacheService,
+		asyncExecutor,
+		regisRepo,
+		logger,
+		authClient,
+		conflictDomainService,
+		logChan,
 	)
+	
+	checkUserRegisteredClassUsecase := registration.NewCheckUserRegisteredClassUseCase(regisRepo, logger)
+	getClassEnrollmentCountsUsecase := registration.NewGetClassEnrollmentCountsUseCase(regisRepo, logger)
+	getDetailedRegisteredClassesUsecase := registration.NewGetDetailedRegisteredClassesUseCase(regisRepo, logger, periodRepo, courseClient)
+	getRegisteredClassIDsUsecase := registration.NewGetRegisteredClassIDsUseCase(regisRepo, logger)
+	getRegistrationResultUsecase := registration.NewGetRegistrationResultUseCase(regisRepo, logger)
+	getStudentRegistrationsUsecase := registration.NewGetStudentRegistrationsUseCase(regisRepo, logger)
+	withdrawUsecase := registration.NewWithdrawUsecase(regisRepo, cacheService, asyncExecutor, logger, logChan)
+	changeClassUsecase := registration.NewChangeClassUsecase(regisRepo, cacheService, asyncExecutor, logger, logChan, scheduleProvider)
+	
 	eventBus := event.NewEventBus()
-	handler := http.NewRegistrationHandler(appService, cookieManager, tokenManager, eventBus, logger)
+	handler := http.NewRegistrationHandler(
+		enrollmentUsecase,
+		checkUserRegisteredClassUsecase,
+		getClassEnrollmentCountsUsecase,
+		getDetailedRegisteredClassesUsecase,
+		getRegisteredClassIDsUsecase,
+		getRegistrationResultUsecase,
+		getStudentRegistrationsUsecase,
+		withdrawUsecase,
+		changeClassUsecase,
+		cookieManager,
+		tokenManager,
+		eventBus,
+		logger,
+	)
 	return handler
 }
 
@@ -107,13 +145,18 @@ func InitSemester(
 		TokenExpiration: config.JwtExpiration,
 	})
 	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
-	service := service.NewSemesterService(
-		semesterRepo,
-		config,
-		logger,
-		redisClient,
+
+	createSemesterUsecase := semesteruc.NewCreateSemesterUsecase(semesterRepo, logger)
+	listSemestersUsecase := semesteruc.NewListSemestersUsecase(semesterRepo, logger)
+	getSemesterByIDUsecase := semesteruc.NewGetSemesterByIDUsecase(semesterRepo, logger)
+
+	handler := http.NewSemesterHandler(
+		createSemesterUsecase,
+		listSemestersUsecase,
+		getSemesterByIDUsecase,
+		cookieManager,
+		tokenManager,
 	)
-	handler := http.NewSemesterHandler(service, cookieManager, tokenManager)
 	return handler
 }
 
@@ -134,14 +177,21 @@ func InitPeriod(
 	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
 	regisRepo := repository.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
 	cacheService := cache.NewCacheService(redisClient, courseClient, periodRepo, semesterRepo, regisRepo, logger)
-	service := service.NewRegistrationPeriodService(
-		periodRepo,
-		semesterRepo,
-		cacheService,
-		config,
-		logger,
-		redisClient,
+
+	createPeriodUsecase := perioduc.NewCreateRegistrationPeriodUsecase(periodRepo, semesterRepo, cacheService, logger)
+	getPeriodByIdUsecase := perioduc.NewGetRegistrationPeriodByIdUsecase(cacheService, logger)
+	getPeriodsUsecase := perioduc.NewGetRegistrationPeriodsUsecase(cacheService, logger)
+	openPeriodUsecase := perioduc.NewOpenRegistrationPeriodUsecase(periodRepo, cacheService, logger)
+	closePeriodUsecase := perioduc.NewCloseRegistrationPeriodUsecase(periodRepo, cacheService, logger)
+
+	handler := http.NewRegistrationPeriodHandler(
+		createPeriodUsecase,
+		getPeriodByIdUsecase,
+		getPeriodsUsecase,
+		openPeriodUsecase,
+		closePeriodUsecase,
+		cookieManager,
+		tokenManager,
 	)
-	handler := http.NewRegistrationPeriodHandler(service, cookieManager, tokenManager)
 	return handler
 }

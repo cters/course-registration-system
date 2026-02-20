@@ -48,6 +48,8 @@ func (r *decisionRepository) Save(ctx context.Context, decision *decision.Decisi
 		LastUpdatedAt: toNullTime(decision.LastUpdatedAt()),
 		CreatedBy:     decision.CreatedBy(),
 		CreatedAt:     toNullTime(decision.CreatedAt()),
+		InputSchema:   decision.InputSchema(),
+		OutputSchema:  decision.OutputSchema(),
 	}
 
 	result, err := r.queries.CreateDecisionDefinition(ctx, params)
@@ -75,6 +77,8 @@ func (r *decisionRepository) Update(ctx context.Context, decision *decision.Deci
 		Status:        toNullString(decision.Status().Value()),
 		LastUpdatedBy: decision.LastUpdatedBy(),
 		LastUpdatedAt: toNullTime(decision.LastUpdatedAt()),
+		InputSchema:   decision.InputSchema(),
+		OutputSchema:  decision.OutputSchema(),
 	}
 
 	_, err := r.queries.UpdateDecisionDefinition(ctx, params)
@@ -84,6 +88,18 @@ func (r *decisionRepository) Update(ctx context.Context, decision *decision.Deci
 // FindByName retrieves a decision by name
 func (r *decisionRepository) FindByName(ctx context.Context, name string) (*decision.DecisionDefinition, error) {
 	row, err := r.queries.GetDecisionDefinitionByName(ctx, name)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	return toDomainDecision(row), nil
+}
+
+func (r *decisionRepository) FindByKey(ctx context.Context, key decision.DecisionKey) (*decision.DecisionDefinition, error) {
+	row, err := r.queries.GetDecisionDefinitionByKey(ctx, toNullString(key.Value()))
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
@@ -361,6 +377,16 @@ func toDomainDecision(row sqlc.DecisionDefinition) *decision.DecisionDefinition 
 		statusStr = row.Status.String
 	}
 
+	// Handle empty schemas
+	inputSchema := row.InputSchema
+	if len(inputSchema) == 0 {
+		inputSchema = []byte("{}")
+	}
+	outputSchema := row.OutputSchema
+	if len(outputSchema) == 0 {
+		outputSchema = []byte("{}")
+	}
+
 	result, _ := decision.ReconstructDecisionDefinition(
 		int(row.ID),
 		row.Name,
@@ -373,6 +399,8 @@ func toDomainDecision(row sqlc.DecisionDefinition) *decision.DecisionDefinition 
 		row.CreatedBy,
 		fromNullTime(row.CreatedAt),
 		row.Etag,
+		inputSchema,
+		outputSchema,
 	)
 	return result
 }

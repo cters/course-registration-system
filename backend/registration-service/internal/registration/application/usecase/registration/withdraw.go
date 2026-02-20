@@ -1,0 +1,88 @@
+package registration
+
+import (
+	"context"
+	"fmt"
+
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
+	"go.uber.org/zap"
+)
+
+type WithdrawUsecase struct {
+	cacheService  service.CacheService
+	asyncExecutor port.AsyncExecutor
+	logger        *zap.Logger
+	regisRepo     repository.RegistrationRepository
+	logChan       chan *entity.RegistrationLog
+}
+
+func NewWithdrawUsecase(
+	regisRepo repository.RegistrationRepository,
+	cacheService service.CacheService,
+	asyncExecutor port.AsyncExecutor,
+	logger *zap.Logger,
+	logChan chan *entity.RegistrationLog,
+) *WithdrawUsecase {
+	return &WithdrawUsecase{
+		regisRepo:     regisRepo,
+		cacheService:  cacheService,
+		asyncExecutor: asyncExecutor,
+		logger:        logger,
+		logChan:       logChan,
+	}
+}
+
+func (w *WithdrawUsecase) Execute(ctx context.Context, classID int32, studentID string) error {
+	reg, err := w.regisRepo.FindByStudentIDAndClassID(ctx, classID, studentID)
+	if err != nil {
+		return response.NewInternalServerError(fmt.Errorf("get registration: %w", err))
+	}
+	if reg == nil {
+		return response.NewNotFoundError("registration")
+	}
+	if reg.RegistrationStatus == valueobject.StatusCanceled {
+		return response.NewConflictError("registration already canceled")
+	}
+
+	// Get class facts via cache (1-hour TTL, avoids gRPC call on hot path)
+	classResp, err := w.cacheService.GetClassFact(ctx, classID)
+	if err != nil {
+		return response.NewInternalServerError(fmt.Errorf("get class fact: %w", err))
+	}
+
+	err = w.regisRepo.Withdraw(ctx, &repository.WithdrawInput{
+		RegistrationID: reg.RegistrationID,
+		StudentID:      reg.StudentID,
+		ClassID:        classID,
+		SemesterID:     reg.SemesterID,
+		SubjectCredits: int32(classResp.SubjectCredits),
+	})
+	if err != nil {
+		return response.NewInternalServerError(fmt.Errorf("withdraw failed: %w", err))
+	}
+
+	// Release slot in Redis (fire-and-forget, non-blocking)
+	if releaseErr := w.cacheService.ReleaseSlot(ctx, classID); releaseErr != nil {
+		w.logger.Warn("Failed to release slot in cache", zap.Int32("class_id", classID), zap.Error(releaseErr))
+	}
+
+	// Async cache invalidation - refresh class facts so next reads get updated enrollment count
+	w.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
+		return w.cacheService.InvalidateClassFact(asyncCtx, classID)
+	})
+
+	select {
+	case w.logChan <- &entity.RegistrationLog{
+		RegistrationID: reg.RegistrationID,
+		Action:         fmt.Sprintf("Withdraw %s - Class %d", studentID, classID),
+	}:
+	default:
+		w.logger.Warn("Log channel full, dropping withdraw log", zap.Int32("registration_id", reg.RegistrationID))
+	}
+	return nil
+}

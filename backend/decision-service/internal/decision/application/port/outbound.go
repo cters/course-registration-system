@@ -44,16 +44,6 @@ type CacheManager interface {
 	InvalidateCache(decisionName string) error
 }
 
-// EventPublisher abstracts publishing of domain events
-type EventPublisher interface {
-	// Publish publishes a single domain event
-	Publish(event decision.DomainEvent) error
-	// PublishBatch publishes multiple domain events
-	PublishBatch(events []decision.DomainEvent) error
-	// Subscribe adds a listener for specific event types
-	Subscribe(topic string, handler func(decision.DomainEvent) error) error
-}
-
 // ZenEngineExecutor abstracts the Zen Engine (Gorules) execution
 type ZenEngineExecutor interface {
 	// ExecuteDecision executes a decision using Zen Engine

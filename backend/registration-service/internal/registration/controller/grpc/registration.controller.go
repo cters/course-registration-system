@@ -5,19 +5,20 @@ import (
 	"database/sql"
 	"errors"
 
-	registration_service "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
+	usecase "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/registration"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/registration"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 type RegistrationServer struct {
-	registrationService registration_service.RegistrationService
+	getRegisteredClassIDsUsecase    *usecase.GetRegisteredClassIDsUsecase
+	getClassEnrollmentCountsUsecase *usecase.GetClassEnrollmentCountsUsecase
 	registration.UnimplementedRegistrationServiceServer
 }
 
 func (s *RegistrationServer) GetClassIDsByPeriodID(ctx context.Context, req *registration.GetClassIDsByPeriodIDRequest) (resp *registration.GetClassIDsByPeriodIDResponse, err error) {
-	out, err := s.registrationService.GetClassIDsByPeriodID(ctx, req.StudentID, req.PeriodID)
+	out, err := s.getRegisteredClassIDsUsecase.Execute(ctx, req.StudentID, req.PeriodID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, status.Errorf(codes.NotFound, "class not found")
@@ -33,7 +34,7 @@ func (s *RegistrationServer) GetClassIDsByPeriodID(ctx context.Context, req *reg
 }
 
 func (s *RegistrationServer) GetClassEnrollmentCounts(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (resp *registration.GetClassEnrollmentCountsResponse, err error) {
-	counts, err := s.registrationService.GetClassEnrollmentCounts(ctx, req.ClassIDs)
+	counts, err := s.getClassEnrollmentCountsUsecase.Execute(ctx, req.ClassIDs)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to retrieve class enrollment counts: %v", err)
 	}
@@ -46,9 +47,11 @@ func (s *RegistrationServer) GetClassEnrollmentCounts(ctx context.Context, req *
 }
 
 func NewRegistrationServer(
-	registrationService registration_service.RegistrationService,
+	getRegisteredClassIDsUsecase *usecase.GetRegisteredClassIDsUsecase,
+	getClassEnrollmentCountsUsecase *usecase.GetClassEnrollmentCountsUsecase,
 ) *RegistrationServer {
 	return &RegistrationServer{
-		registrationService: registrationService,
+		getRegisteredClassIDsUsecase:    getRegisteredClassIDsUsecase,
+		getClassEnrollmentCountsUsecase: getClassEnrollmentCountsUsecase,
 	}
 }

@@ -16,10 +16,7 @@ import (
 // ============================================================================
 
 // DecisionApplicationService is a CONCRETE service that orchestrates use cases.
-// In Clean Architecture, this is the APPLICATION SERVICE layer.
-// No interface needed - this is the implementation presentation layer depends on.
 type DecisionApplicationService struct {
-	// Use cases (one per business operation)
 	createDecision      *usecase.CreateDecisionUseCase
 	updateDecision      *usecase.UpdateDecisionUseCase
 	validateDecision    *usecase.ValidateDecisionUseCase
@@ -45,7 +42,6 @@ type DecisionApplicationService struct {
 func NewDecisionApplicationService(
 	unitOfWork port.UnitOfWork,
 	validator domainDecision.DecisionValidator,
-	eventPublisher port.EventPublisher,
 	cacheManager port.CacheManager,
 	zenExecutor port.ZenEngineExecutor,
 	config setting.Config,
@@ -53,20 +49,20 @@ func NewDecisionApplicationService(
 ) *DecisionApplicationService {
 	return &DecisionApplicationService{
 		// Initialize use cases with their dependencies
-		createDecision:     usecase.NewCreateDecisionUseCase(unitOfWork, validator, cacheManager, eventPublisher, logger),
-		updateDecision:     usecase.NewUpdateDecisionUseCase(unitOfWork, validator, cacheManager, eventPublisher, logger),
+		createDecision:     usecase.NewCreateDecisionUseCase(unitOfWork, validator, cacheManager, logger),
+		updateDecision:     usecase.NewUpdateDecisionUseCase(unitOfWork, validator, cacheManager, logger),
 		validateDecision:   usecase.NewValidateDecisionUseCase(validator),
-		deleteDecision:     usecase.NewDeleteDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
+		deleteDecision:     usecase.NewDeleteDecisionUseCase(unitOfWork, cacheManager, logger),
 		getDecision:        usecase.NewGetDecisionUseCase(unitOfWork),
 		listDecisions:      usecase.NewListDecisionsUseCase(unitOfWork),
-		rollbackDecision:   usecase.NewRollbackDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
+		rollbackDecision:   usecase.NewRollbackDecisionUseCase(unitOfWork, cacheManager, logger),
 		getDecisionHistory: usecase.NewGetDecisionHistoryUseCase(unitOfWork),
 		executeDecision:    usecase.NewExecuteDecisionUseCase(unitOfWork, zenExecutor, logger),
 		testDecision:       usecase.NewTestDecisionUseCase(zenExecutor, logger),
-		publishDecision:    usecase.NewPublishDecisionUseCase(unitOfWork, validator, cacheManager, eventPublisher, logger),
-		deactivateDecision: usecase.NewDeactivateDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
-		cloneDecision:      usecase.NewCloneDecisionUseCase(unitOfWork, validator, cacheManager, eventPublisher, logger),
-		renameDecision:           usecase.NewRenameDecisionUseCase(unitOfWork, cacheManager, eventPublisher, logger),
+		publishDecision:    usecase.NewPublishDecisionUseCase(unitOfWork, validator, cacheManager, logger),
+		deactivateDecision: usecase.NewDeactivateDecisionUseCase(unitOfWork, cacheManager, logger),
+		cloneDecision:      usecase.NewCloneDecisionUseCase(unitOfWork, validator, cacheManager, logger),
+		renameDecision:           usecase.NewRenameDecisionUseCase(unitOfWork, cacheManager, logger),
 		getRuleSnapshot:    usecase.NewGetRuleSnapshotUseCase(unitOfWork, logger),
 		executeActiveDecisions: usecase.NewExecuteActiveDecisionsUseCase(unitOfWork, zenExecutor, logger),
 		logger:             logger,

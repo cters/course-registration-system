@@ -51,6 +51,61 @@ func (q *Queries) AtomicIncrementRegistrationCount(ctx context.Context, arg Atom
 	return result.RowsAffected()
 }
 
+const bulkIncrementRegistrationCounts = `-- name: BulkIncrementRegistrationCounts :many
+WITH input(class_id, theory_capacity) AS (
+    SELECT
+        unnest($1::int[]),
+        unnest($2::int[])
+),
+insert_new AS (
+    INSERT INTO go_registration_count (class_id, registration_count)
+    SELECT class_id, 1 FROM input
+    ON CONFLICT (class_id) DO NOTHING
+    RETURNING class_id
+),
+update_existing AS (
+    UPDATE go_registration_count rc
+    SET registration_count = rc.registration_count + 1
+    FROM input i
+    WHERE rc.class_id = i.class_id
+      AND rc.registration_count < i.theory_capacity
+      AND NOT EXISTS (SELECT 1 FROM insert_new n WHERE n.class_id = rc.class_id)
+    RETURNING rc.class_id
+)
+SELECT class_id FROM insert_new
+UNION ALL
+SELECT class_id FROM update_existing
+`
+
+type BulkIncrementRegistrationCountsParams struct {
+	ClassIds         []int32
+	TheoryCapacities []int32
+}
+
+// RETURNING surfaces which class_ids had a slot successfully reserved.
+func (q *Queries) BulkIncrementRegistrationCounts(ctx context.Context, arg BulkIncrementRegistrationCountsParams) ([]int32, error) {
+	rows, err := q.db.QueryContext(ctx, bulkIncrementRegistrationCounts, pq.Array(arg.ClassIds), pq.Array(arg.TheoryCapacities))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var class_id int32
+		if err := rows.Scan(&class_id); err != nil {
+			return nil, err
+		}
+		items = append(items, class_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getRegistrationCount = `-- name: GetRegistrationCount :one
 SELECT 
     class_id,

@@ -7,3 +7,11 @@ sql:
       go:
         package: "sqlc"
         out: "./internal/decision/infrastructure/persistence/decision/sqlc"
+
+  - engine: "postgresql"
+    schema: "./internal/decision-agent/infrastructure/persistence/schema"
+    queries: "./internal/decision-agent/infrastructure/persistence/queries"
+    gen:
+      go:
+        package: "agentsqlc"
+        out: "./internal/decision-agent/infrastructure/persistence/sqlc"

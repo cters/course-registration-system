@@ -1,36 +1,19 @@
 package enrollment
 
-// ============================================================================
-// SOFT RULES - Policy-based Decisions (JDM / Decision Service)
-// ============================================================================
-// Soft rules are configurable policies that CAN be adjusted by administrators.
-// They are evaluated ONLY AFTER all hard rules pass.
-// Soft rules CANNOT override or bypass hard rule outcomes.
-//
-// Soft rules are:
-// 1. Configurable via Decision Service (JDM)
-// 2. May involve network calls
-// 3. Return explainable decisions with reasons
-
 // SoftDecision represents the outcome of soft rule evaluation
 type SoftDecision string
 
 const (
-	// SoftDecisionAllow - enrollment is allowed
 	SoftDecisionAllow SoftDecision = "ALLOW"
-
-	// SoftDecisionDeny - enrollment is denied by policy
 	SoftDecisionDeny SoftDecision = "DENY"
-
-	// SoftDecisionAllowWithWarning - enrollment allowed but with warnings
 	SoftDecisionAllowWithWarning SoftDecision = "ALLOW_WITH_WARNING"
 )
 
 // SoftRuleResult contains the outcome of soft rule evaluation
 type SoftRuleResult struct {
-	Decision SoftDecision `json:"decision"`
-	Reasons  []string     `json:"reasons,omitempty"`
-	Warnings []string     `json:"warnings,omitempty"`
+	Decision SoftDecision
+	Reasons  []string
+	Warnings []string
 }
 
 // NewSoftRuleResultAllow creates an ALLOW result
@@ -70,37 +53,23 @@ func (r SoftRuleResult) HasWarnings() bool {
 }
 
 // ============================================================================
-// NOTE: JDM Input is now created via EnrollmentSnapshot.ToJDMInput()
-// DecisionContext is DEPRECATED - use snap.ToJDMInput() directly
-// ============================================================================
-
-// ============================================================================
 // ENROLLMENT RESULT - Final Outcome
 // ============================================================================
-
-// EnrollmentStatus represents the final enrollment status
 type EnrollmentStatus string
 
 const (
-	// EnrollmentStatusApproved - enrollment succeeded
 	EnrollmentStatusApproved EnrollmentStatus = "APPROVED"
-
-	// EnrollmentStatusRejectedHard - rejected by hard rules
 	EnrollmentStatusRejectedHard EnrollmentStatus = "REJECTED_HARD_RULE"
-
-	// EnrollmentStatusRejectedSoft - rejected by soft rules
 	EnrollmentStatusRejectedSoft EnrollmentStatus = "REJECTED_SOFT_RULE"
-
-	// EnrollmentStatusApprovedWithWarning - approved but with warnings
 	EnrollmentStatusApprovedWithWarning EnrollmentStatus = "APPROVED_WITH_WARNING"
 )
 
 // EnrollmentResult contains the complete enrollment decision
 type EnrollmentResult struct {
-	Status       EnrollmentStatus    `json:"status"`
-	HardResult   *HardRuleResult     `json:"hard_result,omitempty"`
-	SoftResult   *SoftRuleResult     `json:"soft_result,omitempty"`
-	Message      string              `json:"message,omitempty"`
+	Status       EnrollmentStatus
+	HardResult   *HardRuleResult
+	SoftResult   *SoftRuleResult
+	Message      string
 }
 
 // IsApproved returns true if enrollment is approved (with or without warnings)

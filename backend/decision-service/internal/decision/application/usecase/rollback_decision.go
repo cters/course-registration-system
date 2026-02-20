@@ -15,7 +15,6 @@ import (
 type RollbackDecisionUseCase struct {
 	unitOfWork   port.UnitOfWork
 	cacheManager port.CacheManager
-	publisher    port.EventPublisher
 	logger       *zap.Logger
 }
 
@@ -23,13 +22,11 @@ type RollbackDecisionUseCase struct {
 func NewRollbackDecisionUseCase(
 	unitOfWork port.UnitOfWork,
 	cacheManager port.CacheManager,
-	publisher port.EventPublisher,
 	logger *zap.Logger,
 ) *RollbackDecisionUseCase {
 	return &RollbackDecisionUseCase{
 		unitOfWork:   unitOfWork,
 		cacheManager: cacheManager,
-		publisher:    publisher,
 		logger:       logger,
 	}
 }
@@ -95,10 +92,6 @@ func (uc *RollbackDecisionUseCase) Execute(ctx context.Context, cmd dto.Rollback
 	// 8. Post-commit: Update cache
 	uc.updateCacheAfterCommit(decision)
 
-	// 9. Post-commit: Publish domain events
-	uc.publishEventsAfterCommit(decision.UncommittedEvents())
-	decision.ClearUncommittedEvents()
-
 	uc.logger.Info("Decision rolled back successfully",
 		zap.String("name", decision.Name()),
 		zap.String("from_hash", beforeHash[:8]),
@@ -130,20 +123,6 @@ func (uc *RollbackDecisionUseCase) updateCacheAfterCommit(dec *domainDecision.De
 		uc.logger.Warn("Failed to update current reference",
 			zap.Error(err),
 			zap.String("decision", dec.Name()),
-		)
-	}
-}
-
-// publishEventsAfterCommit publishes domain events after successful commit
-func (uc *RollbackDecisionUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
-	if len(events) == 0 {
-		return
-	}
-
-	if err := uc.publisher.PublishBatch(events); err != nil {
-		uc.logger.Warn("Failed to publish domain events",
-			zap.Error(err),
-			zap.Int("event_count", len(events)),
 		)
 	}
 }

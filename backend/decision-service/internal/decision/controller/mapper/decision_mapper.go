@@ -2,6 +2,7 @@ package mapper
 
 import (
 	"encoding/base64"
+	"encoding/json"
 
 	appDto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/dto"
 	controllerdto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/dto"
@@ -108,6 +109,18 @@ func ToDecisionResult(result *appDto.DecisionResult) *controllerdto.DecisionResu
 // ToDecisionWithPayloadResult maps application result to HTTP DTO with payload
 func ToDecisionWithPayloadResult(result *appDto.DecisionWithPayloadResult) *controllerdto.DecisionWithPayloadResult {
 	statusStr := string(result.DecisionResult.Status)
+	
+	// Parse InputSchema and OutputSchema from []byte to map
+	var inputSchema map[string]interface{}
+	var outputSchema map[string]interface{}
+	
+	if len(result.InputSchema) > 0 {
+		_ = json.Unmarshal(result.InputSchema, &inputSchema)
+	}
+	if len(result.OutputSchema) > 0 {
+		_ = json.Unmarshal(result.OutputSchema, &outputSchema)
+	}
+	
 	return &controllerdto.DecisionWithPayloadResult{
 		DecisionResult: controllerdto.DecisionResult{
 			ID:            result.DecisionResult.ID,
@@ -126,7 +139,9 @@ func ToDecisionWithPayloadResult(result *appDto.DecisionWithPayloadResult) *cont
 			CreatedAt:     result.DecisionResult.CreatedAt,
 			CacheKey:      result.DecisionResult.CacheKey,
 		},
-		Payload: controllerdto.Base64String(result.Payload),
+		Payload:      controllerdto.Base64String(result.Payload),
+		InputSchema:  inputSchema,
+		OutputSchema: outputSchema,
 	}
 }
 

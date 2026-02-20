@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/event"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/registration"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils"
@@ -22,7 +22,15 @@ import (
 
 // RegistrationHandler xử lý HTTP requests liên quan đến registration
 type RegistrationHandler struct {
-	service       service.RegistrationService // Business logic layer
+	enrollmentUsecase *registration.EnrollmentUsecase
+	checkUserRegisteredClassUsecase *registration.CheckUserRegisteredClassUsecase
+	getClassEnrollmentCountsUsecase *registration.GetClassEnrollmentCountsUsecase
+	getDetailedRegisteredClassesUsecase *registration.GetDetailedRegisteredClassesUsecase
+	getRegisteredClassIDsUsecase *registration.GetRegisteredClassIDsUsecase
+	getRegistrationResultUsecase *registration.GetRegistrationResultUsecase
+	getStudentRegistrationsUsecase *registration.GetStudentRegistrationsUsecase
+	withdrawUsecase *registration.WithdrawUsecase
+	changeClassUsecase *registration.ChangeClassUsecase
 	cookieManager *auth.CookieManager         // Quản lý cookies
 	tokenManager  *auth.TokenManager          // Quản lý JWT tokens
 	eventBus      event.EventBus              // Gửi events tới client (real-time updates)
@@ -78,7 +86,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 
 	// PRE-CHECK: Verify student is not already registered for this class
 	// This must happen synchronously in the handler so we can return error immediately
-	if status, err := rh.service.CheckUserRegisteredClass(ctx, req.ClassId, req.StudentId); err != nil || status != http.StatusOK {
+	if status, err := rh.checkUserRegisteredClassUsecase.Execute(ctx, req.ClassId, req.StudentId); err != nil || status != http.StatusOK {
 		return nil, response.NewConflictError(fmt.Sprintf("student %s already registered class %d", req.StudentId, req.ClassId))
 	}
 
@@ -96,7 +104,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		
 		// Gọi service layer - xử lý 3 phases (Phase 1-3)
 		// Nếu fail ở bất kì phase nào → set error status
-		err := rh.service.Enroll(btx, &req)
+		err := rh.enrollmentUsecase.Execute(btx, &req)
 		if err != nil {
 			ev.RegistrationStatus = "ENROLL_FAILED"
 			ev.Error = err.Error()
@@ -158,7 +166,7 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 		return nil, response.NewValidationError(err.Error())
 	}
 
-	statusCode, err := rh.service.CheckUserRegisteredClass(ctx.Request.Context(), classID, req.StudentID)
+	statusCode, err := rh.checkUserRegisteredClassUsecase.Execute(ctx.Request.Context(), classID, req.StudentID)
 	if err == nil {
 		return nil, response.NewAPIError(http.StatusNotFound, response.ErrResourceNotFound, "user not registered for this class",
 			map[string]any{"class_id": classID, "student_id": req.StudentID})
@@ -174,7 +182,7 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 			CourseID:           classID,
 			RegistrationStatus: "WITHDRAWN",
 		}
-		err := rh.service.Withdraw(btx, classID, req.StudentID)
+		err := rh.withdrawUsecase.Execute(btx, classID, req.StudentID)
 		if err != nil {
 			ev.RegistrationStatus = "WITHDRAW_FAILED"
 			ev.Error = err.Error()
@@ -335,7 +343,7 @@ func (rh *RegistrationHandler) ChangeClass(ctx *gin.Context) (res interface{}, e
 			CourseID:           classID,
 			RegistrationStatus: "CHANGED",
 		}
-		err := rh.service.ChangeClass(btx, classID, req.StudentID, &req)
+		err := rh.changeClassUsecase.Execute(btx, classID, req.StudentID, &req)
 		if err != nil {
 			ev.RegistrationStatus = "CHANGE_FAILED"
 			ev.Error = err.Error()
@@ -382,7 +390,7 @@ func (rh *RegistrationHandler) GetStudentRegisteredClassesInPeriod(ctx *gin.Cont
 	}
 	periodID := int32(periodIDInt64)
 
-	classes, err := rh.service.GetStudentRegisteredClassesInPeriod(ctx.Request.Context(), studentID, periodID)
+	classes, err := rh.getDetailedRegisteredClassesUsecase.Execute(ctx.Request.Context(), studentID, periodID)
 	if err != nil {
 		return nil, response.AsAPIError(err)
 	}
@@ -391,22 +399,33 @@ func (rh *RegistrationHandler) GetStudentRegisteredClassesInPeriod(ctx *gin.Cont
 }
 
 func NewRegistrationHandler(
-	service service.RegistrationService,
+	enrollmentUsecase *registration.EnrollmentUsecase,
+	checkUserRegisteredClassUsecase *registration.CheckUserRegisteredClassUsecase,
+	getClassEnrollmentCountsUsecase *registration.GetClassEnrollmentCountsUsecase,
+	getDetailedRegisteredClassesUsecase *registration.GetDetailedRegisteredClassesUsecase,
+	getRegisteredClassIDsUsecase *registration.GetRegisteredClassIDsUsecase,
+	getRegistrationResultUsecase *registration.GetRegistrationResultUsecase,
+	getStudentRegistrationsUsecase *registration.GetStudentRegistrationsUsecase,
+	withdrawUsecase *registration.WithdrawUsecase,
+	changeClassUsecase *registration.ChangeClassUsecase,
 	cookieManager *auth.CookieManager,
 	tokenManager *auth.TokenManager,
 	eventBus event.EventBus,
 	logger *zap.Logger,
 ) *RegistrationHandler {
 	return &RegistrationHandler{
-		service:       service,
+		enrollmentUsecase: enrollmentUsecase,
+		checkUserRegisteredClassUsecase: checkUserRegisteredClassUsecase,
+		getClassEnrollmentCountsUsecase: getClassEnrollmentCountsUsecase,
+		getDetailedRegisteredClassesUsecase: getDetailedRegisteredClassesUsecase,
+		getRegisteredClassIDsUsecase: getRegisteredClassIDsUsecase,
+		getRegistrationResultUsecase: getRegistrationResultUsecase,
+		getStudentRegistrationsUsecase: getStudentRegistrationsUsecase,
+		withdrawUsecase: withdrawUsecase,
+		changeClassUsecase: changeClassUsecase,
 		cookieManager: cookieManager,
 		tokenManager:  tokenManager,
 		eventBus:      eventBus,
 		logger:        logger,
 	}
-}
-
-// GetService returns the service for demo purposes
-func (rh *RegistrationHandler) GetService() service.RegistrationService {
-	return rh.service
 }

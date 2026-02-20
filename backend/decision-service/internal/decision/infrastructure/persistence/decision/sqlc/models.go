@@ -42,6 +42,8 @@ type DecisionDefinition struct {
 	CreatedBy     string
 	CreatedAt     sql.NullTime
 	Key           sql.NullString
+	InputSchema   json.RawMessage
+	OutputSchema  json.RawMessage
 }
 
 type DecisionRollbackLog struct {

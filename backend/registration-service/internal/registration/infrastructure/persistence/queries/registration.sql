@@ -146,3 +146,41 @@ SELECT
 FROM go_registration
 WHERE student_id = $1 AND period_id = $2
 ORDER BY registration_date DESC;
+
+-- name: BulkCreateRegistrations :many
+INSERT INTO go_registration (
+    student_id,
+    class_id,
+    period_id,
+    course_id,
+    group_class,
+    subject_credits,
+    subject_id,
+    version,
+    registration_status,
+    registration_date
+)
+SELECT
+    unnest(@student_ids::varchar[]),
+    unnest(@class_ids::int[]),
+    unnest(@period_ids::int[]),
+    unnest(@course_ids::int[]),
+    unnest(@group_classes::varchar[]),
+    unnest(@subject_credits::smallint[]),
+    unnest(@subject_ids::varchar[]),
+    0,
+    'success',
+    NOW()
+ON CONFLICT DO NOTHING
+RETURNING
+    registration_id,
+    student_id,
+    class_id,
+    period_id,
+    course_id,
+    group_class,
+    subject_credits,
+    subject_id,
+    version,
+    registration_status,
+    registration_date;

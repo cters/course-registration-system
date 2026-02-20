@@ -7,7 +7,24 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/lib/pq"
 )
+
+const bulkCreateRegistrationLogs = `-- name: BulkCreateRegistrationLogs :exec
+INSERT INTO go_registration_logs (registration_id, action, created_at)
+SELECT unnest($1::int[]), unnest($2::varchar[]), NOW()
+`
+
+type BulkCreateRegistrationLogsParams struct {
+	RegistrationIds []int32
+	Actions         []string
+}
+
+func (q *Queries) BulkCreateRegistrationLogs(ctx context.Context, arg BulkCreateRegistrationLogsParams) error {
+	_, err := q.db.ExecContext(ctx, bulkCreateRegistrationLogs, pq.Array(arg.RegistrationIds), pq.Array(arg.Actions))
+	return err
+}
 
 const createRegistrationLog = `-- name: CreateRegistrationLog :one
 INSERT INTO go_registration_logs (registration_id, action, created_at)

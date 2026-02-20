@@ -22,15 +22,20 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/middleware"
-	regappsvc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/builder"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/enrollment"
+	perioduc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/period"
+	registrationuc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/registration"
+	semesteruc "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/semester"
 	httphandler "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/http"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/schedule"
 	infraCache "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/cache"
 	regevent "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/event"
 	reginfra "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/provider"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
-	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
 )
 
@@ -102,7 +107,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	semesterRepo := reginfra.NewSemesterRepository(dbConn, dbConn)
 	periodRepo := reginfra.NewRegistrationPeriodRepository(dbConn, dbConn)
 	registrationRepo := reginfra.NewRegistrationRepository(dbConn, dbConn)
-	logRepo := reginfra.NewLogRepository(dbConn, dbConn)
+	_ = reginfra.NewLogRepository(dbConn, dbConn)
 
 	mredis, err := miniredis.Run()
 	require.NoError(t, err)
@@ -112,41 +117,49 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	logger, _ := zap.NewDevelopment()
 	defer logger.Sync()
 
-	cfg := setting.Config{
-		SecretKey:     "test-secret",
-		JwtExpiration: 15 * time.Minute,
-		RedisExpire:   15,
-	}
-
 	// Create cache service with course client for gRPC calls
 	cacheService := infraCache.NewCacheService(redisClient, courseClient, periodRepo, semesterRepo, registrationRepo, logger)
-	
-	// Create application services
-	semesterService := regappsvc.NewSemesterService(semesterRepo, cfg, logger, redisClient)
-	periodService := regappsvc.NewRegistrationPeriodService(periodRepo, semesterRepo, cacheService, cfg, logger, redisClient)
 
-	// Create schedule conflict service for hard rule checking
-	// Only create if courseClient is available (for gRPC calls to get schedules)
-	var conflictService *schedule.ConflictService
-	if courseClient != nil {
-		conflictService = schedule.NewConflictServiceL1Only(courseClient)
-	}
+	// Schedule infrastructure
+	scheduleCache := infraCache.NewScheduleCache(infraCache.DefaultCacheConfig(), redisClient)
+	scheduleProvider := provider.NewScheduleProvider(courseClient, scheduleCache)
+	conflictDomainService := schedule.NewConflictService()
 
-	// Create registration service with real gRPC clients
-	// Note: SoftRuleEvaluator is nil (Decision Service integration not needed for tests)
-	registrationService := regappsvc.NewRegistrationService(
-		registrationRepo,
-		logRepo,
-		periodRepo,
-		cfg,
-		logger,
-		redisClient,
-		courseClient, // real gRPC client for course data
-		authClient,   // real gRPC client for student data
-		cacheService,
-		conflictService, // schedule conflict service for hard rule tests
-		nil, // SoftRuleEvaluator - not needed for hard rule tests
+	// Async cache executor
+	asyncExecutor := infraCache.NewAsyncExecutor(100, 2*time.Second, logger)
+
+	// Log channel for async audit logs
+	logChan := make(chan *entity.RegistrationLog, 1000)
+
+	// Build registration usecases
+	snapshotBuilder := builder.NewEnrollmentSnapshotBuilder(registrationRepo, authClient, courseClient, logger)
+	hardEvaluator := enrollment.NewHardRuleEvaluator(logger, scheduleProvider, conflictDomainService)
+
+	enrollmentUsecase := registrationuc.NewEnrollmentUseCase(
+		snapshotBuilder, hardEvaluator, nil, cacheService, asyncExecutor,
+		registrationRepo, logger, authClient, conflictDomainService, logChan,
 	)
+	checkUserRegisteredClassUsecase := registrationuc.NewCheckUserRegisteredClassUseCase(registrationRepo, logger)
+	getClassEnrollmentCountsUsecase := registrationuc.NewGetClassEnrollmentCountsUseCase(registrationRepo, logger)
+	getDetailedRegisteredClassesUsecase := registrationuc.NewGetDetailedRegisteredClassesUseCase(registrationRepo, logger, periodRepo, courseClient)
+	getRegisteredClassIDsUsecase := registrationuc.NewGetRegisteredClassIDsUseCase(registrationRepo, logger)
+	getRegistrationResultUsecase := registrationuc.NewGetRegistrationResultUseCase(registrationRepo, logger)
+	getStudentRegistrationsUsecase := registrationuc.NewGetStudentRegistrationsUseCase(registrationRepo, logger)
+	withdrawUsecase := registrationuc.NewWithdrawUsecase(registrationRepo, cacheService, asyncExecutor, logger, logChan)
+	changeClassUsecase := registrationuc.NewChangeClassUsecase(registrationRepo, cacheService, asyncExecutor, logger, logChan, scheduleProvider)
+
+	// Build semester usecases
+	createSemesterUsecase := semesteruc.NewCreateSemesterUsecase(semesterRepo, logger)
+	listSemestersUsecase := semesteruc.NewListSemestersUsecase(semesterRepo, logger)
+	getSemesterByIDUsecase := semesteruc.NewGetSemesterByIDUsecase(semesterRepo, logger)
+
+	// Build period usecases
+	createPeriodUsecase := perioduc.NewCreateRegistrationPeriodUsecase(periodRepo, semesterRepo, cacheService, logger)
+	getPeriodByIdUsecase := perioduc.NewGetRegistrationPeriodByIdUsecase(cacheService, logger)
+	getPeriodsUsecase := perioduc.NewGetRegistrationPeriodsUsecase(cacheService, logger)
+	openPeriodUsecase := perioduc.NewOpenRegistrationPeriodUsecase(periodRepo, cacheService, logger)
+	closePeriodUsecase := perioduc.NewCloseRegistrationPeriodUsecase(periodRepo, cacheService, logger)
+
 	eventBus := regevent.NewEventBus()
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)
@@ -158,9 +171,23 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	v1 := r.Group("/v1/api")
 
 	// Register handlers
-	semesterHandler := httphandler.NewSemesterHandler(semesterService, cookieMgr, tokenManager)
-	periodHandler := httphandler.NewRegistrationPeriodHandler(periodService, cookieMgr, tokenManager)
-	registrationHandler := httphandler.NewRegistrationHandler(registrationService, cookieMgr, tokenManager, eventBus, logger)
+	semesterHandler := httphandler.NewSemesterHandler(createSemesterUsecase, listSemestersUsecase, getSemesterByIDUsecase, cookieMgr, tokenManager)
+	periodHandler := httphandler.NewRegistrationPeriodHandler(createPeriodUsecase, getPeriodByIdUsecase, getPeriodsUsecase, openPeriodUsecase, closePeriodUsecase, cookieMgr, tokenManager)
+	registrationHandler := httphandler.NewRegistrationHandler(
+		enrollmentUsecase,
+		checkUserRegisteredClassUsecase,
+		getClassEnrollmentCountsUsecase,
+		getDetailedRegisteredClassesUsecase,
+		getRegisteredClassIDsUsecase,
+		getRegistrationResultUsecase,
+		getStudentRegistrationsUsecase,
+		withdrawUsecase,
+		changeClassUsecase,
+		cookieMgr,
+		tokenManager,
+		eventBus,
+		logger,
+	)
 
 	httphandler.RegisterSemesterRoutes(v1, semesterHandler)
 	httphandler.RegisterRegistrationPeriodRoutes(v1, periodHandler)

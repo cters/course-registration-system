@@ -15,7 +15,6 @@ import (
 type DeleteDecisionUseCase struct {
 	unitOfWork   port.UnitOfWork
 	cacheManager port.CacheManager
-	publisher    port.EventPublisher
 	logger       *zap.Logger
 }
 
@@ -23,13 +22,11 @@ type DeleteDecisionUseCase struct {
 func NewDeleteDecisionUseCase(
 	unitOfWork port.UnitOfWork,
 	cacheManager port.CacheManager,
-	publisher port.EventPublisher,
 	logger *zap.Logger,
 ) *DeleteDecisionUseCase {
 	return &DeleteDecisionUseCase{
 		unitOfWork:   unitOfWork,
 		cacheManager: cacheManager,
-		publisher:    publisher,
 		logger:       logger,
 	}
 }
@@ -52,7 +49,7 @@ func (uc *DeleteDecisionUseCase) Execute(ctx context.Context, cmd dto.DeleteDeci
 		return NewNotFoundError(fmt.Sprintf("id:%d", cmd.ID))
 	}
 
-	// 3. Mark for deletion (raises event)
+	// 3. Mark for deletion
 	if err := decision.Delete(cmd.DeletedBy); err != nil {
 		return NewInternalError("failed to mark decision for deletion", err)
 	}
@@ -87,28 +84,10 @@ func (uc *DeleteDecisionUseCase) Execute(ctx context.Context, cmd dto.DeleteDeci
 		uc.logger.Warn("Failed to invalidate cache", zap.Error(err), zap.String("decision", decision.Name()))
 	}
 
-	// 8. Post-commit: Publish domain events
-	uc.publishEventsAfterCommit(decision.UncommittedEvents())
-	decision.ClearUncommittedEvents()
-
 	uc.logger.Info("Decision deleted successfully",
 		zap.String("name", decision.Name()),
 		zap.String("deleted_by", cmd.DeletedBy),
 	)
 
 	return nil
-}
-
-// publishEventsAfterCommit publishes domain events after successful commit
-func (uc *DeleteDecisionUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
-	if len(events) == 0 {
-		return
-	}
-
-	if err := uc.publisher.PublishBatch(events); err != nil {
-		uc.logger.Warn("Failed to publish domain events",
-			zap.Error(err),
-			zap.Int("event_count", len(events)),
-		)
-	}
 }

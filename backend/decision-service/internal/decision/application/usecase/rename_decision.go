@@ -15,7 +15,6 @@ import (
 type RenameDecisionUseCase struct {
 	unitOfWork   port.UnitOfWork
 	cacheManager port.CacheManager
-	publisher    port.EventPublisher
 	logger       *zap.Logger
 }
 
@@ -23,13 +22,11 @@ type RenameDecisionUseCase struct {
 func NewRenameDecisionUseCase(
 	unitOfWork port.UnitOfWork,
 	cacheManager port.CacheManager,
-	publisher port.EventPublisher,
 	logger *zap.Logger,
 ) *RenameDecisionUseCase {
 	return &RenameDecisionUseCase{
 		unitOfWork:   unitOfWork,
 		cacheManager: cacheManager,
-		publisher:    publisher,
 		logger:       logger,
 	}
 }
@@ -92,10 +89,6 @@ func (uc *RenameDecisionUseCase) Execute(ctx context.Context, cmd dto.RenameDeci
 	// 8. Post-commit: Update cache
 	uc.invalidateCacheAfterCommit(decision)
 
-	// 9. Post-commit: Publish domain events
-	uc.publishEventsAfterCommit(decision.UncommittedEvents())
-	decision.ClearUncommittedEvents()
-
 	uc.logger.Info("Decision name edited successfully",
 		zap.String("old_name", oldName),
 		zap.String("new_name", cmd.Name),
@@ -115,18 +108,3 @@ func (uc *RenameDecisionUseCase) invalidateCacheAfterCommit(dec *domainDecision.
 		)
 	}
 }
-
-// publishEventsAfterCommit publishes domain events after successful commit
-func (uc *RenameDecisionUseCase) publishEventsAfterCommit(events []domainDecision.DomainEvent) {
-	if len(events) == 0 {
-		return
-	}
-
-	if err := uc.publisher.PublishBatch(events); err != nil {
-		uc.logger.Warn("Failed to publish domain events",
-			zap.Error(err),
-			zap.Int("event_count", len(events)),
-		)
-	}
-}
-
