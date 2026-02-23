@@ -34,7 +34,7 @@ services:
     build:
       context: ./backend/auth-service
       dockerfile: Dockerfile
-    image: kng1259/crs-auth-service:0.0.1-refactor
+    image: kng1259/crs-auth-service:0.0.1
     container_name: auth_service
     ports:
       - "9091:9091"
@@ -67,7 +67,7 @@ services:
     build:
       context: ./backend/course-service
       dockerfile: Dockerfile
-    image: kng1259/crs-course-service:0.0.1-refactor
+    image: kng1259/crs-course-service:0.0.1
     container_name: course_service
     ports:
       - "9092:9092"
@@ -104,7 +104,7 @@ services:
     build:
       context: ./backend/registration-service
       dockerfile: Dockerfile
-    image: kng1259/crs-registration-service:0.0.1-refactor
+    image: kng1259/crs-registration-service:0.0.1
     container_name: registration_service
     ports:
       - "9093:9093"
@@ -145,7 +145,7 @@ services:
     build:
       context: ./backend/decision-service
       dockerfile: Dockerfile
-    image: kng1259/crs-decision-service:0.0.1-refactor
+    image: kng1259/crs-decision-service:0.0.1
     container_name: decision_service
     ports:
       - "9094:9094"
@@ -154,12 +154,12 @@ services:
       - ./backend/decision-service/.env
     environment:
       - WRITE_DB_HOST=postgres-decision
-      - WRITE_DB_PORT=5435
+      - WRITE_DB_PORT=5432
       - WRITE_DB_USER=decision_user
       - WRITE_DB_PASSWORD=decision_pass
       - WRITE_DB_NAME=decision_db
       - READ_DB_HOST=postgres-decision
-      - READ_DB_PORT=5435
+      - READ_DB_PORT=5432
       - READ_DB_USER=decision_user
       - READ_DB_PASSWORD=decision_pass
       - READ_DB_NAME=decision_db
@@ -240,6 +240,11 @@ services:
       POSTGRES_PASSWORD: decision_pass
       POSTGRES_DB: decision_db
       POSTGRES_INITDB_ARGS: "-c max_connections=100"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U decision_user"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     ports:
       - "5435:5432"
     volumes:
@@ -289,28 +294,28 @@ services:
       - local-networks
 
   postgres-init-auth:
-      image: kng1259/crs-goose:0.0.1-refactor
-      container_name: postgres_init_auth
-      restart: "no"
-      depends_on:
-        postgres-auth:
-          condition: service_healthy
-      command:
-        [
-          "goose",
-          "-dir",
-          "/migrations/auth",
-          "postgres",
-          "host=postgres-auth port=5432 user=auth_user password=auth_pass dbname=auth_db sslmode=disable",
-          "up",
-        ]
-      volumes:
-        - ./backend/auth-service/internal/auth/infrastructure/persistence/schema:/migrations/auth
-      networks:
-        - local-networks
+    image: kng1259/crs-goose:0.0.1
+    container_name: postgres_init_auth
+    restart: "no"
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+    command:
+      [
+        "goose",
+        "-dir",
+        "/migrations/auth",
+        "postgres",
+        "host=postgres-auth port=5432 user=auth_user password=auth_pass dbname=auth_db sslmode=disable",
+        "up",
+      ]
+    volumes:
+      - ./backend/auth-service/internal/auth/infrastructure/persistence/schema:/migrations/auth
+    networks:
+      - local-networks
 
   postgres-init-course:
-    image: kng1259/crs-goose:0.0.1-refactor
+    image: kng1259/crs-goose:0.0.1
     container_name: postgres_init_course
     restart: "no"
     depends_on:
@@ -331,7 +336,7 @@ services:
       - local-networks
 
   postgres-init-registration:
-    image: kng1259/crs-goose:0.0.1-refactor
+    image: kng1259/crs-goose:0.0.1
     container_name: postgres_init_registration
     restart: "no"
     depends_on:
@@ -352,7 +357,7 @@ services:
       - local-networks
 
   postgres-init-decision:
-    image: kng1259/crs-goose:0.0.1-refactor
+    image: kng1259/crs-goose:0.0.1
     container_name: postgres_init_decision
     restart: "no"
     depends_on:
