@@ -1,5 +1,5 @@
 # STEP 1: Build the Go app
-FROM golang:1.24 AS builder
+FROM golang:1.24-alpine AS builder
 WORKDIR /app
 
 COPY go.mod go.sum ./
@@ -7,7 +7,7 @@ RUN go mod download
 
 COPY . .
 RUN go run github.com/swaggo/swag/cmd/swag@latest init -g ./cmd/server/main.go -d . -o ./cmd/swag/docs
-RUN CGO_ENABLED=0 GOOS=linux go build -o main cmd/server/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o main cmd/server/main.go
 
 # STEP 2: Create a minimal image to run the Go app
 FROM gcr.io/distroless/static-debian12:latest
