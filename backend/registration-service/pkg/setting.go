@@ -55,4 +55,5 @@ type Config struct {
 	CourseServiceURL string `mapstructure:"COURSE_SERVICE_URL"`
 	DecisionServiceURL string `mapstructure:"DECISION_SERVICE_URL"`
 	DefaultDecisionID int32 `mapstructure:"DEFAULT_DECISION_ID"`
+	RuleSyncInterval  time.Duration `mapstructure:"RULE_SYNC_INTERVAL"`
 }

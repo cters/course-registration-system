@@ -114,79 +114,106 @@ func (c *ChangeClassUsecase) Execute(ctx context.Context, classID int32, student
 		))
 	}
 
-	// 4b. Not already registered for new class
-	alreadyRegistered, err := c.regisRepo.Exists(ctx, studentID, changeReq.NewClassID)
-	if err != nil {
-		c.logger.Error("ChangeClass: failed to check existing registration",
-			zap.Int32("new_class_id", changeReq.NewClassID),
-			zap.Error(err),
-		)
-		return response.NewInternalServerError(fmt.Errorf("check new class: %w", err))
-	}
-	if alreadyRegistered {
-		return response.NewConflictError("already registered for new class")
-	}
+	// NOTE: Duplicate registration and capacity checks are intentionally omitted here.
+	// The ACID transaction in Phase 5 handles both atomically:
+	//   - UNIQUE constraint rejects duplicate registrations
+	//   - AtomicIncrementRegistrationCount rejects when capacity is full
+	// Pre-checking wastes 2 DB round-trips under high load without adding safety.
 
-	// 4c. Capacity check (preliminary - atomic check in transaction)
-	// TheoryCapacity is TOTAL capacity from course-service, need to compare with current enrollment
-	currentEnrollment, err := c.regisRepo.CountByClass(ctx, changeReq.NewClassID)
-	if err != nil {
-		c.logger.Warn("ChangeClass: failed to get enrollment count, will rely on atomic check in transaction",
-			zap.Int32("new_class_id", changeReq.NewClassID),
-			zap.Error(err),
-		)
-		// Graceful degradation - continue with transaction-level atomic check
-	} else if currentEnrollment >= newClassFacts.TheoryCapacity {
-		return response.NewConflictError("CAPACITY_FULL: new class is full")
-	}
-
-	// 4d. Schedule conflict check (excluding old class being replaced)
+	// 4b. Schedule conflict check (excluding old class being replaced)
 	if err := c.checkChangeClassScheduleConflict(ctx, studentID, reg.PeriodID, classID, changeReq.NewClassID); err != nil {
 		return err
 	}
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 5 — EXECUTE ATOMIC TRANSACTION
+	// PHASE 4b — REDIS SLOT GATE (fast-reject before DB)
+	// Reserve a slot in the NEW class via Redis BEFORE touching the DB.
+	// If Redis says "full" → 409 immediately (no DB round-trip).
+	// If Redis is unavailable → fall through to DB (it has its own capacity check).
 	// ════════════════════════════════════════════════════════════════════════
-	err = c.regisRepo.ChangeClass(ctx, &repository.ChangeClassInput{
-		RegistrationID: reg.RegistrationID,
-		OldClassID:     classID,
-		NewClassID:     changeReq.NewClassID,
-		StudentID:      studentID,
-		OldVersion:     reg.Version,
-		TheoryCapacity: newClassFacts.TheoryCapacity,
-	})
-	if err != nil {
+	newSlotReserved := false
+	if reserveErr := c.cacheService.ReserveSlot(ctx, changeReq.NewClassID, newClassFacts.TheoryCapacity); reserveErr != nil {
+		if errors.Is(reserveErr, service.ErrSlotsFull) {
+			return response.NewConflictError("CAPACITY_FULL: new class is full")
+		}
+		// Redis infrastructure error — proceed to DB as fallback
+		c.logger.Warn("Redis slot gate unavailable for ChangeClass, falling through to DB",
+			zap.Int32("new_class_id", changeReq.NewClassID), zap.Error(reserveErr))
+	} else {
+		newSlotReserved = true
+	}
+
+	// ════════════════════════════════════════════════════════════════════════
+	// PHASE 5 — EXECUTE ATOMIC TRANSACTION (with server-side OCC retry)
+	// Under high concurrency, multiple students may trigger version conflicts.
+	// Retrying server-side (up to 2 extra attempts) avoids pushing retry
+	// burden to the client and reduces perceived latency.
+	// ════════════════════════════════════════════════════════════════════════
+	const maxRetries = 2
+	currentReg := reg
+	var txErr error
+
+	for attempt := 0; attempt <= maxRetries; attempt++ {
+		txErr = c.regisRepo.ChangeClass(ctx, &repository.ChangeClassInput{
+			RegistrationID: currentReg.RegistrationID,
+			OldClassID:     classID,
+			NewClassID:     changeReq.NewClassID,
+			StudentID:      studentID,
+			OldVersion:     currentReg.Version,
+			TheoryCapacity: newClassFacts.TheoryCapacity,
+		})
+		if txErr == nil {
+			break
+		}
+		// Only retry on OCC version conflict
+		if !errors.Is(txErr, domainerrors.ErrOptimisticLock) {
+			break
+		}
+		if attempt < maxRetries {
+			c.logger.Debug("ChangeClass: OCC version conflict, retrying",
+				zap.Int("attempt", attempt+1),
+				zap.Int32("registration_id", currentReg.RegistrationID),
+			)
+			// Re-fetch registration to get latest version
+			currentReg, err = c.regisRepo.FindByStudentIDAndClassID(ctx, classID, studentID)
+			if err != nil || currentReg == nil {
+				txErr = fmt.Errorf("re-fetch after OCC conflict: %w", err)
+				break
+			}
+		}
+	}
+
+	if txErr != nil {
+		// Compensate: release the new-class slot we reserved in Redis
+		if newSlotReserved {
+			_ = c.cacheService.ReleaseSlot(ctx, changeReq.NewClassID)
+		}
+
 		c.logger.Error("ChangeClass: transaction failed",
 			zap.Int32("registration_id", reg.RegistrationID),
 			zap.Int32("old_class_id", classID),
 			zap.Int32("new_class_id", changeReq.NewClassID),
-			zap.Error(err),
+			zap.Error(txErr),
 		)
 
-		// Map domain errors to HTTP responses
-		if errors.Is(err, domainerrors.ErrClassFull) {
+		if errors.Is(txErr, domainerrors.ErrClassFull) {
 			return response.NewConflictError("CAPACITY_FULL: new class is full")
 		}
-		if errors.Is(err, domainerrors.ErrOptimisticLock) {
+		if errors.Is(txErr, domainerrors.ErrOptimisticLock) {
 			return response.NewConflictError("CONCURRENT_MODIFICATION: please retry the operation")
 		}
 
-		return response.NewInternalServerError(fmt.Errorf("change class failed: %w", err))
+		return response.NewInternalServerError(fmt.Errorf("change class failed: %w", txErr))
 	}
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 6 — CACHE SLOT MANAGEMENT (Non-blocking)
+	// PHASE 6 — CACHE SLOT MANAGEMENT (post-commit)
+	// DB transaction succeeded: release the OLD class slot in Redis.
+	// New class slot was already reserved in Phase 4b.
 	// ════════════════════════════════════════════════════════════════════════
-	// Release old class slot in Redis
 	if releaseErr := c.cacheService.ReleaseSlot(ctx, classID); releaseErr != nil {
 		c.logger.Warn("Failed to release slot in cache for old class",
 			zap.Int32("old_class_id", classID), zap.Error(releaseErr))
-	}
-	// Reserve new class slot in Redis
-	if reserveErr := c.cacheService.ReserveSlot(ctx, changeReq.NewClassID, newClassFacts.TheoryCapacity); reserveErr != nil {
-		c.logger.Warn("Failed to reserve slot in cache for new class",
-			zap.Int32("new_class_id", changeReq.NewClassID), zap.Error(reserveErr))
 	}
 
 	// Async cache invalidation - refresh class facts for both old and new class
@@ -256,12 +283,19 @@ func (c *ChangeClassUsecase) checkChangeClassScheduleConflict(ctx context.Contex
 	// 2. Fetch bitsets via infrastructure provider (gRPC + cache)
 	bitsetsMap, err := c.bitsetProvider.GetBitSetByClassIDs(ctx, allClassIDs)
 	if err != nil {
-		c.logger.Warn("ChangeClass: failed to get schedule bitsets, assuming no conflict",
+		// FAIL-CLOSED: Schedule data is unavailable (gRPC to course-service failed).
+		// We reject the change because the DB has no schedule constraints —
+		// allowing it through could result in overlapping classes with no
+		// automatic mechanism to detect or fix the conflict.
+		c.logger.Error("ChangeClass: schedule conflict check BLOCKED — bitset provider unavailable",
+			zap.String("student_id", studentID),
+			zap.Int32("old_class_id", oldClassID),
 			zap.Int32("new_class_id", newClassID),
 			zap.Error(err),
 		)
-		// Graceful degradation - allow if check fails
-		return nil
+		return response.NewServiceUnavailableError(
+			"Schedule conflict check temporarily unavailable, please retry",
+		)
 	}
 
 	// 3. Build existing bitsets slice from map
