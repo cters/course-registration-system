@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
@@ -542,15 +543,22 @@ func (rr *registrationRepository) ChangeClass(ctx context.Context, input *reposi
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// STEP 2: Update registration to new class
+	// STEP 2: Update registration to new class (with OCC version check)
 	// ─────────────────────────────────────────────────────────────────────────
-	_, err = qtx.UpdateRegistrationChangeClass(ctx, sqlc.UpdateRegistrationChangeClassParams{
+	affected, err := qtx.UpdateRegistrationChangeClass(ctx, sqlc.UpdateRegistrationChangeClassParams{
 		RegistrationID:    input.RegistrationID,
 		ClassID:           input.NewClassID,
 		Version:           input.OldVersion,
 	})
 	if err != nil {
+		// sql.ErrNoRows means WHERE version=$3 matched nothing → OCC conflict
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("version mismatch on registration %d: %w", input.RegistrationID, domainerrors.ErrOptimisticLock)
+		}
 		return fmt.Errorf("update registration to new class: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("version mismatch on registration %d: %w", input.RegistrationID, domainerrors.ErrOptimisticLock)
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────

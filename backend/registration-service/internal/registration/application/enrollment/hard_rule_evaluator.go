@@ -61,8 +61,15 @@ func (e *hardRuleEvaluator) checkScheduleConflictInternal(ctx context.Context, s
 	// 2. LẤY DỮ LIỆU TỪ INFRASTRUCTURE (Qua Interface)
 	bitsetsMap, err := e.bitsetProvider.GetBitSetByClassIDs(ctx, allClassIDs)
 	if err != nil {
-		e.logger.Warn("Failed to get bitsets, assuming no conflict", zap.Error(err))
-		return enrollment.NewHardRuleResultPass()
+		// FAIL-CLOSED: schedule data is unavailable (gRPC/cache failure).
+		// We reject the enrollment because the DB has no schedule constraints —
+		e.logger.Error("Schedule conflict check BLOCKED — bitset provider unavailable",
+			zap.Error(err),
+		)
+		return enrollment.NewHardRuleResultFail(enrollment.HardRuleViolation{
+			Rule:    enrollment.HardRuleScheduleConflict,
+			Message: "Schedule conflict check temporarily unavailable, please retry",
+		})
 	}
 
 	// 3. MAP DỮ LIỆU ĐỂ ĐƯA VÀO DOMAIN SERVICE

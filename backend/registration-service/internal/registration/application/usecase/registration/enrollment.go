@@ -59,24 +59,6 @@ func NewEnrollmentUseCase(
 	}
 }
 
-// ENROLLMENT FLOW:
-// ┌─────────────────────────────────────────────────────────────────────────┐
-// │ 1. Build Snapshot (I/O)                                                 │
-// │    └── Fetch all data needed for decision making                        │
-// │                                                                         │
-// │ 2. Evaluate HARD RULES (Pure, Fast, Non-overridable)                   │
-// │    ├── checkPrerequisite() - O(1) bitmask check                        │
-// │    ├── checkScheduleConflict() - overlap detection                      │
-// │    └── FAIL FAST if any hard rule violated                             │
-// │                                                                         │
-// │ 3. Evaluate SOFT RULES (JDM, Policy-based)                             │
-// │    ├── Build DecisionContext                                            │
-// │    ├── Call Decision Service (JDM)                                      │
-// │    └── Return ALLOW / DENY / ALLOW_WITH_WARNING                        │
-// │                                                                         │
-// │ 4. Execute Transaction                                         │
-// └─────────────────────────────────────────────────────────────────────────┘
-
 func (uc *EnrollmentUsecase) Execute(ctx context.Context, req *dto.RegisterClassReq) error {
 	snapshot, err := uc.snapshotBuilder.Build(ctx, req)
 	if err != nil { return err }
@@ -87,11 +69,13 @@ func (uc *EnrollmentUsecase) Execute(ctx context.Context, req *dto.RegisterClass
 	if uc.softRuleEvaluator != nil {
 		softResult, err := uc.softRuleEvaluator.EvaluateSoftRules(ctx, snapshot)
 		if err != nil {
-			uc.logger.Error("Soft rule evaluation failed",
+			uc.logger.Error("Soft rule evaluation failed — fail-closed",
 				zap.String("student_id", snapshot.StudentID),
 				zap.Error(err),
 			)
-			softResult = domainEnrollment.NewSoftRuleResultAllow()
+			return response.NewServiceUnavailableError(
+				"Enrollment policy evaluation is temporarily unavailable, please retry",
+			)
 		}
 		if softResult.IsDenied() {
 			return uc.buildSoftRuleError(softResult)
@@ -101,11 +85,33 @@ func (uc *EnrollmentUsecase) Execute(ctx context.Context, req *dto.RegisterClass
 	return uc.executeEnrollmentTx(ctx, snapshot, req)
 }
 
-// executeEnrollmentTx performs the actual enrollment using a single DB transaction
+// executeEnrollmentTx performs the actual enrollment.
+// Flow: Redis gate (fast reject) → DB transaction → compensate on failure.
 func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *domainEnrollment.EnrollmentSnapshot, req *dto.RegisterClassReq) error {
+	// ── PHASE A: Redis Slot Gate ──────────────────────────────────────────
+	// Try to reserve a slot in Redis BEFORE touching the DB.
+	// If Redis says "full" → reject immediately with 409 (no DB round-trip).
+	// If Redis is unavailable → fall through to DB (it has its own capacity check).
+	slotReserved := false
+	if reserveErr := uc.cacheService.ReserveSlot(ctx, req.ClassId, int32(snapshot.TheoryCapacity)); reserveErr != nil {
+		if errors.Is(reserveErr, service.ErrSlotsFull) {
+			return response.NewConflictError("CAPACITY_FULL: class is full")
+		}
+		// Redis infrastructure error — proceed to DB as fallback
+		uc.logger.Warn("Redis slot gate unavailable, falling through to DB",
+			zap.Int32("class_id", req.ClassId), zap.Error(reserveErr))
+	} else {
+		slotReserved = true
+	}
+
+	// ── PHASE B: DB Transaction ──────────────────────────────────────────
 	// Get period info for transaction input
 	periodInfo, err := uc.cacheService.GetPeriodInfo(ctx, req.PeriodId)
 	if err != nil {
+		// Compensate: release the slot we just reserved
+		if slotReserved {
+			_ = uc.cacheService.ReleaseSlot(ctx, req.ClassId)
+		}
 		return response.NewInternalServerError(fmt.Errorf("get period info: %w", err))
 	}
 
@@ -125,6 +131,11 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 
 	txResult, err := uc.regisRepo.Enroll(ctx, txInput)
 	if err != nil {
+		// Compensate: release the slot we just reserved
+		if slotReserved {
+			_ = uc.cacheService.ReleaseSlot(ctx, req.ClassId)
+		}
+
 		uc.logger.Error(
 			"Enrollment transaction failed",
 			zap.String("student_id", req.StudentId),
@@ -140,12 +151,7 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 		return response.NewInternalServerError(fmt.Errorf("enrollment failed: %w", err))
 	}
 
-	// Success - reserve slot in Redis (fire-and-forget)
-	if reserveErr := uc.cacheService.ReserveSlot(ctx, req.ClassId, int32(snapshot.TheoryCapacity)); reserveErr != nil {
-		uc.logger.Warn("Failed to reserve slot in cache",
-			zap.Int32("class_id", req.ClassId), zap.Error(reserveErr))
-	}
-
+	// ── PHASE C: Post-commit (non-blocking) ──────────────────────────────
 	// Async cache invalidation - refresh class facts so next reads get updated enrollment count
 	uc.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
 		return uc.cacheService.InvalidateClassFact(asyncCtx, req.ClassId)

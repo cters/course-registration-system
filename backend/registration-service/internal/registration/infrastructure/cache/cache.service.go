@@ -15,6 +15,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"go.uber.org/zap"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -38,6 +39,7 @@ type cacheService struct {
 	semesterRepo repository.SemesterRepository
 	regisRepo    repository.RegistrationRepository // Added for slot reservation fallback
 	logger       *zap.Logger
+	slotLoadGroup singleflight.Group // deduplicate cold-cache DB loads per classID
 }
 
 // NewCacheService creates a new cache service
@@ -81,7 +83,9 @@ else
 end
 `)
 
-// ReserveSlot decrements the available slots for a class in Redis
+// ReserveSlot decrements the available slots for a class in Redis.
+// Returns service.ErrSlotsFull when no slots remain (callers should map to 409).
+// Returns other errors for infrastructure failures (Redis down, DB error).
 func (cs *cacheService) ReserveSlot(ctx context.Context, classID int32, capacity int32) error {
 	if cs.redisClient == nil {
 		return fmt.Errorf("redis client not available")
@@ -89,49 +93,43 @@ func (cs *cacheService) ReserveSlot(ctx context.Context, classID int32, capacity
 
 	key := fmt.Sprintf(ClassRemainingSlotsKeyPrefix, classID)
 
-	// Try to reserve using Lua script
+	// Try to reserve using Lua script (atomic DECR if slots > 0)
 	result, err := reserveSlotScript.Run(ctx, cs.redisClient, []string{key}).Int()
 	if err != nil {
 		return fmt.Errorf("redis script failed: %w", err)
 	}
 
 	if result == 1 {
-		return nil // Success
+		return nil // Success — slot reserved
 	}
 
 	if result == 0 {
-		return fmt.Errorf("class is full")
+		return service.ErrSlotsFull // Class is full
 	}
 
-	// Result == -1: Key missing, need to load from DB
-	// Use a lock or just optimistic concurrency?
-	// Since we are in a high concurrency scenario, we should try to load it.
-	// To avoid thundering herd, we could use a distributed lock, but for now let's try simple SETNX.
-	
-	// 1. Get current registration count from DB
-	currentCount, err := cs.regisRepo.CountByClass(ctx, classID)
-	if err != nil {
-		return fmt.Errorf("failed to get registration count from db: %w", err)
+	// Result == -1: Key missing (cold cache).
+	// Use singleflight to dedup concurrent DB loads for the same classID.
+	sfKey := fmt.Sprintf("slot_load:%d", classID)
+	_, sfErr, _ := cs.slotLoadGroup.Do(sfKey, func() (interface{}, error) {
+		currentCount, err := cs.regisRepo.CountByClass(ctx, classID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get registration count from db: %w", err)
+		}
+
+		remaining := capacity - currentCount
+		if remaining < 0 {
+			remaining = 0
+		}
+
+		// SETNX: only set if not exists (another goroutine may have won the race)
+		cs.redisClient.SetNX(ctx, key, remaining, SlotTTL)
+		return nil, nil
+	})
+	if sfErr != nil {
+		return sfErr
 	}
 
-	remaining := capacity - currentCount
-	if remaining < 0 {
-		remaining = 0
-	}
-
-	// 2. Set NX (only if not exists)
-	// We use SETNX to avoid overwriting if someone else just set it
-	_, err = cs.redisClient.SetNX(ctx, key, remaining, SlotTTL).Result()
-	if err != nil {
-		return fmt.Errorf("redis setnx failed: %w", err)
-	}
-
-	// If we successfully set it, or if someone else set it, we retry the reservation
-	// If we set it, we still need to decrement it for OUR request.
-	// But wait, if we set it to `remaining`, does that include our current request? No.
-	// So we need to decrement after setting.
-	
-	// Retry the script
+	// Key is now populated — retry the atomic Lua script
 	result, err = reserveSlotScript.Run(ctx, cs.redisClient, []string{key}).Int()
 	if err != nil {
 		return fmt.Errorf("redis script retry failed: %w", err)
@@ -140,8 +138,8 @@ func (cs *cacheService) ReserveSlot(ctx context.Context, classID int32, capacity
 	if result == 1 {
 		return nil
 	}
-	
-	return fmt.Errorf("class is full")
+
+	return service.ErrSlotsFull
 }
 
 // ReleaseSlot increments the available slots for a class in Redis

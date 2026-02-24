@@ -2,11 +2,14 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 )
+
+var ErrSlotsFull = errors.New("no available slots")
 
 // CacheService handles caching for frequently accessed data
 type CacheService interface {

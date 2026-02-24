@@ -15,10 +15,11 @@ const (
 	ErrInsufficientPerm = "INSUFFICIENT_PERMISSIONS"
 
 	// System & Validation
-	ErrValidationFailed = "VALIDATION_FAILED"
-	ErrResourceNotFound = "RESOURCE_NOT_FOUND"
-	ErrInternalServer   = "INTERNAL_SERVER_ERROR"
-	ErrConflict         = "RESOURCE_CONFLICT"
+	ErrValidationFailed    = "VALIDATION_FAILED"
+	ErrResourceNotFound    = "RESOURCE_NOT_FOUND"
+	ErrInternalServer      = "INTERNAL_SERVER_ERROR"
+	ErrConflict            = "RESOURCE_CONFLICT"
+	ErrServiceUnavailable  = "SERVICE_UNAVAILABLE"
 )
 
 const HeaderRequestID = "X-Request-ID"
@@ -111,6 +112,15 @@ func NewInternalServerError(err error) *APIError {
 		Code:       ErrInternalServer,
 		Message:    "Internal server error",
 		Details:    err,
+	}
+}
+
+func NewServiceUnavailableError(reason string) *APIError {
+	return &APIError{
+		StatusCode: http.StatusServiceUnavailable,
+		Code:       ErrServiceUnavailable,
+		Message:    "Service temporarily unavailable",
+		Details:    reason,
 	}
 }
 
