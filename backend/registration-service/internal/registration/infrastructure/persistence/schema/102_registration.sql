@@ -48,12 +48,13 @@ ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 0;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
-CREATE INDEX IF NOT EXISTS idx_registration_student_period_subject 
-ON go_registration(student_id, period_id, subject_id);
-
 CREATE UNIQUE INDEX idx_unique_active_registration
 ON go_registration(student_id, period_id, subject_id)
-WHERE registration_status IN ('success', 'pending');
+WHERE registration_status = 'success' ;
+
+CREATE UNIQUE INDEX idx_unique_student_class 
+ON go_registration(student_id, class_id) 
+WHERE registration_status = 'success';
 -- +goose StatementEnd
 
 -- +goose StatementBegin
@@ -73,8 +74,7 @@ EXECUTE FUNCTION update_updated_at_column();
 
 -- +goose Down
 -- +goose StatementBegin
-DROP INDEX IF EXISTS idx_registration_version;
-DROP INDEX IF EXISTS idx_registration_student_period_subject;
+DROP INDEX IF EXISTS idx_unique_student_class;
 DROP INDEX IF EXISTS idx_unique_active_registration;
 -- +goose StatementEnd
 
