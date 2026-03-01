@@ -38,7 +38,19 @@ export let options = {
 };
 
 export default function () {
-  const randomStudent = students[exec.scenario.iterationInTest % students.length];
+  // ── Student assignment ────────────────────────────────────────────
+  // Partition students by VU to avoid session rotation collisions.
+  // Each VU "owns" a slice of the student pool and cycles within it
+  // across iterations, so two VUs never login as the same student
+  // simultaneously (which would trigger Redis session rotation → 401).
+  const vuIndex   = __VU - 1;                                     // 0-based
+  const vuCount   = exec.instance.vusActive || 1;
+  const sliceSize = Math.floor(students.length / vuCount) || 1;
+  const sliceStart = vuIndex * sliceSize;
+  const localIter  = exec.scenario.iterationInInstance;           // per-VU counter
+  const studentIdx = sliceStart + (localIter % sliceSize);
+  const randomStudent = students[studentIdx];
+
   const randomStudentPayload = {
     email: randomStudent.user_email,
     password: randomStudent.user_password,
