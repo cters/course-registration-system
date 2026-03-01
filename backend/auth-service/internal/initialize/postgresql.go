@@ -41,13 +41,14 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 
 	// Cấu hình connection pool dựa trên loại connection
 	if isWrite {
-		db.SetMaxIdleConns(cfg.DBWriteMaxIdleConns)    // Ví dụ: 10
-		db.SetMaxOpenConns(cfg.DBWriteMaxOpenConns)    // Ví dụ: 50
+		db.SetMaxIdleConns(cfg.DBWriteMaxOpenConns)    // Match MaxOpenConns
+		db.SetMaxOpenConns(cfg.DBWriteMaxOpenConns)
 	} else {
-		db.SetMaxIdleConns(cfg.DBReadMaxIdleConns)     // Ví dụ: 10
-		db.SetMaxOpenConns(cfg.DBReadMaxOpenConns)     // Ví dụ: 100
+		db.SetMaxIdleConns(cfg.DBReadMaxOpenConns)     // Match MaxOpenConns
+		db.SetMaxOpenConns(cfg.DBReadMaxOpenConns)
 	}
-	db.SetConnMaxLifetime(time.Hour)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	db.SetConnMaxIdleTime(0) // Never close idle connections
 
 	connectionType := "read"
 	if isWrite {

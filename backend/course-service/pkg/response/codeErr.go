@@ -1,11 +1,11 @@
 package response
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
+
+	"github.com/rs/xid"
 )
 
 const (
@@ -144,14 +144,9 @@ func AsAPIError(err error) *APIError {
 
 
 // =====================
-// ID generation (secure)
+// ID generation (fast)
 // =====================
 
-func generateSecureID(nBytes int) string {
-	b := make([]byte, nBytes)
-	if _, err := rand.Read(b); err != nil {
-		// fallback hiếm (không nên xảy ra)
-		return "rnd_fallback"
-	}
-	return hex.EncodeToString(b)
+func generateSecureID() string {
+	return xid.New().String()
 }

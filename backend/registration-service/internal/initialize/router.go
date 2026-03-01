@@ -1,6 +1,7 @@
 package initialize
 
 import (
+	"github.com/gin-contrib/pprof"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/middleware"
@@ -28,14 +29,19 @@ func InitRouter(
 		gin.SetMode(gin.DebugMode)
 		gin.ForceConsoleColor()
 		r = gin.Default()
-	} else {
-		gin.SetMode(gin.ReleaseMode)
-		r = gin.New()
+		} else {
+			gin.SetMode(gin.ReleaseMode)
+			r = gin.New()
+			go func() {
+				debugRouter := gin.Default()
+				pprof.Register(debugRouter)
+				debugRouter.Run(":9090")
+			}()
 	}
 	// middlewares
 	r.Use(middleware.CORS) // cross
-	r.Use(middleware.ValidatorMiddleware())
-	r.Use(middleware.LoggerMiddleware(logger)) // logging
+	// r.Use(middleware.ValidatorMiddleware()) // validation now uses package-level singleton in utils
+	// r.Use(middleware.LoggerMiddleware(logger)) // logging
 
 	// r.Use() // limiter global
 	// r.Use(middlewares.Validator())      // middleware

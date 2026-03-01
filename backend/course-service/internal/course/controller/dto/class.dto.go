@@ -142,16 +142,16 @@ type EnrollmentFactsRes struct {
 	SubjectLevel     int32  `json:"subject_level"`
 
 	// === Student's Passed Subjects (for prerequisite checking) ===
-	PassedSubjectsMask  uint64   `json:"passed_subjects_mask"`
+	PassedSubjectsMask  []uint64 `json:"passed_subjects_mask"`
 	PassedSubjectIDs    []string `json:"passed_subject_ids"`
 	TotalCreditsEarned  float64  `json:"total_credits_earned"`
 
 	// === Subject's Prerequisite Requirements ===
-	SubjectBitmaskIndex int32  `json:"subject_bitmask_index"`
-	RequiredMask        uint64 `json:"required_mask"`
-	ParallelMask        uint64 `json:"parallel_mask"`
-	RecommendedMask     uint64 `json:"recommended_mask"`
+	SubjectBitmaskIndex int32    `json:"subject_bitmask_index"`
+	RequiredMask        []uint64 `json:"required_mask"`
+	ParallelMask        []uint64 `json:"parallel_mask"`
+	RecommendedMask     []uint64 `json:"recommended_mask"`
 
 	// === Registering Subjects Mask (for parallel prerequisite checking) ===
-	RegisteringSubjectsMask uint64 `json:"registering_subjects_mask"`
+	RegisteringSubjectsMask []uint64 `json:"registering_subjects_mask"`
 }

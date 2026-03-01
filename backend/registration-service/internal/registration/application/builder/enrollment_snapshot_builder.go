@@ -7,7 +7,7 @@ import (
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/enrollment"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
@@ -16,7 +16,7 @@ import (
 )
 
 type EnrollmentSnapshotBuilder struct {
-    regisRepo    repository.RegistrationRepository
+    cacheService service.CacheService
     authClient   auth.AuthServiceClient
     courseClient course.CourseServiceClient
     logger       *zap.Logger
@@ -44,7 +44,7 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 	// This is needed as input for GetEnrollmentFacts
 	// ════════════════════════════════════════════════════════════════════════
 	// b.logger.Debug("Phase 1a: Fetching existing registrations from DB")
-	existingRegs, err := b.regisRepo.FindByStudentIDAndPeriodID(ctx, req.StudentId, req.PeriodId)
+	existingRegs, err := b.cacheService.GetStudentRegistrations(ctx, req.StudentId, req.PeriodId)
 	if err != nil {
 		b.logger.Error("Phase 1a FAILED: FindByStudentIDAndPeriodID failed",
 			zap.String("student_id", req.StudentId),
@@ -67,14 +67,16 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 	// PHASE 1b: Parallel fetch external services (now we have existingClassIDs)
 	// ════════════════════════════════════════════════════════════════════════
 	// b.logger.Debug("Phase 1b: Starting parallel fetch from Auth & Course services")
-	g, gCtx := errgroup.WithContext(ctx)
+	// Use plain errgroup (no WithContext) to avoid context cancellation cascade:
+	// if one goroutine fails, the others can still finish their work.
+	var g errgroup.Group
 
 	// Fetch student facts from Auth Service (gRPC)
 	g.Go(func() error {
 		// b.logger.Debug("Phase 1b-Auth: Fetching from Auth Service",
 		// 	zap.String("student_id", req.StudentId),
 		// )
-		resp, fetchErr := b.authClient.GetStudentEnrollmentFacts(gCtx, &auth.GetStudentEnrollmentFactsRequest{
+		resp, fetchErr := b.authClient.GetStudentEnrollmentFacts(ctx, &auth.GetStudentEnrollmentFactsRequest{
 			StudentId: req.StudentId,
 		})
 		if fetchErr != nil {
@@ -99,7 +101,7 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 		// 	zap.Int32("class_id", req.ClassId),
 		// 	zap.Int("existing_class_count", len(existingClassIDs)),
 		// )
-		resp, fetchErr := b.courseClient.GetEnrollmentFacts(gCtx, &course.GetEnrollmentFactsRequest{
+		resp, fetchErr := b.courseClient.GetEnrollmentFacts(ctx, &course.GetEnrollmentFactsRequest{
 			StudentId:        req.StudentId,
 			ClassId:          req.ClassId,
 			ExistingClassIds: existingClassIDs, // Pass existing registrations for RegisteringSubjectsMask
@@ -190,13 +192,13 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 }
 
 func NewEnrollmentSnapshotBuilder(
-	regisRepo repository.RegistrationRepository,
+	cacheService service.CacheService,
 	authClient auth.AuthServiceClient,
 	courseClient course.CourseServiceClient,
 	logger *zap.Logger,
 ) *EnrollmentSnapshotBuilder {
 	return &EnrollmentSnapshotBuilder{
-		regisRepo:    regisRepo,
+		cacheService: cacheService,
 		authClient:   authClient,
 		courseClient: courseClient,
 		logger:       logger,

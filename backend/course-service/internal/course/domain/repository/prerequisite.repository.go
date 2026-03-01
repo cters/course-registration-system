@@ -18,8 +18,8 @@ type PrerequisiteRepository interface {
 // SubjectPrerequisiteMasks contains precomputed bitmasks for prerequisite checking
 type SubjectPrerequisiteMasks struct {
 	SubjectID       string
-	BitmaskIndex    int16  // This subject's index (0-63)
-	RequiredMask    uint64 // Bitmask of required (tiên quyết) subjects
-	ParallelMask    uint64 // Bitmask of corequisite (song hành) subjects
-	RecommendedMask uint64 // Bitmask of recommended subjects
+	BitmaskIndex    int16    // This subject's bit position
+	RequiredMask    []uint64 // Dynamic bitmask of required (tiên quyết) subjects
+	ParallelMask    []uint64 // Dynamic bitmask of corequisite (song hành) subjects
+	RecommendedMask []uint64 // Dynamic bitmask of recommended subjects
 }

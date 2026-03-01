@@ -2,11 +2,14 @@
 -- +goose StatementBegin
 
 -- Add bitmask_index column to go_subject for O(1) prerequisite checking
--- This index (0-63) is used to create bitmasks for fast prerequisite evaluation
+-- This index is used to create dynamic bitmasks for fast prerequisite evaluation
 -- 
 -- STRATEGY: Only assign bitmask_index to subjects that are REFERENCED as prerequisites
 -- With 100 subjects and ~27 requiring prerequisites, typically only ~20-30 subjects
--- are actually REFERENCED as prerequisites → single uint64 is sufficient!
+-- are actually REFERENCED as prerequisites.
+-- 
+-- No upper limit: indexes grow beyond 63 when needed. The application uses
+-- []uint64 (dynamic bitset) so any number of prerequisite subjects is supported.
 --
 -- Example:
 --   Subject A requires: X, Y (tiên quyết)
@@ -37,18 +40,13 @@ BEGIN
         GROUP BY p.prerequisite_id
         ORDER BY COUNT(*) DESC, p.prerequisite_id  -- Most referenced first
     LOOP
-        IF current_index < 64 THEN
-            UPDATE go_subject 
-            SET bitmask_index = current_index 
-            WHERE subject_id = subject_rec.subject_id;
-            current_index := current_index + 1;
-            
-            RAISE NOTICE 'Assigned bitmask_index % to subject % (referenced % times)', 
-                current_index - 1, subject_rec.subject_id, subject_rec.ref_count;
-        ELSE
-            RAISE WARNING 'Exceeded 64 prerequisite subjects! Subject % not indexed.', 
-                subject_rec.subject_id;
-        END IF;
+        UPDATE go_subject 
+        SET bitmask_index = current_index 
+        WHERE subject_id = subject_rec.subject_id;
+        current_index := current_index + 1;
+        
+        RAISE NOTICE 'Assigned bitmask_index % to subject % (referenced % times)', 
+            current_index - 1, subject_rec.subject_id, subject_rec.ref_count;
     END LOOP;
     
     RAISE NOTICE 'Total subjects with bitmask_index: %', current_index;

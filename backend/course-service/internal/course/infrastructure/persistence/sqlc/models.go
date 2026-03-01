@@ -100,4 +100,5 @@ type GoSubject struct {
 	SubjectRequiredAccumulatedCreditRatio string
 	SubjectForeignLanguageRequired        bool
 	SubjectNote                           sql.NullString
+	BitmaskIndex                          sql.NullInt16
 }

@@ -2,10 +2,10 @@ package ruleengine
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 )
 
 type RuleEvaluator struct {
@@ -125,12 +125,12 @@ func (d *DecisionResult) GetStringSlice(field string) []string {
 		return arr
 	default:
 		// Try JSON unmarshal as fallback
-		raw, err := json.Marshal(v)
+		raw, err := serialization.JSON.Marshal(v)
 		if err != nil {
 			return nil
 		}
 		var strs []string
-		if json.Unmarshal(raw, &strs) == nil {
+		if serialization.JSON.Unmarshal(raw, &strs) == nil {
 			return strs
 		}
 		return nil

@@ -7,6 +7,7 @@ import (
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils/bitmask"
 )
 
 type prerequisiteRepository struct {
@@ -101,15 +102,14 @@ ORDER BY p.prerequisite_type, s.bitmask_index
 			return nil, fmt.Errorf("failed to scan prerequisite: %w", err)
 		}
 
-		if bitmaskIndex >= 0 && bitmaskIndex < 64 {
-			mask := uint64(1) << uint(bitmaskIndex)
+		if bitmaskIndex >= 0 {
 			switch prereqType {
 			case "prerequisite":
-				result.RequiredMask |= mask
+				result.RequiredMask = bitmask.Set(result.RequiredMask, int(bitmaskIndex))
 			case "corequisite":
-				result.ParallelMask |= mask
+				result.ParallelMask = bitmask.Set(result.ParallelMask, int(bitmaskIndex))
 			case "recommended":
-				result.RecommendedMask |= mask
+				result.RecommendedMask = bitmask.Set(result.RecommendedMask, int(bitmaskIndex))
 			}
 		}
 	}

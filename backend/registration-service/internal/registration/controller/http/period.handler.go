@@ -4,7 +4,6 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/period"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
@@ -127,13 +126,10 @@ func (rr *RegistrationPeriodHandler) CreateRegistrationPeriod(ctx *gin.Context) 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
-	validation, exists := ctx.Get("validation")
-	if exists {
-		if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
-			return nil, apiErr
-		}
+	if apiErr := utils.ValidateStruct(req); apiErr != nil {
+		return nil, apiErr
 	}
-	
+
 	p, err := rr.createPeriodUsecase.Execute(ctx.Request.Context(), &req)
 	if err != nil {
 		return nil, response.AsAPIError(err)

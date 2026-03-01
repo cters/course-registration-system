@@ -11,9 +11,10 @@ import (
 var _ port.RuleCache = (*InMemoryRuleCache)(nil)
 
 type InMemoryRuleCache struct {
-	mu     sync.RWMutex
-	items  map[string]json.RawMessage
-	loaded atomic.Bool // true after rules have been loaded (gRPC or JSON file)
+	mu       sync.RWMutex
+	items    map[string]json.RawMessage
+	loaded   atomic.Bool // true after rules have been loaded (gRPC or JSON file)
+	onUpdate func()      // optional callback invoked after ReplaceAll (e.g. invalidate Decision cache)
 }
 
 // NewInMemoryRuleCache creates a new empty rule cache.
@@ -21,6 +22,11 @@ func NewInMemoryRuleCache() *InMemoryRuleCache {
 	return &InMemoryRuleCache{
 		items: make(map[string]json.RawMessage),
 	}
+}
+
+// SetOnUpdate registers a callback invoked after ReplaceAll.
+func (c *InMemoryRuleCache) SetOnUpdate(fn func()) {
+	c.onUpdate = fn
 }
 
 func (c *InMemoryRuleCache) Get(decisionKey string) (json.RawMessage, bool) {
@@ -48,6 +54,9 @@ func (c *InMemoryRuleCache) ReplaceAll(newItems map[string]json.RawMessage) {
 	c.mu.Lock()
 	c.items = newItems
 	c.mu.Unlock()
+	if c.onUpdate != nil {
+		c.onUpdate()
+	}
 }
 
 // IsLoaded returns true if rules have been successfully loaded into the cache.

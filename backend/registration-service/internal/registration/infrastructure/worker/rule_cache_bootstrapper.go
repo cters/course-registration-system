@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 	decision "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/decision"
 	"go.uber.org/zap"
 )
@@ -207,7 +208,7 @@ func (b *RuleCacheBootstrapper) saveToFile(rules map[string]json.RawMessage) err
 		return fmt.Errorf("create directory %q: %w", dir, err)
 	}
 
-	data, err := json.MarshalIndent(rules, "", "  ")
+	data, err := serialization.JSON.MarshalIndent(rules, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal rules: %w", err)
 	}
@@ -237,7 +238,7 @@ func (b *RuleCacheBootstrapper) loadFromFile() (map[string]json.RawMessage, erro
 	}
 
 	var rules map[string]json.RawMessage
-	if err := json.Unmarshal(data, &rules); err != nil {
+	if err := serialization.JSON.Unmarshal(data, &rules); err != nil {
 		return nil, fmt.Errorf("unmarshal cache file: %w", err)
 	}
 

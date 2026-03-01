@@ -37,6 +37,11 @@ type CacheService interface {
 
 	InvalidateSemesterInfo(ctx context.Context, semesterID int32) error
 
+
+	GetStudentRegistrations(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error)
+
+	InvalidateStudentRegistrations(ctx context.Context, studentID string, periodID int32) error
+
 	ReserveSlot(ctx context.Context, classID int32, capacity int32) error
 
 	ReleaseSlot(ctx context.Context, classID int32) error

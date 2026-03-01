@@ -2,15 +2,15 @@ package http
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator"
 	"go.uber.org/zap"
+
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/event"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/registration"
@@ -77,11 +77,8 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 	}
 	
 	// Validate struct field theo rules (e.g., ClassID > 0, StudentID not empty)
-	validation, exists := ctx.Get("validation")
-	if exists {
-		if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
-			return nil, apiErr
-		}
+	if apiErr := utils.ValidateStruct(req); apiErr != nil {
+		return nil, apiErr
 	}
 
 	// PRE-CHECK: Verify student is not already registered for this class
@@ -283,7 +280,7 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 			// Reset timeout when event arrives
 			timeout.Reset(30 * time.Minute)
 			
-			data, _ := json.Marshal(event)
+			data, _ := serialization.JSON.Marshal(event)
 			_, _ = fmt.Fprintf(w, "event: registration\ndata: %s\n\n", data)
 			flusher.Flush()
 			
@@ -328,11 +325,8 @@ func (rh *RegistrationHandler) ChangeClass(ctx *gin.Context) (res interface{}, e
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
-	validation, exists := ctx.Get("validation")
-	if exists {
-		if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
-			return nil, apiErr
-		}
+	if apiErr := utils.ValidateStruct(req); apiErr != nil {
+		return nil, apiErr
 	}
 
 	go func(classID, userID int32) {

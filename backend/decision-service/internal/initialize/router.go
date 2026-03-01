@@ -34,8 +34,8 @@ func InitRouter(
 	}
 	// middlewares
 	r.Use(middleware.CORS) // cross
-	r.Use(middleware.ValidatorMiddleware())
-	r.Use(middleware.LoggerMiddleware(logger)) // logging
+	// r.Use(middleware.ValidatorMiddleware())
+	// r.Use(middleware.LoggerMiddleware(logger)) // logging
 
 	// r.Use() // limiter global
 	// r.Use(middlewares.Validator())      // middleware

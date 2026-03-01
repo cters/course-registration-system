@@ -73,6 +73,7 @@ func (w *WithdrawUsecase) Execute(ctx context.Context, classID int32, studentID 
 
 	// Async cache invalidation - refresh class facts so next reads get updated enrollment count
 	w.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
+		_ = w.cacheService.InvalidateStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
 		return w.cacheService.InvalidateClassFact(asyncCtx, classID)
 	})
 

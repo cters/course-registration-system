@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/enrollment"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/ruleengine"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 	"go.uber.org/zap"
 )
 
@@ -104,7 +104,7 @@ func (e *LocalSoftRuleEvaluator) parseResult(result *ruleengine.DecisionResult) 
 
 // marshalInput converts input to JSON (for debugging/logging).
 func marshalInput(input map[string]interface{}) string {
-	b, err := json.Marshal(input)
+	b, err := serialization.JSON.Marshal(input)
 	if err != nil {
 		return fmt.Sprintf("<marshal error: %v>", err)
 	}

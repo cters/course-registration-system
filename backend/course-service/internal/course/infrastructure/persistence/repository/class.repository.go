@@ -10,6 +10,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/sqlc"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils/bitmask"
 )
 
 type classRepository struct {
@@ -360,7 +361,7 @@ func NewClassRepository(writeDB *sql.DB, readDB *sql.DB) repository.ClassReposit
 func (cr *classRepository) GetSubjectsBitmaskByClassIDs(ctx context.Context, classIDs []int32) (*repository.SubjectsMaskResult, error) {
 	if len(classIDs) == 0 {
 		return &repository.SubjectsMaskResult{
-			SubjectsMask: 0,
+			SubjectsMask: nil,
 			SubjectIDs:   []string{},
 		}, nil
 	}
@@ -380,7 +381,7 @@ ORDER BY s.bitmask_index
 	defer rows.Close()
 
 	result := &repository.SubjectsMaskResult{
-		SubjectsMask: 0,
+		SubjectsMask: nil,
 		SubjectIDs:   make([]string, 0),
 	}
 
@@ -391,8 +392,8 @@ ORDER BY s.bitmask_index
 			return nil, fmt.Errorf("failed to scan subject: %w", err)
 		}
 
-		if bitmaskIndex >= 0 && bitmaskIndex < 64 {
-			result.SubjectsMask |= uint64(1) << uint(bitmaskIndex)
+		if bitmaskIndex >= 0 {
+			result.SubjectsMask = bitmask.Set(bitmask.Mask(result.SubjectsMask), int(bitmaskIndex))
 			result.SubjectIDs = append(result.SubjectIDs, subjectID)
 		}
 	}

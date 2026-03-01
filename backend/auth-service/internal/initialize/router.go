@@ -24,14 +24,19 @@ func InitRouter(
 		gin.SetMode(gin.DebugMode)
 		gin.ForceConsoleColor()
 		r = gin.Default()
+		// go func() {
+		// 	debugRouter := gin.Default()
+		// 	pprof.Register(debugRouter)
+		// 	debugRouter.Run(":9090")
+		// }()
 	} else {
 		gin.SetMode(gin.ReleaseMode)
 		r = gin.New()
 	}
 	// middlewares
 	r.Use(middleware.CORS) // cross
-	r.Use(middleware.ValidatorMiddleware())
-	r.Use(middleware.LoggerMiddleware(logger)) // logging
+	// r.Use(middleware.ValidatorMiddleware()) // validation now uses package-level singleton in utils
+	// r.Use(middleware.LoggerMiddleware(logger)) // logging
 
 	// r.Use() // limiter global
 	// r.Use(middlewares.Validator())      // middleware

@@ -334,7 +334,7 @@ func (s *CourseServer) GetSubjectPrerequisiteMask(ctx context.Context, req *cour
 func (s *CourseServer) GetSubjectsMaskByClassIDs(ctx context.Context, req *course.GetSubjectsMaskByClassIDsRequest) (*course.GetSubjectsMaskByClassIDsResponse, error) {
 	if len(req.ClassIds) == 0 {
 		return &course.GetSubjectsMaskByClassIDsResponse{
-			SubjectsMask: 0,
+			SubjectsMask: nil,
 		}, nil
 	}
 

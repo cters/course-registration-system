@@ -7,6 +7,7 @@ package sqlc
 
 import (
 	"context"
+	"database/sql"
 )
 
 const checkSubjectExist = `-- name: CheckSubjectExist :one
@@ -21,7 +22,7 @@ func (q *Queries) CheckSubjectExist(ctx context.Context, subjectID string) (int6
 }
 
 const getAllSubject = `-- name: GetAllSubject :many
-SELECT subject_id, subject_title, subject_credit, subject_graduation_type, subject_type, subject_level, subject_required_accumulated_credit_ratio, subject_foreign_language_required, subject_note FROM go_subject
+SELECT subject_id, subject_title, subject_credit, subject_graduation_type, subject_type, subject_level, subject_required_accumulated_credit_ratio, subject_foreign_language_required, subject_note, bitmask_index FROM go_subject
 `
 
 func (q *Queries) GetAllSubject(ctx context.Context) ([]GoSubject, error) {
@@ -43,6 +44,7 @@ func (q *Queries) GetAllSubject(ctx context.Context) ([]GoSubject, error) {
 			&i.SubjectRequiredAccumulatedCreditRatio,
 			&i.SubjectForeignLanguageRequired,
 			&i.SubjectNote,
+			&i.BitmaskIndex,
 		); err != nil {
 			return nil, err
 		}
@@ -58,7 +60,7 @@ func (q *Queries) GetAllSubject(ctx context.Context) ([]GoSubject, error) {
 }
 
 const getSubjectById = `-- name: GetSubjectById :one
-SELECT subject_id, subject_title, subject_credit, subject_graduation_type, subject_type, subject_level, subject_required_accumulated_credit_ratio, subject_foreign_language_required, subject_note FROM go_subject WHERE subject_id = $1
+SELECT subject_id, subject_title, subject_credit, subject_graduation_type, subject_type, subject_level, subject_required_accumulated_credit_ratio, subject_foreign_language_required, subject_note, bitmask_index FROM go_subject WHERE subject_id = $1
 `
 
 func (q *Queries) GetSubjectById(ctx context.Context, subjectID string) (GoSubject, error) {
@@ -74,32 +76,37 @@ func (q *Queries) GetSubjectById(ctx context.Context, subjectID string) (GoSubje
 		&i.SubjectRequiredAccumulatedCreditRatio,
 		&i.SubjectForeignLanguageRequired,
 		&i.SubjectNote,
+		&i.BitmaskIndex,
 	)
 	return i, err
 }
 
 const searchSubjectsByCode = `-- name: SearchSubjectsByCode :many
-SELECT subject_id, subject_title, subject_credit, subject_graduation_type, subject_type, subject_level, subject_required_accumulated_credit_ratio, subject_foreign_language_required, subject_note FROM go_subject WHERE subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
+SELECT subject_id, subject_title, subject_credit, subject_note FROM go_subject 
+WHERE subject_id ILIKE '%' || CAST($1 AS TEXT) || '%'
+    OR subject_title ILIKE '%' || CAST($1 AS TEXT) || '%'
 `
 
-func (q *Queries) SearchSubjectsByCode(ctx context.Context, dollar_1 string) ([]GoSubject, error) {
+type SearchSubjectsByCodeRow struct {
+	SubjectID     string
+	SubjectTitle  string
+	SubjectCredit int16
+	SubjectNote   sql.NullString
+}
+
+func (q *Queries) SearchSubjectsByCode(ctx context.Context, dollar_1 string) ([]SearchSubjectsByCodeRow, error) {
 	rows, err := q.db.QueryContext(ctx, searchSubjectsByCode, dollar_1)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GoSubject
+	var items []SearchSubjectsByCodeRow
 	for rows.Next() {
-		var i GoSubject
+		var i SearchSubjectsByCodeRow
 		if err := rows.Scan(
 			&i.SubjectID,
 			&i.SubjectTitle,
 			&i.SubjectCredit,
-			&i.SubjectGraduationType,
-			&i.SubjectType,
-			&i.SubjectLevel,
-			&i.SubjectRequiredAccumulatedCreditRatio,
-			&i.SubjectForeignLanguageRequired,
 			&i.SubjectNote,
 		); err != nil {
 			return nil, err

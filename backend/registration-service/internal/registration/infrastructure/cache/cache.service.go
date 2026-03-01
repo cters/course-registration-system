@@ -3,11 +3,11 @@ package cache
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/redis/go-redis/v9"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
@@ -17,6 +17,9 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/sync/singleflight"
 )
+
+// jsonAPI is a drop-in replacement for encoding/json using jsoniter (2-3x faster).
+var jsonAPI = serialization.JSON
 
 const (
 	// Cache key prefixes (co-located with the service that uses them)
@@ -179,7 +182,7 @@ func (cs *cacheService) GetClassFact(ctx context.Context, classID int32) (*cours
 	if err == nil {
 		// Cache hit
 		var classFact course.GetClassFactResponse
-		if err := json.Unmarshal([]byte(cachedData), &classFact); err != nil {
+		if err := jsonAPI.Unmarshal([]byte(cachedData), &classFact); err != nil {
 			cs.logger.Warn(
 				"Failed to unmarshal cached class fact",
 				zap.Int32("class_id", classID),
@@ -205,7 +208,7 @@ func (cs *cacheService) GetClassFact(ctx context.Context, classID int32) (*cours
 	}
 
 	// Store in cache with TTL
-	data, err := json.Marshal(classFact)
+	data, err := jsonAPI.Marshal(classFact)
 	if err != nil {
 		cs.logger.Warn(
 			"Failed to marshal class fact for caching",
@@ -257,6 +260,70 @@ func (cs *cacheService) InvalidateClassFact(ctx context.Context, classID int32) 
 	return nil
 }
 
+func (cs *cacheService) GetStudentRegistrations(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error) {
+	if cs.redisClient == nil {
+		return cs.regisRepo.FindByStudentIDAndPeriodID(ctx, studentID, periodID)
+	}
+
+	cacheKey := BuildStudentRegsKey(studentID, periodID)
+
+	// ── Cache hit ────────────────────────────────────────────────────────
+	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Bytes()
+	if err == nil {
+		// Check NOT_FOUND sentinel
+		if string(cachedData) == NotFoundSentinel {
+			return []*entity.Registration{}, nil
+		}
+
+		var regs []*entity.Registration
+		if unmarshalErr := jsonAPI.Unmarshal(cachedData, &regs); unmarshalErr == nil {
+			return regs, nil
+		} else {
+			// Unmarshal failed — fall through to DB
+			cs.logger.Warn("Failed to unmarshal cached student registrations",
+				zap.String("student_id", studentID),
+				zap.Int32("period_id", periodID),
+				zap.Error(unmarshalErr),
+			)
+		}
+	} else {
+		LogCacheError(cs.logger, "GetStudentRegistrations", err)
+	}
+
+	// ── Cache miss / error → DB fallback ─────────────────────────────────
+	regs, err := cs.regisRepo.FindByStudentIDAndPeriodID(ctx, studentID, periodID)
+	if err != nil {
+		return nil, err
+	}
+
+	// ── Async write-back ─────────────────────────────────────────────────
+	go func() {
+		writeCtx := context.Background()
+		var data []byte
+		if len(regs) == 0 {
+			data = []byte(NotFoundSentinel)
+		} else {
+			var marshalErr error
+			data, marshalErr = jsonAPI.Marshal(regs)
+			if marshalErr != nil {
+				return
+			}
+		}
+		_ = cs.redisClient.Set(writeCtx, cacheKey, data, StudentRegsTTL).Err()
+	}()
+
+	return regs, nil
+}
+
+// InvalidateStudentRegistrations removes the cached registrations for a student+period.
+func (cs *cacheService) InvalidateStudentRegistrations(ctx context.Context, studentID string, periodID int32) error {
+	if cs.redisClient == nil {
+		return nil
+	}
+	cacheKey := BuildStudentRegsKey(studentID, periodID)
+	return cs.redisClient.Del(ctx, cacheKey).Err()
+}
+
 func (cs *cacheService) GetRegistrationPeriodById(ctx context.Context, periodID int32) (*dto.RegistrationPeriodsRes, error) {
 	if cs.redisClient == nil {
 		cs.logger.Warn("Redis client not available, fetching from repository directly")
@@ -269,7 +336,7 @@ func (cs *cacheService) GetRegistrationPeriodById(ctx context.Context, periodID 
 	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
 	if err == nil {
 		var dtoRes dto.RegistrationPeriodsRes
-		if err := json.Unmarshal([]byte(cachedData), &dtoRes); err == nil {
+		if err := jsonAPI.Unmarshal([]byte(cachedData), &dtoRes); err == nil {
 			return &dtoRes, nil
 		}
 
@@ -292,7 +359,7 @@ func (cs *cacheService) GetRegistrationPeriodById(ctx context.Context, periodID 
 		return nil, err
 	}
 
-	data, err := json.Marshal(dtoRes)
+	data, err := jsonAPI.Marshal(dtoRes)
 	if err != nil {
 		cs.logger.Warn(
 			"Failed to marshal registration period DTO for caching",
@@ -333,7 +400,7 @@ func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*ent
 	if err == nil {
 		// Cache hit
 		var periodInfo entity.RegistrationPeriods
-		if err := json.Unmarshal([]byte(cachedData), &periodInfo); err != nil {
+		if err := jsonAPI.Unmarshal([]byte(cachedData), &periodInfo); err != nil {
 			cs.logger.Warn(
 				"Failed to unmarshal cached period info",
 				zap.Int32("period_id", periodID),
@@ -363,7 +430,7 @@ func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*ent
 	}
 
 	// Store in cache with TTL
-	data, err := json.Marshal(periodInfo)
+	data, err := jsonAPI.Marshal(periodInfo)
 	if err != nil {
 		cs.logger.Warn(
 			"Failed to marshal period info for caching",
@@ -430,7 +497,7 @@ func (cs *cacheService) GetSemesterInfo(ctx context.Context, semesterID int32) (
 	if err == nil {
 		// Cache hit
 		var semester entity.Semester
-		if err := json.Unmarshal([]byte(cachedData), &semester); err != nil {
+		if err := jsonAPI.Unmarshal([]byte(cachedData), &semester); err != nil {
 			cs.logger.Warn(
 				"Failed to unmarshal cached semester info",
 				zap.Int32("semester_id", semesterID),
@@ -460,7 +527,7 @@ func (cs *cacheService) GetSemesterInfo(ctx context.Context, semesterID int32) (
 	}
 
 	// Store in cache with TTL
-	data, err := json.Marshal(semester)
+	data, err := jsonAPI.Marshal(semester)
 	if err != nil {
 		cs.logger.Warn(
 			"Failed to marshal semester info for caching",
@@ -566,7 +633,7 @@ func (cs *cacheService) GetRegistrationPeriods(ctx context.Context, isActive *bo
 	if err == nil {
 		// Cache hit - unmarshal cached DTOs directly (no conversion needed)
 		var periodDTOs []*dto.RegistrationPeriodsRes
-		if err := json.Unmarshal([]byte(cachedData), &periodDTOs); err != nil {
+		if err := jsonAPI.Unmarshal([]byte(cachedData), &periodDTOs); err != nil {
 			cs.logger.Warn(
 				"Failed to unmarshal cached registration periods",
 				zap.Error(err),
@@ -606,7 +673,7 @@ func (cs *cacheService) GetRegistrationPeriods(ctx context.Context, isActive *bo
 	}
 
 	// Cache the converted DTOs
-	data, err := json.Marshal(periodDTOs)
+	data, err := jsonAPI.Marshal(periodDTOs)
 	if err != nil {
 		cs.logger.Warn(
 			"Failed to marshal registration periods DTOs for caching",
@@ -671,7 +738,7 @@ func (cs *cacheService) GetRegistrationPeriodsFiltered(ctx context.Context, filt
 		if err == nil {
 			// Cache hit - unmarshal and return
 			var result dto.PaginatedRegistrationPeriodsRes
-			if err := json.Unmarshal([]byte(cachedData), &result); err != nil {
+			if err := jsonAPI.Unmarshal([]byte(cachedData), &result); err != nil {
 				cs.logger.Warn(
 					"Failed to unmarshal cached registration periods filtered",
 					zap.String("key", cacheKey),
@@ -737,7 +804,7 @@ func (cs *cacheService) GetRegistrationPeriodsFiltered(ctx context.Context, filt
 
 	// Cache the result if Redis is available
 	if cs.redisClient != nil {
-		data, err := json.Marshal(result)
+		data, err := jsonAPI.Marshal(result)
 		if err != nil {
 			cs.logger.Warn(
 				"Failed to marshal registration periods filtered for caching",

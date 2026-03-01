@@ -5,7 +5,19 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	jsoniter "github.com/json-iterator/go"
 )
+
+var json = jsoniter.ConfigCompatibleWithStandardLibrary
+
+func writeJSON(c *gin.Context, statusCode int, v interface{}) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+	c.Data(statusCode, "application/json; charset=utf-8", b)
+}
 
 
 var (
@@ -80,7 +92,7 @@ func newMetadata(c *gin.Context) *Metadata {
 func SuccessResponse[T any](c *gin.Context, statusCode int, data T) {
 	md := newMetadata(c)
 	c.Header(HeaderRequestID, md.RequestID)
-	c.JSON(statusCode, StandardResponse[T]{
+	writeJSON(c, statusCode, StandardResponse[T]{
 		Success:  true,
 		Data:     data,
 		Metadata: md,
@@ -112,7 +124,7 @@ func ErrorResponse(c *gin.Context, apiErr *APIError) {
 	apiErr.RequestID = md.RequestID
 
 	c.Header(HeaderRequestID, md.RequestID)
-	c.JSON(apiErr.StatusCode, StandardResponse[interface{}]{
+	writeJSON(c, apiErr.StatusCode, StandardResponse[interface{}]{
 		Success:  false,
 		Error:    apiErr,
 		Metadata: md,

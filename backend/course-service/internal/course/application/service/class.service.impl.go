@@ -21,6 +21,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/proto/gen/registration"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils/bitmask"
 	"go.uber.org/zap"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
@@ -1011,32 +1012,32 @@ func (s *sClassService) GetSubjectsMaskByClassIDs(ctx context.Context, classIDs 
 //
 // Performance: 4x reduction in gRPC round trips + cache reduces DB load
 func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string, classID int32, existingClassIDs []int32) (*dto.EnrollmentFactsRes, error) {
-	s.logger.Debug("GetEnrollmentFacts START",
-		zap.String("student_id", studentID),
-		zap.Int32("class_id", classID),
-		zap.Int("existing_class_count", len(existingClassIDs)),
-	)
+	// s.logger.Debug("GetEnrollmentFacts START",
+	// 	zap.String("student_id", studentID),
+	// 	zap.Int32("class_id", classID),
+	// 	zap.Int("existing_class_count", len(existingClassIDs)),
+	// )
 	
 	var (
 		classFact              *entity.ClassFact
-		passedMask             uint64
+		passedMask             []uint64
 		passedIDs              []string
 		totalCredits           float64
 		prereqMasks            *repo.SubjectPrerequisiteMasks
-		registeringSubjectsMask uint64
+		registeringSubjectsMask []uint64
 	)
 
-	// Use original context for sequential operations after goroutines
-	origCtx := ctx
-	g, gCtx := errgroup.WithContext(ctx)
+	// Use plain errgroup (no WithContext) to avoid context cancellation cascade:
+	// if one goroutine fails, the others can still finish their work.
+	var g errgroup.Group
 
 	// Goroutine 1: Get class facts with caching (1h TTL)
 	g.Go(func() error {
-		s.logger.Debug("GetEnrollmentFacts.Goroutine1: Starting getClassFactCached",
-			zap.Int32("class_id", classID),
-		)
+		// s.logger.Debug("GetEnrollmentFacts.Goroutine1: Starting getClassFactCached",
+		// 	zap.Int32("class_id", classID),
+		// )
 		var err error
-		classFact, err = s.getClassFactCached(gCtx, classID)
+		classFact, err = s.getClassFactCached(ctx, classID)
 		if err != nil {
 			s.logger.Error("GetEnrollmentFacts.Goroutine1 FAILED",
 				zap.Int32("class_id", classID),
@@ -1044,21 +1045,21 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 			)
 			return fmt.Errorf("get class fact: %w", err)
 		}
-		s.logger.Debug("GetEnrollmentFacts.Goroutine1 SUCCESS",
-			zap.Int32("class_id", classID),
-			zap.String("subject_id", classFact.SubjectID),
-			zap.Int16("subject_credits", classFact.SubjectCredits),
-		)
+		// s.logger.Debug("GetEnrollmentFacts.Goroutine1 SUCCESS",
+		// 	zap.Int32("class_id", classID),
+		// 	zap.String("subject_id", classFact.SubjectID),
+		// 	zap.Int16("subject_credits", classFact.SubjectCredits),
+		// )
 		return nil
 	})
 
 	// Goroutine 2: Get student's passed subjects mask with caching (5min TTL)
 	g.Go(func() error {
-		s.logger.Debug("GetEnrollmentFacts.Goroutine2: Starting getStudentPassedMaskCached",
-			zap.String("student_id", studentID),
-		)
+		// s.logger.Debug("GetEnrollmentFacts.Goroutine2: Starting getStudentPassedMaskCached",
+		// 	zap.String("student_id", studentID),
+		// )
 		var err error
-		passedMask, passedIDs, totalCredits, err = s.getStudentPassedMaskCached(gCtx, studentID)
+		passedMask, passedIDs, totalCredits, err = s.getStudentPassedMaskCached(ctx, studentID)
 		if err != nil {
 			s.logger.Error("GetEnrollmentFacts.Goroutine2 FAILED",
 				zap.String("student_id", studentID),
@@ -1066,25 +1067,25 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 			)
 			return fmt.Errorf("get student passed subjects: %w", err)
 		}
-		s.logger.Debug("GetEnrollmentFacts.Goroutine2 SUCCESS",
-			zap.String("student_id", studentID),
-			zap.Uint64("passed_mask", passedMask),
-			zap.Int("passed_count", len(passedIDs)),
-			zap.Float64("total_credits", totalCredits),
-		)
+		// s.logger.Debug("GetEnrollmentFacts.Goroutine2 SUCCESS",
+		// 	zap.String("student_id", studentID),
+		// 	zap.Int("passed_mask_words", len(passedMask)),
+		// 	zap.Int("passed_count", len(passedIDs)),
+		// 	zap.Float64("total_credits", totalCredits),
+		// )
 		return nil
 	})
 
 	// Goroutine 3: Get registering subjects mask (NO CACHE - depends on current enrollment)
 	g.Go(func() error {
-		s.logger.Debug("GetEnrollmentFacts.Goroutine3: Starting GetSubjectsBitmaskByClassIDs",
-			zap.Int("existing_class_count", len(existingClassIDs)),
-		)
+		// s.logger.Debug("GetEnrollmentFacts.Goroutine3: Starting GetSubjectsBitmaskByClassIDs",
+		// 	zap.Int("existing_class_count", len(existingClassIDs)),
+		// )
 		if len(existingClassIDs) == 0 {
-			s.logger.Debug("GetEnrollmentFacts.Goroutine3: No existing classes, returning zero mask")
+			// s.logger.Debug("GetEnrollmentFacts.Goroutine3: No existing classes, returning zero mask")
 			return nil
 		}
-		result, err := s.classRepo.GetSubjectsBitmaskByClassIDs(gCtx, existingClassIDs)
+		result, err := s.classRepo.GetSubjectsBitmaskByClassIDs(ctx, existingClassIDs)
 		if err != nil {
 			// Non-fatal: log warning and continue with zero mask
 			s.logger.Warn("GetEnrollmentFacts.Goroutine3 FAILED: GetSubjectsBitmaskByClassIDs failed, using zero mask",
@@ -1094,10 +1095,10 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 			return nil
 		}
 		registeringSubjectsMask = result.SubjectsMask
-		s.logger.Debug("GetEnrollmentFacts.Goroutine3 SUCCESS",
-			zap.Int("class_count", len(existingClassIDs)),
-			zap.Uint64("registering_mask", registeringSubjectsMask),
-		)
+		// s.logger.Debug("GetEnrollmentFacts.Goroutine3 SUCCESS",
+		// 	zap.Int("class_count", len(existingClassIDs)),
+		// 	zap.Int("registering_mask_words", len(registeringSubjectsMask)),
+		// )
 		return nil
 	})
 
@@ -1114,10 +1115,10 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 	}
 
 	// Get subject prerequisite masks with caching (24h TTL)
-	s.logger.Debug("GetEnrollmentFacts: Starting getSubjectPrereqMaskCached",
-		zap.String("subject_id", classFact.SubjectID),
-	)
-	prereqMasks, err := s.getSubjectPrereqMaskCached(origCtx, classFact.SubjectID)
+	// s.logger.Debug("GetEnrollmentFacts: Starting getSubjectPrereqMaskCached",
+	// 	zap.String("subject_id", classFact.SubjectID),
+	// )
+	prereqMasks, err := s.getSubjectPrereqMaskCached(ctx, classFact.SubjectID)
 	if err != nil {
 		// If no prerequisites, return empty masks
 		if errors.Is(err, sql.ErrNoRows) {
@@ -1127,22 +1128,22 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 			prereqMasks = &repo.SubjectPrerequisiteMasks{
 				SubjectID:       classFact.SubjectID,
 				BitmaskIndex:    0,
-				RequiredMask:    0,
-				ParallelMask:    0,
-				RecommendedMask: 0,
+				RequiredMask:    nil,
+				ParallelMask:    nil,
+				RecommendedMask: nil,
 			}
 		} else if err == context.Canceled || err == context.DeadlineExceeded {
 			// Client disconnected or deadline exceeded - log at DEBUG level
-			s.logger.Debug("GetEnrollmentFacts: Context canceled/deadline exceeded, returning empty masks",
-				zap.String("subject_id", classFact.SubjectID),
-			)
+			// s.logger.Debug("GetEnrollmentFacts: Context canceled/deadline exceeded, returning empty masks",
+			// 	zap.String("subject_id", classFact.SubjectID),
+			// )
 			// Return empty masks to allow graceful degradation
 			prereqMasks = &repo.SubjectPrerequisiteMasks{
 				SubjectID:       classFact.SubjectID,
 				BitmaskIndex:    0,
-				RequiredMask:    0,
-				ParallelMask:    0,
-				RecommendedMask: 0,
+				RequiredMask:    nil,
+				ParallelMask:    nil,
+				RecommendedMask: nil,
 			}
 		} else {
 			s.logger.Error("GetEnrollmentFacts: getSubjectPrereqMaskCached FAILED",
@@ -1153,15 +1154,15 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 		}
 	}
 
-	s.logger.Debug("GetEnrollmentFacts SUCCESS",
-		zap.String("subject_id", classFact.SubjectID),
-		zap.Int32("class_id", classID),
-		zap.String("student_id", studentID),
-		zap.Uint64("required_mask", prereqMasks.RequiredMask),
-		zap.Uint64("parallel_mask", prereqMasks.ParallelMask),
-		zap.Uint64("passed_mask", passedMask),
-		zap.Uint64("registering_mask", registeringSubjectsMask),
-	)
+	// s.logger.Debug("GetEnrollmentFacts SUCCESS",
+	// 	zap.String("subject_id", classFact.SubjectID),
+	// 	zap.Int32("class_id", classID),
+	// 	zap.String("student_id", studentID),
+	// 	zap.Int("required_mask_words", len(prereqMasks.RequiredMask)),
+	// 	zap.Int("parallel_mask_words", len(prereqMasks.ParallelMask)),
+	// 	zap.Int("passed_mask_words", len(passedMask)),
+	// 	zap.Int("registering_mask_words", len(registeringSubjectsMask)),
+	// )
 
 	return &dto.EnrollmentFactsRes{
 		// Class facts
@@ -1201,10 +1202,10 @@ func (s *sClassService) getClassFactCached(ctx context.Context, classID int32) (
 		// Cache hit - decode
 		var cached cache.CacheableClassFact
 		if err := serialization.JSON.NewDecoder(bytes.NewReader(cachedData)).Decode(&cached); err == nil {
-			s.logger.Debug("getClassFactCached CACHE HIT",
-				zap.Int32("class_id", classID),
-				zap.String("subject_id", cached.SubjectID),
-			)
+			// s.logger.Debug("getClassFactCached CACHE HIT",
+			// 	zap.Int32("class_id", classID),
+			// 	zap.String("subject_id", cached.SubjectID),
+			// )
 			return &entity.ClassFact{
 				ClassID:          cached.ClassID,
 				TheoryCapacity:   cached.TheoryCapacity,
@@ -1215,7 +1216,7 @@ func (s *sClassService) getClassFactCached(ctx context.Context, classID int32) (
 			}, nil
 		}
 		// Corrupted cache entry - delete and fetch from DB
-		s.logger.Warn("Corrupted ClassFact cache, refetching", zap.Int32("class_id", classID))
+		// s.logger.Warn("Corrupted ClassFact cache, refetching", zap.Int32("class_id", classID))
 		_ = s.redisClient.Del(ctx, cacheKey).Err()
 	} else if err != redis.Nil {
 		// Only log non-context-canceled errors as warnings
@@ -1224,54 +1225,62 @@ func (s *sClassService) getClassFactCached(ctx context.Context, classID int32) (
 		}
 	}
 
-	// Cache miss - fetch from DB
-	s.logger.Debug("getClassFactCached CACHE MISS, fetching from DB",
-		zap.Int32("class_id", classID),
-	)
-	classFact, err := s.classRepo.GetClassFact(ctx, classID)
+	// Cache miss - use singleflight to prevent thundering herd on same classID
+	// s.logger.Debug("getClassFactCached CACHE MISS, fetching from DB via singleflight",
+	// 	zap.Int32("class_id", classID),
+	// )
+	sfKey := fmt.Sprintf("classfact:%d", classID)
+	result, err, _ := s.singleflight.Do(sfKey, func() (interface{}, error) {
+		classFact, err := s.classRepo.GetClassFact(ctx, classID)
+		if err != nil {
+			s.logger.Error("getClassFactCached: GetClassFact FAILED",
+				zap.Int32("class_id", classID),
+				zap.Error(err),
+			)
+			return nil, err
+		}
+
+		// s.logger.Debug("getClassFactCached: DB FETCH SUCCESS",
+		// 	zap.Int32("class_id", classID),
+		// 	zap.String("subject_id", classFact.SubjectID),
+		// )
+
+		// Cache async (fire-and-forget)
+		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+			cacheModel := cache.CacheableClassFact{
+				ClassID:          classFact.ClassID,
+				TheoryCapacity:   classFact.TheoryCapacity,
+				PracticeCapacity: classFact.PracticeCapacity,
+				SubjectID:        classFact.SubjectID,
+				SubjectCredits:   classFact.SubjectCredits,
+				SubjectLevel:     classFact.SubjectLevel,
+			}
+			
+			var buf bytes.Buffer
+			if err := serialization.JSON.NewEncoder(&buf).Encode(cacheModel); err != nil {
+				s.logger.Warn("Failed to encode ClassFact for cache", zap.Error(err))
+				return nil
+			}
+			
+			if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.ClassFactTTL).Err(); err != nil {
+				s.logger.Warn("Failed to cache ClassFact", zap.Error(err))
+			}
+			return nil
+		})
+
+		return classFact, nil
+	})
 	if err != nil {
-		s.logger.Error("getClassFactCached: GetClassFact FAILED",
-			zap.Int32("class_id", classID),
-			zap.Error(err),
-		)
 		return nil, err
 	}
 
-	s.logger.Debug("getClassFactCached: DB FETCH SUCCESS",
-		zap.Int32("class_id", classID),
-		zap.String("subject_id", classFact.SubjectID),
-	)
-
-	// Cache async (fire-and-forget)
-	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-		cacheModel := cache.CacheableClassFact{
-			ClassID:          classFact.ClassID,
-			TheoryCapacity:   classFact.TheoryCapacity,
-			PracticeCapacity: classFact.PracticeCapacity,
-			SubjectID:        classFact.SubjectID,
-			SubjectCredits:   classFact.SubjectCredits,
-			SubjectLevel:     classFact.SubjectLevel,
-		}
-		
-		var buf bytes.Buffer
-		if err := serialization.JSON.NewEncoder(&buf).Encode(cacheModel); err != nil {
-			s.logger.Warn("Failed to encode ClassFact for cache", zap.Error(err))
-			return nil
-		}
-		
-		if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.ClassFactTTL).Err(); err != nil {
-			s.logger.Warn("Failed to cache ClassFact", zap.Error(err))
-		}
-		return nil
-	})
-
-	return classFact, nil
+	return result.(*entity.ClassFact), nil
 }
 
 // getStudentPassedMaskCached retrieves student's passed subjects from cache or DB
 // Cache Key: student:passed:{student_id}
 // TTL: 5 minutes (changes after grades finalized)
-func (s *sClassService) getStudentPassedMaskCached(ctx context.Context, studentID string) (uint64, []string, float64, error) {
+func (s *sClassService) getStudentPassedMaskCached(ctx context.Context, studentID string) ([]uint64, []string, float64, error) {
 	cacheKey := cache.BuildStudentPassedMaskKey(studentID)
 	
 	// Try cache first
@@ -1280,15 +1289,15 @@ func (s *sClassService) getStudentPassedMaskCached(ctx context.Context, studentI
 		// Cache hit - decode
 		var cached cache.CacheableStudentPassedMask
 		if err := serialization.JSON.NewDecoder(bytes.NewReader(cachedData)).Decode(&cached); err == nil {
-			s.logger.Debug("getStudentPassedMaskCached CACHE HIT",
-				zap.String("student_id", studentID),
-				zap.Int("passed_count", len(cached.PassedSubjectIDs)),
-				zap.Float64("total_credits", cached.TotalCreditsEarned),
-			)
+			// s.logger.Debug("getStudentPassedMaskCached CACHE HIT",
+			// 	zap.String("student_id", studentID),
+			// 	zap.Int("passed_count", len(cached.PassedSubjectIDs)),
+			// 	zap.Float64("total_credits", cached.TotalCreditsEarned),
+			// )
 			return cached.PassedSubjectsMask, cached.PassedSubjectIDs, cached.TotalCreditsEarned, nil
 		}
 		// Corrupted cache entry - delete and fetch from DB
-		s.logger.Warn("Corrupted StudentPassedMask cache, refetching", zap.String("student_id", studentID))
+		// s.logger.Warn("Corrupted StudentPassedMask cache, refetching", zap.String("student_id", studentID))
 		_ = s.redisClient.Del(ctx, cacheKey).Err()
 	} else if err != redis.Nil {
 		// Only log non-context-canceled errors as warnings
@@ -1297,59 +1306,77 @@ func (s *sClassService) getStudentPassedMaskCached(ctx context.Context, studentI
 		}
 	}
 
-	// Cache miss - fetch from DB
-	s.logger.Debug("getStudentPassedMaskCached CACHE MISS, fetching from DB",
-		zap.String("student_id", studentID),
-	)
-	passedSubjects, err := s.studentCourseTermRepo.GetStudentPassedSubjectsWithBitmaskIndex(ctx, studentID)
-	if err != nil {
-		s.logger.Error("getStudentPassedMaskCached: GetStudentPassedSubjectsWithBitmaskIndex FAILED",
-			zap.String("student_id", studentID),
-			zap.Error(err),
-		)
-		return 0, nil, 0, err
+	// Cache miss - use singleflight to prevent thundering herd on same studentID
+	// s.logger.Debug("getStudentPassedMaskCached CACHE MISS, fetching from DB via singleflight",
+	// 	zap.String("student_id", studentID),
+	// )
+	type studentPassedResult struct {
+		mask         []uint64
+		ids          []string
+		totalCredits float64
 	}
-
-	// Compute bitmask
-	var passedMask uint64
-	var totalCredits float64
-	passedIDs := make([]string, 0, len(passedSubjects))
-	for _, subject := range passedSubjects {
-		if subject.BitmaskIndex >= 0 && subject.BitmaskIndex < 64 {
-			passedMask |= uint64(1) << uint(subject.BitmaskIndex)
-			passedIDs = append(passedIDs, subject.SubjectID)
-			totalCredits += subject.Credits
+	sfKey := fmt.Sprintf("student-passed:%s", studentID)
+	result, err, _ := s.singleflight.Do(sfKey, func() (interface{}, error) {
+		passedSubjects, err := s.studentCourseTermRepo.GetStudentPassedSubjectsWithBitmaskIndex(ctx, studentID)
+		if err != nil {
+			s.logger.Error("getStudentPassedMaskCached: GetStudentPassedSubjectsWithBitmaskIndex FAILED",
+				zap.String("student_id", studentID),
+				zap.Error(err),
+			)
+			return nil, err
 		}
-	}
 
-	s.logger.Debug("getStudentPassedMaskCached: DB FETCH SUCCESS",
-		zap.String("student_id", studentID),
-		zap.Int("passed_count", len(passedIDs)),
-		zap.Float64("total_credits", totalCredits),
-	)
-
-	// Cache async (fire-and-forget)
-	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-		cacheModel := cache.CacheableStudentPassedMask{
-			StudentID:          studentID,
-			PassedSubjectsMask: passedMask,
-			PassedSubjectIDs:   passedIDs,
-			TotalCreditsEarned: totalCredits,
+		// Compute dynamic bitmask
+		var passedMask bitmask.Mask
+		var totalCredits float64
+		passedIDs := make([]string, 0, len(passedSubjects))
+		for _, subject := range passedSubjects {
+			if subject.BitmaskIndex >= 0 {
+				passedMask = bitmask.Set(passedMask, int(subject.BitmaskIndex))
+				passedIDs = append(passedIDs, subject.SubjectID)
+				totalCredits += subject.Credits
+			}
 		}
-		
-		var buf bytes.Buffer
-		if err := serialization.JSON.NewEncoder(&buf).Encode(cacheModel); err != nil {
-			s.logger.Warn("Failed to encode StudentPassedMask for cache", zap.Error(err))
+
+		// s.logger.Debug("getStudentPassedMaskCached: DB FETCH SUCCESS",
+		// 	zap.String("student_id", studentID),
+		// 	zap.Int("passed_count", len(passedIDs)),
+		// 	zap.Float64("total_credits", totalCredits),
+		// )
+
+		// Cache async (fire-and-forget)
+		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+			cacheModel := cache.CacheableStudentPassedMask{
+				StudentID:          studentID,
+				PassedSubjectsMask: passedMask,
+				PassedSubjectIDs:   passedIDs,
+				TotalCreditsEarned: totalCredits,
+			}
+			
+			var buf bytes.Buffer
+			if err := serialization.JSON.NewEncoder(&buf).Encode(cacheModel); err != nil {
+				s.logger.Warn("Failed to encode StudentPassedMask for cache", zap.Error(err))
+				return nil
+			}
+			
+			if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.StudentPassedMaskTTL).Err(); err != nil {
+				s.logger.Warn("Failed to cache StudentPassedMask", zap.Error(err))
+			}
 			return nil
-		}
-		
-		if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.StudentPassedMaskTTL).Err(); err != nil {
-			s.logger.Warn("Failed to cache StudentPassedMask", zap.Error(err))
-		}
-		return nil
-	})
+		})
 
-	return passedMask, passedIDs, totalCredits, nil
+		return &studentPassedResult{
+			mask:         passedMask,
+			ids:          passedIDs,
+			totalCredits: totalCredits,
+		}, nil
+	})
+	if err != nil {
+		return nil, nil, 0, err
+	}
+
+	r := result.(*studentPassedResult)
+	return r.mask, r.ids, r.totalCredits, nil
 }
 
 // getSubjectPrereqMaskCached retrieves subject prerequisites from cache or DB
@@ -1364,11 +1391,11 @@ func (s *sClassService) getSubjectPrereqMaskCached(ctx context.Context, subjectI
 		// Cache hit - decode
 		var cached cache.CacheableSubjectPrereqMask
 		if err := serialization.JSON.NewDecoder(bytes.NewReader(cachedData)).Decode(&cached); err == nil {
-			s.logger.Debug("getSubjectPrereqMaskCached CACHE HIT",
-				zap.String("subject_id", subjectID),
-				zap.Uint64("required_mask", cached.RequiredMask),
-				zap.Uint64("parallel_mask", cached.ParallelMask),
-			)
+			// s.logger.Debug("getSubjectPrereqMaskCached CACHE HIT",
+			// 	zap.String("subject_id", subjectID),
+			// 	zap.Int("required_mask_words", len(cached.RequiredMask)),
+			// 	zap.Int("parallel_mask_words", len(cached.ParallelMask)),
+			// )
 			return &repo.SubjectPrerequisiteMasks{
 				SubjectID:       cached.SubjectID,
 				BitmaskIndex:    cached.BitmaskIndex,
@@ -1385,9 +1412,9 @@ func (s *sClassService) getSubjectPrereqMaskCached(ctx context.Context, subjectI
 	}
 
 	// Cache miss - fetch from DB
-	s.logger.Debug("getSubjectPrereqMaskCached CACHE MISS, fetching from DB",
-		zap.String("subject_id", subjectID),
-	)
+	// s.logger.Debug("getSubjectPrereqMaskCached CACHE MISS, fetching from DB",
+	// 	zap.String("subject_id", subjectID),
+	// )
 	prereqMasks, err := s.prerequisiteRepo.GetSubjectPrerequisiteMasks(ctx, subjectID)
 	if err != nil {
 		// Check if it's context canceled (expected when client disconnects)
@@ -1404,11 +1431,11 @@ func (s *sClassService) getSubjectPrereqMaskCached(ctx context.Context, subjectI
 		return nil, err
 	}
 
-	s.logger.Debug("getSubjectPrereqMaskCached: DB FETCH SUCCESS",
-		zap.String("subject_id", subjectID),
-		zap.Uint64("required_mask", prereqMasks.RequiredMask),
-		zap.Uint64("parallel_mask", prereqMasks.ParallelMask),
-	)
+	// s.logger.Debug("getSubjectPrereqMaskCached: DB FETCH SUCCESS",
+	// 	zap.String("subject_id", subjectID),
+	// 	zap.Int("required_mask_words", len(prereqMasks.RequiredMask)),
+	// 	zap.Int("parallel_mask_words", len(prereqMasks.ParallelMask)),
+	// )
 
 	// Cache async (fire-and-forget)
 	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {

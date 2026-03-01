@@ -54,10 +54,10 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 	}
 
 	// Configure connection pool
-	db.SetMaxIdleConns(maxIdle)
+	db.SetMaxIdleConns(maxOpen) // Match MaxOpenConns to keep all connections alive
 	db.SetMaxOpenConns(maxOpen)
-	db.SetConnMaxLifetime(45*time.Minute)
-	db.SetConnMaxIdleTime(10*time.Minute)
+	db.SetConnMaxLifetime(30*time.Minute)
+	db.SetConnMaxIdleTime(0) // Never close idle connections (pool manages lifecycle via MaxLifetime)
 
 	if isWrite {
 		logger.Info("Write database connection established successfully.")

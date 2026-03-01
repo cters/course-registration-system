@@ -8,8 +8,11 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 )
 
-func ValidateStruct(data interface{}, validate *validator.Validate) *response.APIError{
+var validate = validator.New()
+
+func ValidateStruct(data interface{}) *response.APIError{
 	err := validate.Struct(data)
+
 	if err == nil {
 		return nil
 	}

@@ -6,6 +6,7 @@ import (
 	"net"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/application/service"
@@ -41,6 +42,27 @@ func InitializeGRPCServer(
 	classDomainService := domainService.NewClassDomainService()
 	// scheduleRepo := repository.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
 
+	subjectSearchCache := cache.NewSearchSubjectCache()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		subjects, err := subjectRepo.GetAllSubjects(ctx)
+		if err != nil {
+			logger.Error("[search-cache] Failed to load subjects for warm-up", zap.Error(err))
+			return
+		}
+		rawData := make([]cache.SearchSubject, 0, len(subjects))
+		for _, s := range subjects {
+			rawData = append(rawData, cache.SearchSubject{
+				SubjectID:    s.SubjectID,
+				SubjectTitle: s.SubjectTitle,
+				SubjectCredit: int(s.SubjectCredit),
+			})
+		}
+		subjectSearchCache.LoadData(rawData)
+		logger.Info("[search-cache] Subject trigram index ready", zap.Int("subjects", len(rawData)))
+	}()
+
 	courseInfo := service.CourseInfoImpl(
 		courseRepo,
 		cacheExecutor,
@@ -48,6 +70,7 @@ func InitializeGRPCServer(
 		config,
 		logger,
 		redisClient,
+		subjectSearchCache,
 	)
 
 	// Initialize Auth Client

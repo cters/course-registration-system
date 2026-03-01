@@ -1,24 +1,70 @@
-// Package ruleengine provides a minimal Zen Engine wrapper for local JDM evaluation.
-// It wraps github.com/gorules/zen-go to execute decision payloads in-process
-// without any network calls.
 package ruleengine
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"sync"
+	"sync/atomic"
+
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 
 	zen "github.com/gorules/zen-go"
 )
 
+// decisionCache holds an immutable snapshot of cached Decision objects.
+// Swapped atomically so Evaluate never races with InvalidateCache.
+type decisionCache struct {
+	mu    sync.Mutex
+	items map[string]zen.Decision
+}
+
 type ZenEngine struct {
 	engine zen.Engine
+	cache  atomic.Pointer[decisionCache] // swapped atomically on invalidation
 }
 
 func NewZenEngine() *ZenEngine {
-	return &ZenEngine{
+	z := &ZenEngine{
 		engine: zen.NewEngine(zen.EngineConfig{}),
 	}
+	z.cache.Store(&decisionCache{items: make(map[string]zen.Decision)})
+	return z
+}
+
+// payloadKey returns a cache key for the given payload.
+func payloadKey(payload []byte) string {
+	h := sha256.Sum256(payload)
+	return string(h[:])
+}
+
+// getOrCreateDecision returns a cached Decision or creates (and caches) a new one.
+// The Decision object is safe for concurrent Evaluate calls (const pointer in C).
+func (z *ZenEngine) getOrCreateDecision(payload []byte) (zen.Decision, error) {
+	key := payloadKey(payload)
+	c := z.cache.Load()
+
+	c.mu.Lock()
+	if d, ok := c.items[key]; ok {
+		c.mu.Unlock()
+		return d, nil
+	}
+
+	// Create decision under lock
+	d, err := z.engine.CreateDecision(payload)
+	if err != nil {
+		c.mu.Unlock()
+		return nil, err
+	}
+	c.items[key] = d
+	c.mu.Unlock()
+	return d, nil
+}
+
+// InvalidateCache atomically replaces the decision cache
+func (z *ZenEngine) InvalidateCache() {
+	z.cache.Store(&decisionCache{items: make(map[string]zen.Decision)})
 }
 
 func (z *ZenEngine) Evaluate(_ context.Context, payload json.RawMessage, input map[string]interface{}) (map[string]interface{}, error) {
@@ -26,11 +72,11 @@ func (z *ZenEngine) Evaluate(_ context.Context, payload json.RawMessage, input m
 		return nil, fmt.Errorf("zen: empty payload")
 	}
 
-	decision, err := z.engine.CreateDecision([]byte(payload))
+	decision, err := z.getOrCreateDecision([]byte(payload))
 	if err != nil {
 		return nil, fmt.Errorf("zen: create decision: %w", err)
 	}
-	defer decision.Dispose()
+	// Do NOT Dispose — the decision is cached and reused across requests.
 
 	response, err := decision.Evaluate(input)
 	if err != nil {
@@ -38,7 +84,7 @@ func (z *ZenEngine) Evaluate(_ context.Context, payload json.RawMessage, input m
 	}
 
 	var result map[string]interface{}
-	if err := json.Unmarshal(response.Result, &result); err != nil {
+	if err := serialization.JSON.Unmarshal(response.Result, &result); err != nil {
 		return nil, fmt.Errorf("zen: unmarshal result: %w", err)
 	}
 
@@ -59,5 +105,6 @@ func (z *ZenEngine) ValidatePayload(payload json.RawMessage) error {
 }
 
 func (z *ZenEngine) Dispose() {
+	z.InvalidateCache()
 	z.engine.Dispose()
 }

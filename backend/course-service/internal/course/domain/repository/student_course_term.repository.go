@@ -60,7 +60,7 @@ type StudentCourseTermRepository interface {
 // PassedSubjectInfo contains subject info for bitmask calculation
 type PassedSubjectInfo struct {
 	SubjectID    string
-	BitmaskIndex int16 // 0-63 for 64-bit bitmask
+	BitmaskIndex int16 // assigned index for dynamic bitmask
 	Credits      float64
 }
 

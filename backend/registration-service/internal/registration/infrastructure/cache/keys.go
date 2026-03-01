@@ -18,6 +18,9 @@ const (
 	classSummaryPrefix = "class:summary:"      // GetClassById: lightweight with schedules
 	classDetailsPrefix = "class:details:"      // GetClassDetails: full details
 	classesListPrefix  = "classes:course:list:" // GetClassesByCourseID: list with all fields
+
+	// Student registrations per period (enrollment snapshot)
+	studentRegsPrefix = "student_regs:"
 	
 	// Sentinel value for not found results to prevent negative caching issues
 	NotFoundSentinel = "NOT_FOUND"
@@ -100,6 +103,21 @@ func BuildSchedulesByClassIDsKey(classIDs []int32) string {
 		}
 		b = strconv.AppendInt(b, int64(id), 10)
 	}
+	return string(b)
+}
+
+// BuildStudentRegsKey creates cache key for student registrations within a period.
+// Format: student_regs:{studentID}:{periodID}
+// TTL: 10 seconds (StudentRegsTTL) — short because enrollments mutate frequently.
+// Invalidation: After Enroll / Withdraw / ChangeClass.
+func BuildStudentRegsKey(studentID string, periodID int32) string {
+	// Estimate: "student_regs:" (13) + studentID (~10) + ":" (1) + int32 (10) ≈ 34
+	estimatedCap := 13 + len(studentID) + 1 + 10
+	b := make([]byte, 0, estimatedCap)
+	b = append(b, studentRegsPrefix...)
+	b = append(b, studentID...)
+	b = append(b, ':')
+	b = strconv.AppendInt(b, int64(periodID), 10)
 	return string(b)
 }
 

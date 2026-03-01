@@ -30,6 +30,9 @@ const (
 	PeriodFilteredTTL     = 1 * time.Hour  // GetRegistrationPeriodsFiltered (paginated)
 	SemesterInfoTTL       = 24 * time.Hour // GetSemesterById
 
+	// ── Student Registrations (enrollment snapshot) ─────────────────────
+	StudentRegsTTL = 20 * time.Second // FindByStudentIDAndPeriodID — short, mutates on every enroll/withdraw
+
 	// ── Slot Tracking (Lua script) ───────────────────────────────────────
 	SlotTTL = 24 * time.Hour // class:remaining_slots:{classID}
 

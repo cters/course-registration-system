@@ -154,6 +154,7 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 	// ── PHASE C: Post-commit (non-blocking) ──────────────────────────────
 	// Async cache invalidation - refresh class facts so next reads get updated enrollment count
 	uc.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
+		_ = uc.cacheService.InvalidateStudentRegistrations(asyncCtx, req.StudentId, req.PeriodId)
 		return uc.cacheService.InvalidateClassFact(asyncCtx, req.ClassId)
 	})
 
@@ -183,13 +184,6 @@ func (uc *EnrollmentUsecase) buildHardRuleError(result domainEnrollment.HardRule
 
 	// Build error message with rule type prefix
 	return response.NewConflictError(fmt.Sprintf("%s: %s", violation.Rule, violation.Message))
-}
-
-// ============================================================================
-// SOFT RULES EVALUATION (JDM)
-// ============================================================================
-func (uc *EnrollmentUsecase) evaluateSoftRules(ctx context.Context, snapshot *domainEnrollment.EnrollmentSnapshot, req *dto.RegisterClassReq) (domainEnrollment.SoftRuleResult, error) {
-	return uc.softRuleEvaluator.EvaluateSoftRules(ctx, snapshot)
 }
 
 // buildSoftRuleError converts SoftRuleResult to HTTP error response

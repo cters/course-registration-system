@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 	decision "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/decision"
 	"go.uber.org/zap"
 )
@@ -166,7 +167,7 @@ func (w *RuleSyncWorker) saveToFile(rules map[string]json.RawMessage) error {
 		return err
 	}
 
-	data, err := json.MarshalIndent(rules, "", "  ")
+	data, err := serialization.JSON.MarshalIndent(rules, "", "  ")
 	if err != nil {
 		return err
 	}

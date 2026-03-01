@@ -4,7 +4,6 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/internal/auth/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg/response"
@@ -37,11 +36,7 @@ func (ah *AuthHandler) CreateAccount(ctx *gin.Context) (res interface{}, err err
 		return nil, response.NewValidationError(err.Error())
 	}
 
-	validation, ok := ctx.Get("validation")
-	if !ok {
-		return nil, response.NewValidationError("validation engine missing")
-	}
-	if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
+	if apiErr := utils.ValidateStruct(req); apiErr != nil {
 		return nil, apiErr
 	}
 
@@ -73,12 +68,7 @@ func (ah *AuthHandler) Login(ctx *gin.Context) (res interface{}, err error) {
 		return nil, response.NewValidationError(err.Error())
 	}
 
-	validation, ok := ctx.Get("validation")
-	if !ok {
-		return nil, response.NewValidationError("validation engine missing")
-	}
-
-	if apiErr := utils.ValidateStruct(req, validation.(*validator.Validate)); apiErr != nil {
+	if apiErr := utils.ValidateStruct(req); apiErr != nil {
 		return nil, apiErr
 	}
 

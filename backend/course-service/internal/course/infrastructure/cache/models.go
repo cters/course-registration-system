@@ -309,11 +309,11 @@ type CacheableClassFact struct {
 // TTL: 24 hours (SubjectPrereqMaskTTL) - curriculum data is static
 // Use case: Prerequisite checking during enrollment
 type CacheableSubjectPrereqMask struct {
-	SubjectID       string `json:"subject_id"`
-	BitmaskIndex    int16  `json:"bitmask_index"`    // This subject's bit position (0-63)
-	RequiredMask    uint64 `json:"required_mask"`    // Bitmask of tiên quyết subjects
-	ParallelMask    uint64 `json:"parallel_mask"`    // Bitmask of song hành subjects
-	RecommendedMask uint64 `json:"recommended_mask"` // Bitmask of recommended subjects
+	SubjectID       string   `json:"subject_id"`
+	BitmaskIndex    int16    `json:"bitmask_index"`     // This subject's bit position
+	RequiredMask    []uint64 `json:"required_mask"`     // Dynamic bitmask of tiên quyết subjects
+	ParallelMask    []uint64 `json:"parallel_mask"`     // Dynamic bitmask of song hành subjects
+	RecommendedMask []uint64 `json:"recommended_mask"` // Dynamic bitmask of recommended subjects
 }
 
 // CacheableStudentPassedMask caches student's academic progress for enrollment validation
@@ -322,7 +322,7 @@ type CacheableSubjectPrereqMask struct {
 // Use case: Prerequisite and credit validation during enrollment
 type CacheableStudentPassedMask struct {
 	StudentID          string   `json:"student_id"`
-	PassedSubjectsMask uint64   `json:"passed_subjects_mask"` // Bitmask of passed subjects
+	PassedSubjectsMask []uint64 `json:"passed_subjects_mask"` // Dynamic bitmask of passed subjects
 	PassedSubjectIDs   []string `json:"passed_subject_ids"`   // List of passed subject IDs
 	TotalCreditsEarned float64  `json:"total_credits_earned"` // Total credits accumulated
 }

@@ -218,6 +218,7 @@ func (c *ChangeClassUsecase) Execute(ctx context.Context, classID int32, student
 
 	// Async cache invalidation - refresh class facts for both old and new class
 	c.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
+		_ = c.cacheService.InvalidateStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
 		_ = c.cacheService.InvalidateClassFact(asyncCtx, classID)
 		return c.cacheService.InvalidateClassFact(asyncCtx, changeReq.NewClassID)
 	})

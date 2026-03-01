@@ -78,6 +78,11 @@ func InitRegistration(
 	// 2. Initialize in-memory rule cache
 	ruleCache := cache.NewInMemoryRuleCache()
 
+	// Wire rule cache updates to invalidate the ZenEngine's cached Decision objects.
+	// When rules are reloaded (gRPC sync or JSON file), the old CGO Decision objects
+	// are swapped out atomically so new evaluations use freshly-parsed payloads.
+	ruleCache.SetOnUpdate(zenEngine.InvalidateCache)
+
 	// 3. Create the rule evaluator adapter (ZenEngine + RuleCache)
 	ruleEvaluator := ruleengine.NewRuleEvaluator(zenEngine, ruleCache)
 
@@ -152,7 +157,7 @@ func InitRegistration(
 	asyncExecutor := cache.NewAsyncExecutor(100, 2*time.Second, logger)
 	
 	// Build usecases
-	snapshotBuilder := builder.NewEnrollmentSnapshotBuilder(regisRepo, authClient, courseClient, logger)
+	snapshotBuilder := builder.NewEnrollmentSnapshotBuilder(cacheService, authClient, courseClient, logger)
 	hardEvaluator := enrollment.NewHardRuleEvaluator(logger, scheduleProvider, conflictDomainService)
 	
 	enrollmentUsecase := registration.NewEnrollmentUseCase(

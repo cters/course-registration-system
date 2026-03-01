@@ -68,7 +68,7 @@ func (s *DecisionGrpcServer) ExecuteDecision(ctx context.Context, req *pb.Execut
 		return nil, status.Error(codes.Internal, "failed to format response")
 	}
 
-	s.logger.Info("gRPC ExecuteDecision completed successfully", zap.Int32("decision_id", req.DecisionId))
+	s.logger.Debug("gRPC ExecuteDecision completed successfully", zap.Int32("decision_id", req.DecisionId))
 	return response, nil
 }
 
@@ -100,13 +100,13 @@ func (s *DecisionGrpcServer) ExecuteActiveDecisions(ctx context.Context, req *pb
 		return nil, status.Error(codes.Internal, "failed to format response")
 	}
 
-	s.logger.Info("gRPC ExecuteActiveDecisions completed successfully")
+	s.logger.Debug("gRPC ExecuteActiveDecisions completed successfully")
 	return response, nil
 }
 
 // ValidateDecision handles the gRPC ValidateDecision request
 func (s *DecisionGrpcServer) ValidateDecision(ctx context.Context, req *pb.ValidateDecisionRequest) (*pb.ValidateDecisionResponse, error) {
-	s.logger.Info("gRPC ValidateDecision called")
+	s.logger.Debug("gRPC ValidateDecision called")
 
 	// Validate request
 	if len(req.Payload) == 0 {
@@ -126,13 +126,13 @@ func (s *DecisionGrpcServer) ValidateDecision(ctx context.Context, req *pb.Valid
 	// Map application result to gRPC response
 	response := ToValidateDecisionResponse(result)
 
-	s.logger.Info("gRPC ValidateDecision completed", zap.Bool("is_valid", result.IsValid))
+	s.logger.Debug("gRPC ValidateDecision completed", zap.Bool("is_valid", result.IsValid))
 	return response, nil
 }
 
 // GetDecision handles the gRPC GetDecision request
 func (s *DecisionGrpcServer) GetDecision(ctx context.Context, req *pb.GetDecisionRequest) (*pb.GetDecisionResponse, error) {
-	s.logger.Info("gRPC GetDecision called", zap.Int32("id", req.Id))
+	s.logger.Debug("gRPC GetDecision called", zap.Int32("id", req.Id))
 
 	// Validate request
 	if req.Id <= 0 {
@@ -152,14 +152,14 @@ func (s *DecisionGrpcServer) GetDecision(ctx context.Context, req *pb.GetDecisio
 	// Map application result to gRPC response
 	response := ToGetDecisionResponse(result)
 
-	s.logger.Info("gRPC GetDecision completed successfully", zap.Int32("id", req.Id))
+	s.logger.Debug("gRPC GetDecision completed successfully", zap.Int32("id", req.Id))
 	return response, nil
 }
 
 // GetRuleSnapshot handles the gRPC GetRuleSnapshot request
 // Used by Registration Service to get pre-compiled rules for fast evaluation
 func (s *DecisionGrpcServer) GetRuleSnapshot(ctx context.Context, req *pb.GetRuleSnapshotRequest) (*pb.GetRuleSnapshotResponse, error) {
-	s.logger.Info("gRPC GetRuleSnapshot called",
+	s.logger.Debug("gRPC GetRuleSnapshot called",
 		zap.String("current_version", req.CurrentVersion),
 		zap.Bool("include_payloads", req.IncludePayloads))
 
@@ -210,7 +210,7 @@ func (s *DecisionGrpcServer) GetRuleSnapshot(ctx context.Context, req *pb.GetRul
 		})
 	}
 
-	s.logger.Info("gRPC GetRuleSnapshot completed",
+	s.logger.Debug("gRPC GetRuleSnapshot completed",
 		zap.String("version", snapshot.Version),
 		zap.Bool("is_modified", isModified))
 
@@ -219,7 +219,7 @@ func (s *DecisionGrpcServer) GetRuleSnapshot(ctx context.Context, req *pb.GetRul
 
 // StreamRuleUpdates streams rule updates to subscribers
 func (s *DecisionGrpcServer) StreamRuleUpdates(req *pb.StreamRuleUpdatesRequest, stream pb.DecisionService_StreamRuleUpdatesServer) error {
-	s.logger.Info("gRPC StreamRuleUpdates started",
+	s.logger.Debug("gRPC StreamRuleUpdates started",
 		zap.String("service_id", req.ServiceId),
 		zap.String("current_version", req.CurrentVersion))
 

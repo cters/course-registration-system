@@ -63,8 +63,8 @@ message GetEnrollmentFactsResponse {
   int32 subject_level = 6;
 
   // === Student's Passed Subjects (for prerequisite checking) ===
-  // 64-bit mask where bit i is set if student passed subject with bitmask_index=i
-  uint64 passed_subjects_mask = 7;
+  // Dynamic bitmask where bit i is set if student passed subject with bitmask_index=i
+  repeated uint64 passed_subjects_mask = 7;
   // List of subject_ids that were included in the mask (for debugging/logging)
   repeated string passed_subject_ids = 8;
   // Total credits earned from passed subjects
@@ -72,16 +72,16 @@ message GetEnrollmentFactsResponse {
 
   // === Subject's Prerequisite Requirements ===
   int32 subject_bitmask_index = 10;  // The bitmask index of this subject
-  // Bitmask of required (tiên quyết) prerequisites - ALL must be completed before
-  uint64 required_mask = 11;
-  // Bitmask of parallel (song hành) prerequisites - must be completed OR registering
-  uint64 parallel_mask = 12;
-  // Bitmask of recommended prerequisites - advisory only
-  uint64 recommended_mask = 13;
+  // Dynamic bitmask of required (tiên quyết) prerequisites - ALL must be completed before
+  repeated uint64 required_mask = 11;
+  // Dynamic bitmask of parallel (song hành) prerequisites - must be completed OR registering
+  repeated uint64 parallel_mask = 12;
+  // Dynamic bitmask of recommended prerequisites - advisory only
+  repeated uint64 recommended_mask = 13;
 
   // === Registering Subjects Mask (for parallel prerequisite checking) ===
-  // Combined bitmask of subjects from existing_class_ids
-  uint64 registering_subjects_mask = 14;
+  // Combined dynamic bitmask of subjects from existing_class_ids
+  repeated uint64 registering_subjects_mask = 14;
 }
 
 message GetClassFactRequest { int32 ClassID = 1; }
@@ -251,8 +251,8 @@ message GetStudentPassedSubjectsMaskRequest {
 // Response containing the bitmask of passed subjects
 // Each bit position corresponds to a subject's bitmask_index in go_subject table
 message GetStudentPassedSubjectsMaskResponse {
-  // 64-bit mask where bit i is set if student passed subject with bitmask_index=i
-  uint64 passed_subjects_mask = 1;
+  // Dynamic bitmask where bit i is set if student passed subject with bitmask_index=i
+  repeated uint64 passed_subjects_mask = 1;
   // List of subject_ids that were included in the mask (for debugging/logging)
   repeated string passed_subject_ids = 2;
   // Total credits earned from passed subjects
@@ -268,12 +268,12 @@ message GetSubjectPrerequisiteMaskRequest {
 message GetSubjectPrerequisiteMaskResponse {
   string subject_id = 1;
   int32 subject_bitmask_index = 2;  // The bitmask index of this subject
-  // Bitmask of required (tiên quyết) prerequisites - ALL must be completed before
-  uint64 required_mask = 3;
-  // Bitmask of parallel (song hành) prerequisites - must be completed OR registering
-  uint64 parallel_mask = 4;
-  // Bitmask of recommended prerequisites - advisory only
-  uint64 recommended_mask = 5;
+  // Dynamic bitmask of required (tiên quyết) prerequisites - ALL must be completed before
+  repeated uint64 required_mask = 3;
+  // Dynamic bitmask of parallel (song hành) prerequisites - must be completed OR registering
+  repeated uint64 parallel_mask = 4;
+  // Dynamic bitmask of recommended prerequisites - advisory only
+  repeated uint64 recommended_mask = 5;
 }
 
 // Request to get combined subjects bitmask from class IDs
@@ -283,8 +283,8 @@ message GetSubjectsMaskByClassIDsRequest {
 
 // Response containing the combined bitmask of subjects
 message GetSubjectsMaskByClassIDsResponse {
-  // Combined bitmask: OR of all subjects' bitmask_index from the given classes
-  uint64 subjects_mask = 1;
+  // Combined dynamic bitmask: OR of all subjects' bitmask_index from the given classes
+  repeated uint64 subjects_mask = 1;
   // List of subject_ids included in the mask (for debugging)
   repeated string subject_ids = 2;
 }

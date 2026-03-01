@@ -43,6 +43,6 @@ type ClassRepository interface {
 
 // SubjectsMaskResult contains the computed subjects bitmask from class IDs
 type SubjectsMaskResult struct {
-	SubjectsMask uint64
+	SubjectsMask []uint64
 	SubjectIDs   []string
 }

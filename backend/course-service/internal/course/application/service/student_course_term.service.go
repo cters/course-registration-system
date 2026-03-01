@@ -5,6 +5,7 @@ import (
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/utils/bitmask"
 )
 
 type StudentCourseTermService interface {
@@ -57,7 +58,7 @@ type StudentCourseTermService interface {
 
 // StudentPassedMaskResult contains the computed bitmask and metadata
 type StudentPassedMaskResult struct {
-	PassedSubjectsMask  uint64
+	PassedSubjectsMask  []uint64
 	PassedSubjectIDs    []string
 	TotalCreditsEarned  float64
 }
@@ -211,15 +212,15 @@ func (s *studentCourseTermService) GetStudentPassedSubjectsMask(ctx context.Cont
 	}
 
 	result := &StudentPassedMaskResult{
-		PassedSubjectsMask:  0,
+		PassedSubjectsMask:  nil,
 		PassedSubjectIDs:    make([]string, 0, len(passedSubjects)),
 		TotalCreditsEarned:  0,
 	}
 
-	// Compute the bitmask by ORing each subject's bit position
+	// Compute the bitmask by setting each subject's bit position
 	for _, subject := range passedSubjects {
-		if subject.BitmaskIndex >= 0 && subject.BitmaskIndex < 64 {
-			result.PassedSubjectsMask |= uint64(1) << uint(subject.BitmaskIndex)
+		if subject.BitmaskIndex >= 0 {
+			result.PassedSubjectsMask = bitmask.Set(result.PassedSubjectsMask, int(subject.BitmaskIndex))
 			result.PassedSubjectIDs = append(result.PassedSubjectIDs, subject.SubjectID)
 			result.TotalCreditsEarned += subject.Credits
 		}

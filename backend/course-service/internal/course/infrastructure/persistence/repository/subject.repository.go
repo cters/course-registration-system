@@ -24,20 +24,14 @@ func (sr *subjectRepository) SearchSubjectsByCode(ctx context.Context, subjectCo
 
 	var result []*entity.Subject
 	for _, s := range subjects {
-		var notes, gtype string
+		var notes string
 		if s.SubjectNote.Valid {
 			notes = s.SubjectNote.String
-		}
-		if s.SubjectGraduationType.Valid {
-			gtype = s.SubjectGraduationType.String
 		}
 		result = append(result, &entity.Subject{
 			SubjectID:                             s.SubjectID,
 			SubjectTitle:                          s.SubjectTitle,
 			SubjectCredit:                         s.SubjectCredit,
-			SubjectGraduationType:                 gtype,
-			SubjectRequiredAccumulatedCreditRatio: 0.0,
-			SubjectForeignLanguageRequired:        s.SubjectForeignLanguageRequired,
 			SubjectNote:                           notes,
 		})
 	}
@@ -52,6 +46,27 @@ func NewSubjectRepository(writeDB *sql.DB, readDB *sql.DB) repository.SubjectRep
 		writeDB:      writeDB,
 		readDB:       readDB,
 	}
+}
+
+func (sr *subjectRepository) GetAllSubjects(ctx context.Context) ([]*entity.Subject, error) {
+	rows, err := sr.readQueries.GetAllSubject(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*entity.Subject, 0, len(rows))
+	for _, s := range rows {
+		var notes string
+		if s.SubjectNote.Valid {
+			notes = s.SubjectNote.String
+		}
+		result = append(result, &entity.Subject{
+			SubjectID:    s.SubjectID,
+			SubjectTitle: s.SubjectTitle,
+			SubjectCredit: s.SubjectCredit,
+			SubjectNote:  notes,
+		})
+	}
+	return result, nil
 }
 
 func (sr *subjectRepository) CheckSubjectExists(ctx context.Context, subjectID string) (bool, error) {

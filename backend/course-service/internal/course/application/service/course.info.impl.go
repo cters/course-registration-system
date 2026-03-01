@@ -27,6 +27,7 @@ type sCourseInfo struct {
 	redisClient    *redis.Client
 	singleflight   singleflight.Group
 	cacheExecutor  *cache.AsyncCacheExecutor
+	searchCache    *cache.SearchSubjectCache
 }
 
 // -------- cache helpers --------
@@ -333,9 +334,23 @@ func (s *sCourseInfo) GetCourseBySubjectIdAndSemesterId(ctx context.Context, sub
 }
 
 func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode string) ([]*appdto.Subject, error) {
+	// Fast path: in-memory trigram index — zero Redis/DB overhead khi đã warm up.
+	if s.searchCache.IsReady() {
+		hits := s.searchCache.Search(subjectCode, 50)
+		out := make([]*appdto.Subject, len(hits))
+		for i, h := range hits {
+			out[i] = &appdto.Subject{
+				SubjectID:     h.SubjectID,
+				SubjectTitle:  h.SubjectTitle,
+				SubjectCredit: int32(h.SubjectCredit),
+			}
+		}
+		return out, nil
+	}
+
+	// Slow path: Redis → DB (chỉ dùng trong thời gian khởi động trước khi cache ready).
 	cacheKey := cache.BuildSubjectSearchKey(subjectCode)
 
-	// Kiểm tra cache
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
 		if bytes.Equal(cachedData, notFoundSentinelBytes) {
@@ -381,15 +396,10 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 
 		if len(out) == 0 {
 			emptyArray := []cache.CacheableSubjectSummary{}
-			
-			// PERF: Use buffer pool to reduce allocation pressure
 			buf := cache.AcquireBuffer()
 			defer cache.ReleaseBuffer(buf)
-			
-			// PERF: jsoniter Marshal with buffer (2-3x faster than encoding/json)
 			encoder := serialization.JSON.NewEncoder(buf)
 			if err := encoder.Encode(emptyArray); err == nil {
-				// PERF: Copy buffer data before async write
 				cachedBytes := make([]byte, buf.Len())
 				copy(cachedBytes, buf.Bytes())
 				s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
@@ -399,20 +409,15 @@ func (s *sCourseInfo) SearchSubjectsByCode(ctx context.Context, subjectCode stri
 			return out, nil
 		}
 
-		// Convert to cache models
 		cacheModels := make([]cache.CacheableSubjectSummary, len(out))
 		for i, subject := range out {
 			cacheModels[i] = *cache.MapSubjectToCacheSummary(subject)
 		}
 
-		// PERF: Use buffer pool to reduce allocation pressure
 		buf := cache.AcquireBuffer()
 		defer cache.ReleaseBuffer(buf)
-		
-		// PERF: jsoniter Marshal with buffer (2-3x faster than encoding/json)
 		encoder := serialization.JSON.NewEncoder(buf)
 		if err := encoder.Encode(cacheModels); err == nil {
-			// PERF: Copy buffer data before async write
 			cachedBytes := make([]byte, buf.Len())
 			copy(cachedBytes, buf.Bytes())
 			s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
@@ -442,6 +447,7 @@ func CourseInfoImpl(
 	config setting.Config,
 	logger *zap.Logger,
 	redisClient *redis.Client,
+	searchCache *cache.SearchSubjectCache,
 ) ICourseInfo {
 	return &sCourseInfo{
 		courseRepo:    courseRepo,
@@ -450,5 +456,6 @@ func CourseInfoImpl(
 		logger:        logger,
 		redisClient:   redisClient,
 		cacheExecutor: cacheExecutor,
+		searchCache:   searchCache,
 	}
 }

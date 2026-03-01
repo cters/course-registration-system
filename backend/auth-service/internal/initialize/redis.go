@@ -40,9 +40,9 @@ func InitRedis(ctx context.Context, config RedisConfig, logger *zap.Logger) (*re
 				Password:         config.Password,
 				SentinelPassword: config.Password, // Sentinel password if required
 				DB:               config.Database,
-				PoolSize:         150,
-				MaxIdleConns:    100,
-				MinIdleConns:    50,         // warm pool
+				PoolSize:         500,
+				MaxIdleConns:    300,
+				MinIdleConns:    100,        // warm pool
 				
 				// Connection health
 				ConnMaxIdleTime: 5 * time.Minute,

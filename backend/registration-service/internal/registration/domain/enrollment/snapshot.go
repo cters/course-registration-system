@@ -20,14 +20,14 @@ type EnrollmentSnapshot struct {
 	TheoryCapacity int   
 
 	// Bitmask cho prerequisite check O(1) - internal only
-	RequiresMask uint64 // Bitmask môn tiên quyết
-	ParallelMask uint64 // Bitmask môn song hành
+	RequiresMask []uint64 // Dynamic bitmask môn tiên quyết
+	ParallelMask []uint64 // Dynamic bitmask môn song hành
 
 	// ════════════════════════════════════════════════════════════════════════
 	// Pre-computed Lookup Data (internal only)
 	// ════════════════════════════════════════════════════════════════════════
-	StudentPassedMask       uint64  // Bitmask các môn đã pass
-	RegisteringSubjectsMask uint64  // Bitmask các môn đang ĐK
+	StudentPassedMask       []uint64  // Dynamic bitmask các môn đã pass
+	RegisteringSubjectsMask []uint64  // Dynamic bitmask các môn đang ĐK
 	ExistingClassIDs        []int32 // Class IDs đã ĐK (for schedule conflict)
 }
 
