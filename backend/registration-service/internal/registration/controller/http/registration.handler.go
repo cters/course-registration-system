@@ -107,16 +107,8 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 			ev.Error = err.Error()
 		}
 		
-		// Gửi event qua EventBus tới client
-		// EventBus maintain channel cho mỗi user
-		ch := rh.eventBus.GetChannel(userID)
-		select {
-		case ch <- ev:
-			// Event sent successfully
-		default:
-			// Channel full hoặc client không listening
-			// Non-blocking: ignore, không error
-		}
+		// Gửi event qua EventBus tới tất cả subscriber (fan-out tới mọi tab)
+		rh.eventBus.Publish(userID, ev)
 	}(req.CourseId, tokenClaims.UserID)
 
 	// Update: EventBus sẽ gửi RegistrationEvent khi xử lý xong
@@ -185,13 +177,7 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 			ev.Error = err.Error()
 			// fmt.Printf("Failed to withdraw class: %v\n", err)
 		}
-		ch := rh.eventBus.GetChannel(userID)
-		select {
-		case ch <- ev:
-			// gửi thành công
-		default:
-			// không block nếu client không lắng nghe
-		}
+		rh.eventBus.Publish(userID, ev)
 	}(classID, tokenClaims.UserID)
 
 	// return dto.WithdrawResponse{
@@ -218,8 +204,14 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	token, err := rh.cookieManager.GetTokenFromCookie(ctx)
 	if err != nil {
-		ctx.Status(http.StatusUnauthorized)
-		return
+		// Fallback to Authorization header (Bearer token)
+		authHeader := ctx.GetHeader("Authorization")
+		if len(authHeader) > 7 && authHeader[:7] == "Bearer " {
+			token = authHeader[7:]
+		} else {
+			ctx.Status(http.StatusUnauthorized)
+			return
+		}
 	}
 	tokenClaims, err := rh.tokenManager.ParseJwtTokenSubject(token)
 	if err != nil {
@@ -228,18 +220,19 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 	}
 
 	userID := tokenClaims.UserID
-	ch := rh.eventBus.GetChannel(userID)
-	defer func() {
-		// 5.1 Cleanup: Phát hiện kết nối bị đóng, unsubscribe để giải phóng bộ nhớ
-		rh.eventBus.RemoveChannel(userID)
-	}()
+	sub := rh.eventBus.Subscribe(userID)
+	defer rh.eventBus.Unsubscribe(userID, sub.ID)
 
 	w := ctx.Writer
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no") // Disable buffering for proxies
-	flusher, _ := w.(http.Flusher)
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		ctx.Status(http.StatusInternalServerError)
+		return
+	}
 
 	// 5.2 Timeout: 30 phút max để tránh zombie connection
 	timeout := time.NewTimer(30 * time.Minute)
@@ -275,9 +268,19 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 			_, _ = fmt.Fprintf(w, ": heartbeat\n\n")
 			flusher.Flush()
 
-		// Event from EventBus
-		case event := <-ch:
-			// Reset timeout when event arrives
+		// Event from EventBus (fan-out: mỗi tab có channel riêng)
+		case event := <-sub.Events:
+			if !ok {
+				// Channel closed (unsubscribed from another path)
+				return
+			}
+			// Reset timeout when event arrives (stop before reset to avoid race per Go timer docs)
+			if !timeout.Stop() {
+				select {
+				case <-timeout.C:
+				default:
+				}
+			}
 			timeout.Reset(30 * time.Minute)
 			
 			data, _ := serialization.JSON.Marshal(event)
@@ -344,13 +347,7 @@ func (rh *RegistrationHandler) ChangeClass(ctx *gin.Context) (res interface{}, e
 			// fmt.Printf("Failed to change class: %v\n", err)
 		}
 
-		ch := rh.eventBus.GetChannel(userID)
-		select {
-		case ch <- ev:
-			// gửi thành công
-		default:
-			// không block nếu client không lắng nghe
-		}
+		rh.eventBus.Publish(userID, ev)
 	}(classID, tokenClaims.UserID)
 
 	return map[string]any{
