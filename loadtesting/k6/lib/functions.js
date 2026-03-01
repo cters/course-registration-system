@@ -131,6 +131,7 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
       // "Authorization": `Bearer ${token}`,
       "Accept": "text/event-stream"
     },
+    timeout: '15s',
   };
 
   const start = Date.now();
