@@ -55,6 +55,7 @@ services:
       - REDIS_HOST=redis-sentinel
       - REDIS_PORT=26379
       - REDIS_PASSWORD=redis_pass
+      - LOG_LEVEL=error
     depends_on:
       postgres-auth:
         condition: service_healthy
@@ -90,6 +91,7 @@ services:
       - REDIS_PASSWORD=redis_pass
       - AUTH_SERVICE_URL=auth-service:50051
       - REGISTRATION_SERVICE_URL=registration-service:50053
+      - LOG_LEVEL=error
     depends_on:
       postgres-course:
         condition: service_healthy
@@ -109,6 +111,7 @@ services:
     ports:
       - "9093:9093"
       - "50053:50053"
+      - "9090:9090"
     env_file:
       - ./backend/registration-service/.env
     environment:
@@ -127,6 +130,9 @@ services:
       - REDIS_PASSWORD=redis_pass
       - COURSE_ADDR=course-service:50052
       - COURSE_SERVICE_URL=course-service:50052
+      - AUTH_ADDR=auth-service:50051
+      - DECISION_SERVICE_URL=decision-service:50054
+      - LOG_LEVEL=error
     depends_on:
       postgres-registration:
         condition: service_healthy
@@ -166,6 +172,7 @@ services:
       - REDIS_HOST=redis-sentinel
       - REDIS_PORT=26379
       - REDIS_PASSWORD=redis_pass
+      - LOG_LEVEL=error
     depends_on:
       postgres-decision:
         condition: service_healthy
@@ -177,6 +184,7 @@ services:
   postgres-auth:
     image: postgres:18.0
     container_name: postgres_auth
+    command: postgres -c max_connections=500
     environment:
       POSTGRES_USER: auth_user
       POSTGRES_PASSWORD: auth_pass
@@ -196,6 +204,7 @@ services:
   postgres-course:
     image: postgres:18.0
     container_name: postgres_course
+    command: postgres -c max_connections=500
     environment:
       POSTGRES_USER: course_user
       POSTGRES_PASSWORD: course_pass
@@ -215,11 +224,11 @@ services:
   postgres-registration:
     image: postgres:18.0
     container_name: postgres_registration
+    command: postgres -c max_connections=500
     environment:
       POSTGRES_USER: registration_user
       POSTGRES_PASSWORD: registration_pass
       POSTGRES_DB: registration_db
-      POSTGRES_INITDB_ARGS: "-c max_connections=100"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U registration_user"]
       interval: 5s
@@ -235,11 +244,11 @@ services:
   postgres-decision:
     image: postgres:18.0
     container_name: postgres_decision
+    command: postgres -c max_connections=500
     environment:
       POSTGRES_USER: decision_user
       POSTGRES_PASSWORD: decision_pass
       POSTGRES_DB: decision_db
-      POSTGRES_INITDB_ARGS: "-c max_connections=100"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U decision_user"]
       interval: 5s

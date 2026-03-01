@@ -55,6 +55,7 @@ services:
       - REDIS_HOST=redis-sentinel
       - REDIS_PORT=26379
       - REDIS_PASSWORD=redis_pass
+      - LOG_LEVEL=error
     depends_on:
       postgres-auth:
         condition: service_healthy
@@ -90,6 +91,7 @@ services:
       - REDIS_PASSWORD=redis_pass
       - AUTH_SERVICE_URL=auth-service:50051
       - REGISTRATION_SERVICE_URL=registration-service:50053
+      - LOG_LEVEL=error
     depends_on:
       postgres-course:
         condition: service_healthy
@@ -127,6 +129,7 @@ services:
       - REDIS_PASSWORD=redis_pass
       - COURSE_ADDR=course-service:50052
       - COURSE_SERVICE_URL=course-service:50052
+      - LOG_LEVEL=error
     depends_on:
       postgres-registration:
         condition: service_healthy
