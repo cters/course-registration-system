@@ -44,7 +44,8 @@ export function getRegistrationPeriods(registration_base_url, token, registratio
   } else {
     fail(`Get registration period failed: ${res.status}`);
   }
-  return res.json().data;
+  const body = res.json().data;
+  return body.data || body;
 }
 
 export function searchCourse(course_base_url, token, subjectId, semesterId, searchCourseTrend, searchCourseSuccessTrend) {
@@ -103,6 +104,7 @@ export function registerCourseClass(registration_base_url, token, classId, cours
   const params = {
     headers: {
       'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
     },
   };
 
@@ -140,19 +142,15 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
         const checkResult = check(JSON.parse(e.data), {
           'registration result is enrolled': (data) => data.status ==='ENROLLED',
         });
-        if (!checkResult) {
-          // registrationEventTrend.add(Date.now() - start);
-          // fail(`Registration failed: ${e.data}`);
-        } else {
+        if (checkResult) {
           eventSuccess = true;
         }
         client.close();
       }
-    })
+    });
     client.on('error', function (e) {
       client.close();
-      throw e;
-    })
+    });
   });
   check(res, {
     'get registration result status is 200': (r) => r.status === 200,

@@ -71,6 +71,7 @@ class CourseGenerator extends Generator {
     this.subjectIdsPath = options.subjectIdsPath || 'subject_ids.json';
     this.courseOutJson = options.courseOutJson || 'data/courses.json';
     this.courseOutCsv = options.courseOutCsv || 'data/courses.csv';
+    this.semesterId = options.semesterId || process.env.SEMESTER_ID || '1';
     this.courseFields = [
       'course_id',
       'subject_id',
@@ -87,7 +88,7 @@ class CourseGenerator extends Generator {
     return {
       course_id: index+100,
       subject_id,
-      semester_id: '1',
+      semester_id: this.semesterId,
     };
   }
 
@@ -129,15 +130,17 @@ class ClassGenerator extends Generator {
       'group_class',
     ];
     this.classGroups = options.classGroups || ['N', 'D', 'ND', 'DN'];
+    this.semesterId = options.semesterId || process.env.SEMESTER_ID || '1';
+    this.classSemester = options.classSemester || process.env.CLASS_SEMESTER || '20251';
   }
 
   randomClass(index,groupindex, course_id, subject_id, group_class) {
     return {
       class_id: index*4+groupindex+100,
-      semester_id: '1',
+      semester_id: this.semesterId,
       course_id,
       subject_id,
-      class_semester: '20251',
+      class_semester: this.classSemester,
       group_class,
       theory_capacity: 5000,
       practice_capacity: 5000,
@@ -313,16 +316,97 @@ class StudentGenerator extends UserGenerator {
 }
 
 
+class StudentCourseTermGenerator extends Generator {
+  constructor(options = {}) {
+    super(options.cwd);
+    this.sctOutCsv = options.sctOutCsv || 'data/student_course_terms.csv';
+    this.sctFields = [
+      'student_id',
+      'course_id',
+      'subject_id',
+      'class_id',
+      'semester_id',
+      'grade',
+      'status',
+      'subject_credits',
+    ];
+    this.semesterId = options.semesterId || process.env.SEMESTER_ID || '1';
+
+    // Subjects with bitmask_index — these are referenced as prerequisites.
+    // Every student is marked as having passed these so that prerequisite hard-rule
+    // checks succeed during registration.
+    // index = position in subject_ids.json → course_id = index+100, class_id = index*4+100
+    this.prerequisiteSubjects = [
+      { subjectId: 'MT1003', credit: 4, index: 0 },
+      { subjectId: 'MT1007', credit: 4, index: 2 },
+      { subjectId: 'CO1007', credit: 4, index: 7 },
+      { subjectId: 'SP1031', credit: 1, index: 10 },
+      { subjectId: 'SP1033', credit: 1, index: 11 },
+      { subjectId: 'SP1035', credit: 1, index: 12 },
+      { subjectId: 'SP1039', credit: 1, index: 14 },
+      { subjectId: 'CO1005', credit: 3, index: 15 },
+      { subjectId: 'LA1003', credit: 2, index: 22 },
+      { subjectId: 'LA1005', credit: 2, index: 23 },
+      { subjectId: 'LA1007', credit: 2, index: 24 },
+      { subjectId: 'CO1023', credit: 3, index: 26 },
+      { subjectId: 'CO1027', credit: 4, index: 27 },
+      { subjectId: 'CO2003', credit: 4, index: 28 },
+      { subjectId: 'CO3335', credit: 3, index: 72 },
+    ];
+  }
+
+  async generate(students) {
+    const rows = [];
+    for (const student of students) {
+      for (const subj of this.prerequisiteSubjects) {
+        rows.push({
+          student_id: student.student_id,
+          course_id: subj.index + 100,
+          subject_id: subj.subjectId,
+          class_id: subj.index * 4 + 100,       // first class group of the course
+          semester_id: this.semesterId,
+          grade: (4.0 + Math.random() * 6.0).toFixed(2),  // 4.0–10.0
+          status: 'completed',
+          subject_credits: subj.credit,
+        });
+      }
+    }
+    await this.writeCSV(this.sctOutCsv, this.sctFields, rows, false);
+    return rows;
+  }
+}
+
+
 if (process.argv[1] && path.basename(process.argv[1]) === path.basename(import.meta?.url || process.argv[1])) {
   (async () => {
+    const studentCount = parseInt(process.env.STUDENT_COUNT || '25000', 10);
+    const semesterId = process.env.SEMESTER_ID || '1';
+    const classSemester = process.env.CLASS_SEMESTER || '20251';
+
+    console.log(`Generating ${studentCount} students, semester_id=${semesterId}, class_semester=${classSemester}`);
+
     const sg = new StudentGenerator({ cwd: process.cwd() });
-    await sg.generate(25000);
-    const cg = new CourseGenerator({ cwd: process.cwd() });
+    const { users, students } = await sg.generate(studentCount);
+    const cg = new CourseGenerator({ cwd: process.cwd(), semesterId });
     const courses = await cg.generate();
-    const clg = new ClassGenerator({ cwd: process.cwd() });
+    const clg = new ClassGenerator({ cwd: process.cwd(), semesterId, classSemester });
     await clg.generate(courses);
-    fs.copyFileSync("data/students.json", "../k6/data/courseRegistration/students.json")
+
+    // Generate passed-subject records for all prerequisite-referenced subjects
+    const sctg = new StudentCourseTermGenerator({ cwd: process.cwd(), semesterId });
+    await sctg.generate(students);
+
+    // Generate subjectKeywords.json for k6
+    const subjectIds = JSON.parse(fs.readFileSync('subject_ids.json', 'utf8'));
+    const subjectKeywords = subjectIds.map(s => ({ keyword: s.subject_id }));
+    const k6DataDir = path.resolve(process.cwd(), '../k6/data/courseRegistration');
+    if (!fs.existsSync(k6DataDir)) fs.mkdirSync(k6DataDir, { recursive: true });
+    fs.writeFileSync(path.join(k6DataDir, 'subjectKeywords.json'), JSON.stringify(subjectKeywords, null, 2));
+
+    fs.copyFileSync('data/students.json', '../k6/data/courseRegistration/students.json');
+    console.log(`Done! Generated ${students.length} students × 15 prerequisite subjects = ${students.length * 15} passed-course records`);
+    console.log('Data generated and copied to k6/data/courseRegistration/');
   })();
 }
 
-export { Generator, CourseGenerator, ClassGenerator, UserGenerator, StudentGenerator };
+export { Generator, CourseGenerator, ClassGenerator, UserGenerator, StudentGenerator, StudentCourseTermGenerator };

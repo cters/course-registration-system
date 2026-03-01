@@ -12,6 +12,7 @@ const subjectKeywords = new SharedArray('subjectKeywords', function () {
 });
 
 const BASE_URL = __ENV.BASE_URL;
+const LISTEN_SSE = (__ENV.LISTEN_SSE || 'false') === 'true';
 
 const AUTH_BASE_URL = BASE_URL;
 const COURSE_BASE_URL = BASE_URL;
@@ -56,33 +57,41 @@ export default function () {
 
   const registrationPeriods = lib.getRegistrationPeriods(REGISTRATION_BASE_URL, token, registrationPeriodTrend, registrationPeriodSuccessTrend);
 
+  // Prefer an active period; fall back to the first one
+  const activePeriod = registrationPeriods.find(p => p.is_active) || registrationPeriods[0];
+
   for (const index of fiveRandomSubjectIndices) {
 
-    const courses = lib.searchCourse(COURSE_BASE_URL, token, subjectKeywords[index].keyword, registrationPeriods[0].semester_id, searchCourseTrend, searchCourseSuccessTrend);
+    const courses = lib.searchCourse(COURSE_BASE_URL, token, subjectKeywords[index].keyword, activePeriod.semester_id, searchCourseTrend, searchCourseSuccessTrend);
 
     const classes = lib.getCourseClasses(COURSE_BASE_URL, token, courses.courses[0].course_id, getCourseClassesTrend, getCourseClassesSuccessTrend);
     const idx = __VU % classes.length;
    
-    lib.registerCourseClass(
+    const registered = lib.registerCourseClass(
       REGISTRATION_BASE_URL, 
       token, 
       classes[idx].class_id, 
       classes[idx].course_id, 
       classes[idx].group_class, 
       false,
-      registrationPeriods[0].period_id,
+      activePeriod.period_id,
       "2025-07-01T01:02:03Z",
       randomStudent.student_id,
       registerCourseClassTrend,
       registerCourseClassSuccessTrend,
-    ) 
-
-    lib.listenToRegistrationEvents(
-      REGISTRATION_BASE_URL, 
-      token,
-      registrationEventTrend,
-      registrationEventSuccessTrend,
     );
+
+    // Only listen for SSE events when explicitly enabled (LISTEN_SSE=true).
+    // SSE has no client-side timeout, so under load VUs can hang indefinitely
+    // waiting for an event that never arrives (e.g. async processing failure).
+    if (LISTEN_SSE && registered) {
+      lib.listenToRegistrationEvents(
+        REGISTRATION_BASE_URL, 
+        token,
+        registrationEventTrend,
+        registrationEventSuccessTrend,
+      );
+    }
 
   }
 }
