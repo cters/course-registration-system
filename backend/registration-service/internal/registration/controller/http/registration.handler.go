@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
@@ -15,10 +16,13 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/event"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/registration"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
 )
+
+const enrollLockTTL = 15 * time.Second
 
 // RegistrationHandler xử lý HTTP requests liên quan đến registration
 type RegistrationHandler struct {
@@ -34,6 +38,8 @@ type RegistrationHandler struct {
 	cookieManager *auth.CookieManager         // Quản lý cookies
 	tokenManager  *auth.TokenManager          // Quản lý JWT tokens
 	eventBus      event.EventBus              // Gửi events tới client (real-time updates)
+	redisClient   *redis.Client               // Redis client for SETNX gatekeeper
+	cacheService  service.CacheService         // For enrolled-set operations (Layer 1)
 	logger        *zap.Logger                 // Structured logging
 }
 
@@ -81,35 +87,59 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 		return nil, apiErr
 	}
 
-	// PRE-CHECK: Verify student is not already registered for this class
-	// This must happen synchronously in the handler so we can return error immediately
-	if status, err := rh.checkUserRegisteredClassUsecase.Execute(ctx, req.ClassId, req.StudentId); err != nil || status != http.StatusOK {
-		return nil, response.NewConflictError(fmt.Sprintf("student %s already registered class %d", req.StudentId, req.ClassId))
+	// ════ TWO-LAYER REDIS GATEKEEPER ═══════════════════════════════════
+	// Layer 1 — Enrolled Set (SISMEMBER): reject if already enrolled
+	// Layer 2 — Double-click Lock (SETNX): reject concurrent duplicate requests
+	// Both are in-memory Redis ops (~0.1ms each), no DB I/O on hot path.
+
+	// ── Layer 1: Check enrolled set (SISMEMBER) ────────────────────
+	enrolled, err := rh.cacheService.IsEnrolled(ctx, req.StudentId, req.PeriodId, req.ClassId)
+	if err != nil {
+		rh.logger.Error("Redis SISMEMBER failed, skipping enrolled check",
+			zap.String("student_id", req.StudentId), zap.Error(err))
+		// Graceful degradation: Redis down → skip, DB unique constraint is safeguard
+	} else if enrolled {
+		return nil, response.NewConflictError(
+			fmt.Sprintf("student %s already registered class %d", req.StudentId, req.ClassId))
 	}
 
-	go func(courseID int32, userID int32) {
-		// Background processing context
-		// Timeout: 10 giây (để prevent hang/zombie goroutines)
+	// ── Layer 2: Double-click lock (SETNX) ───────────────────────
+	lockKey := fmt.Sprintf("enroll_lock:%s:%d", req.StudentId, req.ClassId)
+	ok, err := rh.redisClient.SetNX(ctx, lockKey, 1, enrollLockTTL).Result()
+	if err != nil {
+		rh.logger.Error("Redis SETNX failed, falling back to allow",
+			zap.String("key", lockKey), zap.Error(err))
+	} else if !ok {
+		return nil, response.NewConflictError(
+			fmt.Sprintf("student %s is already registering class %d", req.StudentId, req.ClassId))
+	}
+
+	go func(courseID int32, userID int32, lockKey string) {
 		btx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		// Tạo event template (sẽ update status sau)
 		ev := event.RegistrationEvent{
 			CourseID:           courseID,
-			RegistrationStatus: "ENROLLED", // Default: success
+			RegistrationStatus: "ENROLLED",
 		}
 		
-		// Gọi service layer - xử lý 3 phases (Phase 1-3)
-		// Nếu fail ở bất kì phase nào → set error status
 		err := rh.enrollmentUsecase.Execute(btx, &req)
 		if err != nil {
 			ev.RegistrationStatus = "ENROLL_FAILED"
 			ev.Error = err.Error()
+			// Enrollment failed → release lock so student can retry
+			rh.redisClient.Del(btx, lockKey)
+		} else {
+			// Success → add to enrolled set + delete lock
+			if addErr := rh.cacheService.AddEnrolled(btx, req.StudentId, req.PeriodId, req.ClassId); addErr != nil {
+				rh.logger.Warn("Failed to SADD enrolled set",
+					zap.String("student_id", req.StudentId), zap.Error(addErr))
+			}
+			rh.redisClient.Del(btx, lockKey)
 		}
 		
-		// Gửi event qua EventBus tới tất cả subscriber (fan-out tới mọi tab)
 		rh.eventBus.Publish(userID, ev)
-	}(req.CourseId, tokenClaims.UserID)
+	}(req.CourseId, tokenClaims.UserID, lockKey)
 
 	// Update: EventBus sẽ gửi RegistrationEvent khi xử lý xong
 	
@@ -402,6 +432,8 @@ func NewRegistrationHandler(
 	cookieManager *auth.CookieManager,
 	tokenManager *auth.TokenManager,
 	eventBus event.EventBus,
+	redisClient *redis.Client,
+	cacheService service.CacheService,
 	logger *zap.Logger,
 ) *RegistrationHandler {
 	return &RegistrationHandler{
@@ -417,6 +449,8 @@ func NewRegistrationHandler(
 		cookieManager: cookieManager,
 		tokenManager:  tokenManager,
 		eventBus:      eventBus,
+		redisClient:   redisClient,
+		cacheService:  cacheService,
 		logger:        logger,
 	}
 }

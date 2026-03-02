@@ -40,9 +40,27 @@ type CacheService interface {
 
 	GetStudentRegistrations(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error)
 
+	// WriteStudentRegistrations overwrites the student's registration cache directly (write-through).
+	// Use instead of invalidating after enroll/withdraw to keep the cache populated.
+	WriteStudentRegistrations(ctx context.Context, studentID string, periodID int32, regs []*entity.Registration) error
+
 	InvalidateStudentRegistrations(ctx context.Context, studentID string, periodID int32) error
 
 	ReserveSlot(ctx context.Context, classID int32, capacity int32) error
 
 	ReleaseSlot(ctx context.Context, classID int32) error
+
+	// IsEnrolled checks if a class_id already exists in the student's enrolled set.
+	// Returns (true, nil) if enrolled, (false, nil) if not, (false, err) on Redis failure.
+	IsEnrolled(ctx context.Context, studentID string, periodID int32, classID int32) (bool, error)
+
+	// AddEnrolled adds a class_id to the student's enrolled set after successful enrollment.
+	AddEnrolled(ctx context.Context, studentID string, periodID int32, classID int32) error
+
+	// RemoveEnrolled removes a class_id from the student's enrolled set (after withdraw/change).
+	RemoveEnrolled(ctx context.Context, studentID string, periodID int32, classID int32) error
+
+	// WarmEnrolledSet loads all enrolled class_ids from DB into the Redis Set.
+	// Called during cache warming (e.g. when registration period opens or student logs in).
+	WarmEnrolledSet(ctx context.Context, studentID string, periodID int32) error
 }

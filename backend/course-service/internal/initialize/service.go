@@ -80,27 +80,15 @@ func InitClass(
 	logger *zap.Logger,
 	redisClient *redis.Client,
 	cacheExecutor *cache.AsyncCacheExecutor,
+	authClient *client.AuthClient,
+	registrationClient *client.RegistrationClient,
 ) *http.ClassHandler {
 	classRepo := repo.NewClassRepository(dbClients.WriteDB, dbClients.ReadDB)
 	studentCourseTermRepo := repo.NewStudentCourseTermRepository(dbClients.WriteDB, dbClients.ReadDB)
 	prerequisiteRepo := repo.NewPrerequisiteRepository(dbClients.WriteDB, dbClients.ReadDB)
 
-	// Initialize Auth Client
-	authClient, err := client.NewAuthClient(config.AuthServiceURL)
-	if err != nil {
-		logger.Error("Failed to initialize auth client", zap.Error(err))
-		panic(err)
-	}
-	defer authClient.Close()
 	classDomainService := domainService.NewClassDomainService()
 	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
-	
-	// Initialize Schedule Service
-	registrationClient, err := client.NewRegistrationClient(config.RegistrationServiceURL)
-	if err != nil {
-		logger.Error("Failed to initialize registration client", zap.Error(err))
-		panic(err)
-	}
 	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient, cacheExecutor)
 	
 	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, scheduleService, authClient, registrationClient, logger, redisClient, cacheExecutor, studentCourseTermRepo, prerequisiteRepo)
@@ -114,13 +102,9 @@ func InitSchedule(
 	logger *zap.Logger,
 	redisClient *redis.Client,
 	cacheExecutor *cache.AsyncCacheExecutor,
+	registrationClient *client.RegistrationClient,
 ) *http.ScheduleHandler {
 	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
-	registrationClient, err := client.NewRegistrationClient(config.RegistrationServiceURL)
-	if err != nil {
-		logger.Error("Failed to initialize registration client", zap.Error(err))
-		panic(err)
-	}
 	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient, cacheExecutor)
 	handler := http.NewScheduleHandler(scheduleService)
 	return handler

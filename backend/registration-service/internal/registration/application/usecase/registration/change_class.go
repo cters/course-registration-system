@@ -216,9 +216,24 @@ func (c *ChangeClassUsecase) Execute(ctx context.Context, classID int32, student
 			zap.Int32("old_class_id", classID), zap.Error(releaseErr))
 	}
 
-	// Async cache invalidation - refresh class facts for both old and new class
+	// Write-through: swap old classID for new classID in cache instead of invalidating.
 	c.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
-		_ = c.cacheService.InvalidateStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
+		// Update enrolled set: remove old class, add new class
+		_ = c.cacheService.RemoveEnrolled(asyncCtx, studentID, reg.PeriodID, classID)
+		_ = c.cacheService.AddEnrolled(asyncCtx, studentID, reg.PeriodID, changeReq.NewClassID)
+		// Read current list, update the classID of the changed entry, write back.
+		regs, fetchErr := c.cacheService.GetStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
+		if fetchErr == nil {
+			for _, r := range regs {
+				if r.ClassID == classID {
+					r.ClassID = changeReq.NewClassID
+					break
+				}
+			}
+			_ = c.cacheService.WriteStudentRegistrations(asyncCtx, studentID, reg.PeriodID, regs)
+		} else {
+			_ = c.cacheService.InvalidateStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
+		}
 		_ = c.cacheService.InvalidateClassFact(asyncCtx, classID)
 		return c.cacheService.InvalidateClassFact(asyncCtx, changeReq.NewClassID)
 	})

@@ -7,11 +7,11 @@ import (
 	"fmt"
 
 	"github.com/redis/go-redis/v9"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/serialization"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"go.uber.org/zap"
@@ -313,6 +313,25 @@ func (cs *cacheService) GetStudentRegistrations(ctx context.Context, studentID s
 	}()
 
 	return regs, nil
+}
+
+// WriteStudentRegistrations overwrites the student's registration cache directly (write-through).
+func (cs *cacheService) WriteStudentRegistrations(ctx context.Context, studentID string, periodID int32, regs []*entity.Registration) error {
+	if cs.redisClient == nil {
+		return nil
+	}
+	cacheKey := BuildStudentRegsKey(studentID, periodID)
+	var data []byte
+	if len(regs) == 0 {
+		data = []byte(NotFoundSentinel)
+	} else {
+		var err error
+		data, err = jsonAPI.Marshal(regs)
+		if err != nil {
+			return err
+		}
+	}
+	return cs.redisClient.Set(ctx, cacheKey, data, StudentRegsTTL).Err()
 }
 
 // InvalidateStudentRegistrations removes the cached registrations for a student+period.
@@ -926,4 +945,64 @@ func (cs *cacheService) buildRegistrationPeriodDTO(
 		EndDate:           period.EndDate,
 		IsActive:          period.IsActive,
 	}, nil
+}
+
+// ════════════════════════════════════════════════════════════════════════════════
+// Enrolled Set (Layer 1 Gatekeeper) — Redis Set of class_ids per student+period
+// ════════════════════════════════════════════════════════════════════════════════
+
+// IsEnrolled checks if the student is already enrolled in a class for the given period.
+// Uses SISMEMBER — O(1) for intset (binary search for small sets, hash for large).
+func (cs *cacheService) IsEnrolled(ctx context.Context, studentID string, periodID int32, classID int32) (bool, error) {
+	key := BuildEnrolledSetKey(studentID, periodID)
+	return cs.redisClient.SIsMember(ctx, key, classID).Result()
+}
+
+// AddEnrolled adds a class_id to the student's enrolled set and refreshes TTL.
+// Called after successful enrollment (Phase C post-commit).
+func (cs *cacheService) AddEnrolled(ctx context.Context, studentID string, periodID int32, classID int32) error {
+	key := BuildEnrolledSetKey(studentID, periodID)
+	pipe := cs.redisClient.Pipeline()
+	pipe.SAdd(ctx, key, classID)
+	pipe.Expire(ctx, key, EnrolledSetTTL)
+	_, err := pipe.Exec(ctx)
+	return err
+}
+
+// RemoveEnrolled removes a class_id from the student's enrolled set.
+// Called after successful withdrawal or class change.
+func (cs *cacheService) RemoveEnrolled(ctx context.Context, studentID string, periodID int32, classID int32) error {
+	key := BuildEnrolledSetKey(studentID, periodID)
+	return cs.redisClient.SRem(ctx, key, classID).Err()
+}
+
+// WarmEnrolledSet loads all enrolled class_ids from DB into a Redis Set.
+// Uses Redis Pipeline: DEL + SADD(batch) + EXPIRE in a single round-trip.
+func (cs *cacheService) WarmEnrolledSet(ctx context.Context, studentID string, periodID int32) error {
+	regs, err := cs.regisRepo.FindByStudentIDAndPeriodID(ctx, studentID, periodID)
+	if err != nil {
+		return fmt.Errorf("warm enrolled set: query DB: %w", err)
+	}
+
+	key := BuildEnrolledSetKey(studentID, periodID)
+
+	// Collect only "approved" class IDs
+	classIDs := make([]interface{}, 0, len(regs))
+	for _, r := range regs {
+		if r.RegistrationStatus == "approved" {
+			classIDs = append(classIDs, r.ClassID)
+		}
+	}
+
+	pipe := cs.redisClient.Pipeline()
+	pipe.Del(ctx, key) // wipe stale data
+	if len(classIDs) > 0 {
+		pipe.SAdd(ctx, key, classIDs...)
+	}
+	pipe.Expire(ctx, key, EnrolledSetTTL)
+	_, err = pipe.Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("warm enrolled set: redis pipeline: %w", err)
+	}
+	return nil
 }

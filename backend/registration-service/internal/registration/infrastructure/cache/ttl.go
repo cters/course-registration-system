@@ -31,7 +31,10 @@ const (
 	SemesterInfoTTL       = 24 * time.Hour // GetSemesterById
 
 	// ── Student Registrations (enrollment snapshot) ─────────────────────
-	StudentRegsTTL = 20 * time.Second // FindByStudentIDAndPeriodID — short, mutates on every enroll/withdraw
+	StudentRegsTTL = 2 * time.Minute // FindByStudentIDAndPeriodID — write-through keeps data fresh without invalidation
+
+	// ── Enrolled Set (Redis Set, Layer 1 gatekeeper) ────────────────────
+	EnrolledSetTTL = 2 * time.Hour // enrolled:{student_id}:{period_id} — matches typical registration window
 
 	// ── Slot Tracking (Lua script) ───────────────────────────────────────
 	SlotTTL = 24 * time.Hour // class:remaining_slots:{classID}

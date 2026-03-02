@@ -15,6 +15,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/schedule"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"go.uber.org/zap"
@@ -152,9 +153,27 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 	}
 
 	// ── PHASE C: Post-commit (non-blocking) ──────────────────────────────
-	// Async cache invalidation - refresh class facts so next reads get updated enrollment count
+	// Write-through: build updated list from in-memory snapshot + new registration.
+	// Avoids invalidating (which causes the next enroll to miss cache and hit DB).
 	uc.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
-		_ = uc.cacheService.InvalidateStudentRegistrations(asyncCtx, req.StudentId, req.PeriodId)
+		newReg := &entity.Registration{
+			RegistrationID:     txResult.RegistrationID,
+			ClassID:            txInput.ClassID,
+			StudentID:          txInput.StudentID,
+			PeriodID:           txInput.PeriodID,
+			CourseID:           txInput.CourseID,
+			GroupClass:         txInput.GroupClass,
+			SubjectCredits:     txInput.SubjectCredits,
+			SubjectID:          txInput.SubjectID,
+			SemesterID:         txInput.SemesterID,
+			RegistrationDate:   req.RegistrationDate,
+			RegistrationStatus: valueobject.StatusApproved,
+			Version:            1,
+		}
+		updatedRegs := make([]*entity.Registration, 0, len(snapshot.ExistingRegistrations)+1)
+		updatedRegs = append(updatedRegs, snapshot.ExistingRegistrations...)
+		updatedRegs = append(updatedRegs, newReg)
+		_ = uc.cacheService.WriteStudentRegistrations(asyncCtx, req.StudentId, req.PeriodId, updatedRegs)
 		return uc.cacheService.InvalidateClassFact(asyncCtx, req.ClassId)
 	})
 

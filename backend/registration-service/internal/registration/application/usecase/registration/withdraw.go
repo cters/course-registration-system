@@ -71,9 +71,23 @@ func (w *WithdrawUsecase) Execute(ctx context.Context, classID int32, studentID 
 		w.logger.Warn("Failed to release slot in cache", zap.Int32("class_id", classID), zap.Error(releaseErr))
 	}
 
-	// Async cache invalidation - refresh class facts so next reads get updated enrollment count
+	// Write-through: remove withdrawn class from cache instead of invalidating.
 	w.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
-		_ = w.cacheService.InvalidateStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
+		// Remove from enrolled set so student can re-enroll if needed
+		_ = w.cacheService.RemoveEnrolled(asyncCtx, studentID, reg.PeriodID, classID)
+		// Read current list (cache hit or DB fallback), filter out withdrawn class, write back.
+		regs, fetchErr := w.cacheService.GetStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
+		if fetchErr == nil {
+			filtered := make([]*entity.Registration, 0, len(regs))
+			for _, r := range regs {
+				if r.ClassID != classID {
+					filtered = append(filtered, r)
+				}
+			}
+			_ = w.cacheService.WriteStudentRegistrations(asyncCtx, studentID, reg.PeriodID, filtered)
+		} else {
+			_ = w.cacheService.InvalidateStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
+		}
 		return w.cacheService.InvalidateClassFact(asyncCtx, classID)
 	})
 

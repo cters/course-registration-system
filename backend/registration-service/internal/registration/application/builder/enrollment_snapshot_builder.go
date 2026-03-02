@@ -180,6 +180,9 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 		StudentPassedMask:       enrollmentFacts.PassedSubjectsMask,
 		RegisteringSubjectsMask: enrollmentFacts.RegisteringSubjectsMask,
 		ExistingClassIDs:        existingClassIDs,
+
+		// Carry the raw list for write-through caching in the enrollment usecase.
+		ExistingRegistrations: existingRegs,
 	}
 
 	b.logger.Debug("=== SNAPSHOT BUILD SUCCESS ===",

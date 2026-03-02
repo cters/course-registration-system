@@ -132,7 +132,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	logChan := make(chan *entity.RegistrationLog, 1000)
 
 	// Build registration usecases
-	snapshotBuilder := builder.NewEnrollmentSnapshotBuilder(registrationRepo, authClient, courseClient, logger)
+	snapshotBuilder := builder.NewEnrollmentSnapshotBuilder(cacheService, authClient, courseClient, logger)
 	hardEvaluator := enrollment.NewHardRuleEvaluator(logger, scheduleProvider, conflictDomainService)
 
 	enrollmentUsecase := registrationuc.NewEnrollmentUseCase(
@@ -186,6 +186,8 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 		cookieMgr,
 		tokenManager,
 		eventBus,
+		redisClient,
+		cacheService,
 		logger,
 	)
 

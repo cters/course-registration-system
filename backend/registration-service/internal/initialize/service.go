@@ -211,6 +211,8 @@ func InitRegistration(
 		cookieManager,
 		tokenManager,
 		eventBus,
+		redisClient,
+		cacheService,
 		logger,
 	)
 	return handler

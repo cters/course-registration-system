@@ -1,5 +1,7 @@
 package enrollment
 
+import "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
+
 type EnrollmentSnapshot struct {
 	StudentID      string     // MSSV
 	StudentType    string     // Mã chương trình ("CQ", "VLVH")
@@ -29,7 +31,9 @@ type EnrollmentSnapshot struct {
 	StudentPassedMask       []uint64  // Dynamic bitmask các môn đã pass
 	RegisteringSubjectsMask []uint64  // Dynamic bitmask các môn đang ĐK
 	ExistingClassIDs        []int32 // Class IDs đã ĐK (for schedule conflict)
-}
+	// ExistingRegistrations is the full list of registrations fetched during Build().
+	// Kept in snapshot so post-commit write-through can append to it without extra Redis/DB round-trip.
+	ExistingRegistrations []*entity.Registration}
 
 func (s *EnrollmentSnapshot) ToJDMInput() map[string]any {
 	return map[string]any{

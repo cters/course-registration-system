@@ -21,6 +21,9 @@ const (
 
 	// Student registrations per period (enrollment snapshot)
 	studentRegsPrefix = "student_regs:"
+
+
+	enrolledSetPrefix = "enrolled:"
 	
 	// Sentinel value for not found results to prevent negative caching issues
 	NotFoundSentinel = "NOT_FOUND"
@@ -115,6 +118,21 @@ func BuildStudentRegsKey(studentID string, periodID int32) string {
 	estimatedCap := 13 + len(studentID) + 1 + 10
 	b := make([]byte, 0, estimatedCap)
 	b = append(b, studentRegsPrefix...)
+	b = append(b, studentID...)
+	b = append(b, ':')
+	b = strconv.AppendInt(b, int64(periodID), 10)
+	return string(b)
+}
+
+// BuildEnrolledSetKey creates Redis Set key for enrolled class IDs per student+period.
+// Format: enrolled:{studentID}:{periodID}
+// Data type: Redis Set (SADD/SISMEMBER/SREM) — members are int32 class IDs.
+// When all members are integers, Redis uses intset encoding (compact, binary-search).
+func BuildEnrolledSetKey(studentID string, periodID int32) string {
+	// Estimate: "enrolled:" (9) + studentID (~10) + ":" (1) + int32 (10) ≈ 30
+	estimatedCap := 9 + len(studentID) + 1 + 10
+	b := make([]byte, 0, estimatedCap)
+	b = append(b, enrolledSetPrefix...)
 	b = append(b, studentID...)
 	b = append(b, ':')
 	b = strconv.AppendInt(b, int64(periodID), 10)
