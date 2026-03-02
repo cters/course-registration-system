@@ -52,7 +52,7 @@ func Run() (*gin.Engine, string) {
 	}
 
 	// 6> Inititalize Async Cache Executor
-	cacheExecutor := cache.NewAsyncExecutor(100, 50*time.Millisecond, logger)
+	cacheExecutor := cache.NewAsyncExecutor(100, 2*time.Second, logger)
 	
 	// 5> Initialize gRPC server
 	go grpc_server.InitializeGRPCServer(
