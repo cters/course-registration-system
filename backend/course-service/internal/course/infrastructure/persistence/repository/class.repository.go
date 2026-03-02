@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/lib/pq"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/sqlc"
@@ -374,7 +375,7 @@ INNER JOIN go_subject s ON c.subject_id = s.subject_id
 WHERE c.class_id = ANY($1) AND s.bitmask_index IS NOT NULL
 ORDER BY s.bitmask_index
 `
-	rows, err := cr.readDB.QueryContext(ctx, query, classIDs)
+	rows, err := cr.readDB.QueryContext(ctx, query, pq.Array(classIDs))
 	if err != nil {
 		return nil, fmt.Errorf("failed to get subjects by class IDs: %w", err)
 	}
