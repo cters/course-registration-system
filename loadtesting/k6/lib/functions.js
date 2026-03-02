@@ -12,14 +12,15 @@ export function login(auth_base_url, student, loginTrend, loginSuccessTrend) {
   };
 
   const res = http.post(loginUrl, payload, params);
-  loginTrend.add(res.timings.duration);
+  const dur = Math.max(0, res.timings.duration);
+  loginTrend.add(dur);
 
   const success = check(res, {
     'login status is 200': (r) => r.status === 200,
   });
   
   if (success) {
-    loginSuccessTrend.add(res.timings.duration);
+    loginSuccessTrend.add(dur);
   } else {
     fail(`Login failed: ${res.status} ${res.body}`);
   }
@@ -33,14 +34,16 @@ export function getRegistrationPeriods(registration_base_url, token, registratio
   };
 
   const res = http.get(periodUrl, params);
-  registrationPeriodTrend.add(res.timings.duration);
+  // timings.duration is wall-clock based and can be negative under NTP correction
+  const dur = Math.max(0, res.timings.duration);
+  registrationPeriodTrend.add(dur);
   
   const success = check(res, {
     'get registration period status is 200': (r) => r.status === 200,
   });
   
   if (success) {
-    registrationPeriodSuccessTrend.add(res.timings.duration);
+    registrationPeriodSuccessTrend.add(dur);
   } else {
     fail(`Get registration period failed: ${res.status}`);
   }
@@ -54,14 +57,15 @@ export function searchCourse(course_base_url, token, subjectId, semesterId, sear
   };
 
   const res = http.get(searchUrl, params);
-  searchCourseTrend.add(res.timings.duration);
+  const dur = Math.max(0, res.timings.duration);
+  searchCourseTrend.add(dur);
 
   const success = check(res, {
     'search course class status is 200': (r) => r.status === 200,
   });
   
   if (success) {
-    searchCourseSuccessTrend.add(res.timings.duration);
+    searchCourseSuccessTrend.add(dur);
   } else {
     fail(`Search course class failed: ${res.status}`);
   }
@@ -75,14 +79,15 @@ export function getCourseClasses(course_base_url, token, courseId, getCourseClas
   };
 
   const res = http.get(classesUrl, params);
-  getCourseClassesTrend.add(res.timings.duration);
+  const dur = Math.max(0, res.timings.duration);
+  getCourseClassesTrend.add(dur);
   
   const success = check(res, {
     'get course classes status is 200': (r) => r.status === 200,
   });
   
   if (success) {
-    getCourseClassesSuccessTrend.add(res.timings.duration);
+    getCourseClassesSuccessTrend.add(dur);
   } else {
     fail(`Get course classes failed: ${res.status}`);
   }
@@ -109,14 +114,15 @@ export function registerCourseClass(registration_base_url, token, classId, cours
   };
 
   const res = http.post(registerUrl, payload, params);
-  registerCourseClassTrend.add(res.timings.duration);
+  const dur = Math.max(0, res.timings.duration);
+  registerCourseClassTrend.add(dur);
 
   const success = check(res, {
     'registration status is 202': (r) => r.status === 202,
   });
   
   if (success) {
-    registerCourseClassSuccessTrend.add(res.timings.duration);
+    registerCourseClassSuccessTrend.add(dur);
   } else {
     fail(`Register course class failed: ${res.status}`);
   }
@@ -134,6 +140,8 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
     timeout: '15s',
   };
 
+  // Use Date.now() for both timestamps so the subtraction is consistent.
+  // Clamp to 0 to guard against NTP wall-clock step-backward mid-measurement.
   const start = Date.now();
   let eventSuccess = false;
   
@@ -146,8 +154,10 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
         if (checkResult) {
           eventSuccess = true;
         }
-        client.close();
       }
+      // Always close on any SSE frame — avoids goroutine leak when the
+      // server sends keepalive comments or an event with a different name.
+      client.close();
     });
     client.on('error', function (e) {
       client.close();
@@ -157,7 +167,7 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
     'get registration result status is 200': (r) => r.status === 200,
   });
 
-  const duration = Date.now() - start;
+  const duration = Math.max(0, Date.now() - start);
   registrationEventTrend.add(duration);
   if (eventSuccess) {
     registrationEventSuccessTrend.add(duration);

@@ -273,53 +273,192 @@ do_seed() {
 do_warmup() {
   log_info "=== Warming up caches ==="
 
-  cd "$K6_DIR"
+  local SLOT_TTL=86400      # 24h — matches SlotTTL in Go
+  local ENROLLED_TTL=7200   # 2h  — matches EnrolledSetTTL in Go
 
-  # Get a valid auth token — login as first generated student from k6 data
-  local email password token
-  email=$(python3 -c "import json; d=json.load(open('data/courseRegistration/students.json')); print(d[0]['user_email'])" 2>/dev/null || \
-          node -e "const d=require('./data/courseRegistration/students.json'); console.log(d[0].user_email)")
-  password=$(python3 -c "import json; d=json.load(open('data/courseRegistration/students.json')); print(d[0]['user_password'])" 2>/dev/null || \
-             node -e "const d=require('./data/courseRegistration/students.json'); console.log(d[0].user_password)")
+  # Shared temp directory — cleaned up on function return
+  local tmpdir
+  tmpdir=$(mktemp -d)
+  trap "rm -rf '$tmpdir'" RETURN
 
-  log_info "Logging in as $email to get auth token..."
-  local login_resp
-  login_resp=$(curl -s -X POST "$BASE_URL/auth/login" \
-    -H "Content-Type: application/json" \
-    -d "{\"email\": \"$email\", \"password\": \"$password\"}")
-
-  token=$(echo "$login_resp" | python3 -c "import sys,json; print(json.load(sys.stdin).get('data',{}).get('token',''))" 2>/dev/null || \
-          echo "$login_resp" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{const j=JSON.parse(d);console.log(j.data?.token||j.token||'')}catch{console.log('')}})")
-  if [[ -z "$token" ]]; then
-    log_warn "Could not get auth token for cache warmup, skipping."
-    log_warn "Login response: $login_resp"
-    return 0
-  fi
-  log_ok "Got auth token"
-
-  # Extract course IDs from CSV (skip header)
-  cd "$FAKER_DIR"
-  local course_ids
-  course_ids=$(tail -n +2 data/courses.csv | cut -d',' -f1 | sort -u)
-  local total
-  total=$(echo "$course_ids" | wc -l)
-  log_info "Warming cache for $total courses (GET /class/course/{id})..."
-
-  local count=0
-  for cid in $course_ids; do
-    curl -s -o /dev/null -w '' \
-      -H "Cookie: auth_token=$token" \
-      "$BASE_URL/class/course/$cid" &
-
-    count=$((count + 1))
-    # Limit concurrency: 20 parallel requests
-    if (( count % 20 == 0 )); then
-      wait
-      printf "\r  Warmed %d / %d courses" "$count" "$total"
+  # ── Redis helper: run a single command ──────────────────────────────────
+  run_redis_cmd() {
+    if command -v redis-cli &>/dev/null; then
+      redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" -a "$REDIS_PASS" \
+        --no-auth-warning "$@" 2>/dev/null
+    else
+      docker exec redis redis-cli -a "$REDIS_PASS" --no-auth-warning "$@" 2>/dev/null
     fi
-  done
-  wait
-  printf "\r  Warmed %d / %d courses\n" "$total" "$total"
+  }
+
+  # ── Redis helper: execute a file of inline commands ──────────────────────
+  # redis-cli reads one command per line from stdin (plain text, no RESP needed)
+  pipe_redis_file() {
+    local f="$1"
+    if command -v redis-cli &>/dev/null; then
+      redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" -a "$REDIS_PASS" \
+        --no-auth-warning < "$f" > /dev/null 2>/dev/null
+    else
+      docker cp "$f" redis:/tmp/warmup_cmds.redis >/dev/null
+      docker exec -i redis sh -c \
+        "redis-cli -a '$REDIS_PASS' --no-auth-warning < /tmp/warmup_cmds.redis > /dev/null"
+    fi
+  }
+
+  # ── Phase 1: Warm period info ────────────────────────────────────────────
+  log_info "[1/5] Warming period info caches..."
+  local period_id=""
+  period_id=$(run_psql "$REG_DB_HOST" "$REG_DB_PORT" "$REG_DB_USER" "$REG_DB_PASS" "$REG_DB_NAME" \
+    -t -A -c "SELECT period_id FROM go_registration_periods WHERE is_active = true ORDER BY period_id LIMIT 1;" \
+    2>/dev/null || true)
+
+  if [[ -n "$period_id" ]]; then
+    # These responses will populate the period list + period detail caches in registration service
+    curl -s -o /dev/null "$BASE_URL/period" &
+    curl -s -o /dev/null "$BASE_URL/period/$period_id" &
+    wait
+    log_ok "  Period caches warmed (period_id=$period_id)"
+  else
+    log_warn "  No active period found, skipping period cache warmup"
+  fi
+
+  # ── Phase 2: Auth token ──────────────────────────────────────────────────
+  log_info "[2/5] Logging in to get auth token for class-fact warmup..."
+  cd "$K6_DIR"
+  local email password token login_resp
+  email=$(python3 -c "import json; d=json.load(open('data/courseRegistration/students.json')); print(d[0]['user_email'])" 2>/dev/null || \
+          node -e "const d=require('./data/courseRegistration/students.json'); console.log(d[0].user_email)" 2>/dev/null || echo "")
+  password=$(python3 -c "import json; d=json.load(open('data/courseRegistration/students.json')); print(d[0]['user_password'])" 2>/dev/null || \
+             node -e "const d=require('./data/courseRegistration/students.json'); console.log(d[0].user_password)" 2>/dev/null || echo "")
+
+  token=""
+  if [[ -n "$email" ]]; then
+    login_resp=$(curl -s -X POST "$BASE_URL/auth/login" \
+      -H "Content-Type: application/json" \
+      -d "{\"email\": \"$email\", \"password\": \"$password\"}" 2>/dev/null || echo "")
+    token=$(echo "$login_resp" | python3 -c "import sys,json; print(json.load(sys.stdin).get('data',{}).get('token',''))" 2>/dev/null || \
+            echo "$login_resp" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{const j=JSON.parse(d);console.log(j.data?.token||'');}catch{console.log('')}})" 2>/dev/null || echo "")
+  fi
+
+  # ── Phase 3: Warm class facts on course service ──────────────────────────
+  log_info "[3/5] Warming class fact caches on course service..."
+  if [[ -z "$token" ]]; then
+    log_warn "  No auth token — skipping class fact warmup"
+  else
+    cd "$FAKER_DIR"
+    local course_ids total count=0
+    course_ids=$(tail -n +2 data/courses.csv | cut -d',' -f1 | sort -u)
+    total=$(echo "$course_ids" | wc -l)
+    for cid in $course_ids; do
+      curl -s -o /dev/null \
+        -H "Cookie: auth_token=$token" \
+        "$BASE_URL/class/course/$cid" &
+      count=$((count + 1))
+      if (( count % 20 == 0 )); then
+        wait
+        printf "\r  Warmed %d / %d courses" "$count" "$total"
+      fi
+    done
+    wait
+    printf "\r  Warmed %d / %d courses\n" "$total" "$total"
+    log_ok "  Class fact caches warmed"
+  fi
+
+  # ── Phase 4: Seed slot counters in Redis ─────────────────────────────────
+  # Key: class:remaining_slots:{classID}   Value: theory_capacity - enrolled_count
+  # TTL: 86400s (24h = SlotTTL)
+  log_info "[4/5] Seeding slot counters in Redis..."
+  cd "$FAKER_DIR"
+  if [[ ! -f data/classes.csv ]]; then
+    log_warn "  data/classes.csv not found — skipping slot counter warmup"
+  else
+    # Fetch current approved enrollment counts per class from registration DB
+    # Output: class_id,count  (one per line, no header)
+    run_psql "$REG_DB_HOST" "$REG_DB_PORT" "$REG_DB_USER" "$REG_DB_PASS" "$REG_DB_NAME" \
+      -t -A -F ',' \
+      -c "SELECT class_id, COUNT(*) FROM go_registration
+          WHERE registration_status = 'approved'
+          GROUP BY class_id;" \
+      2>/dev/null > "$tmpdir/enroll_counts.csv" || true
+
+    # Build inline redis-cli commands:
+    #   SET class:remaining_slots:<id>  <remaining>  EX  86400
+    # classes.csv columns: class_id(1), semester_id(2), course_id(3), subject_id(4),
+    #                       class_semester(5), group_class(6), theory_capacity(7), ...
+    # NOTE: use FILENAME instead of NR==FNR so the logic is safe when enroll_counts.csv is empty.
+    awk -F',' -v ttl="$SLOT_TTL" \
+        -v counts_file="$tmpdir/enroll_counts.csv" '
+      FILENAME == counts_file {
+        counts[$1] = $2 + 0
+        next
+      }
+      FNR == 1 { next }   # skip CSV header of classes.csv
+      {
+        class_id  = $1
+        capacity  = $7 + 0
+        n         = (class_id in counts) ? counts[class_id] : 0
+        remaining = capacity - n
+        if (remaining < 0) remaining = 0
+        key = "class:remaining_slots:" class_id
+        printf "SET %s %d EX %d\n", key, remaining, ttl
+      }
+    ' "$tmpdir/enroll_counts.csv" "$FAKER_DIR/data/classes.csv" > "$tmpdir/slot_cmds.txt"
+
+    local class_count
+    class_count=$(wc -l < "$tmpdir/slot_cmds.txt")
+    if (( class_count > 0 )); then
+      pipe_redis_file "$tmpdir/slot_cmds.txt"
+      log_ok "  Slot counters seeded for $class_count classes"
+    else
+      log_warn "  No class data found in classes.csv"
+    fi
+  fi
+
+  # ── Phase 5: Rebuild enrolled sets from DB ───────────────────────────────
+  # Key: enrolled:{studentID}:{periodID}   Type: Redis Set of class_ids
+  # TTL: 7200s (2h = EnrolledSetTTL)
+  # Needed for re-run scenarios where students already have approved registrations.
+  log_info "[5/5] Rebuilding enrolled sets in Redis from existing registrations..."
+  local reg_count
+  reg_count=$(run_psql "$REG_DB_HOST" "$REG_DB_PORT" "$REG_DB_USER" "$REG_DB_PASS" "$REG_DB_NAME" \
+    -t -A -c "SELECT COUNT(*) FROM go_registration WHERE registration_status = 'approved';" \
+    2>/dev/null || echo "0")
+  reg_count=$(echo "$reg_count" | tr -d '[:space:]')
+
+  if [[ "$reg_count" -eq 0 ]]; then
+    log_ok "  No existing registrations — enrolled sets not needed (fresh test)"
+  else
+    # Output: student_id|period_id|class_ids_space_separated  (one row per student+period)
+    run_psql "$REG_DB_HOST" "$REG_DB_PORT" "$REG_DB_USER" "$REG_DB_PASS" "$REG_DB_NAME" \
+      -t -A -F '|' \
+      -c "SELECT student_id, period_id,
+                 string_agg(class_id::text, ' ' ORDER BY class_id) AS class_ids
+           FROM go_registration
+           WHERE registration_status = 'approved'
+           GROUP BY student_id, period_id;" \
+      2>/dev/null > "$tmpdir/enrollments.txt" || true
+
+    # Build redis inline commands: SADD + EXPIRE per student+period
+    awk -F'|' -v ttl="$ENROLLED_TTL" '
+      NF == 3 {
+        student_id = $1
+        period_id  = $2
+        class_ids  = $3
+        key = "enrolled:" student_id ":" period_id
+        printf "SADD %s %s\n", key, class_ids
+        printf "EXPIRE %s %d\n", key, ttl
+      }
+    ' "$tmpdir/enrollments.txt" > "$tmpdir/enrolled_cmds.txt"
+
+    local set_count
+    set_count=$(grep -c '^SADD' "$tmpdir/enrolled_cmds.txt" 2>/dev/null || echo 0)
+    if (( set_count > 0 )); then
+      pipe_redis_file "$tmpdir/enrolled_cmds.txt"
+      log_ok "  Enrolled sets rebuilt for $set_count student+period pairs ($reg_count registrations)"
+    else
+      log_ok "  No approved registrations found — enrolled sets not needed"
+    fi
+  fi
 
   log_ok "=== Cache warmup complete ==="
 }
@@ -333,9 +472,9 @@ do_test() {
 
   k6 run test/courseRegistration.js \
     -e BASE_URL="$BASE_URL" \
-    -u "$VUS" \
-    --iterations "$ITERATIONS" \
-    --duration "$DURATION" \
+    -e VUS="$VUS" \
+    -e ITERATIONS="$ITERATIONS" \
+    -e DURATION="$DURATION" \
     --insecure-skip-tls-verify
 }
 

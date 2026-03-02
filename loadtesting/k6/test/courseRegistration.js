@@ -13,6 +13,9 @@ const subjectKeywords = new SharedArray('subjectKeywords', function () {
 
 const BASE_URL = __ENV.BASE_URL;
 const LISTEN_SSE = (__ENV.LISTEN_SSE || 'false') === 'true';
+const VUS        = parseInt(__ENV.VUS        || '200');
+const ITERATIONS = parseInt(__ENV.ITERATIONS || '25000');
+const DURATION   = __ENV.DURATION || '30m';
 
 const AUTH_BASE_URL = BASE_URL;
 const COURSE_BASE_URL = BASE_URL;
@@ -33,8 +36,15 @@ const registrationEventTrend = new Trend('registration_event_listen_duration_ms'
 const registrationEventSuccessTrend = new Trend('registration_event_listen_success_duration_ms');
 
 export let options = {
-  iterations: 25000,
-  duration: '30m',
+  scenarios: {
+    default: {
+      executor: 'shared-iterations',
+      vus: VUS,
+      iterations: ITERATIONS,
+      maxDuration: DURATION,
+      gracefulStop: '10s',
+    },
+  },
 };
 
 export default function () {
