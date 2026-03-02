@@ -1,71 +1,5 @@
 [
   {
-    "keyword": "MT1003"
-  },
-  {
-    "keyword": "MT1005"
-  },
-  {
-    "keyword": "MT1007"
-  },
-  {
-    "keyword": "MT2013"
-  },
-  {
-    "keyword": "CH1003"
-  },
-  {
-    "keyword": "PH1003"
-  },
-  {
-    "keyword": "PH1007"
-  },
-  {
-    "keyword": "CO1007"
-  },
-  {
-    "keyword": "CO2011"
-  },
-  {
-    "keyword": "SP1007"
-  },
-  {
-    "keyword": "SP1031"
-  },
-  {
-    "keyword": "SP1033"
-  },
-  {
-    "keyword": "SP1035"
-  },
-  {
-    "keyword": "SP1037"
-  },
-  {
-    "keyword": "SP1039"
-  },
-  {
-    "keyword": "CO1005"
-  },
-  {
-    "keyword": "IM1013"
-  },
-  {
-    "keyword": "IM1023"
-  },
-  {
-    "keyword": "IM1025"
-  },
-  {
-    "keyword": "IM1027"
-  },
-  {
-    "keyword": "IM3001"
-  },
-  {
-    "keyword": "CO2001"
-  },
-  {
     "keyword": "LA1003"
   },
   {
@@ -78,7 +12,34 @@
     "keyword": "LA1009"
   },
   {
+    "keyword": "MT1003"
+  },
+  {
+    "keyword": "MT1005"
+  },
+  {
+    "keyword": "MT1007"
+  },
+  {
+    "keyword": "MT2013"
+  },
+  {
+    "keyword": "PH1003"
+  },
+  {
+    "keyword": "PH1007"
+  },
+  {
+    "keyword": "CH1003"
+  },
+  {
+    "keyword": "CO1005"
+  },
+  {
     "keyword": "CO1023"
+  },
+  {
+    "keyword": "CO1007"
   },
   {
     "keyword": "CO1027"
@@ -90,13 +51,19 @@
     "keyword": "CO2007"
   },
   {
-    "keyword": "CO2013"
+    "keyword": "CO2011"
+  },
+  {
+    "keyword": "CO2017"
   },
   {
     "keyword": "CO2039"
   },
   {
-    "keyword": "CO2017"
+    "keyword": "CO2013"
+  },
+  {
+    "keyword": "CO2001"
   },
   {
     "keyword": "CO3001"
@@ -108,52 +75,37 @@
     "keyword": "CO3093"
   },
   {
-    "keyword": "CO3101"
+    "keyword": "CO3335"
   },
   {
-    "keyword": "CO3103"
+    "keyword": "CO4029"
   },
   {
-    "keyword": "CO3105"
+    "keyword": "CO4337"
   },
   {
-    "keyword": "CO3127"
+    "keyword": "SP1031"
   },
   {
-    "keyword": "CO3107"
+    "keyword": "SP1033"
   },
   {
-    "keyword": "CO3109"
+    "keyword": "SP1035"
   },
   {
-    "keyword": "CO3111"
+    "keyword": "SP1039"
   },
   {
-    "keyword": "CO3011"
+    "keyword": "SP1037"
   },
   {
-    "keyword": "CO3013"
+    "keyword": "SP1007"
   },
   {
-    "keyword": "CO3015"
+    "keyword": "MI1003"
   },
   {
-    "keyword": "CO3017"
-  },
-  {
-    "keyword": "CO3021"
-  },
-  {
-    "keyword": "CO3023"
-  },
-  {
-    "keyword": "CO3027"
-  },
-  {
-    "keyword": "CO3029"
-  },
-  {
-    "keyword": "CO3031"
+    "keyword": "CO4031"
   },
   {
     "keyword": "CO3033"
@@ -213,30 +165,30 @@
     "keyword": "CO3089"
   },
   {
-    "keyword": "CO3115"
+    "keyword": "CO3011"
   },
   {
-    "keyword": "CO3117"
+    "keyword": "CO3013"
   },
   {
-    "keyword": "CO3335"
+    "keyword": "CO3015"
   },
   {
-    "keyword": "CO4025"
+    "keyword": "CO3017"
   },
   {
-    "keyword": "CO4031"
+    "keyword": "CO3021"
   },
   {
-    "keyword": "CO4033"
+    "keyword": "CO3023"
   },
   {
-    "keyword": "CO4035"
+    "keyword": "CO3027"
   },
   {
-    "keyword": "CO4037"
+    "keyword": "CO3029"
   },
   {
-    "keyword": "CO4039"
+    "keyword": "CO3031"
   }
 ]

@@ -2,17 +2,18 @@
 FROM golang:1.24 AS builder
 WORKDIR /app
 
-# Copy dependencies
+RUN apt-get update && apt-get install -y protobuf-compiler
+RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+RUN go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+RUN go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Copy source code
 COPY . .
-
-# Generate Swagger docs
+RUN protoc --go_out=internal/decision/proto --go-grpc_out=internal/decision/proto internal/decision/proto/*.proto
+RUN go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate
 RUN go run github.com/swaggo/swag/cmd/swag@latest init -g ./cmd/server/main.go -d . -o ./cmd/swag/docs
-
-# Build binary with CGO (required for decision-agent dependencies)
 RUN CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build \
     -ldflags="-s -w -linkmode 'external' -extldflags '-static'" \
     -o main cmd/server/main.go

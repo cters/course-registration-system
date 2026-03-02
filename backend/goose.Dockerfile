@@ -1,8 +1,8 @@
-FROM golang:1.24 AS builder
+FROM golang:1.24-alpine AS builder
 ENV CGO_ENABLED=0
 ENV GOOS=linux
 ENV GOARCH=amd64
-RUN go install github.com/pressly/goose/v3/cmd/goose@latest
+RUN go install github.com/pressly/goose/v3/cmd/goose@v3.26.0
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=builder /go/bin/goose /usr/local/bin/goose

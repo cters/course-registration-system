@@ -302,9 +302,22 @@ services:
     networks:
       - local-networks
 
+  # build-seed-image:
+  #   image: kng1259/crs-goose:0.0.1
+  #   build:
+  #     context: ./backend
+  #     dockerfile: goose.Dockerfile
+  #   container_name: build_seed_image
+  #   restart: "no"
+  #   command: ["/pause"]
+  #   networks:
+  #     - local-networks
+
   postgres-init-auth:
     image: kng1259/crs-goose:0.0.1
-    container_name: postgres_init_auth
+    build:
+      context: ./backend
+      dockerfile: goose.Dockerfile
     restart: "no"
     depends_on:
       postgres-auth:
@@ -325,6 +338,9 @@ services:
 
   postgres-init-course:
     image: kng1259/crs-goose:0.0.1
+    build:
+      context: ./backend
+      dockerfile: goose.Dockerfile
     container_name: postgres_init_course
     restart: "no"
     depends_on:
@@ -346,6 +362,9 @@ services:
 
   postgres-init-registration:
     image: kng1259/crs-goose:0.0.1
+    build:
+      context: ./backend
+      dockerfile: goose.Dockerfile
     container_name: postgres_init_registration
     restart: "no"
     depends_on:
@@ -367,6 +386,9 @@ services:
 
   postgres-init-decision:
     image: kng1259/crs-goose:0.0.1
+    build:
+      context: ./backend
+      dockerfile: goose.Dockerfile
     container_name: postgres_init_decision
     restart: "no"
     depends_on:
@@ -412,13 +434,13 @@ services:
         PGPASSWORD=registration_pass psql -h postgres-registration -U registration_user -d registration_db -f /sql/registrations.sql",
       ]
 
-  dummy-service:
-    image: postgres:18.0
-    container_name: dummy_service
-    command: ["sh", "-c", "echo 'Done'"]
-    restart: "no"
-    depends_on:
-      postgres-seed-data:
-        condition: service_completed_successfully
-    networks:
-      - local-networks
+  # dummy-service:
+  #   image: postgres:18.0
+  #   container_name: dummy_service
+  #   command: ["sh", "-c", "echo 'Done'"]
+  #   restart: "no"
+  #   depends_on:
+  #     postgres-seed-data:
+  #       condition: service_completed_successfully
+  #   networks:
+  #     - local-networks

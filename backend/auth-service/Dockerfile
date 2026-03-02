@@ -1,11 +1,18 @@
 # STEP 1: Build the Go app
-FROM golang:1.24-alpine AS builder
+FROM golang:1.24 AS builder
 WORKDIR /app
+
+RUN apt-get update && apt-get install -y protobuf-compiler
+RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+RUN go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+RUN go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
 
 COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
+RUN protoc --go_out=internal/auth/proto --go-grpc_out=internal/auth/proto internal/auth/proto/*.proto
+RUN go run github.com/sqlc-dev/sqlc/cmd/sqlc@latest generate
 RUN go run github.com/swaggo/swag/cmd/swag@latest init -g ./cmd/server/main.go -d . -o ./cmd/swag/docs
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o main cmd/server/main.go
 

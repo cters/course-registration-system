@@ -1,1 +1,194 @@
-[{"subject_id":"MT1003"},{"subject_id":"MT1005"},{"subject_id":"MT1007"},{"subject_id":"MT2013"},{"subject_id":"CH1003"},{"subject_id":"PH1003"},{"subject_id":"PH1007"},{"subject_id":"CO1007"},{"subject_id":"CO2011"},{"subject_id":"SP1007"},{"subject_id":"SP1031"},{"subject_id":"SP1033"},{"subject_id":"SP1035"},{"subject_id":"SP1037"},{"subject_id":"SP1039"},{"subject_id":"CO1005"},{"subject_id":"IM1013"},{"subject_id":"IM1023"},{"subject_id":"IM1025"},{"subject_id":"IM1027"},{"subject_id":"IM3001"},{"subject_id":"CO2001"},{"subject_id":"LA1003"},{"subject_id":"LA1005"},{"subject_id":"LA1007"},{"subject_id":"LA1009"},{"subject_id":"CO1023"},{"subject_id":"CO1027"},{"subject_id":"CO2003"},{"subject_id":"CO2007"},{"subject_id":"CO2013"},{"subject_id":"CO2039"},{"subject_id":"CO2017"},{"subject_id":"CO3001"},{"subject_id":"CO3005"},{"subject_id":"CO3093"},{"subject_id":"CO3101"},{"subject_id":"CO3103"},{"subject_id":"CO3105"},{"subject_id":"CO3127"},{"subject_id":"CO3107"},{"subject_id":"CO3109"},{"subject_id":"CO3111"},{"subject_id":"CO3011"},{"subject_id":"CO3013"},{"subject_id":"CO3015"},{"subject_id":"CO3017"},{"subject_id":"CO3021"},{"subject_id":"CO3023"},{"subject_id":"CO3027"},{"subject_id":"CO3029"},{"subject_id":"CO3031"},{"subject_id":"CO3033"},{"subject_id":"CO3035"},{"subject_id":"CO3037"},{"subject_id":"CO3041"},{"subject_id":"CO3043"},{"subject_id":"CO3045"},{"subject_id":"CO3047"},{"subject_id":"CO3049"},{"subject_id":"CO3051"},{"subject_id":"CO3057"},{"subject_id":"CO3059"},{"subject_id":"CO3061"},{"subject_id":"CO3065"},{"subject_id":"CO3067"},{"subject_id":"CO3069"},{"subject_id":"CO3071"},{"subject_id":"CO3083"},{"subject_id":"CO3085"},{"subject_id":"CO3089"},{"subject_id":"CO3115"},{"subject_id":"CO3117"},{"subject_id":"CO3335"},{"subject_id":"CO4025"},{"subject_id":"CO4031"},{"subject_id":"CO4033"},{"subject_id":"CO4035"},{"subject_id":"CO4037"},{"subject_id":"CO4039"}]
+[
+  {
+    "subject_id": "LA1003"
+  },
+  {
+    "subject_id": "LA1005"
+  },
+  {
+    "subject_id": "LA1007"
+  },
+  {
+    "subject_id": "LA1009"
+  },
+  {
+    "subject_id": "MT1003"
+  },
+  {
+    "subject_id": "MT1005"
+  },
+  {
+    "subject_id": "MT1007"
+  },
+  {
+    "subject_id": "MT2013"
+  },
+  {
+    "subject_id": "PH1003"
+  },
+  {
+    "subject_id": "PH1007"
+  },
+  {
+    "subject_id": "CH1003"
+  },
+  {
+    "subject_id": "CO1005"
+  },
+  {
+    "subject_id": "CO1023"
+  },
+  {
+    "subject_id": "CO1007"
+  },
+  {
+    "subject_id": "CO1027"
+  },
+  {
+    "subject_id": "CO2003"
+  },
+  {
+    "subject_id": "CO2007"
+  },
+  {
+    "subject_id": "CO2011"
+  },
+  {
+    "subject_id": "CO2017"
+  },
+  {
+    "subject_id": "CO2039"
+  },
+  {
+    "subject_id": "CO2013"
+  },
+  {
+    "subject_id": "CO2001"
+  },
+  {
+    "subject_id": "CO3001"
+  },
+  {
+    "subject_id": "CO3005"
+  },
+  {
+    "subject_id": "CO3093"
+  },
+  {
+    "subject_id": "CO3335"
+  },
+  {
+    "subject_id": "CO4029"
+  },
+  {
+    "subject_id": "CO4337"
+  },
+  {
+    "subject_id": "SP1031"
+  },
+  {
+    "subject_id": "SP1033"
+  },
+  {
+    "subject_id": "SP1035"
+  },
+  {
+    "subject_id": "SP1039"
+  },
+  {
+    "subject_id": "SP1037"
+  },
+  {
+    "subject_id": "SP1007"
+  },
+  {
+    "subject_id": "MI1003"
+  },
+  {
+    "subject_id": "CO4031"
+  },
+  {
+    "subject_id": "CO3033"
+  },
+  {
+    "subject_id": "CO3035"
+  },
+  {
+    "subject_id": "CO3037"
+  },
+  {
+    "subject_id": "CO3041"
+  },
+  {
+    "subject_id": "CO3043"
+  },
+  {
+    "subject_id": "CO3045"
+  },
+  {
+    "subject_id": "CO3047"
+  },
+  {
+    "subject_id": "CO3049"
+  },
+  {
+    "subject_id": "CO3051"
+  },
+  {
+    "subject_id": "CO3057"
+  },
+  {
+    "subject_id": "CO3059"
+  },
+  {
+    "subject_id": "CO3061"
+  },
+  {
+    "subject_id": "CO3065"
+  },
+  {
+    "subject_id": "CO3067"
+  },
+  {
+    "subject_id": "CO3069"
+  },
+  {
+    "subject_id": "CO3071"
+  },
+  {
+    "subject_id": "CO3083"
+  },
+  {
+    "subject_id": "CO3085"
+  },
+  {
+    "subject_id": "CO3089"
+  },
+  {
+    "subject_id": "CO3011"
+  },
+  {
+    "subject_id": "CO3013"
+  },
+  {
+    "subject_id": "CO3015"
+  },
+  {
+    "subject_id": "CO3017"
+  },
+  {
+    "subject_id": "CO3021"
+  },
+  {
+    "subject_id": "CO3023"
+  },
+  {
+    "subject_id": "CO3027"
+  },
+  {
+    "subject_id": "CO3029"
+  },
+  {
+    "subject_id": "CO3031"
+  }
+]
