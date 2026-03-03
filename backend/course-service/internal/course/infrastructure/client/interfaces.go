@@ -18,6 +18,7 @@ type IAuthClient interface {
 type IRegistrationClient interface {
 	GetClassIDsByPeriodID(ctx context.Context, req *registration.GetClassIDsByPeriodIDRequest) (*registration.GetClassIDsByPeriodIDResponse, error)
 	GetClassEnrollmentCounts(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (*registration.GetClassEnrollmentCountsResponse, error)
+	InitializeClassShards(ctx context.Context, req *registration.InitializeClassShardsRequest) (*registration.InitializeClassShardsResponse, error)
 	Close() error
 }
 

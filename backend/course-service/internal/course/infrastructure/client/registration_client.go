@@ -53,6 +53,18 @@ func (rc *RegistrationClient) GetClassEnrollmentCounts(ctx context.Context, req 
 	return resp, nil
 }
 
+func (rc *RegistrationClient) InitializeClassShards(ctx context.Context, req *registration.InitializeClassShardsRequest) (*registration.InitializeClassShardsResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	resp, err := rc.client.InitializeClassShards(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to initialize class shards: %w", err)
+	}
+
+	return resp, nil
+}
+
 func (rc *RegistrationClient) Close() error {
 	return rc.conn.Close()
 }

@@ -55,9 +55,10 @@ var _ client.IAuthClient = (*MockAuthClient)(nil)
 
 // MockRegistrationClient is a mock implementation of IRegistrationClient for testing
 type MockRegistrationClient struct {
-	GetClassIDsByPeriodIDFunc func(ctx context.Context, req *registration.GetClassIDsByPeriodIDRequest) (*registration.GetClassIDsByPeriodIDResponse, error)
+	GetClassIDsByPeriodIDFunc    func(ctx context.Context, req *registration.GetClassIDsByPeriodIDRequest) (*registration.GetClassIDsByPeriodIDResponse, error)
 	GetClassEnrollmentCountsFunc func(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (*registration.GetClassEnrollmentCountsResponse, error)
-	CloseFunc                 func() error
+	InitializeClassShardsFunc    func(ctx context.Context, req *registration.InitializeClassShardsRequest) (*registration.InitializeClassShardsResponse, error)
+	CloseFunc                    func() error
 }
 
 func (m *MockRegistrationClient) GetClassIDsByPeriodID(ctx context.Context, req *registration.GetClassIDsByPeriodIDRequest) (*registration.GetClassIDsByPeriodIDResponse, error) {
@@ -85,6 +86,13 @@ func (m *MockRegistrationClient) Close() error {
 		return m.CloseFunc()
 	}
 	return nil
+}
+
+func (m *MockRegistrationClient) InitializeClassShards(ctx context.Context, req *registration.InitializeClassShardsRequest) (*registration.InitializeClassShardsResponse, error) {
+	if m.InitializeClassShardsFunc != nil {
+		return m.InitializeClassShardsFunc(ctx, req)
+	}
+	return &registration.InitializeClassShardsResponse{Success: true}, nil
 }
 
 // Ensure MockRegistrationClient implements IRegistrationClient

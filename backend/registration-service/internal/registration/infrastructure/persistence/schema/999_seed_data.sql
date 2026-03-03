@@ -130,32 +130,34 @@ FROM registration_data AS seed(
 JOIN period_ids p ON p.semester_code = seed.semester_code AND p.period_name = seed.period_name
 ON CONFLICT DO NOTHING;
 
--- Registration Count (Calculate from actual successful registrations)
--- Count successful registrations per class_id
-WITH registration_counts AS (
-  SELECT 
-    class_id,
-    COUNT(*) as count
-  FROM go_registration
-  WHERE registration_status = 'success'
-  GROUP BY class_id
-),
-all_classes AS (
-  SELECT class_id FROM (
-    VALUES (1), (2), (3), (4), (5), (6), (7), (8)
-  ) AS t(class_id)
+-- Registration Count Shards (5 shards per class, capacity distributed evenly)
+-- Shard capacities: base = floor(theory_capacity / 5), first (capacity % 5) shards get +1
+-- Note: registration_count starts at 0; actual distribution across shards happens at runtime via Go code
+-- Class capacities from course.go_class:
+--   class_id 1,4,7,9,12: theory_capacity=50 → [10,10,10,10,10]
+--   class_id 2,5,8,10,13: theory_capacity=45 → [9,9,9,9,9]
+--   class_id 3,6,11: theory_capacity=40 → [8,8,8,8,8]
+WITH class_shard_data AS (
+  VALUES
+    (1, 5, 0, 10), (1, 5, 1, 10), (1, 5, 2, 10), (1, 5, 3, 10), (1, 5, 4, 10),
+    (2, 5, 0, 9),  (2, 5, 1, 9),  (2, 5, 2, 9),  (2, 5, 3, 9),  (2, 5, 4, 9),
+    (3, 5, 0, 8),  (3, 5, 1, 8),  (3, 5, 2, 8),  (3, 5, 3, 8),  (3, 5, 4, 8),
+    (4, 5, 0, 10), (4, 5, 1, 10), (4, 5, 2, 10), (4, 5, 3, 10), (4, 5, 4, 10),
+    (5, 5, 0, 9),  (5, 5, 1, 9),  (5, 5, 2, 9),  (5, 5, 3, 9),  (5, 5, 4, 9),
+    (6, 5, 0, 8),  (6, 5, 1, 8),  (6, 5, 2, 8),  (6, 5, 3, 8),  (6, 5, 4, 8),
+    (7, 5, 0, 10), (7, 5, 1, 10), (7, 5, 2, 10), (7, 5, 3, 10), (7, 5, 4, 10),
+    (8, 5, 0, 9),  (8, 5, 1, 9),  (8, 5, 2, 9),  (8, 5, 3, 9),  (8, 5, 4, 9)
 )
-INSERT INTO go_registration_count (class_id, registration_count, created_at, updated_at)
+INSERT INTO go_registration_count (class_id, shard_id, registration_count, max_capacity)
 SELECT 
-  ac.class_id,
-  COALESCE(rc.count, 0) as registration_count,
-  NOW(),
-  NOW()
-FROM all_classes ac
-LEFT JOIN registration_counts rc ON ac.class_id = rc.class_id
-ON CONFLICT (class_id) DO UPDATE
-SET registration_count = EXCLUDED.registration_count,
-    updated_at = NOW();
+  csd.class_id,
+  csd.shard_id,
+  0 as registration_count,
+  csd.max_capacity
+FROM class_shard_data AS csd(class_id, num_shards, shard_id, max_capacity)
+ON CONFLICT (class_id, shard_id) DO UPDATE
+SET registration_count = 0,
+    max_capacity = EXCLUDED.max_capacity;
 
 -- Student Semester Credits (tính toán DISTINCT subject per semester)
 -- Rule: Mỗi subject chỉ tính 1 lần / semester, không phụ thuộc period

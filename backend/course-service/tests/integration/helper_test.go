@@ -70,7 +70,8 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	mockRegistrationClient := &MockRegistrationClient{}
 
 	// Create application services
-	courseInfoService := courseappsvc.CourseInfoImpl(courseRepo, asyncExecutor, subjectRepo, cfg, logger, redisClient)
+	searchSubjectCache := cache.NewSearchSubjectCache()
+	courseInfoService := courseappsvc.CourseInfoImpl(courseRepo, asyncExecutor, subjectRepo, cfg, logger, redisClient, searchSubjectCache)
 	courseAdminService := courseappsvc.CourseAdminImpl(courseRepo, subjectRepo, cfg, logger, redisClient, asyncExecutor)
 	scheduleService := courseappsvc.ScheduleServiceImpl(scheduleRepo, mockRegistrationClient, logger, redisClient, asyncExecutor)
 	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, scheduleService, mockAuthClient, mockRegistrationClient, logger, redisClient, asyncExecutor, studentCourseTermRepo, prerequisiteRepo)

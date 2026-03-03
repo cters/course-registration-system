@@ -308,6 +308,23 @@ func (s *sClassService) CreateClass(ctx context.Context, in *dto.CreateClassReq)
 	// INVALIDATE CACHE: xóa cache danh sách classes của course (non-blocking)
 	s.invalidateClassCacheOnCreate(ctx, result.CourseID)
 
+	// SYNC SHARDS: khởi tạo shards cho class vừa tạo trong registration service (non-blocking)
+	go func() {
+		syncCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_, err := s.registrationClient.InitializeClassShards(syncCtx, &registration.InitializeClassShardsRequest{
+			ClassID:       result.ClassID,
+			TotalCapacity: result.TheoryCapacity,
+		})
+		if err != nil {
+			s.logger.Warn("Failed to initialize class shards in registration service",
+				zap.Int32("class_id", result.ClassID),
+				zap.Int32("theory_capacity", result.TheoryCapacity),
+				zap.Error(err),
+			)
+		}
+	}()
+
 	return &dto.CreateClassRes{
 		ClassID:              result.ClassID,
 		SemesterID:           result.SemesterID,

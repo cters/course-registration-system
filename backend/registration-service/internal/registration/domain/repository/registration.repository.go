@@ -26,16 +26,17 @@ type RegistrationRepository interface {
 	FindEnrolledClassIds(ctx context.Context, studentID string) ([]int32, error)
 	// GetSuccessfulRegistrationsByStudentAndSemester(ctx context.Context, studentID string, semesterID int32) ([]*entity.Registration, error)
 	FindEnrolledByStudentAndSemester(ctx context.Context, studentID string, semesterID int32) ([]*entity.Registration, error)
-	// AtomicIncrementRegistrationCount(ctx context.Context, classID int32, theoryCapacity int32) (int64, error)
-	ReserveClassSlot(ctx context.Context, classID int32, theoryCapacity int32) (int64, error)
-	// AtomicDecrementRegistrationCount(ctx context.Context, classID int32) (int64, error)
-    ReleaseClassSlot(ctx context.Context, classID int32) (int64, error)
-	// GetRegistrationCount(ctx context.Context, classID int32) (int32, error)
+	// ReserveClassSlot picks a random shard, tries atomic increment,
+	// then falls back to any shard with remaining capacity.
+	ReserveClassSlot(ctx context.Context, classID int32) (int64, error)
+	// ReleaseClassSlot decrements a slot from any shard that has registrations.
+	ReleaseClassSlot(ctx context.Context, classID int32) (int64, error)
+	// CountByClass returns the total registration count across all shards.
 	CountByClass(ctx context.Context, classID int32) (int32, error)
-	// GetRegistrationCounts(ctx context.Context, classIDs []int32) (map[int32]int32, error)
+	// CountByClasses returns total registration counts for multiple classes.
 	CountByClasses(ctx context.Context, classIDs []int32) (map[int32]int32, error)
-	// UpsertRegistrationCount(ctx context.Context, classID int32) (int32, error)
-	SyncClassCount(ctx context.Context, classID int32) (int32, error)
+	// SyncClassCount initializes shards for a class with the given total capacity.
+	SyncClassCount(ctx context.Context, classID int32, totalCapacity int32) error
 	// GetStudentSemesterTotalCredits(ctx context.Context, studentID string, semesterID int32) (int32, error)
 	GetTotalCredits(ctx context.Context, studentID string, semesterID int32) (int32, error)
 

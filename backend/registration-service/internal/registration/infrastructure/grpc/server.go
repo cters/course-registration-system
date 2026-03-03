@@ -34,11 +34,13 @@ func InitializeGRPCServer(
 	// Initialize usecases needed for gRPC endpoints
 	getRegisteredClassIDsUsecase := registration.NewGetRegisteredClassIDsUseCase(registrationRepo, logger)
 	getClassEnrollmentCountsUsecase := registration.NewGetClassEnrollmentCountsUseCase(registrationRepo, logger)
+	initializeClassShardsUsecase := registration.NewInitializeClassShardsUseCase(registrationRepo, logger)
 	
 	grpcServer := grpc.NewServer()
 	registrationServer := grpc_server.NewRegistrationServer(
 		getRegisteredClassIDsUsecase,
 		getClassEnrollmentCountsUsecase,
+		initializeClassShardsUsecase,
 	)
 
 	registrationProto.RegisterRegistrationServiceServer(grpcServer, registrationServer)

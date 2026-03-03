@@ -11,144 +11,75 @@ import (
 	"github.com/lib/pq"
 )
 
-const atomicDecrementRegistrationCount = `-- name: AtomicDecrementRegistrationCount :execrows
-UPDATE go_registration_count
-SET 
-    registration_count = registration_count - 1,
-    updated_at = NOW()
-WHERE 
-    class_id = $1
-    AND registration_count > 0
+const decrementAnyShardSlot = `-- name: DecrementAnyShardSlot :execrows
+UPDATE go_registration_count rc
+SET registration_count = rc.registration_count - 1
+FROM (
+    SELECT inner_rc.class_id, inner_rc.shard_id
+    FROM go_registration_count inner_rc
+    WHERE inner_rc.class_id = $1 AND inner_rc.registration_count > 0
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+) sub
+WHERE rc.class_id = sub.class_id AND rc.shard_id = sub.shard_id
 `
 
-func (q *Queries) AtomicDecrementRegistrationCount(ctx context.Context, classID int32) (int64, error) {
-	result, err := q.db.ExecContext(ctx, atomicDecrementRegistrationCount, classID)
+// Release a slot from any shard that has registrations.
+func (q *Queries) DecrementAnyShardSlot(ctx context.Context, classID int32) (int64, error) {
+	result, err := q.db.ExecContext(ctx, decrementAnyShardSlot, classID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected()
 }
 
-const atomicIncrementRegistrationCount = `-- name: AtomicIncrementRegistrationCount :execrows
-INSERT INTO go_registration_count (class_id, registration_count)
-VALUES ($1, 1)
-ON CONFLICT (class_id)
-DO UPDATE
-SET registration_count = go_registration_count.registration_count + 1
-WHERE go_registration_count.registration_count < $2
-`
-
-type AtomicIncrementRegistrationCountParams struct {
-	ClassID           int32
-	RegistrationCount int32
-}
-
-func (q *Queries) AtomicIncrementRegistrationCount(ctx context.Context, arg AtomicIncrementRegistrationCountParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, atomicIncrementRegistrationCount, arg.ClassID, arg.RegistrationCount)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const bulkIncrementRegistrationCounts = `-- name: BulkIncrementRegistrationCounts :many
-WITH input(class_id, theory_capacity) AS (
-    SELECT
-        unnest($1::int[]),
-        unnest($2::int[])
-),
-insert_new AS (
-    INSERT INTO go_registration_count (class_id, registration_count)
-    SELECT class_id, 1 FROM input
-    ON CONFLICT (class_id) DO NOTHING
-    RETURNING class_id
-),
-update_existing AS (
-    UPDATE go_registration_count rc
-    SET registration_count = rc.registration_count + 1
-    FROM input i
-    WHERE rc.class_id = i.class_id
-      AND rc.registration_count < i.theory_capacity
-      AND NOT EXISTS (SELECT 1 FROM insert_new n WHERE n.class_id = rc.class_id)
-    RETURNING rc.class_id
-)
-SELECT class_id FROM insert_new
-UNION ALL
-SELECT class_id FROM update_existing
-`
-
-type BulkIncrementRegistrationCountsParams struct {
-	ClassIds         []int32
-	TheoryCapacities []int32
-}
-
-// RETURNING surfaces which class_ids had a slot successfully reserved.
-func (q *Queries) BulkIncrementRegistrationCounts(ctx context.Context, arg BulkIncrementRegistrationCountsParams) ([]int32, error) {
-	rows, err := q.db.QueryContext(ctx, bulkIncrementRegistrationCounts, pq.Array(arg.ClassIds), pq.Array(arg.TheoryCapacities))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int32
-	for rows.Next() {
-		var class_id int32
-		if err := rows.Scan(&class_id); err != nil {
-			return nil, err
-		}
-		items = append(items, class_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getRegistrationCount = `-- name: GetRegistrationCount :one
-SELECT 
+const getTotalRegistrationCount = `-- name: GetTotalRegistrationCount :one
+SELECT
     class_id,
-    registration_count
+    COALESCE(SUM(registration_count), 0)::int AS total_count
 FROM go_registration_count
 WHERE class_id = $1
+GROUP BY class_id
 `
 
-type GetRegistrationCountRow struct {
-	ClassID           int32
-	RegistrationCount int32
+type GetTotalRegistrationCountRow struct {
+	ClassID    int32
+	TotalCount int32
 }
 
-func (q *Queries) GetRegistrationCount(ctx context.Context, classID int32) (GetRegistrationCountRow, error) {
-	row := q.db.QueryRowContext(ctx, getRegistrationCount, classID)
-	var i GetRegistrationCountRow
-	err := row.Scan(&i.ClassID, &i.RegistrationCount)
+// Sum registration_count across all shards for a class.
+func (q *Queries) GetTotalRegistrationCount(ctx context.Context, classID int32) (GetTotalRegistrationCountRow, error) {
+	row := q.db.QueryRowContext(ctx, getTotalRegistrationCount, classID)
+	var i GetTotalRegistrationCountRow
+	err := row.Scan(&i.ClassID, &i.TotalCount)
 	return i, err
 }
 
-const getRegistrationCounts = `-- name: GetRegistrationCounts :many
-SELECT 
+const getTotalRegistrationCounts = `-- name: GetTotalRegistrationCounts :many
+SELECT
     class_id,
-    registration_count
+    COALESCE(SUM(registration_count), 0)::int AS total_count
 FROM go_registration_count
 WHERE class_id = ANY($1::int[])
+GROUP BY class_id
 `
 
-type GetRegistrationCountsRow struct {
-	ClassID           int32
-	RegistrationCount int32
+type GetTotalRegistrationCountsRow struct {
+	ClassID    int32
+	TotalCount int32
 }
 
-func (q *Queries) GetRegistrationCounts(ctx context.Context, classIds []int32) ([]GetRegistrationCountsRow, error) {
-	rows, err := q.db.QueryContext(ctx, getRegistrationCounts, pq.Array(classIds))
+// Sum registration_count across all shards for multiple classes.
+func (q *Queries) GetTotalRegistrationCounts(ctx context.Context, classIds []int32) ([]GetTotalRegistrationCountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getTotalRegistrationCounts, pq.Array(classIds))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetRegistrationCountsRow
+	var items []GetTotalRegistrationCountsRow
 	for rows.Next() {
-		var i GetRegistrationCountsRow
-		if err := rows.Scan(&i.ClassID, &i.RegistrationCount); err != nil {
+		var i GetTotalRegistrationCountsRow
+		if err := rows.Scan(&i.ClassID, &i.TotalCount); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -162,23 +93,76 @@ func (q *Queries) GetRegistrationCounts(ctx context.Context, classIds []int32) (
 	return items, nil
 }
 
-const upsertRegistrationCount = `-- name: UpsertRegistrationCount :one
-INSERT INTO go_registration_count (
-    class_id,
-    registration_count,
-    created_at,
-    updated_at
-)
-VALUES ($1, 0, NOW(), NOW())
-ON CONFLICT (class_id) 
-DO UPDATE 
-SET updated_at = NOW()
-RETURNING class_id
+const incrementAnyAvailableShardSlot = `-- name: IncrementAnyAvailableShardSlot :execrows
+UPDATE go_registration_count rc
+SET registration_count = rc.registration_count + 1
+FROM (
+    SELECT inner_rc.class_id, inner_rc.shard_id
+    FROM go_registration_count inner_rc
+    WHERE inner_rc.class_id = $1 AND inner_rc.registration_count < inner_rc.max_capacity
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+) sub
+WHERE rc.class_id = sub.class_id AND rc.shard_id = sub.shard_id
 `
 
-func (q *Queries) UpsertRegistrationCount(ctx context.Context, classID int32) (int32, error) {
-	row := q.db.QueryRowContext(ctx, upsertRegistrationCount, classID)
-	var class_id int32
-	err := row.Scan(&class_id)
-	return class_id, err
+// Step 3 (Fallback): Reserve a slot in any shard that still has capacity.
+// Uses FOR UPDATE SKIP LOCKED to avoid blocking on contended shards.
+func (q *Queries) IncrementAnyAvailableShardSlot(ctx context.Context, classID int32) (int64, error) {
+	result, err := q.db.ExecContext(ctx, incrementAnyAvailableShardSlot, classID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const incrementShardSlot = `-- name: IncrementShardSlot :execrows
+
+UPDATE go_registration_count
+SET registration_count = registration_count + 1
+WHERE class_id = $1
+  AND shard_id = $2
+  AND registration_count < max_capacity
+`
+
+type IncrementShardSlotParams struct {
+	ClassID int32
+	ShardID int32
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Shard-based registration count queries (5 shards per class)
+// ═══════════════════════════════════════════════════════════════════════════════
+func (q *Queries) IncrementShardSlot(ctx context.Context, arg IncrementShardSlotParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, incrementShardSlot, arg.ClassID, arg.ShardID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const initializeClassShards = `-- name: InitializeClassShards :exec
+INSERT INTO go_registration_count (class_id, shard_id, registration_count, max_capacity)
+SELECT $1::int, s.id, 0,
+    CASE
+        WHEN s.id < ($2::int % $3::int)
+        THEN ($2::int / $3::int) + 1
+        ELSE $2::int / $3::int
+    END
+FROM generate_series(0, $3::int - 1) AS s(id)
+ON CONFLICT (class_id, shard_id)
+DO UPDATE SET max_capacity = EXCLUDED.max_capacity
+`
+
+type InitializeClassShardsParams struct {
+	ClassID       int32
+	TotalCapacity int32
+	NumShards     int32
+}
+
+// Create shards for a class, distributing total_capacity evenly.
+// Remainder is spread across the first shards (0..remainder-1).
+func (q *Queries) InitializeClassShards(ctx context.Context, arg InitializeClassShardsParams) error {
+	_, err := q.db.ExecContext(ctx, initializeClassShards, arg.ClassID, arg.TotalCapacity, arg.NumShards)
+	return err
 }

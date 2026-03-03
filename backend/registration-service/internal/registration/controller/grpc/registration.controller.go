@@ -14,6 +14,7 @@ import (
 type RegistrationServer struct {
 	getRegisteredClassIDsUsecase    *usecase.GetRegisteredClassIDsUsecase
 	getClassEnrollmentCountsUsecase *usecase.GetClassEnrollmentCountsUsecase
+	initializeClassShardsUsecase    *usecase.InitializeClassShardsUseCase
 	registration.UnimplementedRegistrationServiceServer
 }
 
@@ -46,12 +47,22 @@ func (s *RegistrationServer) GetClassEnrollmentCounts(ctx context.Context, req *
 	return resp, nil
 }
 
+func (s *RegistrationServer) InitializeClassShards(ctx context.Context, req *registration.InitializeClassShardsRequest) (*registration.InitializeClassShardsResponse, error) {
+	err := s.initializeClassShardsUsecase.Execute(ctx, req.ClassID, req.TotalCapacity)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to initialize class shards: %v", err)
+	}
+	return &registration.InitializeClassShardsResponse{Success: true}, nil
+}
+
 func NewRegistrationServer(
 	getRegisteredClassIDsUsecase *usecase.GetRegisteredClassIDsUsecase,
 	getClassEnrollmentCountsUsecase *usecase.GetClassEnrollmentCountsUsecase,
+	initializeClassShardsUsecase *usecase.InitializeClassShardsUseCase,
 ) *RegistrationServer {
 	return &RegistrationServer{
 		getRegisteredClassIDsUsecase:    getRegisteredClassIDsUsecase,
 		getClassEnrollmentCountsUsecase: getClassEnrollmentCountsUsecase,
+		initializeClassShardsUsecase:    initializeClassShardsUsecase,
 	}
 }

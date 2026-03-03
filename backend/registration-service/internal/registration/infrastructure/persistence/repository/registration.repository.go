@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math/rand"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	domainerrors "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/errors"
@@ -12,6 +13,8 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/valueobject"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/persistence/sqlc"
 )
+
+const NumShards = 5
 
 type registrationRepository struct {
 	writeDB 	 *sql.DB
@@ -308,63 +311,84 @@ func (rr *registrationRepository) GetTotalCredits(ctx context.Context, studentID
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// Registration Count Methods (Atomic Operations)
+// Registration Count Methods — Shard-based Atomic Operations
+// Each class has NumShards shards in go_registration_count.
 // ═════════════════════════════════════════════════════════════════════════════
 
-func (rr *registrationRepository) ReserveClassSlot(ctx context.Context, classID int32, theoryCapacity int32) (int64, error) {
-	result, err := rr.writeQueries.AtomicIncrementRegistrationCount(ctx, sqlc.AtomicIncrementRegistrationCountParams{
-		ClassID:           classID,
-		RegistrationCount: theoryCapacity,
+// reserveSlotWithSharding tries to reserve a slot using a random shard,
+// then falls back to any available shard. Returns rows affected (0 = full).
+func reserveSlotWithSharding(ctx context.Context, q *sqlc.Queries, classID int32) (int64, error) {
+	// Step 1: Pick a random shard
+	shardID := int32(rand.Intn(NumShards))
+
+	// Step 2: Atomic update on the chosen shard
+	affected, err := q.IncrementShardSlot(ctx, sqlc.IncrementShardSlotParams{
+		ClassID: classID,
+		ShardID: shardID,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("failed to increment registration count for class %d: %w", classID, err)
+		return 0, fmt.Errorf("increment shard %d for class %d: %w", shardID, classID, err)
 	}
-	return result, nil
+	if affected > 0 {
+		return affected, nil
+	}
+
+	// Step 3: Fallback — find any shard with remaining capacity
+	affected, err = q.IncrementAnyAvailableShardSlot(ctx, classID)
+	if err != nil {
+		return 0, fmt.Errorf("increment any shard for class %d: %w", classID, err)
+	}
+	return affected, nil
+}
+
+func (rr *registrationRepository) ReserveClassSlot(ctx context.Context, classID int32) (int64, error) {
+	return reserveSlotWithSharding(ctx, rr.writeQueries, classID)
 }
 
 func (rr *registrationRepository) ReleaseClassSlot(ctx context.Context, classID int32) (int64, error) {
-	result, err := rr.writeQueries.AtomicDecrementRegistrationCount(ctx, classID)
+	result, err := rr.writeQueries.DecrementAnyShardSlot(ctx, classID)
 	if err != nil {
 		return 0, fmt.Errorf("failed to decrement registration count for class %d: %w", classID, err)
 	}
 	return result, nil
 }
 
-// GetRegistrationCount fetches the current registration count for a class
-// Returns the count value (0 if not found)
+// CountByClass returns the total registration count across all shards for a class.
 func (rr *registrationRepository) CountByClass(ctx context.Context, classID int32) (int32, error) {
-	row, err := rr.readQueries.GetRegistrationCount(ctx, classID)
+	row, err := rr.readQueries.GetTotalRegistrationCount(ctx, classID)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return 0, nil // Class has no registration count yet
+			return 0, nil
 		}
 		return 0, fmt.Errorf("failed to get registration count for class %d: %w", classID, err)
 	}
-	return int32(row.RegistrationCount), nil
+	return row.TotalCount, nil
 }
 
 func (rr *registrationRepository) CountByClasses(ctx context.Context, classIDs []int32) (map[int32]int32, error) {
-	rows, err := rr.readQueries.GetRegistrationCounts(ctx, classIDs)
+	rows, err := rr.readQueries.GetTotalRegistrationCounts(ctx, classIDs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get registration counts: %w", err)
 	}
 
 	result := make(map[int32]int32)
 	for _, row := range rows {
-		result[row.ClassID] = int32(row.RegistrationCount)
+		result[row.ClassID] = row.TotalCount
 	}
 	return result, nil
 }
 
-// SyncClassCount creates or updates the registration count record for a class
-// Used to initialize registration_count table when a class is created
-// Returns the class_id on success
-func (rr *registrationRepository) SyncClassCount(ctx context.Context, classID int32) (int32, error) {
-	result, err := rr.writeQueries.UpsertRegistrationCount(ctx, classID)
+// SyncClassCount initializes shards for a class, distributing totalCapacity evenly.
+func (rr *registrationRepository) SyncClassCount(ctx context.Context, classID int32, totalCapacity int32) error {
+	err := rr.writeQueries.InitializeClassShards(ctx, sqlc.InitializeClassShardsParams{
+		ClassID:       classID,
+		TotalCapacity: totalCapacity,
+		NumShards:     NumShards,
+	})
 	if err != nil {
-		return 0, fmt.Errorf("failed to upsert registration count for class %d: %w", classID, err)
+		return fmt.Errorf("failed to initialize shards for class %d: %w", classID, err)
 	}
-	return result, nil
+	return nil
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -407,12 +431,9 @@ func (rr *registrationRepository) Enroll(
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// STEP 2: Reserve class slot (atomic increment with capacity check)
+	// STEP 2: Reserve class slot (shard-based: random shard + fallback)
 	// ─────────────────────────────────────────────────────────────────────────
-	slotAffected, err := qtx.AtomicIncrementRegistrationCount(ctx, sqlc.AtomicIncrementRegistrationCountParams{
-		ClassID:           input.ClassID,
-		RegistrationCount: input.TheoryCapacity,
-	})
+	slotAffected, err := reserveSlotWithSharding(ctx, qtx, input.ClassID)
 	if err != nil {
 		return nil, fmt.Errorf("increment registration count: %w", err)
 	}
@@ -471,9 +492,9 @@ func (rr *registrationRepository) Withdraw(ctx context.Context, input *repositor
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// STEP 2: Release class slot (decrement)
+	// STEP 2: Release class slot (decrement any shard)
 	// ─────────────────────────────────────────────────────────────────────────
-	_, err = qtx.AtomicDecrementRegistrationCount(ctx, input.ClassID)
+	_, err = qtx.DecrementAnyShardSlot(ctx, input.ClassID)
 	if err != nil {
 		return fmt.Errorf("decrement registration count: %w", err)
 	}
@@ -510,12 +531,9 @@ func (rr *registrationRepository) ChangeClass(ctx context.Context, input *reposi
 	qtx := rr.writeQueries.WithTx(tx)
 	
 	// ─────────────────────────────────────────────────────────────────────────
-	// STEP 1: Reserve new class slot (atomic increment with capacity check)
+	// STEP 1: Reserve new class slot (shard-based: random shard + fallback)
 	// ─────────────────────────────────────────────────────────────────────────
-	slotAffected, err := qtx.AtomicIncrementRegistrationCount(ctx, sqlc.AtomicIncrementRegistrationCountParams{
-		ClassID:           input.NewClassID,
-		RegistrationCount: input.TheoryCapacity,
-	})
+	slotAffected, err := reserveSlotWithSharding(ctx, qtx, input.NewClassID)
 	if err != nil {
 		return fmt.Errorf("increment registration count for new class: %w", err)
 	}
@@ -543,9 +561,9 @@ func (rr *registrationRepository) ChangeClass(ctx context.Context, input *reposi
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// STEP 3: Release old class slot (decrement)
+	// STEP 3: Release old class slot (decrement any shard)
 	// ─────────────────────────────────────────────────────────────────────────	
-	_, err = qtx.AtomicDecrementRegistrationCount(ctx, input.OldClassID)
+	_, err = qtx.DecrementAnyShardSlot(ctx, input.OldClassID)
 	if err != nil {
 		return fmt.Errorf("decrement registration count for old class: %w", err)
 	}

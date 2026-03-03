@@ -7,6 +7,7 @@ option go_package = "gen/registration";
 service RegistrationService {
     rpc GetClassIDsByPeriodID(GetClassIDsByPeriodIDRequest) returns (GetClassIDsByPeriodIDResponse);
     rpc GetClassEnrollmentCounts(GetClassEnrollmentCountsRequest) returns (GetClassEnrollmentCountsResponse);
+    rpc InitializeClassShards(InitializeClassShardsRequest) returns (InitializeClassShardsResponse);
 }
 
 message GetClassIDsByPeriodIDRequest {
@@ -24,4 +25,13 @@ message GetClassEnrollmentCountsRequest {
 
 message GetClassEnrollmentCountsResponse {
     map<int32, int32> Enrollments = 1;
+}
+
+message InitializeClassShardsRequest {
+    int32 ClassID = 1;
+    int32 TotalCapacity = 2;
+}
+
+message InitializeClassShardsResponse {
+    bool Success = 1;
 }

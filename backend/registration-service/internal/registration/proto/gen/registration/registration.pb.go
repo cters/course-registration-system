@@ -205,6 +205,102 @@ func (x *GetClassEnrollmentCountsResponse) GetEnrollments() map[int32]int32 {
 	return nil
 }
 
+type InitializeClassShardsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClassID       int32                  `protobuf:"varint,1,opt,name=ClassID,proto3" json:"ClassID,omitempty"`
+	TotalCapacity int32                  `protobuf:"varint,2,opt,name=TotalCapacity,proto3" json:"TotalCapacity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InitializeClassShardsRequest) Reset() {
+	*x = InitializeClassShardsRequest{}
+	mi := &file_internal_registration_proto_registration_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InitializeClassShardsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InitializeClassShardsRequest) ProtoMessage() {}
+
+func (x *InitializeClassShardsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_registration_proto_registration_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InitializeClassShardsRequest.ProtoReflect.Descriptor instead.
+func (*InitializeClassShardsRequest) Descriptor() ([]byte, []int) {
+	return file_internal_registration_proto_registration_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *InitializeClassShardsRequest) GetClassID() int32 {
+	if x != nil {
+		return x.ClassID
+	}
+	return 0
+}
+
+func (x *InitializeClassShardsRequest) GetTotalCapacity() int32 {
+	if x != nil {
+		return x.TotalCapacity
+	}
+	return 0
+}
+
+type InitializeClassShardsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Success       bool                   `protobuf:"varint,1,opt,name=Success,proto3" json:"Success,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InitializeClassShardsResponse) Reset() {
+	*x = InitializeClassShardsResponse{}
+	mi := &file_internal_registration_proto_registration_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InitializeClassShardsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InitializeClassShardsResponse) ProtoMessage() {}
+
+func (x *InitializeClassShardsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_registration_proto_registration_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InitializeClassShardsResponse.ProtoReflect.Descriptor instead.
+func (*InitializeClassShardsResponse) Descriptor() ([]byte, []int) {
+	return file_internal_registration_proto_registration_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *InitializeClassShardsResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
 var File_internal_registration_proto_registration_proto protoreflect.FileDescriptor
 
 const file_internal_registration_proto_registration_proto_rawDesc = "" +
@@ -221,10 +317,16 @@ const file_internal_registration_proto_registration_proto_rawDesc = "" +
 	"\vEnrollments\x18\x01 \x03(\v2?.registration.GetClassEnrollmentCountsResponse.EnrollmentsEntryR\vEnrollments\x1a>\n" +
 	"\x10EnrollmentsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x012\x82\x02\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"^\n" +
+	"\x1cInitializeClassShardsRequest\x12\x18\n" +
+	"\aClassID\x18\x01 \x01(\x05R\aClassID\x12$\n" +
+	"\rTotalCapacity\x18\x02 \x01(\x05R\rTotalCapacity\"9\n" +
+	"\x1dInitializeClassShardsResponse\x12\x18\n" +
+	"\aSuccess\x18\x01 \x01(\bR\aSuccess2\xf4\x02\n" +
 	"\x13RegistrationService\x12p\n" +
 	"\x15GetClassIDsByPeriodID\x12*.registration.GetClassIDsByPeriodIDRequest\x1a+.registration.GetClassIDsByPeriodIDResponse\x12y\n" +
-	"\x18GetClassEnrollmentCounts\x12-.registration.GetClassEnrollmentCountsRequest\x1a..registration.GetClassEnrollmentCountsResponseB\x12Z\x10gen/registrationb\x06proto3"
+	"\x18GetClassEnrollmentCounts\x12-.registration.GetClassEnrollmentCountsRequest\x1a..registration.GetClassEnrollmentCountsResponse\x12p\n" +
+	"\x15InitializeClassShards\x12*.registration.InitializeClassShardsRequest\x1a+.registration.InitializeClassShardsResponseB\x12Z\x10gen/registrationb\x06proto3"
 
 var (
 	file_internal_registration_proto_registration_proto_rawDescOnce sync.Once
@@ -238,22 +340,26 @@ func file_internal_registration_proto_registration_proto_rawDescGZIP() []byte {
 	return file_internal_registration_proto_registration_proto_rawDescData
 }
 
-var file_internal_registration_proto_registration_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_internal_registration_proto_registration_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_internal_registration_proto_registration_proto_goTypes = []any{
 	(*GetClassIDsByPeriodIDRequest)(nil),     // 0: registration.GetClassIDsByPeriodIDRequest
 	(*GetClassIDsByPeriodIDResponse)(nil),    // 1: registration.GetClassIDsByPeriodIDResponse
 	(*GetClassEnrollmentCountsRequest)(nil),  // 2: registration.GetClassEnrollmentCountsRequest
 	(*GetClassEnrollmentCountsResponse)(nil), // 3: registration.GetClassEnrollmentCountsResponse
-	nil,                                      // 4: registration.GetClassEnrollmentCountsResponse.EnrollmentsEntry
+	(*InitializeClassShardsRequest)(nil),     // 4: registration.InitializeClassShardsRequest
+	(*InitializeClassShardsResponse)(nil),    // 5: registration.InitializeClassShardsResponse
+	nil,                                      // 6: registration.GetClassEnrollmentCountsResponse.EnrollmentsEntry
 }
 var file_internal_registration_proto_registration_proto_depIdxs = []int32{
-	4, // 0: registration.GetClassEnrollmentCountsResponse.Enrollments:type_name -> registration.GetClassEnrollmentCountsResponse.EnrollmentsEntry
+	6, // 0: registration.GetClassEnrollmentCountsResponse.Enrollments:type_name -> registration.GetClassEnrollmentCountsResponse.EnrollmentsEntry
 	0, // 1: registration.RegistrationService.GetClassIDsByPeriodID:input_type -> registration.GetClassIDsByPeriodIDRequest
 	2, // 2: registration.RegistrationService.GetClassEnrollmentCounts:input_type -> registration.GetClassEnrollmentCountsRequest
-	1, // 3: registration.RegistrationService.GetClassIDsByPeriodID:output_type -> registration.GetClassIDsByPeriodIDResponse
-	3, // 4: registration.RegistrationService.GetClassEnrollmentCounts:output_type -> registration.GetClassEnrollmentCountsResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	4, // 3: registration.RegistrationService.InitializeClassShards:input_type -> registration.InitializeClassShardsRequest
+	1, // 4: registration.RegistrationService.GetClassIDsByPeriodID:output_type -> registration.GetClassIDsByPeriodIDResponse
+	3, // 5: registration.RegistrationService.GetClassEnrollmentCounts:output_type -> registration.GetClassEnrollmentCountsResponse
+	5, // 6: registration.RegistrationService.InitializeClassShards:output_type -> registration.InitializeClassShardsResponse
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -270,7 +376,7 @@ func file_internal_registration_proto_registration_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_registration_proto_registration_proto_rawDesc), len(file_internal_registration_proto_registration_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	RegistrationService_GetClassIDsByPeriodID_FullMethodName    = "/registration.RegistrationService/GetClassIDsByPeriodID"
 	RegistrationService_GetClassEnrollmentCounts_FullMethodName = "/registration.RegistrationService/GetClassEnrollmentCounts"
+	RegistrationService_InitializeClassShards_FullMethodName    = "/registration.RegistrationService/InitializeClassShards"
 )
 
 // RegistrationServiceClient is the client API for RegistrationService service.
@@ -29,6 +30,7 @@ const (
 type RegistrationServiceClient interface {
 	GetClassIDsByPeriodID(ctx context.Context, in *GetClassIDsByPeriodIDRequest, opts ...grpc.CallOption) (*GetClassIDsByPeriodIDResponse, error)
 	GetClassEnrollmentCounts(ctx context.Context, in *GetClassEnrollmentCountsRequest, opts ...grpc.CallOption) (*GetClassEnrollmentCountsResponse, error)
+	InitializeClassShards(ctx context.Context, in *InitializeClassShardsRequest, opts ...grpc.CallOption) (*InitializeClassShardsResponse, error)
 }
 
 type registrationServiceClient struct {
@@ -59,12 +61,23 @@ func (c *registrationServiceClient) GetClassEnrollmentCounts(ctx context.Context
 	return out, nil
 }
 
+func (c *registrationServiceClient) InitializeClassShards(ctx context.Context, in *InitializeClassShardsRequest, opts ...grpc.CallOption) (*InitializeClassShardsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InitializeClassShardsResponse)
+	err := c.cc.Invoke(ctx, RegistrationService_InitializeClassShards_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RegistrationServiceServer is the server API for RegistrationService service.
 // All implementations must embed UnimplementedRegistrationServiceServer
 // for forward compatibility.
 type RegistrationServiceServer interface {
 	GetClassIDsByPeriodID(context.Context, *GetClassIDsByPeriodIDRequest) (*GetClassIDsByPeriodIDResponse, error)
 	GetClassEnrollmentCounts(context.Context, *GetClassEnrollmentCountsRequest) (*GetClassEnrollmentCountsResponse, error)
+	InitializeClassShards(context.Context, *InitializeClassShardsRequest) (*InitializeClassShardsResponse, error)
 	mustEmbedUnimplementedRegistrationServiceServer()
 }
 
@@ -80,6 +93,9 @@ func (UnimplementedRegistrationServiceServer) GetClassIDsByPeriodID(context.Cont
 }
 func (UnimplementedRegistrationServiceServer) GetClassEnrollmentCounts(context.Context, *GetClassEnrollmentCountsRequest) (*GetClassEnrollmentCountsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetClassEnrollmentCounts not implemented")
+}
+func (UnimplementedRegistrationServiceServer) InitializeClassShards(context.Context, *InitializeClassShardsRequest) (*InitializeClassShardsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InitializeClassShards not implemented")
 }
 func (UnimplementedRegistrationServiceServer) mustEmbedUnimplementedRegistrationServiceServer() {}
 func (UnimplementedRegistrationServiceServer) testEmbeddedByValue()                             {}
@@ -138,6 +154,24 @@ func _RegistrationService_GetClassEnrollmentCounts_Handler(srv interface{}, ctx 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RegistrationService_InitializeClassShards_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InitializeClassShardsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RegistrationServiceServer).InitializeClassShards(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RegistrationService_InitializeClassShards_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RegistrationServiceServer).InitializeClassShards(ctx, req.(*InitializeClassShardsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RegistrationService_ServiceDesc is the grpc.ServiceDesc for RegistrationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -152,6 +186,10 @@ var RegistrationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetClassEnrollmentCounts",
 			Handler:    _RegistrationService_GetClassEnrollmentCounts_Handler,
+		},
+		{
+			MethodName: "InitializeClassShards",
+			Handler:    _RegistrationService_InitializeClassShards_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
