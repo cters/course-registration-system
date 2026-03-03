@@ -131,63 +131,6 @@ func (q *Queries) IncrementStudentCredits(ctx context.Context, arg IncrementStud
 	return err
 }
 
-const recalculateDistinctCreditsForSemester = `-- name: RecalculateDistinctCreditsForSemester :exec
-WITH registration_valid AS (
-    SELECT DISTINCT
-        r.student_id,
-        p.semester_id,
-        r.subject_id,
-        r.subject_credits
-    FROM go_registration r
-    JOIN go_registration_periods p ON p.period_id = r.period_id
-    WHERE r.student_id = $1
-        AND p.semester_id = $2
-        AND r.registration_status = 'success'
-),
-semester_totals AS (
-    SELECT
-        $1::varchar as std_id,
-        $2::int as sem_id,
-        COALESCE(SUM(subject_credits), 0)::int as total_credits
-    FROM registration_valid
-)
-INSERT INTO go_student_semester_credit (
-    student_id,
-    semester_id,
-    total_credits,
-    max_credits,
-    created_at,
-    updated_at
-)
-SELECT
-    std_id,
-    sem_id,
-    total_credits,
-    COALESCE((
-        SELECT max_credits FROM go_student_semester_credit 
-        WHERE student_id = std_id AND semester_id = sem_id
-    ), 21),
-    NOW(),
-    NOW()
-FROM semester_totals
-ON CONFLICT (student_id, semester_id) 
-DO UPDATE 
-SET total_credits = EXCLUDED.total_credits,
-    updated_at = NOW()
-`
-
-type RecalculateDistinctCreditsForSemesterParams struct {
-	StudentID  string
-	SemesterID int32
-}
-
-// Recalculates DISTINCT subject credits for a student in a semester
-// This is the main query used after enrollment/withdrawal/change-class
-func (q *Queries) RecalculateDistinctCreditsForSemester(ctx context.Context, arg RecalculateDistinctCreditsForSemesterParams) error {
-	_, err := q.db.ExecContext(ctx, recalculateDistinctCreditsForSemester, arg.StudentID, arg.SemesterID)
-	return err
-}
-
 const upsertStudentSemesterCredit = `-- name: UpsertStudentSemesterCredit :exec
 INSERT INTO go_student_semester_credit (
     student_id,

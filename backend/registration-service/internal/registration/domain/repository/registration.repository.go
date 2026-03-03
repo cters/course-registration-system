@@ -36,8 +36,6 @@ type RegistrationRepository interface {
 	CountByClasses(ctx context.Context, classIDs []int32) (map[int32]int32, error)
 	// UpsertRegistrationCount(ctx context.Context, classID int32) (int32, error)
 	SyncClassCount(ctx context.Context, classID int32) (int32, error)
-	// RecalculateStudentSemesterCredit(ctx context.Context, studentID string, semesterID int32) error
-	RecalculateStudentCredits(ctx context.Context, studentID string, semesterID int32) error
 	// GetStudentSemesterTotalCredits(ctx context.Context, studentID string, semesterID int32) (int32, error)
 	GetTotalCredits(ctx context.Context, studentID string, semesterID int32) (int32, error)
 

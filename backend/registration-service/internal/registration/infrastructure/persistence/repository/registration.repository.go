@@ -293,25 +293,6 @@ func (rr *registrationRepository) FindEnrolledByStudentAndSemester(
 	return make([]*entity.Registration, 0), nil
 }
 
-// RecalculateStudentSemesterCredit recalculates and persists DISTINCT subject credits
-// Executes RecalculateDistinctCreditsForSemester query which:
-// 1. Finds all DISTINCT subjects registered successfully in the semester
-// 2. Sums their credits
-// 3. UPSERTs the go_student_semester_credit record
-func (rr *registrationRepository) RecalculateStudentCredits(
-	ctx context.Context,
-	studentID string,
-	semesterID int32,
-) error {
-	return rr.writeQueries.RecalculateDistinctCreditsForSemester(
-		ctx,
-		sqlc.RecalculateDistinctCreditsForSemesterParams{
-			StudentID:  studentID,
-			SemesterID: semesterID,
-		},
-	)
-}
-
 func (rr *registrationRepository) GetTotalCredits(ctx context.Context, studentID string, semesterID int32) (int32, error) {
 	totalCredits, err := rr.readQueries.GetStudentSemesterCredit(ctx, sqlc.GetStudentSemesterCreditParams{
 		StudentID:  studentID,
