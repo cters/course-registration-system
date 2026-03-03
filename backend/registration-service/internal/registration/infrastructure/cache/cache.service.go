@@ -43,6 +43,7 @@ type cacheService struct {
 	regisRepo    repository.RegistrationRepository // Added for slot reservation fallback
 	logger       *zap.Logger
 	slotLoadGroup singleflight.Group // deduplicate cold-cache DB loads per classID
+	periodL1     *periodL1Cache      // L1 in-memory cache for period info (capacity 3)
 }
 
 // NewCacheService creates a new cache service
@@ -61,6 +62,7 @@ func NewCacheService(
 		semesterRepo: semesterRepo,
 		regisRepo:    regisRepo,
 		logger:       logger,
+		periodL1:     newPeriodL1Cache(3), // L1: keep 3 most recently accessed periods
 	}
 }
 
@@ -404,82 +406,84 @@ func (cs *cacheService) GetRegistrationPeriodById(ctx context.Context, periodID 
 	return dtoRes, nil
 }
 
-// GetPeriodInfo retrieves period info from cache or fetches from repository
+// GetPeriodInfo retrieves period info using a two-level cache:
+//   L1 – in-memory LRU (capacity 3, zero-latency)
+//   L2 – Redis (distributed, TTL-based)
+//   L3 – PostgreSQL (source of truth)
 func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*entity.RegistrationPeriods, error) {
-	if cs.redisClient == nil {
-		// If redis is not available, fetch directly from repository
-		cs.logger.Warn("Redis client not available, fetching from repository directly")
-		return cs.periodRepo.GetRegistrationPeriodById(ctx, periodID)
+	// ── L1: in-memory lookup (fastest) ──────────────────────────────────
+	if p, ok := cs.periodL1.Get(periodID); ok {
+		return p, nil
 	}
 
-	cacheKey := fmt.Sprintf("%s%d", periodInfoKeyPrefix, periodID)
+	// ── L2: Redis lookup ────────────────────────────────────────────────
+	if cs.redisClient != nil {
+		cacheKey := fmt.Sprintf("%s%d", periodInfoKeyPrefix, periodID)
 
-	// Try to get from cache
-	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
-	if err == nil {
-		// Cache hit
-		var periodInfo entity.RegistrationPeriods
-		if err := jsonAPI.Unmarshal([]byte(cachedData), &periodInfo); err != nil {
+		cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+		if err == nil {
+			var periodInfo entity.RegistrationPeriods
+			if err := jsonAPI.Unmarshal([]byte(cachedData), &periodInfo); err != nil {
+				cs.logger.Warn(
+					"Failed to unmarshal cached period info",
+					zap.Int32("period_id", periodID),
+					zap.Error(err),
+				)
+				// Continue to fetch from source on unmarshal error
+			} else {
+				// Promote to L1
+				cs.periodL1.Put(periodID, &periodInfo)
+				return &periodInfo, nil
+			}
+		} else if err != redis.Nil {
 			cs.logger.Warn(
-				"Failed to unmarshal cached period info",
+				"Redis get failed",
 				zap.Int32("period_id", periodID),
 				zap.Error(err),
 			)
-			// Continue to fetch from source on unmarshal error
-		} else {
-			// cs.logger.Debug(
-			// 	"Period info cache hit",
-			// 	zap.Int32("period_id", periodID),
-			// )
-			return &periodInfo, nil
 		}
-	} else if err != redis.Nil {
-		// Redis error (not miss), log but continue
-		cs.logger.Warn(
-			"Redis get failed",
-			zap.Int32("period_id", periodID),
-			zap.Error(err),
-		)
+	} else {
+		cs.logger.Warn("Redis client not available, falling back to repository")
 	}
 
-	// Cache miss or error - fetch from repository
+	// ── L3: DB fallback ─────────────────────────────────────────────────
 	periodInfo, err := cs.periodRepo.GetRegistrationPeriodById(ctx, periodID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get period info from repository: %w", err)
 	}
 
-	// Store in cache with TTL
-	data, err := jsonAPI.Marshal(periodInfo)
-	if err != nil {
-		cs.logger.Warn(
-			"Failed to marshal period info for caching",
-			zap.Int32("period_id", periodID),
-			zap.Error(err),
-		)
-		// Return the data even if caching fails
-		return periodInfo, nil
-	}
+	// Populate L1
+	cs.periodL1.Put(periodID, periodInfo)
 
-	if err := cs.redisClient.Set(ctx, cacheKey, data, PeriodInfoTTL).Err(); err != nil {
-		cs.logger.Warn(
-			"Failed to cache period info",
-			zap.Int32("period_id", periodID),
-			zap.Error(err),
-		)
-		// Don't fail the request if caching fails
-	} else {
-		// cs.logger.Debug(
-		// 	"Period info cached successfully",
-		// 	zap.Int32("period_id", periodID),
-		// 	zap.Duration("ttl", PeriodInfoTTL),
-		// )
+	// Populate L2 (Redis)
+	if cs.redisClient != nil {
+		data, err := jsonAPI.Marshal(periodInfo)
+		if err != nil {
+			cs.logger.Warn(
+				"Failed to marshal period info for caching",
+				zap.Int32("period_id", periodID),
+				zap.Error(err),
+			)
+		} else {
+			cacheKey := fmt.Sprintf("%s%d", periodInfoKeyPrefix, periodID)
+			if err := cs.redisClient.Set(ctx, cacheKey, data, PeriodInfoTTL).Err(); err != nil {
+				cs.logger.Warn(
+					"Failed to cache period info",
+					zap.Int32("period_id", periodID),
+					zap.Error(err),
+				)
+			}
+		}
 	}
 
 	return periodInfo, nil
 }
 
-// InvalidatePeriodInfo removes period info from cache
+// InvalidatePeriodInfo removes period info from both L1 (memory) and L2 (Redis) caches.
 func (cs *cacheService) InvalidatePeriodInfo(ctx context.Context, periodID int32) error {
+	// Always invalidate L1 regardless of Redis availability
+	cs.periodL1.Invalidate(periodID)
+
 	if cs.redisClient == nil {
 		return nil
 	}
@@ -493,11 +497,6 @@ func (cs *cacheService) InvalidatePeriodInfo(ctx context.Context, periodID int32
 		)
 		return response.NewInternalServerError(fmt.Errorf("failed to invalidate cache: %w", err))
 	}
-
-	// cs.logger.Debug(
-	// 	"Period info cache invalidated",
-	// 	zap.Int32("period_id", periodID),
-	// )
 	return nil
 }
 
