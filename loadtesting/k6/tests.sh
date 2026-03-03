@@ -27,11 +27,13 @@ K6_DIR="$SCRIPT_DIR"
 
 # ─── Default config ──────────────────────────────────────────────────────────
 BASE_URL="${BASE_URL:-http://localhost:8081/v1/api}"
-VUS="${VUS:-200}"
+VUS="${VUS:-500}"
 ITERATIONS="${ITERATIONS:-10000}"
 DURATION="${DURATION:-30m}"
 STUDENT_COUNT="${STUDENT_COUNT:-25000}"
 CLASS_SEMESTER="${CLASS_SEMESTER:-20251}"
+HOT_CLASS_COUNT="${HOT_CLASS_COUNT:-10}"  # how many hot classes for shard contention test
+NUM_SHARDS=5                               # must match NumShards in registration.repository.go
 
 # DB connection info (matching docker-compose.yml)
 AUTH_DB_HOST="${AUTH_DB_HOST:-localhost}"
@@ -170,6 +172,40 @@ do_generate() {
   echo "$semester_id" > data/.semester_id
 
   log_ok "Generated data: $(wc -l < data/users.csv) users, $(wc -l < data/courses.csv) courses, $(wc -l < data/classes.csv) classes"
+
+  # ── Generate registration_count.csv: 5 shards per class ──────────────────
+  log_info "Generating registration_count.csv (${NUM_SHARDS} shards per class)..."
+  awk -F',' -v n="$NUM_SHARDS" '
+    BEGIN { print "class_id,shard_id,registration_count,max_capacity" }
+    FNR == 1 { next }
+    {
+      class_id  = $1
+      cap       = $7 + 0
+      for (shard = 0; shard < n; shard++) {
+        max_cap = (shard < (cap % n)) ? int(cap / n) + 1 : int(cap / n)
+        print class_id "," shard ",0," max_cap
+      }
+    }
+  ' "$(pwd)/data/classes.csv" > "$(pwd)/data/registration_count.csv"
+  local shard_rows
+  shard_rows=$(( $(wc -l < data/registration_count.csv) - 1 ))
+  log_ok "Generated $shard_rows shard rows ($(( shard_rows / NUM_SHARDS )) classes × ${NUM_SHARDS} shards)"
+
+  # ── Generate hot_classes.json for shard contention test ──────────────────
+  log_info "Generating hot_classes.json (first ${HOT_CLASS_COUNT} classes)..."
+  local k6_shard_dir="$K6_DIR/data/shardContention"
+  mkdir -p "$k6_shard_dir"
+  # classes.csv columns: class_id(1), semester_id(2), course_id(3), subject_id(4),
+  #                       class_semester(5), group_class(6), theory_capacity(7), ...
+  awk -F',' -v count="$HOT_CLASS_COUNT" '
+    FNR == 1 { next }
+    FNR-1 <= count {
+      printf "%s{\"class_id\":%s,\"course_id\":%s,\"group_class\":\"%s\",\"theory_capacity\":%s}",
+             (FNR==2 ? "[" : ","), $1, $3, $6, $7
+    }
+    END { print "]" }
+  ' "$(pwd)/data/classes.csv" > "$k6_shard_dir/hot_classes.json"
+  log_ok "Hot classes written to k6/data/shardContention/hot_classes.json"
 }
 
 # ─── Helper: flush Redis ─────────────────────────────────────────────────────
@@ -258,8 +294,28 @@ do_seed() {
   # 5) Clean registration data
   log_info "Cleaning registration data..."
   run_psql "$REG_DB_HOST" "$REG_DB_PORT" "$REG_DB_USER" "$REG_DB_PASS" "$REG_DB_NAME" \
-    -c "DELETE FROM go_registration; DELETE FROM go_student_semester_credit;"
+    -c "DELETE FROM go_registration; DELETE FROM go_student_semester_credit; DELETE FROM go_registration_count;"
   log_ok "Registration data cleaned"
+
+  # 6) Seed registration count shards from generated CSV
+  log_info "Seeding go_registration_count (${NUM_SHARDS} shards per class)..."
+  if [[ ! -f data/registration_count.csv ]]; then
+    log_warn "data/registration_count.csv not found — regenerating..."
+    awk -F',' -v n="$NUM_SHARDS" '
+      BEGIN { print "class_id,shard_id,registration_count,max_capacity" }
+      FNR == 1 { next }
+      {
+        class_id = $1; cap = $7 + 0
+        for (shard = 0; shard < n; shard++) {
+          max_cap = (shard < (cap % n)) ? int(cap / n) + 1 : int(cap / n)
+          print class_id "," shard ",0," max_cap
+        }
+      }
+    ' "$(pwd)/data/classes.csv" > "$(pwd)/data/registration_count.csv"
+  fi
+  copy_and_import "$REG_DB_HOST" "$REG_DB_PORT" "$REG_DB_USER" "$REG_DB_PASS" "$REG_DB_NAME" \
+    "go_registration_count (class_id, shard_id, registration_count, max_capacity)" "$(pwd)/data/registration_count.csv"
+  log_ok "Seeded $(( $(wc -l < data/registration_count.csv) - 1 )) shard rows into go_registration_count"
 
   # 6) Flush Redis cache
   log_info "Flushing Redis cache..."
@@ -478,13 +534,53 @@ do_test() {
     --insecure-skip-tls-verify
 }
 
+# ─── Step 3b: Run k6 shard contention test ────────────────────────────────────
+# Focuses on go_registration_count sharding:
+#   - Small pool of hot classes → high concurrent writes per class
+#   - Validates shard distribution under load (random shard + SKIP LOCKED fallback)
+#   - Reports: slot_acquired_total, slot_full_total, register_slot_duration_ms p99
+do_test_shard() {
+  local shard_vus="${SHARD_VUS:-${VUS}}"
+  local shard_iter="${SHARD_ITERATIONS:-10000}"
+  local shard_dur="${SHARD_DURATION:-5m}"
+
+  log_info "=== Running shard contention test ==="
+  log_info "BASE_URL=$BASE_URL  VUs=$shard_vus  iterations=$shard_iter  hot_classes=$HOT_CLASS_COUNT"
+
+  # Ensure hot_classes.json exists
+  if [[ ! -f "$K6_DIR/data/shardContention/hot_classes.json" ]]; then
+    log_warn "hot_classes.json not found — run './tests.sh generate' first"
+    exit 1
+  fi
+  # Ensure students.json exists
+  if [[ ! -f "$K6_DIR/data/courseRegistration/students.json" ]]; then
+    log_warn "students.json not found — run './tests.sh generate' first"
+    exit 1
+  fi
+
+  # Re-seed shards to zero before the test so counts are fresh
+  log_info "Resetting go_registration_count to zero before shard test..."
+  run_psql "$REG_DB_HOST" "$REG_DB_PORT" "$REG_DB_USER" "$REG_DB_PASS" "$REG_DB_NAME" \
+    -c "UPDATE go_registration_count SET registration_count = 0;"
+  log_ok "Shard counts reset"
+
+  cd "$K6_DIR"
+  k6 run test/shardContention.js \
+    -e BASE_URL="$BASE_URL" \
+    -e VUS="$shard_vus" \
+    -e ITERATIONS="$shard_iter" \
+    -e DURATION="$shard_dur" \
+    -e HOT_CLASS_COUNT="$HOT_CLASS_COUNT" \
+    --insecure-skip-tls-verify
+}
+
 # ─── Clean test data ─────────────────────────────────────────────────────────
 do_clean() {
   log_info "=== Cleaning test data ==="
 
   log_info "Cleaning registration data..."
   run_psql "$REG_DB_HOST" "$REG_DB_PORT" "$REG_DB_USER" "$REG_DB_PASS" "$REG_DB_NAME" \
-    -c "DELETE FROM go_registration; DELETE FROM go_student_semester_credit;"
+    -c "DELETE FROM go_registration; DELETE FROM go_student_semester_credit; DELETE FROM go_registration_count;"
 
   log_info "Cleaning course data..."
   run_psql "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
@@ -517,6 +613,9 @@ main() {
     test)
       do_test
       ;;
+    test-shard)
+      do_test_shard
+      ;;
     clean)
       do_clean
       ;;
@@ -527,7 +626,7 @@ main() {
       do_test
       ;;
     *)
-      echo "Usage: $0 {generate|seed|warmup|test|clean|all}"
+      echo "Usage: $0 {generate|seed|warmup|test|test-shard|clean|all}"
       exit 1
       ;;
   esac
