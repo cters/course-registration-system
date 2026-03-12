@@ -67,7 +67,7 @@ export function searchCourse(course_base_url, token, subjectId, semesterId, sear
   if (success) {
     searchCourseSuccessTrend.add(dur);
   } else {
-    fail(`Search course class failed: ${res.status}`);
+    fail(`Search course failed: ${res.status}`);
   }
 
   return res.json().data; 
