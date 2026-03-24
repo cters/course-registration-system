@@ -195,7 +195,7 @@ func InitRegistration(
 		worker.DefaultSlotReconciliationConfig(),
 	)
 	go slotReconciler.Start(context.Background())
-	logger.Info("Slot reconciliation worker started", zap.Duration("interval", 5*time.Minute))
+	logger.Info("Slot reconciliation worker started", zap.Duration("interval", worker.DefaultSlotReconciliationConfig().Interval))
 
 	eventBus := event.NewEventBus()
 	handler := http.NewRegistrationHandler(

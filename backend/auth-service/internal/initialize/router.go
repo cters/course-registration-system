@@ -47,13 +47,18 @@ func InitRouter(
 	v1 := r.Group("/v1/api")
 	// Register the auth routes
 	// === DI các handler
-	authHandler := InitAuth(
+	authHandler, systemHandler := InitAuth(
 		config,
 		dbClients,
 		logger,
 		redisClient,
 	)
 	http.RegisterAuthRoutes(v1, authHandler)
+
+	systemGroup := v1.Group("/system")
+	{
+		systemGroup.POST("/cache-warmup/student-facts", systemHandler.WarmUpStudentFactsCache)
+	}
 
 	return r
 

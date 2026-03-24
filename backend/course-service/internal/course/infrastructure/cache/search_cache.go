@@ -6,11 +6,11 @@ import (
 )
 
 type SearchSubject struct {
-	SubjectID   string `json:"subject_id"`
-	SubjectTitle 	 string `json:"subject_title"`
-	SubjectCredit 	 int    `json:"subject_credit"`
+	SubjectID     string `json:"subject_id"`
+	SubjectTitle  string `json:"subject_title"`
+	SubjectCredit int    `json:"subject_credit"`
 
-	searchID string
+	searchID    string
 	searchTitle string
 }
 
@@ -31,7 +31,7 @@ func (c *SearchSubjectCache) IsReady() bool {
 	ready := len(c.subjects) > 0
 	c.mu.RUnlock()
 	return ready
-} 
+}
 
 const ngramSize = 3
 
@@ -79,7 +79,9 @@ var viMap = map[rune]rune{
 }
 
 func removeAccents(s string) string {
-	if s == ""{ return "" }
+	if s == "" {
+		return ""
+	}
 
 	buf := AcquireBuffer()
 	defer ReleaseBuffer(buf)
@@ -87,26 +89,26 @@ func removeAccents(s string) string {
 	lastWasSpace := true
 
 	for _, r := range s {
-		target, ok := viMap[r]; 
+		target, ok := viMap[r]
 		if !ok {
-            // Xử lý ASCII & Lowercase
-            if r < 128 {
-                if r >= 'A' && r <= 'Z' {
-                    target = r + 32
-                } else {
-                    target = r
-                }
-            } else {
-                target = r
-            }
-        }	
+			// Xử lý ASCII & Lowercase
+			if r < 128 {
+				if r >= 'A' && r <= 'Z' {
+					target = r + 32
+				} else {
+					target = r
+				}
+			} else {
+				target = r
+			}
+		}
 
 		if target <= 32 {
 			if !lastWasSpace {
-                buf.WriteByte(' ')
-                lastWasSpace = true
-            }
-            continue
+				buf.WriteByte(' ')
+				lastWasSpace = true
+			}
+			continue
 		}
 
 		buf.WriteRune(target)
@@ -140,23 +142,29 @@ func (c *SearchSubjectCache) LoadData(rawData []SearchSubject) {
 
 func (c *SearchSubjectCache) addTrigrams(s string, idx int) {
 	n := len(s)
-	if n == 0 { return }
+	if n == 0 {
+		return
+	}
 
 	for size := 1; size <= ngramSize; size++ {
-        for i := 0; i <= n-size; i++ {
-            gram := s[i : i+size]
-            if _, ok := c.trigramIndex[gram]; !ok {
-                c.trigramIndex[gram] = NewBitSet(len(c.subjects))
-            }
-            c.trigramIndex[gram].Set(idx)
-        }
-    }
+		for i := 0; i <= n-size; i++ {
+			gram := s[i : i+size]
+			if _, ok := c.trigramIndex[gram]; !ok {
+				c.trigramIndex[gram] = NewBitSet(len(c.subjects))
+			}
+			c.trigramIndex[gram].Set(idx)
+		}
+	}
 }
 
 func (c *SearchSubjectCache) Search(keyword string, limit int) []SearchSubject {
-	if limit <= 0 { limit = 20 }
+	if limit <= 0 {
+		limit = 20
+	}
 	normalizedKeyword := removeAccents(keyword)
-	if normalizedKeyword == "" { return nil }
+	if normalizedKeyword == "" {
+		return nil
+	}
 
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -168,40 +176,48 @@ func (c *SearchSubjectCache) Search(keyword string, limit int) []SearchSubject {
 
 	// 2. Lấy candidates từ trigram index
 	candidates := c.collectCandidates(normalizedKeyword)
-	if candidates == nil { return nil }
+	if candidates == nil {
+		return nil
+	}
 
 	// 3. Filter chính xác + limit
 	results := make([]SearchSubject, 0, limit)
 	candidates.Iterate(func(idx int) bool {
-        sub := &c.subjects[idx]
-        if strings.Contains(sub.searchID, normalizedKeyword) || 
-           strings.Contains(sub.searchTitle, normalizedKeyword) {
-            results = append(results, *sub)
-        }
-        // Trả về false để dừng duyệt khi đủ limit
-        return len(results) < limit
-    })	
+		sub := &c.subjects[idx]
+		if strings.Contains(sub.searchID, normalizedKeyword) ||
+			strings.Contains(sub.searchTitle, normalizedKeyword) {
+			results = append(results, *sub)
+		}
+		// Trả về false để dừng duyệt khi đủ limit
+		return len(results) < limit
+	})
 
-    return results	
+	return results
 }
 
 func (c *SearchSubjectCache) collectCandidates(kw string) BitSet {
-    grams := extractTrigrams(kw) // Hàm tách "abc" -> ["abc"]
-    if len(grams) == 0 { return nil }
+	grams := extractTrigrams(kw) // Hàm tách "abc" -> ["abc"]
+	if len(grams) == 0 {
+		return nil
+	}
 
-	if len(grams) == 1 { return c.trigramIndex[grams[0]] }
-	
-    first := c.getBitSetCopy(grams[0]) 
-    if first == nil { return nil }
+	if len(grams) == 1 {
+		return c.trigramIndex[grams[0]]
+	}
 
-    for i := 1; i < len(grams); i++ {
-        if nextSet, ok := c.trigramIndex[grams[i]]; ok {
-            first.Intersect(nextSet)
-        } else {
-            return nil // Một trigram không tồn tại -> không có kết quả
-        }
-    }
-    return first 
+	first := c.getBitSetCopy(grams[0])
+	if first == nil {
+		return nil
+	}
+
+	for i := 1; i < len(grams); i++ {
+		if nextSet, ok := c.trigramIndex[grams[i]]; ok {
+			first.Intersect(nextSet)
+		} else {
+			return nil // Một trigram không tồn tại -> không có kết quả
+		}
+	}
+	return first
 }
 
 func extractTrigrams(s string) []string {

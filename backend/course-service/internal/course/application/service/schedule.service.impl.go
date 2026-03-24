@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -21,6 +22,7 @@ import (
 var notFoundSentinelBytesSchedule = []byte(cache.NotFoundSentinel)
 
 type sScheduleService struct {
+	config             setting.Config
 	scheduleRepo       repo.ScheduleRepository
 	registrationClient client.IRegistrationClient
 	logger             *zap.Logger
@@ -47,7 +49,13 @@ func (s *sScheduleService) GetSchedulesByStudentIdAndPeriodId(ctx context.Contex
 		classIDs = append(classIDs, id)
 	}
 
-	result, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, classIDs)
+	timeout := time.Duration(s.config.DBQueryTimeout) * time.Second
+	if timeout == 0 {
+		timeout = 5 * time.Second
+	}
+	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	result, err := s.scheduleRepo.GetSchedulesByClassIDs(dbCtx, classIDs)
 	if err != nil {
 		s.logger.Error("Failed to get schedules by class IDs", zap.Error(err))
 		return nil, err
@@ -57,22 +65,22 @@ func (s *sScheduleService) GetSchedulesByStudentIdAndPeriodId(ctx context.Contex
 		Schedules: make([]dto.GetScheduleRes, 0, len(*result)),
 	}
 	for _, sched := range *result {
-	output.Schedules = append(output.Schedules, dto.GetScheduleRes{
-		ScheduleID:   sched.ScheduleID,
-		ClassID:      sched.ClassID,
-		SubjectID:    sched.SubjectID,
-		SubjectTitle: sched.SubjectTitle,
-		ClassGroup:   sched.ClassGroup,
-		DayOfWeek:    sched.DayOfWeek,
-		PeriodStart:  sched.PeriodStart,
-		PeriodEnd:    sched.PeriodEnd,
-		RoomID:       sched.RoomID,
-		RoomName:     sched.RoomName,
-		RoomBuilding: sched.RoomBuilding,
-		Campus:       sched.Campus,
-		Weeks:		 sched.Weeks,
-		WeeksMask:   sched.WeeksMask,
-	})
+		output.Schedules = append(output.Schedules, dto.GetScheduleRes{
+			ScheduleID:   sched.ScheduleID,
+			ClassID:      sched.ClassID,
+			SubjectID:    sched.SubjectID,
+			SubjectTitle: sched.SubjectTitle,
+			ClassGroup:   sched.ClassGroup,
+			DayOfWeek:    sched.DayOfWeek,
+			PeriodStart:  sched.PeriodStart,
+			PeriodEnd:    sched.PeriodEnd,
+			RoomID:       sched.RoomID,
+			RoomName:     sched.RoomName,
+			RoomBuilding: sched.RoomBuilding,
+			Campus:       sched.Campus,
+			Weeks:        sched.Weeks,
+			WeeksMask:    sched.WeeksMask,
+		})
 	}
 	return output, nil
 }
@@ -109,7 +117,20 @@ func (s *sScheduleService) GetSchedulesByClassIDs(ctx context.Context, classIDs 
 
 	// PERF: Use singleflight to prevent cache stampede on concurrent cache misses
 	result, err, _ := s.singleflight.Do(cacheKey, func() (interface{}, error) {
-		result, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, classIDs)
+		defer func() {
+			if r := recover(); r != nil {
+				s.logger.Error("panic in singleflight GetSchedulesByClassIDs", zap.Any("panic", r))
+			}
+		}()
+
+		timeout := time.Duration(s.config.DBQueryTimeout) * time.Second
+		if timeout == 0 {
+			timeout = 5 * time.Second
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+
+		result, err := s.scheduleRepo.GetSchedulesByClassIDs(dbCtx, classIDs)
 		if err != nil {
 			s.logger.Error("Failed to get schedules by class IDs", zap.Error(err))
 			return nil, err
@@ -121,7 +142,10 @@ func (s *sScheduleService) GetSchedulesByClassIDs(ctx context.Context, classIDs 
 		}
 
 		if len(*result) == 0 {
-			_ = s.redisClient.Set(ctx, cacheKey, notFoundSentinelBytesSchedule, time.Second).Err()
+			s.cacheExecutor.Do(ctx, func(asyncCtx context.Context) error {
+				_ = s.redisClient.Set(asyncCtx, cacheKey, notFoundSentinelBytesSchedule, cache.AddJitter(cache.NotFoundTTL)).Err()
+				return nil
+			})
 			return &dto.GetSchedulesRes{
 				Schedules: make([]dto.GetScheduleRes, 0),
 			}, nil
@@ -146,8 +170,8 @@ func (s *sScheduleService) GetSchedulesByClassIDs(ctx context.Context, classIDs 
 				RoomName:     sched.RoomName,
 				RoomBuilding: sched.RoomBuilding,
 				Campus:       sched.Campus,
-				Weeks:		 sched.Weeks,
-				WeeksMask:   sched.WeeksMask,
+				Weeks:        sched.Weeks,
+				WeeksMask:    sched.WeeksMask,
 			}
 			output.Schedules = append(output.Schedules, schedRes)
 
@@ -172,7 +196,7 @@ func (s *sScheduleService) GetSchedulesByClassIDs(ctx context.Context, classIDs 
 
 		// Use async executor to avoid blocking on cache write
 		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-			if err := s.redisClient.Set(ctxAsync, cacheKey, cachedBytes, cache.ScheduleListTTL).Err(); err != nil {
+			if err := s.redisClient.Set(ctxAsync, cacheKey, cachedBytes, cache.AddJitter(cache.ScheduleListTTL)).Err(); err != nil {
 				cache.LogCacheError(s.logger, "set_schedules_by_classes", err)
 			}
 			return nil
@@ -196,6 +220,7 @@ func (s *sScheduleService) GetSchedulesByClassIDs(ctx context.Context, classIDs 
 
 func ScheduleServiceImpl(
 	scheduleRepo repo.ScheduleRepository,
+	config setting.Config,
 	registrationClient client.IRegistrationClient,
 	logger *zap.Logger,
 	redisClient *redis.Client,
@@ -203,6 +228,7 @@ func ScheduleServiceImpl(
 ) IScheduleService {
 	return &sScheduleService{
 		scheduleRepo:       scheduleRepo,
+		config:             config,
 		registrationClient: registrationClient,
 		logger:             logger,
 		redisClient:        redisClient,

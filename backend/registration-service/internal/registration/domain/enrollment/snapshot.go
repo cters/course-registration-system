@@ -10,6 +10,21 @@ type EnrollmentSnapshot struct {
 	EnrolledCredit int // Tín chỉ đã ĐK trong kỳ
 	MaxAllowedCredits int      // Giới hạn tín chỉ
 	AcademicYear   int    // Năm học của SV (1,2,3,4)
+        DepartmentCode          string
+        DepartmentName          string
+        StudentAcademicLevel    string
+        HasEnglishCertificate   bool
+        HasItCertificate        bool
+        StudentGPA              float64
+        WarningCount            int
+        PriorityGroup           int
+        HasMilitaryEducation    bool
+        HasPhysicalEducation    bool
+        UserIsForeign           bool
+        UserStatus              string
+        StudentProgram          string
+
+
 
 	// ════════════════════════════════════════════════════════════════════════
 	// Course & Class Facts (Pre-computed từ Course Service)
@@ -45,6 +60,21 @@ func (s *EnrollmentSnapshot) ToJDMInput() map[string]any {
 		"registered_credits": s.EnrolledCredit,
 		"max_credits":        s.MaxAllowedCredits,
 		"academic_year":      s.AcademicYear,
+                "department_code":    s.DepartmentCode,
+                "department_name":    s.DepartmentName,
+                "student_academic_level": s.StudentAcademicLevel,
+                "has_english_certificate": s.HasEnglishCertificate,
+                "has_it_certificate":      s.HasItCertificate,
+                "student_gpa":            s.StudentGPA,
+                "warning_count":          s.WarningCount,
+                "priority_group":         s.PriorityGroup,
+                "has_military_education": s.HasMilitaryEducation,
+                "has_physical_education": s.HasPhysicalEducation,
+                "user_is_foreign":        s.UserIsForeign,
+                "user_status":            s.UserStatus,
+                "student_program":        s.StudentProgram,
+
+
 
 		// Course
 		"subject_id":     s.CourseID,

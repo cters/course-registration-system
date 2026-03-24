@@ -10,9 +10,9 @@ import (
 
 // MockAuthClient is a mock implementation of IAuthClient for testing
 type MockAuthClient struct {
-	GetInstructorByIdFunc    func(ctx context.Context, instructorID string) (*auth.Instructor, error)
-	GetInstructorsByIdsFunc  func(ctx context.Context, instructorIDs []string) ([]*auth.Instructor, error)
-	CloseFunc                func() error
+	GetInstructorByIdFunc   func(ctx context.Context, instructorID string) (*auth.Instructor, error)
+	GetInstructorsByIdsFunc func(ctx context.Context, instructorIDs []string) ([]*auth.Instructor, error)
+	CloseFunc               func() error
 }
 
 func (m *MockAuthClient) GetInstructorById(ctx context.Context, instructorID string) (*auth.Instructor, error) {

@@ -98,6 +98,164 @@ CREATE TABLE
     );
 
 -- +goose StatementEnd
+
+-- +goose StatementBegin
+COMMENT ON TABLE go_user IS 
+'Represents core user identities within Ho Chi Minh City University of Technology (HCMUT), including students, instructors, and administrative staff. This table stores personal, authentication, and demographic information shared across all user roles.';
+
+COMMENT ON COLUMN go_user.user_id IS 
+'Primary key identifier for each user entity';
+
+COMMENT ON COLUMN go_user.user_account IS 
+'Unique login username used for authentication (e.g., student ID or staff account)';
+
+COMMENT ON COLUMN go_user.user_password IS 
+'Hashed password used for authentication (not stored in plain text)';
+
+COMMENT ON COLUMN go_user.user_email IS 
+'Official HCMUT email address of the user, must end with "@hcmut.edu.vn"';
+
+COMMENT ON COLUMN go_user.user_name IS 
+'Full name of the user for display purposes (e.g., "Nguyen Van A")';
+
+COMMENT ON COLUMN go_user.user_phone IS 
+'User phone number consisting of exactly 10 digits';
+
+COMMENT ON COLUMN go_user.user_salt IS 
+'Cryptographic salt used in password hashing for enhanced security';
+
+COMMENT ON COLUMN go_user.user_gender IS 
+'Gender of the user represented as an integer enum (e.g., 0 = unknown, 1 = male, 2 = female)';
+
+COMMENT ON COLUMN go_user.user_address IS 
+'Residential or contact address of the user';
+
+COMMENT ON COLUMN go_user.user_status IS 
+'Current status of the user account (e.g., "active", "inactive", "suspended")';
+
+COMMENT ON COLUMN go_user.user_identity_card IS 
+'Unique national identification number (e.g., Vietnamese citizen ID)';
+
+COMMENT ON COLUMN go_user.user_nationality IS 
+'Nationality of the user (default is "Vietnamese")';
+
+COMMENT ON COLUMN go_user.user_ethnicity IS 
+'Ethnic group of the user (e.g., "Kinh")';
+
+COMMENT ON COLUMN go_user.user_religion IS 
+'Religious affiliation of the user (e.g., "None", "Buddhism")';
+
+COMMENT ON COLUMN go_user.user_is_foreign IS 
+'Indicates whether the user is a foreign individual (TRUE if not Vietnamese)';
+
+COMMENT ON COLUMN go_user.user_created_at IS 
+'Timestamp when the user record was created';
+
+COMMENT ON COLUMN go_user.user_updated_at IS 
+'Timestamp when the user record was last updated';
+
+
+
+COMMENT ON TABLE go_operator IS 
+'Represents administrative staff or system operators working at HCMUT, such as personnel in training office or student affairs office, linked to a user identity.';
+
+COMMENT ON COLUMN go_operator.operator_id IS 
+'Primary key identifier for the operator (may be an employee code)';
+
+COMMENT ON COLUMN go_operator.operator_hire_date IS 
+'Date when the operator started working at the university';
+
+COMMENT ON COLUMN go_operator.operator_unit_name IS 
+'Name of the administrative unit or office the operator belongs to (e.g., "Phong Dao Tao")';
+
+COMMENT ON COLUMN go_operator.user_id IS 
+'Foreign key referencing go_user.user_id, linking this operator to a user identity';
+
+
+
+COMMENT ON TABLE go_student IS 
+'Represents students enrolled at HCMUT, including their academic program, enrollment details, academic progress, and graduation status.';
+
+COMMENT ON COLUMN go_student.student_id IS 
+'Primary key identifier for the student (typically student code or matriculation number)';
+
+COMMENT ON COLUMN go_student.user_id IS 
+'Foreign key referencing go_user.user_id, linking this student to a user identity';
+
+COMMENT ON COLUMN go_student.student_department_id IS 
+'Identifier of the academic department or faculty the student belongs to (e.g., Faculty of Computer Science and Engineering)';
+
+COMMENT ON COLUMN go_student.student_enrollment_year IS 
+'Year the student started their academic program (e.g., 2021)';
+
+COMMENT ON COLUMN go_student.student_admission_date IS 
+'Official admission date to the university';
+
+COMMENT ON COLUMN go_student.student_graduation_date IS 
+'Date the student graduated, if applicable';
+
+COMMENT ON COLUMN go_student.student_type IS 
+'Type of student enrollment program (e.g., "CQ" = regular full-time, "VLVH" = part-time, "CLC" = high-quality program)';
+
+COMMENT ON COLUMN go_student.student_program IS 
+'Academic program or track the student is enrolled in (e.g., "DAI_TRA", "CHAT_LUONG_CAO")';
+
+COMMENT ON COLUMN go_student.student_status IS 
+'Current academic status (e.g., "DANG_HOC" = studying, "BAO_LUU" = deferred, "TOT_NGHIEP" = graduated)';
+
+COMMENT ON COLUMN go_student.student_academic_level IS 
+'Current academic level or year of study (e.g., 1 = freshman, 2 = sophomore)';
+
+COMMENT ON COLUMN go_student.student_warning_count IS 
+'Number of academic warnings received due to poor performance';
+
+COMMENT ON COLUMN go_student.student_credit IS 
+'Total number of academic credits accumulated by the student';
+
+COMMENT ON COLUMN go_student.student_gpa IS 
+'Cumulative grade point average (GPA) of the student';
+
+COMMENT ON COLUMN go_student.student_english_certificate IS 
+'Indicates whether the student has fulfilled English language certification requirements';
+
+COMMENT ON COLUMN go_student.student_it_certificate IS 
+'Indicates whether the student has fulfilled information technology certification requirements';
+
+COMMENT ON COLUMN go_student.student_military_education IS 
+'Indicates whether the student has completed mandatory military education';
+
+COMMENT ON COLUMN go_student.student_physical_education IS 
+'Indicates whether the student has completed physical education requirements';
+
+COMMENT ON COLUMN go_student.student_community_service_hours IS 
+'Number of community service hours completed by the student';
+
+COMMENT ON COLUMN go_student.student_max_credits IS 
+'Maximum number of credits required to complete the academic program (e.g., 132 credits)';
+
+COMMENT ON COLUMN go_student.student_priority_group IS 
+'Priority category for the student (e.g., policy beneficiary group, disadvantaged group)';
+
+
+
+COMMENT ON TABLE go_instructor IS 
+'Represents academic staff (lecturers, professors) at HCMUT, including their department affiliation and employment details.';
+
+COMMENT ON COLUMN go_instructor.instructor_id IS 
+'Primary key identifier for the instructor (e.g., staff or lecturer code)';
+
+COMMENT ON COLUMN go_instructor.instructor_department_id IS 
+'Identifier of the academic department or faculty the instructor belongs to';
+
+COMMENT ON COLUMN go_instructor.instructor_hire_date IS 
+'Date when the instructor was hired by the university';
+
+COMMENT ON COLUMN go_instructor.instructor_title IS 
+'Academic title or rank of the instructor (e.g., "Giang vien", "Pho giao su", "Giao su")';
+
+COMMENT ON COLUMN go_instructor.user_id IS 
+'Foreign key referencing go_user.user_id, linking this instructor to a user identity';
+-- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin
 DROP TABLE IF EXISTS go_instructor;

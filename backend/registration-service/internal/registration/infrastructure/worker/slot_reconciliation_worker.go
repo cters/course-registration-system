@@ -42,7 +42,7 @@ type SlotReconciliationConfig struct {
 
 func DefaultSlotReconciliationConfig() SlotReconciliationConfig {
 	return SlotReconciliationConfig{
-		Interval: 5 * time.Minute,
+		Interval: 1 * time.Minute,
 	}
 }
 

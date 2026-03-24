@@ -10,14 +10,14 @@ import (
 )
 
 type JWTCfg struct {
-	SecretKey string
+	SecretKey       string
 	TokenExpiration time.Duration
 }
 
 type PayloadClaims struct {
 	jwt.RegisteredClaims
 	Username string `json:"username"`
-	UserID int32 `json:"user_id"`
+	UserID   int32  `json:"user_id"`
 }
 
 type TokenManager struct {
@@ -51,9 +51,9 @@ func (tm *TokenManager) CreateToken(uuidToken, username string, userID int32) (s
 }
 
 func (tm *TokenManager) ParseJwtTokenSubject(token string) (*PayloadClaims, error) {
-	tokenClaims, err := jwt.ParseWithClaims(token, &PayloadClaims{}, func(jwtToken *jwt.Token) (interface{}, error){
+	tokenClaims, err := jwt.ParseWithClaims(token, &PayloadClaims{}, func(jwtToken *jwt.Token) (interface{}, error) {
 		return []byte(tm.cfg.SecretKey), nil
-	}) 
+	})
 
 	// Handle parsing error first
 	if err != nil {
@@ -61,7 +61,7 @@ func (tm *TokenManager) ParseJwtTokenSubject(token string) (*PayloadClaims, erro
 	}
 
 	// Validate token and claims
-	if claims, ok := tokenClaims.Claims.(*PayloadClaims); ok && tokenClaims.Valid{
+	if claims, ok := tokenClaims.Claims.(*PayloadClaims); ok && tokenClaims.Valid {
 		return claims, nil
 	}
 

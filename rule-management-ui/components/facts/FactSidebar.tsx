@@ -316,8 +316,8 @@ const CategoryAccordion: React.FC<CategoryAccordionProps> = ({
       <div
         id={`category-${category.prefix}`}
         className={`
-          overflow-hidden transition-all duration-200
-          ${isExpanded ? 'max-h-[1000px] opacity-100 pb-2' : 'max-h-0 opacity-0'}
+          overflow-hidden transition-all duration-300
+          ${isExpanded ? 'max-h-[5000px] opacity-100 pb-2' : 'max-h-0 opacity-0'}
         `}
       >
         {filteredVariables.map((variable) => (

@@ -9,20 +9,20 @@ package cache
 // CacheableCourseSummary is read model for quick course lookup
 // Used by: GetCourseBySubjectIdAndTerm() -> student sees all classes of a subject
 type CacheableCourseSummary struct {
-	CourseID          int32  `json:"course_id"`
-	SubjectID         string `json:"subject_id"`
-	SemesterID    int32 `json:"semester_id"`
+	CourseID   int32  `json:"course_id"`
+	SubjectID  string `json:"subject_id"`
+	SemesterID int32  `json:"semester_id"`
 	// Denormalized: helps avoid JOIN with subject table
 	SubjectTitle string `json:"subject_title"`
 }
 
 type CacheableSearchCourse struct {
-	CourseID          int32  `json:"course_id"`
-	SubjectID         string `json:"subject_id"`
-	SemesterID    int32 `json:"semester_id"`
+	CourseID   int32  `json:"course_id"`
+	SubjectID  string `json:"subject_id"`
+	SemesterID int32  `json:"semester_id"`
 	// Denormalized: helps avoid JOIN with subject table
-	SubjectTitle string `json:"subject_title"`
-	SubjectCredit int32 `json:"subject_credit"`
+	SubjectTitle  string `json:"subject_title"`
+	SubjectCredit int32  `json:"subject_credit"`
 }
 
 // CacheableCourseList wraps multiple summaries for bulk cache hit
@@ -40,7 +40,7 @@ type CacheableSearchCourse struct {
 type CacheableFullCourseInfo struct {
 	CourseID                              int32   `json:"course_id"`
 	SubjectID                             string  `json:"subject_id"`
-	SemesterID                        int32   `json:"semester_id"`
+	SemesterID                            int32   `json:"semester_id"`
 	SubjectTitle                          string  `json:"subject_title"`
 	SubjectCredit                         int32   `json:"subject_credit"`
 	SubjectGraduationType                 string  `json:"subject_graduation_type"`
@@ -82,14 +82,14 @@ type CacheableClassSchedule struct {
 	ClassID      int32  `json:"class_id"`
 	SubjectID    string `json:"subject_id"`
 	ClassGroup   string `json:"class_group"`
-	DayOfWeek    int16  `json:"day_of_week"`      // 0=Monday, 6=Sunday
-	PeriodStart  int16  `json:"period_start"`     // Period number (1-10)
+	DayOfWeek    int16  `json:"day_of_week"`  // 0=Monday, 6=Sunday
+	PeriodStart  int16  `json:"period_start"` // Period number (1-10)
 	PeriodEnd    int16  `json:"period_end"`
-	RoomName     string `json:"room_name"`        // Denormalized
-	RoomBuilding string `json:"room_building"`    // Denormalized
-	Campus       string `json:"campus"`           // Denormalized
-	Weeks        string `json:"weeks"`            // "1-15" or "1-7,9-15"
-	SubjectTitle string `json:"subject_title"`    // Denormalized for display
+	RoomName     string `json:"room_name"`     // Denormalized
+	RoomBuilding string `json:"room_building"` // Denormalized
+	Campus       string `json:"campus"`        // Denormalized
+	Weeks        string `json:"weeks"`         // "1-15" or "1-7,9-15"
+	SubjectTitle string `json:"subject_title"` // Denormalized for display
 }
 
 // Key: "class:schedule:{classID}"
@@ -103,16 +103,16 @@ type CacheableClassSchedule struct {
 // CacheableClassDetail combines class + instructor + capacity for enrollment preview
 // Used by: Implicit in UI before student clicks enroll
 type CacheableClassDetail struct {
-	ClassID              int32  `json:"class_id"`
-	CourseID             int32  `json:"course_id"`
-	SubjectID            string `json:"subject_id"`
-	SubjectTitle         string `json:"subject_title"`    // Denormalized
-	GroupClass           string `json:"group_class"`
-	Language             string `json:"language"`
-	TheoryLecturer       string `json:"theory_lecturer"`
-	PracticeLecturer     string `json:"practice_lecturer"`
-	TheoryCapacity       int32  `json:"theory_capacity"`
-	PracticeCapacity     int32  `json:"practice_capacity"`
+	ClassID          int32  `json:"class_id"`
+	CourseID         int32  `json:"course_id"`
+	SubjectID        string `json:"subject_id"`
+	SubjectTitle     string `json:"subject_title"` // Denormalized
+	GroupClass       string `json:"group_class"`
+	Language         string `json:"language"`
+	TheoryLecturer   string `json:"theory_lecturer"`
+	PracticeLecturer string `json:"practice_lecturer"`
+	TheoryCapacity   int32  `json:"theory_capacity"`
+	PracticeCapacity int32  `json:"practice_capacity"`
 }
 
 // Key: "class:detail:{classID}"
@@ -183,23 +183,23 @@ type CacheableClassesListResponse struct {
 
 // CacheableClassWithSchedules represents a single class in the list response
 type CacheableClassWithSchedules struct {
-	ClassID              int32                       `json:"class_id"`
-	SemesterID           int32                       `json:"semester_id"`
-	CourseID             int32                       `json:"course_id"`
-	ClassSemester        string                      `json:"class_semester"`
-	GroupClass           string                      `json:"group_class"`
-	RoomID               int32                       `json:"room_id"`
-	Language             string                      `json:"language"`
-	TheoryLecturer       string                      `json:"theory_lecturer"`
-	PracticeLecturer     string                      `json:"practice_lecturer"`
-	PracticeRoomID       int32                       `json:"practice_room_id"`
-	TheoryCapacity       int32                       `json:"theory_capacity"`
-	PracticeCapacity     int32                       `json:"practice_capacity"`
-	TheoryInstructorID   string                      `json:"theory_instructor_id"`
-	PracticeInstructorID string                      `json:"practice_instructor_id"`
-	CreatedAt            string                      `json:"created_at"` // ISO 8601
-	UpdatedAt            string                      `json:"updated_at"` // ISO 8601
-	Schedules            []CacheableScheduleSummary  `json:"schedules"`  // KEY: full schedules embedded!
+	ClassID              int32                      `json:"class_id"`
+	SemesterID           int32                      `json:"semester_id"`
+	CourseID             int32                      `json:"course_id"`
+	ClassSemester        string                     `json:"class_semester"`
+	GroupClass           string                     `json:"group_class"`
+	RoomID               int32                      `json:"room_id"`
+	Language             string                     `json:"language"`
+	TheoryLecturer       string                     `json:"theory_lecturer"`
+	PracticeLecturer     string                     `json:"practice_lecturer"`
+	PracticeRoomID       int32                      `json:"practice_room_id"`
+	TheoryCapacity       int32                      `json:"theory_capacity"`
+	PracticeCapacity     int32                      `json:"practice_capacity"`
+	TheoryInstructorID   string                     `json:"theory_instructor_id"`
+	PracticeInstructorID string                     `json:"practice_instructor_id"`
+	CreatedAt            string                     `json:"created_at"` // ISO 8601
+	UpdatedAt            string                     `json:"updated_at"` // ISO 8601
+	Schedules            []CacheableScheduleSummary `json:"schedules"`  // KEY: full schedules embedded!
 }
 
 // Key: "classes:course:{courseID}"
@@ -235,25 +235,25 @@ type CacheableClassSummaryWithSchedules struct {
 // TTL: 5 minutes (heavier, changes more)
 // Payload: ClassDetailsRes equivalent (all fields student needs)
 type CacheableClassFullDetails struct {
-	ClassID              int32                      `json:"class_id"`
-	SemesterID           int32                      `json:"semester_id"`
-	CourseID             int32                      `json:"course_id"`
-	ClassSemester        string                     `json:"class_semester"`
-	GroupClass           string                     `json:"group_class"`
-	RoomID               int32                      `json:"room_id"`
-	Language             string                     `json:"language"`
-	TheoryLecturer       string                     `json:"theory_lecturer"`
-	PracticeLecturer     string                     `json:"practice_lecturer"`
-	PracticeRoomID       int32                      `json:"practice_room_id"`
-	TheoryCapacity       int32                      `json:"theory_capacity"`
-	PracticeCapacity     int32                      `json:"practice_capacity"`
-	EnrollmentCount      int32                      `json:"enrollment_count"`      // Cached enrollment count
-	TheoryInstructorID   string                     `json:"theory_instructor_id"`
-	PracticeInstructorID string                     `json:"practice_instructor_id"`
-	CreatedAt            string                     `json:"created_at"` // ISO 8601
-	UpdatedAt            string                     `json:"updated_at"` // ISO 8601
-	SubjectID            string                     `json:"subject_id"`
-	SubjectName          string                     `json:"subject_name"`
+	ClassID              int32  `json:"class_id"`
+	SemesterID           int32  `json:"semester_id"`
+	CourseID             int32  `json:"course_id"`
+	ClassSemester        string `json:"class_semester"`
+	GroupClass           string `json:"group_class"`
+	RoomID               int32  `json:"room_id"`
+	Language             string `json:"language"`
+	TheoryLecturer       string `json:"theory_lecturer"`
+	PracticeLecturer     string `json:"practice_lecturer"`
+	PracticeRoomID       int32  `json:"practice_room_id"`
+	TheoryCapacity       int32  `json:"theory_capacity"`
+	PracticeCapacity     int32  `json:"practice_capacity"`
+	EnrollmentCount      int32  `json:"enrollment_count"` // Cached enrollment count
+	TheoryInstructorID   string `json:"theory_instructor_id"`
+	PracticeInstructorID string `json:"practice_instructor_id"`
+	CreatedAt            string `json:"created_at"` // ISO 8601
+	UpdatedAt            string `json:"updated_at"` // ISO 8601
+	SubjectID            string `json:"subject_id"`
+	SubjectName          string `json:"subject_name"`
 	// All fields needed for ClassDetailsRes
 }
 
@@ -282,9 +282,9 @@ type CacheableClassFullInList struct {
 	TheoryInstructorID   string                     `json:"theory_instructor_id"`
 	PracticeInstructorID string                     `json:"practice_instructor_id"`
 	ClassEnrollment      int32                      `json:"class_enrollment"` // Added field
-	CreatedAt            string                     `json:"created_at"` // ISO 8601
-	UpdatedAt            string                     `json:"updated_at"` // ISO 8601
-	Schedules            []CacheableScheduleSummary `json:"schedules"`  // EMBEDDED
+	CreatedAt            string                     `json:"created_at"`       // ISO 8601
+	UpdatedAt            string                     `json:"updated_at"`       // ISO 8601
+	Schedules            []CacheableScheduleSummary `json:"schedules"`        // EMBEDDED
 }
 
 // ============================================================================
@@ -310,9 +310,9 @@ type CacheableClassFact struct {
 // Use case: Prerequisite checking during enrollment
 type CacheableSubjectPrereqMask struct {
 	SubjectID       string   `json:"subject_id"`
-	BitmaskIndex    int16    `json:"bitmask_index"`     // This subject's bit position
-	RequiredMask    []uint64 `json:"required_mask"`     // Dynamic bitmask of tiên quyết subjects
-	ParallelMask    []uint64 `json:"parallel_mask"`     // Dynamic bitmask of song hành subjects
+	BitmaskIndex    int16    `json:"bitmask_index"`    // This subject's bit position
+	RequiredMask    []uint64 `json:"required_mask"`    // Dynamic bitmask of tiên quyết subjects
+	ParallelMask    []uint64 `json:"parallel_mask"`    // Dynamic bitmask of song hành subjects
 	RecommendedMask []uint64 `json:"recommended_mask"` // Dynamic bitmask of recommended subjects
 }
 

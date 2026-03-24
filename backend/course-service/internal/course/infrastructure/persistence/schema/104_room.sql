@@ -9,6 +9,15 @@ CREATE TABLE
         UNIQUE(room_name, room_building)
     );
 
+COMMENT ON TABLE go_room IS 'Represents physical classroom and lecture hall spaces at HCMUT where courses are conducted. This administrative infrastructure entity stores location and capacity information for all teaching rooms across campus buildings. Used for scheduling course sections and managing room availability.';
+
+COMMENT ON COLUMN go_room.room_id IS 'Unique surrogate identifier for this classroom/room. Auto-generated primary key used internally to reference this room in scheduling and course allocation tables.';
+
+COMMENT ON COLUMN go_room.room_name IS 'Display name or room number identifying this specific space. Examples: "101", "202", "A1-101", "Lecture Hall 1". Combined with room_building, forms a natural unique key for end-user identification.';
+
+COMMENT ON COLUMN go_room.room_building IS 'Name of the building where this room is located. Examples: "Building A1", "Building D4", "Science Building", "Engineering Complex". Combined with room_name, uniquely identifies the room''s physical location.';
+
+COMMENT ON COLUMN go_room.room_capacity IS 'Maximum student seating capacity of the room. Positive integer value (1 or greater). Used for course scheduling validation to ensure enrolled students do not exceed room capacity. Example: 40, 100, 150.';
 -- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin

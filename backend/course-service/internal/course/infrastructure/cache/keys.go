@@ -10,27 +10,27 @@ import (
 
 const (
 	// Cache key prefixes
-	fullCourseInfoPrefix      = "course:full:"
-	courseByIDPrefix          = "course:"
+	fullCourseInfoPrefix          = "course:full:"
+	courseByIDPrefix              = "course:"
 	courseBySubjectSemesterPrefix = "course:by_subject_semester:"
-	subjectSearchPrefix       = "subject:search:"
-	classByIDPrefix           = "class:"
-	classesByCoursePrefix     = "classes:course:"
-	schedulesByClassIDsPrefix = "schedules:classes:"
+	subjectSearchPrefix           = "subject:search:"
+	classByIDPrefix               = "class:"
+	classesByCoursePrefix         = "classes:course:"
+	schedulesByClassIDsPrefix     = "schedules:classes:"
 
 	// New: Use-case specific prefixes with version
-	classSummaryPrefix = "class:summary:"      // GetClassById: lightweight with schedules
-	classDetailsPrefix = "class:details:"      // GetClassDetails: full details
+	classSummaryPrefix = "class:summary:"       // GetClassById: lightweight with schedules
+	classDetailsPrefix = "class:details:"       // GetClassDetails: full details
 	classesListPrefix  = "classes:course:list:" // GetClassesByCourseID: list with all fields
-	
+
 	// Enrollment counts cache: per-course
 	enrollmentCountsPrefix = "enrollment:counts:course:"
 
 	// Enrollment facts cache keys (Tier 1 optimization)
-	classFactPrefix           = "classfact:"         // ClassFact by class_id (1h TTL)
-	subjectPrereqMaskPrefix   = "subject:prereq:"    // SubjectPrerequisiteMasks by subject_id (24h TTL - curriculum data)
-	studentPassedMaskPrefix   = "student:passed:"    // StudentPassedSubjectsMask by student_id (5min TTL)
-	
+	classFactPrefix         = "classfact:"      // ClassFact by class_id (1h TTL)
+	subjectPrereqMaskPrefix = "subject:prereq:" // SubjectPrerequisiteMasks by subject_id (24h TTL - curriculum data)
+	studentPassedMaskPrefix = "student:passed:" // StudentPassedSubjectsMask by student_id (5min TTL)
+
 	// Sentinel value for not found results to prevent negative caching issues
 	NotFoundSentinel = "NOT_FOUND"
 )
@@ -60,16 +60,16 @@ func BuildClassesByCourseKey(courseID int32) string {
 }
 
 func BuildSchedulesByClassesKey(classIDs []int32) string {
-    sort.Slice(classIDs, func(i, j int) bool { return classIDs[i] < classIDs[j] })
+	sort.Slice(classIDs, func(i, j int) bool { return classIDs[i] < classIDs[j] })
 
-    b := strings.Builder{}
-    for _, id := range classIDs {
-        b.WriteString(itoa(id))
-        b.WriteByte(',')
-    }
+	b := strings.Builder{}
+	for _, id := range classIDs {
+		b.WriteString(itoa(id))
+		b.WriteByte(',')
+	}
 
-    sum := xxhash.Sum64String(b.String())
-    return schedulesByClassIDsPrefix + strconv.FormatUint(sum, 10)
+	sum := xxhash.Sum64String(b.String())
+	return schedulesByClassIDsPrefix + strconv.FormatUint(sum, 10)
 }
 
 func BuildClassSummaryKey(classID int32) string {
@@ -111,5 +111,8 @@ func BuildStudentPassedMaskKey(studentID string) string {
 }
 
 func itoa(v int32) string {
-    return strconv.Itoa(int(v))
+	return strconv.Itoa(int(v))
+}
+func BuildSubjectFactKey(subjectID string) string {
+	return "course_service:subject:fact:" + subjectID
 }

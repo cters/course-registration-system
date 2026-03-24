@@ -8,7 +8,7 @@ import (
 
 // standardResponse mirrors runtime StatusResponse used by handler wrappers
 type standardResponse struct {
-	Success bool             `json:"success"`
-	Data    json.RawMessage  `json:"data"`
+	Success bool              `json:"success"`
+	Data    json.RawMessage   `json:"data"`
 	Error   *pkgresp.APIError `json:"error"`
 }

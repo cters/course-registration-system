@@ -21,7 +21,6 @@ func NewStudentCourseTermRepository(writeDB, readDB *sql.DB) repository.StudentC
 	}
 }
 
-
 func (r *studentCourseTermRepository) Create(ctx context.Context, sct *entity.StudentCourseTerm) error {
 	query := `
 		INSERT INTO go_student_course_term (
@@ -50,7 +49,7 @@ func (r *studentCourseTermRepository) FindByID(ctx context.Context, id int) (*en
 		WHERE id = $1
 	`
 	row := r.readDB.QueryRowContext(ctx, query, id)
-	
+
 	var sct entity.StudentCourseTerm
 	err := row.Scan(
 		&sct.ID, &sct.StudentID, &sct.CourseID, &sct.SubjectID, &sct.ClassID, &sct.SemesterID,
@@ -75,7 +74,7 @@ func (r *studentCourseTermRepository) FindByStudentAndCourseInSemester(ctx conte
 		WHERE student_id = $1 AND course_id = $2 AND semester_id = $3
 	`
 	row := r.readDB.QueryRowContext(ctx, query, studentID, courseID, semesterID)
-	
+
 	var sct entity.StudentCourseTerm
 	err := row.Scan(
 		&sct.ID, &sct.StudentID, &sct.CourseID, &sct.SubjectID, &sct.ClassID, &sct.SemesterID,
@@ -286,22 +285,22 @@ func (r *studentCourseTermRepository) FindStudentCourseHistory(ctx context.Conte
 }
 
 func (r *studentCourseTermRepository) CheckIfStudentTakesSubject(ctx context.Context, studentID string, subjectID string) (bool, error) {
-query := `
+	query := `
 SELECT EXISTS(
 SELECT 1 FROM go_student_course_term
 WHERE student_id = $1 AND subject_id = $2
 )
 `
-var taken bool
-err := r.readDB.QueryRowContext(ctx, query, studentID, subjectID).Scan(&taken)
-if err != nil {
-return false, fmt.Errorf("failed to check student subject: %w", err)
-}
-return taken, nil
+	var taken bool
+	err := r.readDB.QueryRowContext(ctx, query, studentID, subjectID).Scan(&taken)
+	if err != nil {
+		return false, fmt.Errorf("failed to check student subject: %w", err)
+	}
+	return taken, nil
 }
 
 func (r *studentCourseTermRepository) FindBySubjectID(ctx context.Context, subjectID string) ([]*entity.StudentCourseTerm, error) {
-query := `
+	query := `
 SELECT id, student_id, course_id, subject_id, class_id, semester_id,
        registration_date, grade, status, credits_earned,
        created_at, updated_at
@@ -309,42 +308,42 @@ FROM go_student_course_term
 WHERE subject_id = $1
 ORDER BY registration_date DESC
 `
-rows, err := r.readDB.QueryContext(ctx, query, subjectID)
-if err != nil {
-return nil, fmt.Errorf("failed to find subject students: %w", err)
-}
-defer rows.Close()
+	rows, err := r.readDB.QueryContext(ctx, query, subjectID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find subject students: %w", err)
+	}
+	defer rows.Close()
 
-var result []*entity.StudentCourseTerm
-for rows.Next() {
-var sct entity.StudentCourseTerm
-err = rows.Scan(
-&sct.ID, &sct.StudentID, &sct.CourseID, &sct.SubjectID, &sct.ClassID, &sct.SemesterID,
-&sct.RegistrationDate, &sct.Grade, &sct.Status, &sct.CreditsEarned,
-&sct.CreatedAt, &sct.UpdatedAt,
-)
-if err != nil {
-return nil, fmt.Errorf("failed to scan student course: %w", err)
-}
-result = append(result, &sct)
-}
-return result, rows.Err()
+	var result []*entity.StudentCourseTerm
+	for rows.Next() {
+		var sct entity.StudentCourseTerm
+		err = rows.Scan(
+			&sct.ID, &sct.StudentID, &sct.CourseID, &sct.SubjectID, &sct.ClassID, &sct.SemesterID,
+			&sct.RegistrationDate, &sct.Grade, &sct.Status, &sct.CreditsEarned,
+			&sct.CreatedAt, &sct.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan student course: %w", err)
+		}
+		result = append(result, &sct)
+	}
+	return result, rows.Err()
 }
 
 func (r *studentCourseTermRepository) GetStudentTotalCreditsEarned(ctx context.Context, studentID string) (float64, error) {
-query := `
+	query := `
 SELECT COALESCE(SUM(s.subject_credit), 0)
 FROM go_student_course_term sct
 INNER JOIN go_course c ON sct.course_id = c.course_id
 INNER JOIN go_subject s ON sct.subject_id = s.subject_id
 WHERE sct.student_id = $1 AND sct.status = 'completed'
 `
-var totalCredits float64
-err := r.readDB.QueryRowContext(ctx, query, studentID).Scan(&totalCredits)
-if err != nil {
-return 0, fmt.Errorf("failed to calculate total credits: %w", err)
-}
-return totalCredits, nil
+	var totalCredits float64
+	err := r.readDB.QueryRowContext(ctx, query, studentID).Scan(&totalCredits)
+	if err != nil {
+		return 0, fmt.Errorf("failed to calculate total credits: %w", err)
+	}
+	return totalCredits, nil
 }
 
 func (r *studentCourseTermRepository) HasStudentPassedSubject(ctx context.Context, studentID string, subjectID string) (bool, error) {

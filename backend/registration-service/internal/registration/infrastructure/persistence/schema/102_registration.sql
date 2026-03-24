@@ -55,6 +55,34 @@ WHERE registration_status = 'success' ;
 CREATE UNIQUE INDEX idx_unique_student_class 
 ON go_registration(student_id, class_id) 
 WHERE registration_status = 'success';
+
+COMMENT ON TABLE go_registration IS 'Represents a student''s course registration transaction for a specific class during a registration period at HCMUT. This transactional record captures when a student enrolls (success) or withdraws from (canceled) a class, including the registration timestamp and credits attempted. Used for enrollment history tracking, seat management, and academic record maintenance.';
+
+COMMENT ON COLUMN go_registration.registration_id IS 'Unique surrogate identifier for this registration transaction. Auto-generated primary key. Each registration event (enrollment or cancellation) receives a distinct ID.';
+
+COMMENT ON COLUMN go_registration.group_class IS 'Group identifier for the class section being registered. Examples: "01", "02", "03", "A", "B". Identifies which parallel section of the course the student is enrolling in.';
+
+COMMENT ON COLUMN go_registration.student_id IS 'Unique identifier for the registering student. Foreign key reference to student identity system. Used to track which courses each student has registered for and enrollment history.';
+
+COMMENT ON COLUMN go_registration.class_id IS 'References the specific class section being registered. Foreign key to go_class.class_id. Links registration to course, subject, instructor, and scheduling information.';
+
+COMMENT ON COLUMN go_registration.course_id IS 'References the course offering. Foreign key to go_course.course_id. Used to access semester, subject, and course-level metadata for this registration.';
+
+COMMENT ON COLUMN go_registration.registration_status IS 'Outcome status of this registration transaction: "success" (student successfully enrolled), "canceled" (student dropped/withdrew from the class). Enum-like field with CHECK constraint validation. Enables tracking both active enrollments and historical withdrawals.';
+
+COMMENT ON COLUMN go_registration.period_id IS 'References the registration period during which this enrollment occurred. Foreign key to go_registration_periods.period_id. Links registration to the academic phase (Early Registration, Add/Drop, Late, etc.) when action was taken.';
+
+COMMENT ON COLUMN go_registration.registration_date IS 'Timestamp when student performed this registration action. Stored in Asia/Ho_Chi_Minh timezone. Records exact date/time of enrollment or cancellation for audit trails and historical analysis.';
+
+COMMENT ON COLUMN go_registration.subject_credits IS 'Credit hours for the course being registered. Denormalized from go_subject for efficient transcript processing. Non-negative integer (0+ credits). Used in credit accumulation calculations without requiring subject table joins.';
+
+COMMENT ON COLUMN go_registration.subject_id IS 'Course code being registered. Denormalized from go_course.subject_id. Example: "CO1005", "MA1001". Enables direct subject filtering without joins; used to enforce unique registration constraints (one registration per subject per period).';
+
+COMMENT ON COLUMN go_registration.version IS 'Optimistic locking version counter for concurrency control. Incremented on each update. Used to detect and prevent lost updates in concurrent registration scenarios (e.g., simultaneous enrollment attempts).';
+
+COMMENT ON COLUMN go_registration.created_at IS 'Audit timestamp recording when this registration record was created in the system. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at insertion.';
+
+COMMENT ON COLUMN go_registration.updated_at IS 'Audit timestamp recording the last modification time of this registration record. Stored in Asia/Ho_Chi_Minh timezone. Auto-updated via trigger on any row change (status updates, version increments). Tracks registration lifecycle changes.';
 -- +goose StatementEnd
 
 -- +goose StatementBegin

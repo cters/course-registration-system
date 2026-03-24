@@ -14,12 +14,12 @@ type GetScheduleRes struct {
 	PeriodEnd    int16  `json:"period_end"`
 	RoomID       int32  `json:"room_id"`
 	Campus       string `json:"campus"`
-	Weeks 		 string `json:"weeks"`
+	Weeks        string `json:"weeks"`
 	RoomName     string `json:"room_name"`
 	RoomBuilding string `json:"room_building"`
 	SubjectTitle string `json:"subject_title"`
 	// WeeksMask is internal for gRPC communication, not exposed in HTTP API
-	WeeksMask    int64  `json:"-"`
+	WeeksMask int64 `json:"-"`
 }
 
 type GetSchedulesRes struct {

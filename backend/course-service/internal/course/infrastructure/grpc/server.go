@@ -54,8 +54,8 @@ func InitializeGRPCServer(
 		rawData := make([]cache.SearchSubject, 0, len(subjects))
 		for _, s := range subjects {
 			rawData = append(rawData, cache.SearchSubject{
-				SubjectID:    s.SubjectID,
-				SubjectTitle: s.SubjectTitle,
+				SubjectID:     s.SubjectID,
+				SubjectTitle:  s.SubjectTitle,
 				SubjectCredit: int(s.SubjectCredit),
 			})
 		}
@@ -87,6 +87,7 @@ func InitializeGRPCServer(
 
 	scheduleService := service.ScheduleServiceImpl(
 		scheduleRepo,
+		config,
 		registrationClient,
 		logger,
 		redisClient,
@@ -97,6 +98,7 @@ func InitializeGRPCServer(
 
 	classService := service.ClassServiceImpl(
 		classRepo,
+		config,
 		classDomainService,
 		scheduleRepo,
 		scheduleService,

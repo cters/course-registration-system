@@ -52,6 +52,8 @@ BEGIN
     RAISE NOTICE 'Total subjects with bitmask_index: %', current_index;
 END $$;
 
+COMMENT ON COLUMN go_subject.bitmask_index IS 'Optimization index for fast prerequisite evaluation using dynamic bitmasks. Only assigned to subjects that are REFERENCED as prerequisites in the curriculum (not all subjects). Each prerequisite subject receives a unique index (0, 1, 2, ...) used as a bit position in bitset operations for O(1) prerequisite compatibility checking. Indices are assigned by reference frequency—heavily-used prerequisites get lower indices for better cache efficiency. NULL for subjects that are never used as prerequisites. Enables high-performance prerequisite validation in enrollment systems without repeatedly parsing go_prerequisite table.';
+
 -- +goose StatementEnd
 
 -- +goose Down

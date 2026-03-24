@@ -26,6 +26,14 @@ CREATE INDEX IF NOT EXISTS idx_go_schedule_class_id ON go_schedule(class_id);
 
 CREATE INDEX IF NOT EXISTS idx_go_schedule_class_id_schedule_id ON go_schedule(class_id, schedule_id);
 
+COMMENT ON COLUMN go_schedule.time_slot IS 'Human-readable time range for this scheduled class meeting. Format examples: "07:00-08:30", "08:30-10:00", "13:00-15:50". Convenience field denormalized from go_period for improved query readability and student-facing application display without period_start/period_end lookups.';
+
+COMMENT ON COLUMN go_schedule.room_name IS 'Display name or room number where this class meets. Examples: "101", "A1-101", "Lab 3", "Lecture Hall 1". Denormalized from go_room.room_name for efficient display in schedules and timetables without requiring room table joins.';
+
+COMMENT ON COLUMN go_schedule.building IS 'Name of the building containing the classroom. Examples: "Building A1", "Building D4", "Science Building", "Engineering Complex". Denormalized from go_room.room_building to support location-based filtering and campus navigation without additional lookups.';
+
+COMMENT ON COLUMN go_schedule.day_of_week_name IS 'Human-readable day of week name for this scheduled class. Values: "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday". Denormalized from numeric day_of_week (2-8) to improve readability in user interfaces and schedule printouts without requiring conditional mapping logic.';
+
 -- +goose StatementEnd
 
 -- +goose Down

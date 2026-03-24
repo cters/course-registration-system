@@ -58,14 +58,14 @@ type StudentCourseTermService interface {
 
 // StudentPassedMaskResult contains the computed bitmask and metadata
 type StudentPassedMaskResult struct {
-	PassedSubjectsMask  []uint64
-	PassedSubjectIDs    []string
-	TotalCreditsEarned  float64
+	PassedSubjectsMask []uint64
+	PassedSubjectIDs   []string
+	TotalCreditsEarned float64
 }
 
 type studentCourseTermService struct {
-	repo              repository.StudentCourseTermRepository
-	prerequisiteRepo  repository.PrerequisiteRepository
+	repo             repository.StudentCourseTermRepository
+	prerequisiteRepo repository.PrerequisiteRepository
 }
 
 func NewStudentCourseTermService(repo repository.StudentCourseTermRepository, prerequisiteRepo repository.PrerequisiteRepository) StudentCourseTermService {
@@ -122,11 +122,11 @@ func (s *studentCourseTermService) GetSubjectStudents(ctx context.Context, subje
 }
 
 func (s *studentCourseTermService) GetStudentTotalCreditsEarned(ctx context.Context, studentID string) (float64, error) {
-return s.repo.GetStudentTotalCreditsEarned(ctx, studentID)
+	return s.repo.GetStudentTotalCreditsEarned(ctx, studentID)
 }
 
 func (s *studentCourseTermService) HasStudentPassedSubject(ctx context.Context, studentID string, subjectID string) (bool, error) {
-return s.repo.HasStudentPassedSubject(ctx, studentID, subjectID)
+	return s.repo.HasStudentPassedSubject(ctx, studentID, subjectID)
 }
 
 func (s *studentCourseTermService) GetStudentPrerequisiteInfo(ctx context.Context, studentID string, subjectID string) (*entity.StudentPrerequisiteInfo, error) {
@@ -212,9 +212,9 @@ func (s *studentCourseTermService) GetStudentPassedSubjectsMask(ctx context.Cont
 	}
 
 	result := &StudentPassedMaskResult{
-		PassedSubjectsMask:  nil,
-		PassedSubjectIDs:    make([]string, 0, len(passedSubjects)),
-		TotalCreditsEarned:  0,
+		PassedSubjectsMask: nil,
+		PassedSubjectIDs:   make([]string, 0, len(passedSubjects)),
+		TotalCreditsEarned: 0,
 	}
 
 	// Compute the bitmask by setting each subject's bit position

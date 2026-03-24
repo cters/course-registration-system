@@ -830,11 +830,11 @@ func TestSearch_TableDriven(t *testing.T) {
 	c := newLoadedCache()
 
 	tests := []struct {
-		keyword    string
-		limit      int
-		minResults int            // at least this many results
-		mustHave   []string       // these SubjectIDs must be in results
-		mustNotHave []string      // these SubjectIDs must NOT be in results
+		keyword     string
+		limit       int
+		minResults  int      // at least this many results
+		mustHave    []string // these SubjectIDs must be in results
+		mustNotHave []string // these SubjectIDs must NOT be in results
 	}{
 		{
 			keyword: "Calculus", limit: 20, minResults: 2,

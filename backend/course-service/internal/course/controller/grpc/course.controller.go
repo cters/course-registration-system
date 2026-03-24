@@ -14,9 +14,9 @@ import (
 )
 
 type CourseServer struct {
-	courseInfo              course_service.ICourseInfo
-	classService            course_service.IClassService
-	scheduleService         course_service.IScheduleService
+	courseInfo               course_service.ICourseInfo
+	classService             course_service.IClassService
+	scheduleService          course_service.IScheduleService
 	studentCourseTermService course_service.StudentCourseTermService
 	course.UnimplementedCourseServiceServer
 }
@@ -37,13 +37,13 @@ func (s *CourseServer) GetFullCourseInfoById(ctx context.Context, req *course.Ge
 
 	resp = &course.GetCourseByIdResponse{
 		Course: &course.Course{
-			CourseID:          out.CourseID,
-			SubjectID:         out.SubjectID,
+			CourseID:      out.CourseID,
+			SubjectID:     out.SubjectID,
 			SemesterID:    out.SemesterID,
-			SubjectTitle:      out.SubjectTitle,
-			SubjectCredit:     out.SubjectCredit,
-			SubjectNote:       out.SubjectNote,
-			SubjectLevel: 		out.SubjectLevel,
+			SubjectTitle:  out.SubjectTitle,
+			SubjectCredit: out.SubjectCredit,
+			SubjectNote:   out.SubjectNote,
+			SubjectLevel:  out.SubjectLevel,
 		},
 	}
 
@@ -86,7 +86,7 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 		Class: &course.ClassDetails{
 			ClassId:          out.ClassId,
 			SubjectName:      out.SubjectName,
-			SubjectId: 		  out.SubjectId,
+			SubjectId:        out.SubjectId,
 			Language:         out.Language,
 			GroupClass:       out.GroupClass,
 			TheoryLecturer:   out.TheoryLecturer,
@@ -102,7 +102,7 @@ func (s *CourseServer) GetClassDetails(ctx context.Context, req *course.GetClass
 
 func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClassesByIdsRequest) (resp *course.GetClassesByIdsResponse, err error) {
 	classes := make([]*course.Class, 0, len(req.ClassIds))
-	
+
 	for _, classID := range req.ClassIds {
 		out, err := s.classService.GetClassDetails(ctx, classID)
 		if err != nil {
@@ -111,7 +111,7 @@ func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClass
 			}
 			return nil, status.Errorf(codes.Internal, "failed to retrieve class details for ID %d: %v", classID, err)
 		}
-		
+
 		// Convert schedules to gRPC format
 		var grpcSchedules []*course.Schedule
 		if out.Schedules != nil {
@@ -134,7 +134,7 @@ func (s *CourseServer) GetClassesByIds(ctx context.Context, req *course.GetClass
 				})
 			}
 		}
-		
+
 		classes = append(classes, &course.Class{
 			ClassId:          out.ClassId,
 			SubjectName:      out.SubjectName,
@@ -186,7 +186,7 @@ func (s *CourseServer) GetSchedulesByClassIDs(ctx context.Context, req *course.G
 
 func (s *CourseServer) GetStudentCourseHistoryByCourse(ctx context.Context, req *course.GetStudentCourseHistoryRequest) (resp *course.GetStudentCourseHistoryResponse, err error) {
 	courseID := int(req.CourseId)
-	
+
 	records, err := s.studentCourseTermService.GetStudentCourseHistoryByCourse(ctx, req.StudentId, courseID)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to retrieve student course history: %v", err)
@@ -198,12 +198,12 @@ func (s *CourseServer) GetStudentCourseHistoryByCourse(ctx context.Context, req 
 		if record.Grade != nil {
 			grade = *record.Grade
 		}
-		
+
 		var creditsEarned float64
 		if record.CreditsEarned != nil {
 			creditsEarned = *record.CreditsEarned
 		}
-		
+
 		studentCourseRecords = append(studentCourseRecords, &course.StudentCourseRecord{
 			Id:               int32(record.ID),
 			StudentId:        record.StudentID,
@@ -241,12 +241,12 @@ func (s *CourseServer) GetStudentPrerequisiteInfo(ctx context.Context, req *cour
 	}
 
 	return &course.GetStudentPrerequisiteInfoResponse{
-		TotalCreditsEarned: info.TotalCreditsEarned,
-		HasTakenSubject:    info.HasTakenSubject,
-		HasPassedSubject:   info.HasPassedSubject,
+		TotalCreditsEarned:   info.TotalCreditsEarned,
+		HasTakenSubject:      info.HasTakenSubject,
+		HasPassedSubject:     info.HasPassedSubject,
 		PrerequisiteSubjects: convertPrerequisiteSubjects(info.PrerequisiteSubjects),
-		CorequisiteSubjects: convertPrerequisiteSubjects(info.CorequisiteSubjects),
-		RecommendedSubjects: convertPrerequisiteSubjects(info.RecommendedSubjects),
+		CorequisiteSubjects:  convertPrerequisiteSubjects(info.CorequisiteSubjects),
+		RecommendedSubjects:  convertPrerequisiteSubjects(info.RecommendedSubjects),
 	}, nil
 }
 
@@ -261,14 +261,14 @@ func convertPrerequisiteSubjects(subjects []*entity.PrerequisiteSubject) []*cour
 			grade = *s.Grade
 		}
 		result = append(result, &course.PrerequisiteSubjectInfo{
-			SubjectId:    s.SubjectID,
-			SubjectCode:  s.SubjectCode,
-			SubjectName:  s.SubjectName,
+			SubjectId:     s.SubjectID,
+			SubjectCode:   s.SubjectCode,
+			SubjectName:   s.SubjectName,
 			SubjectCredit: s.SubjectCredit,
-			SubjectType:  s.SubjectType,
-			HasTaken:     s.HasTaken,
-			HasPassed:    s.HasPassed,
-			Grade:        grade,
+			SubjectType:   s.SubjectType,
+			HasTaken:      s.HasTaken,
+			HasPassed:     s.HasPassed,
+			Grade:         grade,
 		})
 	}
 	return result
@@ -303,9 +303,9 @@ func (s *CourseServer) GetStudentPassedSubjectsMask(ctx context.Context, req *co
 	}
 
 	return &course.GetStudentPassedSubjectsMaskResponse{
-		PassedSubjectsMask:  result.PassedSubjectsMask,
-		PassedSubjectIds:    result.PassedSubjectIDs,
-		TotalCreditsEarned:  result.TotalCreditsEarned,
+		PassedSubjectsMask: result.PassedSubjectsMask,
+		PassedSubjectIds:   result.PassedSubjectIDs,
+		TotalCreditsEarned: result.TotalCreditsEarned,
 	}, nil
 }
 
@@ -374,9 +374,9 @@ func (s *CourseServer) GetEnrollmentFacts(ctx context.Context, req *course.GetEn
 		SubjectCredits:   facts.SubjectCredits,
 		SubjectLevel:     facts.SubjectLevel,
 		// Student passed subjects
-		PassedSubjectsMask:  facts.PassedSubjectsMask,
-		PassedSubjectIds:    facts.PassedSubjectIDs,
-		TotalCreditsEarned:  facts.TotalCreditsEarned,
+		PassedSubjectsMask: facts.PassedSubjectsMask,
+		PassedSubjectIds:   facts.PassedSubjectIDs,
+		TotalCreditsEarned: facts.TotalCreditsEarned,
 		// Subject prerequisites
 		SubjectBitmaskIndex: facts.SubjectBitmaskIndex,
 		RequiredMask:        facts.RequiredMask,
@@ -394,9 +394,9 @@ func NewCourseServer(
 	studentCourseTermService course_service.StudentCourseTermService,
 ) *CourseServer {
 	return &CourseServer{
-		courseInfo:              courseInfo,
-		classService:            classService,
-		scheduleService:         scheduleService,
+		courseInfo:               courseInfo,
+		classService:             classService,
+		scheduleService:          scheduleService,
 		studentCourseTermService: studentCourseTermService,
 	}
 }

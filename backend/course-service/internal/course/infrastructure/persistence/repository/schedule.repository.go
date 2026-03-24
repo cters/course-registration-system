@@ -22,7 +22,7 @@ func (sr *scheduleRepository) GetSchedulesByClassIDs(ctx context.Context, classI
 	if err != nil {
 		return nil, err
 	}
-	
+
 	var scheduleEntities []entity.Schedule
 	for _, s := range schedules {
 		scheduleEntities = append(scheduleEntities, entity.Schedule{
@@ -42,7 +42,7 @@ func (sr *scheduleRepository) GetSchedulesByClassIDs(ctx context.Context, classI
 		})
 	}
 
-	return &scheduleEntities, nil 
+	return &scheduleEntities, nil
 }
 
 func NewScheduleRepository(writeDB *sql.DB, readDB *sql.DB) repository.ScheduleRepository {

@@ -3,7 +3,9 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
+	"github.com/lib/pq"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/domain/repository"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/internal/course/infrastructure/persistence/sqlc"
@@ -29,10 +31,10 @@ func (sr *subjectRepository) SearchSubjectsByCode(ctx context.Context, subjectCo
 			notes = s.SubjectNote.String
 		}
 		result = append(result, &entity.Subject{
-			SubjectID:                             s.SubjectID,
-			SubjectTitle:                          s.SubjectTitle,
-			SubjectCredit:                         s.SubjectCredit,
-			SubjectNote:                           notes,
+			SubjectID:     s.SubjectID,
+			SubjectTitle:  s.SubjectTitle,
+			SubjectCredit: s.SubjectCredit,
+			SubjectNote:   notes,
 		})
 	}
 
@@ -60,10 +62,10 @@ func (sr *subjectRepository) GetAllSubjects(ctx context.Context) ([]*entity.Subj
 			notes = s.SubjectNote.String
 		}
 		result = append(result, &entity.Subject{
-			SubjectID:    s.SubjectID,
-			SubjectTitle: s.SubjectTitle,
+			SubjectID:     s.SubjectID,
+			SubjectTitle:  s.SubjectTitle,
 			SubjectCredit: s.SubjectCredit,
-			SubjectNote:  notes,
+			SubjectNote:   notes,
 		})
 	}
 	return result, nil
@@ -75,4 +77,59 @@ func (sr *subjectRepository) CheckSubjectExists(ctx context.Context, subjectID s
 		return false, err
 	}
 	return true, nil
+}
+
+func (r *subjectRepository) GetAllSubjectRuleFacts(ctx context.Context) ([]*entity.SubjectRuleFact, error) {
+	query := `
+SELECT 
+subject_id,
+subject_title,
+subject_credit,
+subject_graduation_type,
+subject_type,
+subject_level,
+required_credit_ratio,
+require_foreign_language,
+required_prerequisites,
+required_corequisites
+FROM mv_subject_rule_facts
+`
+
+	rows, err := r.readDB.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query all subject rule facts: %w", err)
+	}
+	defer rows.Close()
+
+	var result []*entity.SubjectRuleFact
+	for rows.Next() {
+		var fact entity.SubjectRuleFact
+		var gradType, subjType sql.NullString
+
+		var preReqs, coReqs []string
+
+		if err := rows.Scan(
+			&fact.SubjectID,
+			&fact.SubjectTitle,
+			&fact.SubjectCredit,
+			&gradType,
+			&subjType,
+			&fact.SubjectLevel,
+			&fact.RequiredCreditRatio,
+			&fact.RequireForeignLang,
+			pq.Array(&preReqs),
+			pq.Array(&coReqs),
+		); err != nil {
+			continue // skip errors or handle them
+		}
+
+		fact.SubjectGraduationType = gradType.String
+		fact.SubjectType = subjType.String
+		fact.RequiredPrerequisites = preReqs
+		fact.RequiredCorequisites = coReqs
+
+		result = append(result, &fact)
+	}
+
+	return result, nil
 }

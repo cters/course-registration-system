@@ -119,8 +119,8 @@ func TestHasAll_EmptyRequired(t *testing.T) {
 }
 
 func TestHasAll_Match(t *testing.T) {
-	m := Mask{0b1111}       // bits 0-3
-	req := Mask{0b0101}     // bits 0,2
+	m := Mask{0b1111}   // bits 0-3
+	req := Mask{0b0101} // bits 0,2
 	assert.True(t, HasAll(m, req))
 }
 

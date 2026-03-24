@@ -47,14 +47,14 @@ func (b BitSet) ToIndices() []int {
 }
 
 func (b BitSet) Iterate(callback func(idx int) bool) {
-    for i, word := range b {
-        for word != 0 {
-            t := word & -word      // Lấy bit thấp nhất (least significant bit)
-            bit := bits.TrailingZeros64(word)
-            if !callback(i<<6 | bit) {
-                return
-            }
-            word ^= t // Xóa bit vừa duyệt
-        }
-    }
+	for i, word := range b {
+		for word != 0 {
+			t := word & -word // Lấy bit thấp nhất (least significant bit)
+			bit := bits.TrailingZeros64(word)
+			if !callback(i<<6 | bit) {
+				return
+			}
+			word ^= t // Xóa bit vừa duyệt
+		}
+	}
 }

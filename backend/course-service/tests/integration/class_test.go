@@ -127,18 +127,18 @@ func TestAPI_CreateClass_Success(t *testing.T) {
 	practiceInstructorID := "INST001"
 
 	payload := dto.CreateClassReq{
-		CourseID:            1,
-		SemesterID:          1,
-		ClassSemester:       "251",
-		GroupClass:          "L04",
-		RoomID:              roomID,
-		Language:            language,
-		TheoryLecturer:      theoryLecturer,
-		PracticeLecturer:    practiceLecturer,
-		PracticeRoomID:      practiceRoomID,
-		TheoryCapacity:      theoryCapacity,
-		PracticeCapacity:    practiceCapacity,
-		TheoryInstructorID:  theoryInstructorID,
+		CourseID:             1,
+		SemesterID:           1,
+		ClassSemester:        "251",
+		GroupClass:           "L04",
+		RoomID:               roomID,
+		Language:             language,
+		TheoryLecturer:       theoryLecturer,
+		PracticeLecturer:     practiceLecturer,
+		PracticeRoomID:       practiceRoomID,
+		TheoryCapacity:       theoryCapacity,
+		PracticeCapacity:     practiceCapacity,
+		TheoryInstructorID:   theoryInstructorID,
 		PracticeInstructorID: practiceInstructorID,
 	}
 

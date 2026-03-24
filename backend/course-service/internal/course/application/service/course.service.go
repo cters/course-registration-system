@@ -14,6 +14,7 @@ type (
 		UpdateCourse(ctx context.Context, in *httpDto.UpdateCourseReq) (output *httpDto.UpdateCourseRes, err error)
 
 		DeleteCourse(ctx context.Context, courseID int32) (err error)
+		WarmUpSubjectRuleFacts(ctx context.Context) error
 	}
 
 	ICourseInfo interface {

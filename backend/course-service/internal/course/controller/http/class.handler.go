@@ -46,7 +46,7 @@ func (ch *ClassHandler) GetClassById(ctx *gin.Context) (res interface{}, err err
 	}
 	// Return the course details in the response
 	return out, nil
-} 
+}
 
 // GetClassesByCourse godoc
 // @Summary      Get class by course ID
@@ -98,7 +98,7 @@ func (ch *ClassHandler) CreateClass(ctx *gin.Context) (res interface{}, err erro
 		return nil, err
 	}
 
-	return response.NewCreatedResponse(out),nil 
+	return response.NewCreatedResponse(out), nil
 }
 
 // UpdateClass godoc

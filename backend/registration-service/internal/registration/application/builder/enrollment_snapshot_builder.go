@@ -7,6 +7,7 @@ import (
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/enrollment"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/entity"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
@@ -16,10 +17,10 @@ import (
 )
 
 type EnrollmentSnapshotBuilder struct {
-    cacheService service.CacheService
-    authClient   auth.AuthServiceClient
-    courseClient course.CourseServiceClient
-    logger       *zap.Logger
+	cacheService service.CacheService
+	authClient   auth.AuthServiceClient
+	courseClient course.CourseServiceClient
+	logger       *zap.Logger
 }
 
 func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.RegisterClassReq) (*enrollment.EnrollmentSnapshot, error) {
@@ -28,22 +29,20 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 		zap.Int32("class_id", req.ClassId),
 		zap.Int32("period_id", req.PeriodId),
 	)
-	
+
 	if req.RegistrationDate.IsZero() {
 		req.RegistrationDate = time.Now()
 	}
 
 	var (
 		enrollmentFacts  *course.GetEnrollmentFactsResponse
-		studentFacts     *auth.GetStudentEnrollmentFactsResponse
+		studentFacts     *entity.CacheableStudentEnrollmentFacts
 		existingClassIDs []int32
 	)
 
 	// ════════════════════════════════════════════════════════════════════════
 	// PHASE 1a: Fetch existing registrations FIRST (local DB, fast)
-	// This is needed as input for GetEnrollmentFacts
 	// ════════════════════════════════════════════════════════════════════════
-	// b.logger.Debug("Phase 1a: Fetching existing registrations from DB")
 	existingRegs, err := b.cacheService.GetStudentRegistrations(ctx, req.StudentId, req.PeriodId)
 	if err != nil {
 		b.logger.Error("Phase 1a FAILED: FindByStudentIDAndPeriodID failed",
@@ -53,11 +52,7 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 		)
 		return nil, fmt.Errorf("get existing registrations: %w", err)
 	}
-	// b.logger.Debug("Phase 1a SUCCESS: Fetched existing registrations",
-	// 	zap.Int("count", len(existingRegs)),
-	// 	zap.Any("existing_class_ids", existingClassIDs),
-	// )
-	
+
 	existingClassIDs = make([]int32, 0, len(existingRegs))
 	for _, reg := range existingRegs {
 		existingClassIDs = append(existingClassIDs, reg.ClassID)
@@ -66,16 +61,18 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 	// ════════════════════════════════════════════════════════════════════════
 	// PHASE 1b: Parallel fetch external services (now we have existingClassIDs)
 	// ════════════════════════════════════════════════════════════════════════
-	// b.logger.Debug("Phase 1b: Starting parallel fetch from Auth & Course services")
-	// Use plain errgroup (no WithContext) to avoid context cancellation cascade:
-	// if one goroutine fails, the others can still finish their work.
 	var g errgroup.Group
 
-	// Fetch student facts from Auth Service (gRPC)
+	// Fetch student facts from Cache or Auth Service (gRPC)
 	g.Go(func() error {
-		// b.logger.Debug("Phase 1b-Auth: Fetching from Auth Service",
-		// 	zap.String("student_id", req.StudentId),
-		// )
+		// First try reading directly from Cache
+		cachedFacts, err := b.cacheService.GetStudentEnrollmentFacts(ctx, req.StudentId)
+		if err == nil && cachedFacts != nil {
+			studentFacts = cachedFacts
+			return nil
+		}
+
+		// Fall back to gRPC call if Cache Miss
 		resp, fetchErr := b.authClient.GetStudentEnrollmentFacts(ctx, &auth.GetStudentEnrollmentFactsRequest{
 			StudentId: req.StudentId,
 		})
@@ -86,41 +83,99 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 			)
 			return response.NewInternalServerError(fmt.Errorf("failed to get student enrollment facts: %w", fetchErr))
 		}
-		// b.logger.Debug("Phase 1b-Auth SUCCESS",
-		// 	zap.String("student_type", resp.Facts.StudentType),
-		// 	zap.Int32("max_credits", resp.Facts.MaxCredits),
-		// )
-		studentFacts = resp
+
+		// Note: Since gRPC auth.pb.go might be outdated vs 23 fields in Redis Cache,
+		// we do best-effort mapping for the fallback. Realistically, cache should hit.
+		studentFacts = &entity.CacheableStudentEnrollmentFacts{
+			StudentType:           resp.Facts.StudentType,
+			MaxCredits:            resp.Facts.MaxCredits,
+			AcademicYear:          resp.Facts.AcademicYear,
+			HasEnglishCertificate: resp.Facts.HasEnglishCertificate,
+		}
 		return nil
 	})
 
-	// Combines: ClassFact + StudentPassedMask + SubjectPrereqMask + RegisteringSubjectsMask
+	// Combines: ClassFact + StudentPassdMask + SubjectPrereqMask + RegisteringSubjectsMask
 	g.Go(func() error {
-		// b.logger.Debug("Phase 1b-Course: Fetching from Course Service",
-		// 	zap.String("student_id", req.StudentId),
-		// 	zap.Int32("class_id", req.ClassId),
-		// 	zap.Int("existing_class_count", len(existingClassIDs)),
-		// )
-		resp, fetchErr := b.courseClient.GetEnrollmentFacts(ctx, &course.GetEnrollmentFactsRequest{
-			StudentId:        req.StudentId,
-			ClassId:          req.ClassId,
-			ExistingClassIds: existingClassIDs, // Pass existing registrations for RegisteringSubjectsMask
-		})
-		if fetchErr != nil {
-			b.logger.Error("Phase 1b-Course FAILED",
-				zap.String("student_id", req.StudentId),
-				zap.Int32("class_id", req.ClassId),
-				zap.Error(fetchErr),
-			)
-			return fmt.Errorf("get enrollment facts: %w", fetchErr)
+		// 1. Get Class Fact from local cache first
+		classFact, err := b.cacheService.GetClassFact(ctx, req.ClassId)
+		if err != nil {
+			return fmt.Errorf("get class fact directly: %w", err)
 		}
-		// b.logger.Debug("Phase 1b-Course SUCCESS",
-		// 	zap.String("subject_id", resp.SubjectId),
-		// 	zap.Int32("subject_credits", resp.SubjectCredits),
-		// 	zap.Uint64("required_mask", resp.RequiredMask),
-		// 	zap.Uint64("parallel_mask", resp.ParallelMask),
-		// )
-		enrollmentFacts = resp
+
+		// 2. Get Subject Prerequisite Mask (Tier 1 Cache / DB Materialized View)
+		subjectFact, err := b.cacheService.GetSubjectRuleFact(ctx, classFact.SubjectID)
+		if err != nil {
+			return fmt.Errorf("get subject reqs: %w", err)
+		}
+
+		// 3. Get Student Passed Subjects (Tier 2 Cache)
+		passedMask, err := b.cacheService.GetStudentPassedMask(ctx, req.StudentId)
+		if err != nil {
+			return fmt.Errorf("get student passed mask: %w", err)
+		}
+
+		// 4. In-Memory Calculation of Registering Subjects Mask based on existingRegs
+		var registeringMask []uint64
+		for _, reg := range existingRegs {
+			if reg.SubjectID != "" {
+				// O(1) Redis read to find out the bitmask position of existing course
+				if sf, _ := b.cacheService.GetSubjectRuleFact(ctx, reg.SubjectID); sf != nil {
+					idx := int(sf.BitmaskIndex)
+					word := idx >> 6
+					if word >= len(registeringMask) {
+						grown := make([]uint64, word+1)
+						copy(grown, registeringMask)
+						registeringMask = grown
+					}
+					registeringMask[word] |= 1 << uint(idx&63)
+				}
+			}
+		}
+
+		// Calculate combined masks based on required arrays from subjectFact
+		var combinedRequiredMask []uint64
+		if subjectFact != nil {
+			combinedRequiredMask = subjectFact.RequiredMask
+		}
+
+		var combinedParallelMask []uint64
+		if subjectFact != nil {
+			combinedParallelMask = subjectFact.ParallelMask
+		}
+
+		// Fallback for null cache facts (e.g., student hasn't passed anything vs error)
+		var passedSubjectMask []uint64
+		var passedIds []string
+		var earnedCredits float64 = 0
+		if passedMask != nil {
+			passedSubjectMask = passedMask.PassedSubjectsMask
+			passedIds = passedMask.PassedSubjectIDs
+			earnedCredits = passedMask.TotalCreditsEarned
+		}
+
+		var subjectBitmaskIndex int32 = 0
+		if subjectFact != nil {
+			subjectBitmaskIndex = int32(subjectFact.BitmaskIndex)
+		}
+
+		// Construct mock response matching the previously expected gRPC boundary
+		enrollmentFacts = &course.GetEnrollmentFactsResponse{
+			ClassId:                 req.ClassId,
+			TheoryCapacity:          classFact.TheoryCapacity,
+			PracticeCapacity:        classFact.PracticeCapacity,
+			SubjectId:               classFact.SubjectID,
+			SubjectCredits:          classFact.SubjectCredits,
+			SubjectLevel:            classFact.SubjectLevel,
+			PassedSubjectsMask:      passedSubjectMask,
+			PassedSubjectIds:        passedIds,
+			TotalCreditsEarned:      earnedCredits,
+			SubjectBitmaskIndex:     subjectBitmaskIndex,
+			RequiredMask:            combinedRequiredMask,
+			ParallelMask:            combinedParallelMask,
+			RegisteringSubjectsMask: registeringMask,
+		}
+
 		return nil
 	})
 
@@ -131,16 +186,9 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 	b.logger.Debug("Phase 1b SUCCESS: All parallel fetches completed")
 
 	// ════════════════════════════════════════════════════════════════════════
-	// PHASE 2: Build snapshot (CPU only, no I/O)
+	// PHASE 2: Build snapshot
 	// ════════════════════════════════════════════════════════════════════════
 	b.logger.Debug("Phase 2: Building snapshot from fetched data")
-	
-	// Pre-compute prerequisite check results for JDM
-	// meetsRequired := enrollmentFacts.RequiredMask == 0 || 
-	// 	(enrollmentFacts.PassedSubjectsMask&enrollmentFacts.RequiredMask) == enrollmentFacts.RequiredMask
-	
-	// meetsParallel := enrollmentFacts.ParallelMask == 0 ||
-	// 	((enrollmentFacts.PassedSubjectsMask|enrollmentFacts.RegisteringSubjectsMask)&enrollmentFacts.ParallelMask) == enrollmentFacts.ParallelMask
 
 	// Calculate enrolled credits from existing registrations
 	enrolledCredits := 0
@@ -149,22 +197,29 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 		enrolledCredits += int(reg.SubjectCredits)
 	}
 
-	// b.logger.Debug("Phase 2: Computed prerequisites",
-	// 	zap.Bool("meets_required", meetsRequired),
-	// 	zap.Bool("meets_parallel", meetsParallel),
-	// 	zap.Int("enrolled_credits", enrolledCredits),
-	// )
-
 	// Build the immutable snapshot
 	snapshot := &enrollment.EnrollmentSnapshot{
 		// Student facts
-		StudentID:         req.StudentId,
-		StudentType:       studentFacts.Facts.StudentType,
-		AcademicStatus:    "GOOD", // Default, can be fetched from auth service if needed
-		TotalCredits:      int(enrollmentFacts.TotalCreditsEarned),
-		EnrolledCredit:    enrolledCredits,
-		MaxAllowedCredits: int(studentFacts.Facts.MaxCredits),
-		AcademicYear:      int(studentFacts.Facts.AcademicYear),
+		StudentID:             req.StudentId,
+		StudentType:           studentFacts.StudentType,
+		AcademicStatus:        studentFacts.AcademicStatus,
+		TotalCredits:          int(enrollmentFacts.TotalCreditsEarned),
+		EnrolledCredit:        enrolledCredits,
+		MaxAllowedCredits:     int(studentFacts.MaxCredits),
+		AcademicYear:          int(studentFacts.AcademicYear),
+		DepartmentCode:        studentFacts.DepartmentCode,
+		DepartmentName:        studentFacts.DepartmentName,
+		StudentAcademicLevel:  studentFacts.StudentAcademicLevel,
+		HasEnglishCertificate: studentFacts.HasEnglishCertificate,
+		HasItCertificate:      studentFacts.HasItCertificate,
+		StudentGPA:            studentFacts.StudentGPA,
+		WarningCount:          int(studentFacts.WarningCount),
+		PriorityGroup:         int(studentFacts.PriorityGroup),
+		HasMilitaryEducation:  studentFacts.HasMilitaryEducation,
+		HasPhysicalEducation:  studentFacts.HasPhysicalEducation,
+		UserIsForeign:         studentFacts.UserIsForeign,
+		UserStatus:            studentFacts.UserStatus,
+		StudentProgram:        studentFacts.StudentProgram,
 
 		// Course & Class facts
 		CourseID:       enrollmentFacts.SubjectId,

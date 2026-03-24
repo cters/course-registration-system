@@ -9,96 +9,185 @@ import (
 	"time"
 )
 
+// Represents a specific section or class offering of a course within a semester at HCMUT. This entity defines the schedulable unit for student enrollment, including theory and practice components that may be taught separately with different instructors, rooms, and capacities. Each class can have multiple parallel groups for large enrollments.
 type GoClass struct {
-	ClassID              int32
-	SemesterID           int32
-	CourseID             int32
-	ClassSemester        string
-	GroupClass           string
-	RoomID               sql.NullInt32
-	Language             sql.NullString
-	TheoryLecturer       sql.NullString
-	PracticeLecturer     sql.NullString
-	PracticeRoomID       sql.NullInt32
-	TheoryCapacity       int32
-	PracticeCapacity     int32
-	TheoryInstructorID   sql.NullString
+	// Unique surrogate identifier for this class section. Auto-generated primary key used to reference this specific class instance in enrollment and scheduling records.
+	ClassID int32
+	// Semester identifier linking this class to a specific academic term. Foreign key reference to semester/term master table. Example: "20241", "20242".
+	SemesterID int32
+	// References the course offering in the catalog. Foreign key to go_course.course_id. Establishes the connection to subject_id and semester scheduling context.
+	CourseID int32
+	// Text representation of semester for this class. Examples: "1", "2", "Summer". Provides human-readable semester identifier alongside numeric semester_id.
+	ClassSemester string
+	// Group identifier for parallel sections of the same class. Examples: "01", "02", "03", "A", "B". Used when a course is split into multiple sections due to enrollment volume or scheduling constraints.
+	GroupClass string
+	// Classroom/lecture hall where theory component is conducted. Foreign key reference to go_room.room_id. Can be NULL if classroom is TBD or not yet assigned.
+	RoomID sql.NullInt32
+	// Language of instruction for this class section. Examples: "Vietnamese", "English". Defaults to Vietnamese. Indicates whether course is taught in national or foreign language.
+	Language sql.NullString
+	// Name of the instructor teaching the theory/lecture component. Display name field, may differ from formal system identity in theory_instructor_id.
+	TheoryLecturer sql.NullString
+	// Name of the instructor teaching the practice/lab/tutorial component. Display name field. Can be different from theory lecturer for courses with separate practical sessions.
+	PracticeLecturer sql.NullString
+	// Classroom/laboratory where practice component is conducted. Foreign key reference to go_room.room_id. Allows separate rooms for theory and practice if needed. Can be NULL if no separate practice component.
+	PracticeRoomID sql.NullInt32
+	// Maximum enrollment capacity for the theory component. Default 50. Used for seat allocation and validates total enrollment against available theory slots.
+	TheoryCapacity int32
+	// Maximum enrollment capacity for the practice/lab component. Default 30. Often smaller than theory_capacity to accommodate lab equipment or hands-on limits. Used for practice group assignment.
+	PracticeCapacity int32
+	// Formal system identifier of the theory instructor. Foreign key reference to faculty/staff identity system. Used for payroll, permissions, and formal assignments versus display names.
+	TheoryInstructorID sql.NullString
+	// Formal system identifier of the practice instructor. Foreign key reference to faculty/staff identity system. Enables management of practice session staffing separately from theory.
 	PracticeInstructorID sql.NullString
-	CreatedAt            sql.NullTime
-	UpdatedAt            sql.NullTime
-	SubjectID            string
+	// Audit timestamp recording when this class section was created in the system. Automatically set to current timestamp at insertion.
+	CreatedAt sql.NullTime
+	// Audit timestamp recording the last modification time of this class section. Automatically updated on any row change. Tracks when class details (room, instructor, capacity) are modified.
+	UpdatedAt sql.NullTime
+	// Denormalized subject code for this class. Derived from go_course.subject_id to enable direct querying by subject without joining multiple tables. Example: "CO1005". Improves query performance for AI agent reasoning about course offerings.
+	SubjectID string
 }
 
+// Represents a specific course offering or instance of a subject scheduled for a particular semester at HCMUT. This entity defines when and which subjects are taught, distinct from go_subject which represents the course catalog. Each row is a unique instance of a subject being offered in a semester.
 type GoCourse struct {
-	CourseID        int32
-	SubjectID       string
-	SemesterID      int32
+	// Unique surrogate identifier for this specific course offering instance. Auto-generated primary key. Not the same as subject_id; multiple courses can reference the same subject if offered in different semesters.
+	CourseID int32
+	// References the subject/course definition from the curriculum. Foreign key to go_subject.subject_id. Example: "CO1005" (Discrete Mathematics). Multiple course instances can reference the same subject with different semester_ids.
+	SubjectID string
+	// Identifies which semester this course offering is scheduled. Foreign key reference to the semester/term master table. Example: "20241" (Semester 1, Year 2024), "20242" (Semester 2, Year 2024). Determines when the course runs.
+	SemesterID int32
+	// Audit timestamp recording when this course offering was created in the system. Automatically set to current timestamp at insertion. Indicates when the course was registered for the semester.
 	CourseCreatedAt sql.NullTime
+	// Audit timestamp recording the last modification time of this course offering record. Automatically updated to current timestamp on any row update. Tracks course offering metadata changes.
 	CourseUpdatedAt sql.NullTime
 }
 
+// Represents predefined time periods or class time slots used in HCMUT academic scheduling. This master table defines fixed time blocks (e.g., Period 1: 7:00-8:30, Period 2: 8:30-10:00) that form the basis of the university timetable system.
 type GoPeriod struct {
-	PeriodID    int16
+	// Unique identifier for this time period slot. Auto-generated primary key. Used as reference in go_schedule to specify which periods a class meets (e.g., periods 1-2, periods 3-4).
+	PeriodID int16
+	// Start time of this period in TIME format (HH:MM:SS). Example: "07:00:00" for first morning period. Represents when classes starting in this period begin instruction.
 	PeriodStart time.Time
-	PeriodEnd   time.Time
+	// End time of this period in TIME format (HH:MM:SS). Example: "08:30:00" for first morning period. Represents when classes in this period conclude.
+	PeriodEnd time.Time
 }
 
+// Represents prerequisite/corequisite relationships between courses in the curriculum. This junction table defines academic requirements that must be satisfied before a student can enroll in a subject. Each row links a subject to another subject that serves as a prerequisite, corequisite, or recommendation.
 type GoPrerequisite struct {
-	SubjectID        string
-	PrerequisiteID   string
+	// The course that requires prerequisites. Foreign key reference to go_subject.subject_id. Example: "CO2013" (Data Structures) requires "CO1005" (Discrete Mathematics).
+	SubjectID string
+	// The prerequisite/corequisite course that must be completed first. Foreign key reference to go_subject.subject_id. Combined with subject_id forms the composite primary key.
+	PrerequisiteID string
+	// Classification of the relationship type between the two courses: "prerequisite" (must complete before enrollment), "corequisite" (must take simultaneously), "recommendation" (strongly suggested but not mandatory). Enum-like field with strict validation.
 	PrerequisiteType sql.NullString
 }
 
+// Represents physical classroom and lecture hall spaces at HCMUT where courses are conducted. This administrative infrastructure entity stores location and capacity information for all teaching rooms across campus buildings. Used for scheduling course sections and managing room availability.
 type GoRoom struct {
-	RoomID       int32
-	RoomName     string
+	// Unique surrogate identifier for this classroom/room. Auto-generated primary key used internally to reference this room in scheduling and course allocation tables.
+	RoomID int32
+	// Display name or room number identifying this specific space. Examples: "101", "202", "A1-101", "Lecture Hall 1". Combined with room_building, forms a natural unique key for end-user identification.
+	RoomName string
+	// Name of the building where this room is located. Examples: "Building A1", "Building D4", "Science Building", "Engineering Complex". Combined with room_name, uniquely identifies the room's physical location.
 	RoomBuilding string
+	// Maximum student seating capacity of the room. Positive integer value (1 or greater). Used for course scheduling validation to ensure enrolled students do not exceed room capacity. Example: 40, 100, 150.
 	RoomCapacity sql.NullInt16
 }
 
+// Represents the actual scheduled meeting instances of a class within the semester. Each row defines when and where a specific class section meets, including day of week, time periods, classroom, campus, and which academic weeks the class convenes.
 type GoSchedule struct {
-	ScheduleID    int32
-	ClassID       int32
-	SubjectID     string
-	ClassGroup    string
-	DayOfWeek     int16
-	PeriodStart   int16
-	PeriodEnd     int16
-	RoomID        int32
-	Campus        string
-	Weeks         sql.NullString
-	TimeSlot      sql.NullString
-	RoomName      sql.NullString
-	Building      sql.NullString
+	// Unique surrogate identifier for this schedule entry. Auto-generated primary key used to track individual scheduled meetings.
+	ScheduleID int32
+	// References the specific class section being scheduled. Foreign key to go_class.class_id. Links the schedule to its course, subject, and instructor assignments.
+	ClassID int32
+	// Subject code being taught in this scheduled slot. Denormalized from go_class for query optimization. Example: "CO1005", "MA1001". Enables direct subject filtering without joins.
+	SubjectID string
+	// Group identifier for the class section. Example: "01", "02", "03", or "A", "B". Useful for distinguishing parallel sections meeting at different times/locations.
+	ClassGroup string
+	// Day of the week this class meets. Integer 2-8 where: 2=Monday, 3=Tuesday, 4=Wednesday, 5=Thursday, 6=Friday, 7=Saturday, 8=Sunday. Constraint ensures value is within valid school week range.
+	DayOfWeek int16
+	// Starting period index for this class meeting. References go_period.period_id or represents the ordinal period number (1, 2, 3, etc.). Must be less than or equal to period_end.
+	PeriodStart int16
+	// Ending period index for this class meeting. References go_period.period_id or represents the ordinal period number. Classes can span multiple consecutive periods for longer sessions.
+	PeriodEnd int16
+	// Physical classroom/laboratory where this class meets. Foreign key to go_room.room_id. Determines the campus location and capacity constraints for the scheduled meeting.
+	RoomID int32
+	// Campus location identifier where instruction occurs. Examples: "D1", "D2", "D3", "Main Campus", "Engineering Campus". Helps identify which campus facility is in use for this meeting slot.
+	Campus string
+	// Academic weeks when this schedule entry is active. Stored as comma-separated values (e.g., "1,2,3,4,5") or JSON format. Allows specifying non-contiguous weeks if class meets during partial semester only.
+	Weeks sql.NullString
+	// Human-readable time range for this scheduled class meeting. Format examples: "07:00-08:30", "08:30-10:00", "13:00-15:50". Convenience field denormalized from go_period for improved query readability and student-facing application display without period_start/period_end lookups.
+	TimeSlot sql.NullString
+	// Display name or room number where this class meets. Examples: "101", "A1-101", "Lab 3", "Lecture Hall 1". Denormalized from go_room.room_name for efficient display in schedules and timetables without requiring room table joins.
+	RoomName sql.NullString
+	// Name of the building containing the classroom. Examples: "Building A1", "Building D4", "Science Building", "Engineering Complex". Denormalized from go_room.room_building to support location-based filtering and campus navigation without additional lookups.
+	Building sql.NullString
+	// Human-readable day of week name for this scheduled class. Values: "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday". Denormalized from numeric day_of_week (2-8) to improve readability in user interfaces and schedule printouts without requiring conditional mapping logic.
 	DayOfWeekName sql.NullString
-	// Bitmask encoding of weeks. Bit (week-1) = 1 if schedule occurs in that week. E.g., week 35 → bit 34 set.
+	// Optimized bitmask representation encoding which academic weeks this schedule occurs in. Each bit position represents a week: bit (week_number - 1) is set to 1 if class meets in that week. Example: weeks "35|36|37" encodes as bitmask with bits 34, 35, 36 set. Supports weeks 1-64 (covers all realistic academic calendars). Enables O(1) bitwise operations for schedule conflict detection and week overlap queries, avoiding expensive text parsing. Derived from and synchronized with the TEXT-based weeks column.
 	WeeksMask int64
 }
 
+// Represents a student's enrollment in a specific class section for a semester, including their academic performance outcome. This is the primary enrollment/transcript record tracking which courses students have taken, when they registered, their grades, and pass/fail status. Each row represents one student-course-semester combination.
 type GoStudentCourseTerm struct {
-	ID               int32
-	StudentID        string
-	CourseID         int32
-	SubjectID        string
-	ClassID          int32
-	SemesterID       int32
+	// Unique surrogate identifier for this enrollment record. Auto-generated primary key used to reference individual student enrollments.
+	ID int32
+	// Unique identifier for the enrolled student. Foreign key reference to student identity system. Used to query all courses taken by a specific student (their academic transcript).
+	StudentID string
+	// References the course offering in the catalog. Foreign key to go_course.course_id. Links enrollment to course metadata and semester context.
+	CourseID int32
+	// Subject code being taken by student. Denormalized from go_course for query optimization. Example: "CO1005", "MA1001". Enables direct subject filtering without joins for transcript queries.
+	SubjectID string
+	// References the specific class section the student enrolled in. Foreign key to go_class.class_id. Determines instructor, meeting times, and other section-specific attributes.
+	ClassID int32
+	// Academic semester when enrollment occurred. Links to semester/term master table. Example: "20241", "20242". Enables historical tracking of when courses were taken.
+	SemesterID int32
+	// Timestamp when student registered for this course. Useful for analyzing registration timing and enrollment patterns. Defaults to current timestamp at insertion.
 	RegistrationDate sql.NullTime
-	Grade            sql.NullString
-	Status           string
-	SubjectCredits   int32
-	CreatedAt        sql.NullTime
-	UpdatedAt        sql.NullTime
+	// Numeric course grade awarded to student upon completion. Decimal format (0.0-4.0 scale typical for GPA systems). NULL if grade not yet recorded or course in progress. Used for GPA calculation and academic standing assessments.
+	Grade sql.NullString
+	// Outcome status of the enrollment: "completed" (student passed the course) or "failed" (student did not pass). Enum-like field with constraint validation. Determines whether credits count toward graduation requirements.
+	Status string
+	// Credit hours awarded for this subject upon passing. Denormalized from go_subject for transcript processing efficiency. Example: 3, 4. Used in credit accumulation and GPA calculations (grade × credits).
+	SubjectCredits int32
+	// Audit timestamp recording when this enrollment record was created in the system.
+	CreatedAt sql.NullTime
+	// Audit timestamp recording the last modification time of this enrollment. Updated whenever grade, status, or other enrollment details are changed (e.g., grade appeals, status corrections).
+	UpdatedAt sql.NullTime
 }
 
+// Represents academic courses offered at HCMUT. This is an academic unit entity storing metadata about all subjects/courses in the university curriculum, including their credit values, academic level, classification type, and enrollment prerequisites.
 type GoSubject struct {
-	SubjectID                             string
-	SubjectTitle                          string
-	SubjectCredit                         int16
-	SubjectGraduationType                 sql.NullString
-	SubjectType                           string
-	SubjectLevel                          int16
+	// Unique course code identifier. Primary key format is typically 5-10 characters, e.g., "CO1005" for Discrete Mathematics or "MA1001" for Calculus I. Used to reference and enroll students.
+	SubjectID string
+	// Display name of the course. Examples: "Discrete Mathematics", "Data Structures", "Linear Algebra". Full human-readable course title used in academic transcripts and course catalogs.
+	SubjectTitle string
+	// Number of credit hours awarded upon course completion. Non-negative integer value (0 or positive). Most courses are 3 or 4 credits; 0-credit courses are used for non-credit activities.
+	SubjectCredit int16
+	// Categorizes the course within the graduation/degree plan structure. Examples: "GENERAL_EDUCATION", "CORE_REQUIRED", "MAJOR_ELECTIVE", "MAJOR_REQUIRED". Determines how credits count toward degree completion.
+	SubjectGraduationType sql.NullString
+	// Classification of course delivery/content type: NORMAL (regular classroom course), GRADUATION (capstone or thesis course), INTERSHIP (internship/work placement), THESIS (thesis/research). Defaults to NORMAL.
+	SubjectType string
+	// Academic level/semester when course is typically offered, ranging from 1-4. Level 1 are first-year courses, 2 are second-year, 3 are third-year, 4 are fourth-year. Defaults to 1.
+	SubjectLevel int16
+	// Minimum ratio (0.0 to 1.0) of total accumulated credits required before student can enroll. Example: 0.75 means student must have completed 75% of prerequisite credits. Defaults to 0.0 (no requirement).
 	SubjectRequiredAccumulatedCreditRatio string
-	SubjectForeignLanguageRequired        bool
-	SubjectNote                           sql.NullString
-	BitmaskIndex                          sql.NullInt16
+	// Boolean flag indicating if course requires foreign language proficiency certification (typically English). TRUE if course is taught in English or requires English competency. Defaults to FALSE.
+	SubjectForeignLanguageRequired bool
+	// Free-form text field for additional course information. Examples: "Prerequisite: CO1001 and MA1001", "Only offered in Fall semester", "Taught in English", "Lab component required".
+	SubjectNote sql.NullString
+	// Optimization index for fast prerequisite evaluation using dynamic bitmasks. Only assigned to subjects that are REFERENCED as prerequisites in the curriculum (not all subjects). Each prerequisite subject receives a unique index (0, 1, 2, ...) used as a bit position in bitset operations for O(1) prerequisite compatibility checking. Indices are assigned by reference frequency—heavily-used prerequisites get lower indices for better cache efficiency. NULL for subjects that are never used as prerequisites. Enables high-performance prerequisite validation in enrollment systems without repeatedly parsing go_prerequisite table.
+	BitmaskIndex sql.NullInt16
+}
+
+type MvSubjectRuleFact struct {
+	SubjectID              string
+	SubjectTitle           string
+	SubjectCredit          int16
+	SubjectGraduationType  sql.NullString
+	SubjectType            string
+	SubjectLevel           int16
+	RequiredCreditRatio    string
+	RequireForeignLanguage bool
+	RequiredPrerequisites  interface{}
+	RequiredCorequisites   interface{}
 }

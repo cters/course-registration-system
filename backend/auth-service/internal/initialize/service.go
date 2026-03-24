@@ -17,7 +17,7 @@ func InitAuth(
 	dbClients *DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
-) *http.AuthHandler {
+) (*http.AuthHandler, *http.SystemHandler) {
 	cookieManager := auth.NewCookieManager(config.JwtExpiration)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{
 		SecretKey: config.SecretKey,
@@ -33,5 +33,6 @@ func InitAuth(
 		redisClient,	
 	)
 	handler := http.NewAuthHandler(service, cookieManager)
-	return handler
+	systemHandler := http.NewSystemHandler(service)
+	return handler, systemHandler
 }

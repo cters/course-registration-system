@@ -10,7 +10,7 @@ type Schedule struct {
 	PeriodEnd    int16
 	RoomID       int32
 	Campus       string
-	Weeks		 string
+	Weeks        string
 	WeeksMask    int64 // Bitmask: bit (week-1) = 1 if schedule occurs in that week
 	RoomName     string
 	RoomBuilding string
