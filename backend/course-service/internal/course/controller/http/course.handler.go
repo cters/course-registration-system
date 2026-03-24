@@ -246,11 +246,11 @@ func mapSearchCoursesToHTTP(appCourses *appdto.SearchCoursesBySubjectCodeAppDTOs
 	out := make([]dto.SearchCourseBySubjectIdAndTerm, 0, len(*appCourses))
 	for _, course := range *appCourses {
 		out = append(out, dto.SearchCourseBySubjectIdAndTerm{
-			CourseID:          course.CourseID,
-			SubjectID:         course.SubjectID,
+			CourseID:      course.CourseID,
+			SubjectID:     course.SubjectID,
 			SemesterID:    course.SemesterID,
-			SubjectTitle:      course.SubjectTitle,
-			SubjectCredit:     course.SubjectCredit,
+			SubjectTitle:  course.SubjectTitle,
+			SubjectCredit: course.SubjectCredit,
 		})
 	}
 	return &dto.GetCourseBySubjectIdAndTermRes{
@@ -263,9 +263,9 @@ func mapAppCourseToHTTP(appCourse *appdto.Course) *dto.GetCourseByIdRes {
 		return nil
 	}
 	return &dto.GetCourseByIdRes{
-		CourseID:          appCourse.CourseID,
-		SubjectID:         appCourse.SubjectID,
-		SemesterID:    appCourse.SemesterID,
+		CourseID:   appCourse.CourseID,
+		SubjectID:  appCourse.SubjectID,
+		SemesterID: appCourse.SemesterID,
 	}
 }
 
@@ -274,12 +274,12 @@ func mapAppFullCourseToHTTP(appCourse *appdto.FullCourseInfo) *dto.GetFullCourse
 		return nil
 	}
 	return &dto.GetFullCourseInfoByIdRes{
-		CourseID:          appCourse.CourseID,
-		SubjectID:         appCourse.SubjectID,
+		CourseID:      appCourse.CourseID,
+		SubjectID:     appCourse.SubjectID,
 		SemesterID:    appCourse.SemesterID,
-		SubjectTitle:      appCourse.SubjectTitle,
-		SubjectCredit:     appCourse.SubjectCredit,
-		SubjectNote:       appCourse.SubjectNote,
+		SubjectTitle:  appCourse.SubjectTitle,
+		SubjectCredit: appCourse.SubjectCredit,
+		SubjectNote:   appCourse.SubjectNote,
 	}
 }
 
@@ -290,9 +290,9 @@ func mapAppCoursesToHTTP(appCourses *appdto.Courses) *dto.Courses {
 	out := make(dto.Courses, 0, len(*appCourses))
 	for _, course := range *appCourses {
 		out = append(out, dto.Course{
-			CourseID:          course.CourseID,
-			SubjectID:         course.SubjectID,
-			SemesterID:    course.SemesterID,
+			CourseID:   course.CourseID,
+			SubjectID:  course.SubjectID,
+			SemesterID: course.SemesterID,
 		})
 	}
 	result := dto.Courses(out)

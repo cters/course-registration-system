@@ -15,10 +15,10 @@ const (
 	ErrInsufficientPerm = "INSUFFICIENT_PERMISSIONS"
 
 	// System & Validation
-	ErrValidationFailed  = "VALIDATION_FAILED"
-	ErrResourceNotFound  = "RESOURCE_NOT_FOUND"
-	ErrInternalServer    = "INTERNAL_SERVER_ERROR"
-	ErrConflict          = "RESOURCE_CONFLICT"
+	ErrValidationFailed = "VALIDATION_FAILED"
+	ErrResourceNotFound = "RESOURCE_NOT_FOUND"
+	ErrInternalServer   = "INTERNAL_SERVER_ERROR"
+	ErrConflict         = "RESOURCE_CONFLICT"
 )
 
 const HeaderRequestID = "X-Request-ID"
@@ -41,12 +41,10 @@ type APIError struct {
 	RequestID string `json:"request_id,omitempty" example:"req_20250101T010203Z_3f2a4c1b0d8e7f65"`
 }
 
-
 func (e *APIError) Error() string {
 	return fmt.Sprintf("%s (%d) %s: %s [rid:%s]",
 		http.StatusText(e.StatusCode), e.StatusCode, e.Code, e.Message, e.RequestID)
 }
-
 
 // Unwrap hỗ trợ errors.Is/As nếu Details chứa error gốc.
 func (e *APIError) Unwrap() error {
@@ -56,23 +54,20 @@ func (e *APIError) Unwrap() error {
 	return nil
 }
 
-
 // WithRequestID gắn request id (chainable).
 func (e *APIError) WithRequestID(rid string) *APIError {
 	e.RequestID = rid
 	return e
 }
 
-
 func NewValidationError(details interface{}) *APIError {
 	return &APIError{
 		StatusCode: http.StatusBadRequest,
-		Code: 	ErrValidationFailed,
+		Code:       ErrValidationFailed,
 		Message:    "Request validation failed",
 		Details:    details,
 	}
 }
-
 
 func NewUnauthorizedError(reason string) *APIError {
 	return &APIError{
@@ -83,7 +78,6 @@ func NewUnauthorizedError(reason string) *APIError {
 	}
 }
 
-
 func NewNotFoundError(resource string) *APIError {
 	return &APIError{
 		StatusCode: http.StatusNotFound,
@@ -92,7 +86,6 @@ func NewNotFoundError(resource string) *APIError {
 		Details:    resource,
 	}
 }
-
 
 func NewConflictError(details interface{}) *APIError {
 	return &APIError{
@@ -103,16 +96,14 @@ func NewConflictError(details interface{}) *APIError {
 	}
 }
 
-
 func NewInternalServerError(err error) *APIError {
 	return &APIError{
 		StatusCode: http.StatusInternalServerError,
 		Code:       ErrInternalServer,
-		Message:   "Internal server error",
+		Message:    "Internal server error",
 		Details:    err,
 	}
 }
-
 
 func NewAPIError(statusCode int, code, message string, details interface{}) *APIError {
 	return &APIError{
@@ -123,7 +114,6 @@ func NewAPIError(statusCode int, code, message string, details interface{}) *API
 	}
 }
 
-
 func NewAPIErrorf(statusCode int, code, format string, a ...interface{}) *APIError {
 	return &APIError{
 		StatusCode: statusCode,
@@ -131,7 +121,6 @@ func NewAPIErrorf(statusCode int, code, format string, a ...interface{}) *APIErr
 		Message:    fmt.Sprintf(format, a...),
 	}
 }
-
 
 // AsAPIError: nếu err đã là *APIError thì trả về luôn, ngược lại bọc 500.
 func AsAPIError(err error) *APIError {
@@ -141,7 +130,6 @@ func AsAPIError(err error) *APIError {
 	}
 	return NewInternalServerError(err)
 }
-
 
 // =====================
 // ID generation (fast)

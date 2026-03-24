@@ -8,7 +8,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg/response"
 )
 
-func ValidateStruct(data interface{}, validate *validator.Validate) *response.APIError{
+func ValidateStruct(data interface{}, validate *validator.Validate) *response.APIError {
 	err := validate.Struct(data)
 	if err == nil {
 		return nil
@@ -30,5 +30,5 @@ func ValidateStruct(data interface{}, validate *validator.Validate) *response.AP
 		)
 	}
 
-	return response.NewAPIError(http.StatusBadRequest, "VALIDATION_FAILED","Validation failed", errorMessages)
+	return response.NewAPIError(http.StatusBadRequest, "VALIDATION_FAILED", "Validation failed", errorMessages)
 }

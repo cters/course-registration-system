@@ -620,12 +620,11 @@ func TestE2E_Enroll_AlreadyRegistered_DBUnchanged(t *testing.T) {
 
 	code, respBody := doJSONRequestWithToken(t, r, "POST", "/v1/api/registration/register", payload, 2212001)
 
-	// --- Assert: should be rejected ---
-	assert.True(t, code >= 400, "duplicate enrollment should be rejected, got %d: %s", code, string(respBody))
-
+	// --- Assert: should be accepted asynchronously but ultimately fail ---
+	assert.Equal(t, 202, code, "duplicate enrollment should be 202 async")
 	var sr StandardResponse
 	require.NoError(t, json.Unmarshal(respBody, &sr))
-	assert.False(t, sr.Success)
+	assert.True(t, sr.Success)
 
 	// --- Assert: DB unchanged ---
 	var totalRegsAfter int
@@ -649,10 +648,11 @@ func TestE2E_SeedData_VerifyConsistency(t *testing.T) {
 
 	// 1. Verify go_registration_count matches actual successful registrations
 	rows, err := dbConn.QueryContext(ctx, `
-		SELECT rc.class_id, rc.registration_count,
+		SELECT rc.class_id, SUM(rc.registration_count) as total_stored_count,
 		       (SELECT COUNT(*) FROM go_registration r 
 		        WHERE r.class_id = rc.class_id AND r.registration_status = 'success') as actual_count
 		FROM go_registration_count rc
+		GROUP BY rc.class_id
 	`)
 	require.NoError(t, err)
 	defer rows.Close()

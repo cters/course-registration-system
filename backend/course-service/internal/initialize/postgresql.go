@@ -36,10 +36,10 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 
 	// Cấu hình connection pool dựa trên loại connection
 	if isWrite {
-		db.SetMaxIdleConns(cfg.DBWriteMaxOpenConns)    // Match MaxOpenConns
+		db.SetMaxIdleConns(cfg.DBWriteMaxOpenConns) // Match MaxOpenConns
 		db.SetMaxOpenConns(cfg.DBWriteMaxOpenConns)
 	} else {
-		db.SetMaxIdleConns(cfg.DBReadMaxOpenConns)     // Match MaxOpenConns
+		db.SetMaxIdleConns(cfg.DBReadMaxOpenConns) // Match MaxOpenConns
 		db.SetMaxOpenConns(cfg.DBReadMaxOpenConns)
 	}
 	db.SetConnMaxLifetime(30 * time.Minute)
@@ -58,19 +58,19 @@ func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.
 // CloseDB đóng tất cả connections
 func CloseDB(d *setting.DatabaseClients) error {
 	var errs []error
-	
+
 	if d.WriteDB != nil {
 		if err := d.WriteDB.Close(); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	
+
 	if d.ReadDB != nil {
 		if err := d.ReadDB.Close(); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	
+
 	if len(errs) > 0 {
 		return fmt.Errorf("errors closing database connections: %v", errs)
 	}

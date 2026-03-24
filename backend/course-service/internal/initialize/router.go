@@ -61,11 +61,11 @@ func InitRouter(
 	v1 := r.Group("/v1/api")
 	// Register the auth routes
 	// === DI các handler
-	courseHandler := InitCourse(
+	courseHandler, courseSystemHandler := InitCourse(
 		config,
 		dbClients,
 		logger,
-		redisClient,	
+		redisClient,
 		cacheExecutor,
 	)
 	classHandler := InitClass(config, dbClients, logger, redisClient, cacheExecutor, authClient, registrationClient)
@@ -80,6 +80,11 @@ func InitRouter(
 	http.RegisterScheduleRoutes(v1, scheduleHandler)
 	http.RegisterCourseRoutes(v1, courseHandler)
 	http.RegisterClassRoutes(v1, classHandler)
+
+	systemGroup := v1.Group("/system")
+	{
+		systemGroup.POST("/cache-warmup/subject-facts", courseSystemHandler.WarmUpSubjectFactsCache)
+	}
 
 	return r
 

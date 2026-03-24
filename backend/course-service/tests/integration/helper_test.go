@@ -73,8 +73,8 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	searchSubjectCache := cache.NewSearchSubjectCache()
 	courseInfoService := courseappsvc.CourseInfoImpl(courseRepo, asyncExecutor, subjectRepo, cfg, logger, redisClient, searchSubjectCache)
 	courseAdminService := courseappsvc.CourseAdminImpl(courseRepo, subjectRepo, cfg, logger, redisClient, asyncExecutor)
-	scheduleService := courseappsvc.ScheduleServiceImpl(scheduleRepo, mockRegistrationClient, logger, redisClient, asyncExecutor)
-	classService := courseappsvc.ClassServiceImpl(classRepo, classDomainSvc, scheduleRepo, scheduleService, mockAuthClient, mockRegistrationClient, logger, redisClient, asyncExecutor, studentCourseTermRepo, prerequisiteRepo)
+	scheduleService := courseappsvc.ScheduleServiceImpl(scheduleRepo, cfg, mockRegistrationClient, logger, redisClient, asyncExecutor)
+	classService := courseappsvc.ClassServiceImpl(classRepo, cfg, classDomainSvc, scheduleRepo, scheduleService, mockAuthClient, mockRegistrationClient, logger, redisClient, asyncExecutor, studentCourseTermRepo, prerequisiteRepo)
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{SecretKey: "test-secret", TokenExpiration: 15 * time.Minute})

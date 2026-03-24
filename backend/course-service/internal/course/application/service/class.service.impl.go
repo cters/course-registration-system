@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"net/http"
 	"sort"
 	"time"
@@ -31,6 +32,7 @@ import (
 var notFoundSentinelBytesClass = []byte(cache.NotFoundSentinel)
 
 type sClassService struct {
+	config                setting.Config
 	classRepo             repo.ClassRepository
 	classDomainService    service.IClassDomainService
 	scheduleRepo          repo.ScheduleRepository
@@ -49,13 +51,21 @@ type sClassService struct {
 // Cache Keys Invalidated:
 //   - classes:course:list:{courseID} (list changes when new class added)
 func (s *sClassService) invalidateClassCacheOnCreate(ctx context.Context, courseID int32) {
-	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-		// New key: classes:course:list:{courseID}
-		if err := s.redisClient.Del(ctxAsync, cache.BuildClassesListKey(courseID)).Err(); err != nil {
-			cache.LogCacheError(s.logger, "del_classes_list_on_create", err)
+	// Execute synchronously to ensure read-your-own-writes consistency
+	invalidateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+
+	var err error
+	for i := 0; i < 2; i++ {
+		err = s.redisClient.Del(invalidateCtx, cache.BuildClassesListKey(courseID)).Err()
+		if err == nil {
+			break
 		}
-		return nil
-	})
+		s.logger.Warn("retrying cache invalidation on create", zap.Int32("course_id", courseID), zap.Int("attempt", i+1), zap.Error(err))
+	}
+	if err != nil {
+		s.logger.Error("failed cache invalidation on create after retry", zap.Int32("course_id", courseID), zap.Error(err))
+	}
 }
 
 // invalidateClassCacheOnUpdate invalidates class summary, details, and list caches when class is updated
@@ -65,23 +75,33 @@ func (s *sClassService) invalidateClassCacheOnCreate(ctx context.Context, course
 //   - classes:course:list:{courseID} (list shows updated class)
 //   - classfact:{classID} (Tier 1 enrollment cache)
 func (s *sClassService) invalidateClassCacheOnUpdate(ctx context.Context, classID int32, courseID int32) {
-	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-		// Use Lua script to atomically delete all 4 keys
-		script := `
-			redis.call('DEL', KEYS[1])  -- class:summary:{id}
-			redis.call('DEL', KEYS[2])  -- class:details:{id}
-			redis.call('DEL', KEYS[3])  -- classes:course:list:{courseId}
-			redis.call('DEL', KEYS[4])  -- classfact:{id}
-			return 1
-		`
-		_, err := s.redisClient.Eval(ctxAsync, script, []string{
-			cache.BuildClassSummaryKey(classID),  // Use-case 1: GetClassById
-			cache.BuildClassDetailsKey(classID),  // Use-case 2: GetClassDetails
-			cache.BuildClassesListKey(courseID),  // Use-case 3: GetClassesByCourseID
-			cache.BuildClassFactKey(classID),     // Tier 1: Enrollment facts cache
+	// Execute synchronously to ensure read-your-own-writes consistency
+	invalidateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+
+	script := `
+redis.call('DEL', KEYS[1])  -- class:summary:{id}
+redis.call('DEL', KEYS[2])  -- class:details:{id}
+redis.call('DEL', KEYS[3])  -- classes:course:list:{courseId}
+redis.call('DEL', KEYS[4])  -- classfact:{id}
+return 1
+`
+	var err error
+	for i := 0; i < 2; i++ {
+		_, err = s.redisClient.Eval(invalidateCtx, script, []string{
+			cache.BuildClassSummaryKey(classID), // Use-case 1: GetClassById
+			cache.BuildClassDetailsKey(classID), // Use-case 2: GetClassDetails
+			cache.BuildClassesListKey(courseID), // Use-case 3: GetClassesByCourseID
+			cache.BuildClassFactKey(classID),    // Tier 1: Enrollment facts cache
 		}).Result()
-		return err
-	})
+		if err == nil {
+			break
+		}
+		s.logger.Warn("retrying cache invalidation on update", zap.Int32("class_id", classID), zap.Int32("course_id", courseID), zap.Int("attempt", i+1), zap.Error(err))
+	}
+	if err != nil {
+		s.logger.Error("failed cache invalidation on update after retry", zap.Error(err), zap.Int32("class_id", classID), zap.Int32("course_id", courseID))
+	}
 }
 
 // invalidateClassCacheOnDelete invalidates class summary, details, and list caches when class is deleted
@@ -92,25 +112,35 @@ func (s *sClassService) invalidateClassCacheOnUpdate(ctx context.Context, classI
 //   - schedules:classes:{classID} (orphaned schedules)
 //   - classfact:{classID} (Tier 1 enrollment cache)
 func (s *sClassService) invalidateClassCacheOnDelete(ctx context.Context, classID int32, courseID int32) {
-	s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-		// Use Lua script to atomically delete all 5 keys
-		script := `
-			redis.call('DEL', KEYS[1])  -- class:summary:{id}
-			redis.call('DEL', KEYS[2])  -- class:details:{id}
-			redis.call('DEL', KEYS[3])  -- classes:course:list:{courseId}
-			redis.call('DEL', KEYS[4])  -- schedules:classes:{classId}
-			redis.call('DEL', KEYS[5])  -- classfact:{id}
-			return 1
-		`
-		_, err := s.redisClient.Eval(ctxAsync, script, []string{
-			cache.BuildClassSummaryKey(classID),       // Use-case 1: GetClassById
-			cache.BuildClassDetailsKey(classID),       // Use-case 2: GetClassDetails
-			cache.BuildClassesListKey(courseID),       // Use-case 3: GetClassesByCourseID
+	// Execute synchronously to ensure read-your-own-writes consistency
+	invalidateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+
+	script := `
+redis.call('DEL', KEYS[1])  -- class:summary:{id}
+redis.call('DEL', KEYS[2])  -- class:details:{id}
+redis.call('DEL', KEYS[3])  -- classes:course:list:{courseId}
+redis.call('DEL', KEYS[4])  -- schedules:classes:{classId}
+redis.call('DEL', KEYS[5])  -- classfact:{id}
+return 1
+`
+	var err error
+	for i := 0; i < 2; i++ {
+		_, err = s.redisClient.Eval(invalidateCtx, script, []string{
+			cache.BuildClassSummaryKey(classID),                // Use-case 1: GetClassById
+			cache.BuildClassDetailsKey(classID),                // Use-case 2: GetClassDetails
+			cache.BuildClassesListKey(courseID),                // Use-case 3: GetClassesByCourseID
 			cache.BuildSchedulesByClassesKey([]int32{classID}), // Orphaned schedules
-			cache.BuildClassFactKey(classID),          // Tier 1: Enrollment facts cache
+			cache.BuildClassFactKey(classID),                   // Tier 1: Enrollment facts cache
 		}).Result()
-		return err
-	})
+		if err == nil {
+			break
+		}
+		s.logger.Warn("retrying cache invalidation on delete", zap.Int32("class_id", classID), zap.Int32("course_id", courseID), zap.Int("attempt", i+1), zap.Error(err))
+	}
+	if err != nil {
+		s.logger.Error("failed cache invalidation on delete after retry", zap.Error(err), zap.Int32("class_id", classID), zap.Int32("course_id", courseID))
+	}
 }
 
 // GetClassById implements IClassService.
@@ -120,7 +150,7 @@ func (s *sClassService) invalidateClassCacheOnDelete(ctx context.Context, classI
 //   - TTL: 30 minutes (ClassSummaryTTL - lightweight, stable)
 //   - Payload: ClassID, Instructor, Capacity + FULL Schedules (no extra call needed)
 func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output *dto.GetClassRes, err error) {
-	redisCacheKey := cache.BuildClassSummaryKey(classID)      // class:summary:{id}
+	redisCacheKey := cache.BuildClassSummaryKey(classID)        // class:summary:{id}
 	singleflightKey := fmt.Sprintf("class-summary-%d", classID) // Use-case scoped singleflight
 
 	// ========== CACHE HIT ==========
@@ -158,7 +188,7 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 			return classRes, nil
 		}
 		// Corrupted entry - delete and proceed to singleflight
-		s.logger.Warn("Failed to unmarshal cached class summary", 
+		s.logger.Warn("Failed to unmarshal cached class summary",
 			zap.Int32("class_id", classID), zap.Error(decodeErr))
 		_ = s.redisClient.Del(ctx, redisCacheKey).Err()
 	} else if err != redis.Nil {
@@ -167,86 +197,47 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 
 	// ========== CACHE MISS: Singleflight prevents stampede per use-case ==========
 	result, err, _ := s.singleflight.Do(singleflightKey, func() (interface{}, error) {
+		defer func() {
+			if r := recover(); r != nil {
+				s.logger.Error("panic in singleflight classRepo.GetClassById", zap.Any("panic", r))
+			}
+		}()
+
+		timeout := time.Duration(s.config.DBQueryTimeout) * time.Second
+		if timeout == 0 {
+			timeout = 5 * time.Second
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+
 		// Query DB
-		classEntity, err := s.classRepo.GetClassById(ctx, classID)
+		classEntity, err := s.classRepo.GetClassById(dbCtx, classID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				// Negative cache for 1 minute
-				_ = s.redisClient.Set(ctx, redisCacheKey, notFoundSentinelBytesClass, cache.NotFoundTTL).Err()
+				// Negative cache with jitter
+				s.cacheExecutor.Do(ctx, func(asyncCtx context.Context) error {
+					_ = s.redisClient.Set(asyncCtx, redisCacheKey, notFoundSentinelBytesClass, cache.AddJitter(cache.NotFoundTTL)).Err()
+					return nil
+				})
 				return nil, nil
 			}
 			return nil, err
 		}
 
 		if classEntity == nil {
-			_ = s.redisClient.Set(ctx, redisCacheKey, notFoundSentinelBytesClass, cache.NotFoundTTL).Err()
+			s.cacheExecutor.Do(ctx, func(asyncCtx context.Context) error {
+				_ = s.redisClient.Set(asyncCtx, redisCacheKey, notFoundSentinelBytesClass, cache.AddJitter(cache.NotFoundTTL)).Err()
+				return nil
+			})
 			return nil, nil
 		}
 
-		// Fetch schedules for this class (required for complete response)
-		var schedules []dto.GetScheduleRes
-		schedulesRes, err := s.scheduleService.GetSchedulesByClassIDs(ctx, []int32{classID})
-		if err != nil {
-			s.logger.Warn("Failed to fetch schedules for class", zap.Int32("class_id", classID), zap.Error(err))
-			schedules = make([]dto.GetScheduleRes, 0)
-		} else if schedulesRes != nil && len(schedulesRes.Schedules) > 0 {
-			schedules = schedulesRes.Schedules
-		} else {
-			schedules = make([]dto.GetScheduleRes, 0)
-		}
-
-		// Build DTO with schedules (enrollment will be fetched separately, not cached)
-		classRes := &dto.GetClassRes{
-			ClassID:              classEntity.ClassID,
-			SemesterID:           classEntity.SemesterID,
-			CourseID:             classEntity.CourseID,
-			ClassSemester:        classEntity.ClassSemester,
-			GroupClass:           classEntity.GroupClass,
-			RoomID:               classEntity.RoomID,
-			Language:             classEntity.Language,
-			TheoryLecturer:       classEntity.TheoryLecturer,
-			PracticeLecturer:     classEntity.PracticeLecturer,
-			PracticeRoomID:       classEntity.PracticeRoomID,
-			TheoryCapacity:       classEntity.TheoryCapacity,
-			PracticeCapacity:     classEntity.PracticeCapacity,
-			ClassEnrollment:      0, // Will be filled by caller from registration service
-			TheoryInstructorID:   classEntity.TheoryInstructorID,
-			PracticeInstructorID: classEntity.PracticeInstructorID,
-			// CreatedAt:            classEntity.CreatedAt,
-			// UpdatedAt:            classEntity.UpdatedAt,
-			Schedules:            schedules,
-		}
-
-		// Build cache model with embedded schedules (enrollment NOT cached - hot row)
-		cacheModel := convertDTOToCacheSummary(classRes)
-
-		// ASYNC CACHE WRITE: Non-blocking, no TTL failure affects response
-		buf := cache.AcquireBuffer()
-		defer cache.ReleaseBuffer(buf)
-
-		encoder := serialization.JSON.NewEncoder(buf)
-		if err := encoder.Encode(cacheModel); err != nil {
-			s.logger.Error("Failed to marshal class summary for cache", zap.Error(err))
-			return classRes, nil // Return response even if cache write fails
-		}
-
-		// Copy buffer before async write (buffer reused after defer)
-		cachedBytes := make([]byte, buf.Len())
-		copy(cachedBytes, buf.Bytes())
-
-		// Non-blocking async write with 30-minute TTL
-		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-			if err := s.redisClient.Set(ctxAsync, redisCacheKey, cachedBytes, cache.ClassSummaryTTL).Err(); err != nil {
-				cache.LogCacheError(s.logger, "set_class_summary", err)
-			}
-			return nil
-		})
-
-		return classRes, nil
+		return classEntity, nil
 	})
 
 	if err != nil {
-		return nil, response.NewInternalServerError(fmt.Errorf("get class by id: %w", err))
+		s.logger.Error("Failed to fetch class by ID", zap.Error(err))
+		return nil, err
 	}
 
 	if result == nil {
@@ -256,9 +247,62 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 		)
 	}
 
-	out, ok := result.(*dto.GetClassRes)
+	classEntity, ok := result.(*entity.Class)
 	if !ok {
-		return nil, response.NewInternalServerError(errors.New("type assertion failed for GetClassRes"))
+		return nil, errors.New("unexpected singleflight result type for get class by id")
+	}
+
+	// Fetch schedules for this class (required for complete response)
+	var schedules []dto.GetScheduleRes
+	schedulesRes, err := s.scheduleService.GetSchedulesByClassIDs(ctx, []int32{classID})
+	if err != nil {
+		s.logger.Warn("Failed to fetch schedules for class", zap.Int32("class_id", classID), zap.Error(err))
+		schedules = make([]dto.GetScheduleRes, 0)
+	} else if schedulesRes != nil && len(schedulesRes.Schedules) > 0 {
+		schedules = schedulesRes.Schedules
+	} else {
+		schedules = make([]dto.GetScheduleRes, 0)
+	}
+
+	// Build DTO with schedules (enrollment will be fetched separately, not cached)
+	classRes := &dto.GetClassRes{
+		ClassID:              classEntity.ClassID,
+		SemesterID:           classEntity.SemesterID,
+		CourseID:             classEntity.CourseID,
+		ClassSemester:        classEntity.ClassSemester,
+		GroupClass:           classEntity.GroupClass,
+		RoomID:               classEntity.RoomID,
+		Language:             classEntity.Language,
+		TheoryLecturer:       classEntity.TheoryLecturer,
+		PracticeLecturer:     classEntity.PracticeLecturer,
+		PracticeRoomID:       classEntity.PracticeRoomID,
+		TheoryCapacity:       classEntity.TheoryCapacity,
+		PracticeCapacity:     classEntity.PracticeCapacity,
+		ClassEnrollment:      0, // Will be filled by caller from registration service
+		TheoryInstructorID:   classEntity.TheoryInstructorID,
+		PracticeInstructorID: classEntity.PracticeInstructorID,
+		Schedules:            schedules,
+	}
+
+	// Build cache model with embedded schedules (enrollment NOT cached - hot row)
+	cacheModel := convertDTOToCacheSummary(classRes)
+
+	buf := cache.AcquireBuffer()
+	defer cache.ReleaseBuffer(buf)
+
+	encoder := serialization.JSON.NewEncoder(buf)
+	if err := encoder.Encode(cacheModel); err == nil {
+		cachedBytes := make([]byte, buf.Len())
+		copy(cachedBytes, buf.Bytes())
+
+		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+			if err := s.redisClient.Set(ctxAsync, redisCacheKey, cachedBytes, cache.AddJitter(cache.ClassSummaryTTL)).Err(); err != nil {
+				cache.LogCacheError(s.logger, "set_class_summary", err)
+			}
+			return nil
+		})
+	} else {
+		s.logger.Error("Failed to marshal class summary for cache", zap.Error(err))
 	}
 
 	// Fetch enrollment count from registration service (not cached - hot row)
@@ -273,9 +317,9 @@ func (s *sClassService) GetClassById(ctx context.Context, classID int32) (output
 	} else if err != nil {
 		s.logger.Warn("Failed to fetch enrollment count from registration service", zap.Int32("class_id", classID), zap.Error(err))
 	}
-	out.ClassEnrollment = enrollmentCount
+	classRes.ClassEnrollment = enrollmentCount
 
-	return out, nil
+	return classRes, nil
 }
 
 // CreateClass implements IClassService.
@@ -391,13 +435,13 @@ func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq)
 
 	// 2. Update DB with new values (only non-nil fields)
 	updateClass := &entity.Class{
-		ClassID:       in.ClassID,
-		SemesterID:    existingClass.SemesterID,
-		CourseID:      existingClass.CourseID,
-		ClassSemester: existingClass.ClassSemester,
-		GroupClass:    existingClass.GroupClass,
-		RoomID:        utils.DerefInt32(in.RoomID, existingClass.RoomID),
-		Language:      utils.DerefString(utils.NullableString(in.Language), existingClass.Language),
+		ClassID:              in.ClassID,
+		SemesterID:           existingClass.SemesterID,
+		CourseID:             existingClass.CourseID,
+		ClassSemester:        existingClass.ClassSemester,
+		GroupClass:           existingClass.GroupClass,
+		RoomID:               utils.DerefInt32(in.RoomID, existingClass.RoomID),
+		Language:             utils.DerefString(utils.NullableString(in.Language), existingClass.Language),
 		TheoryLecturer:       utils.DerefString(in.TheoryLecturer, existingClass.TheoryLecturer),
 		PracticeLecturer:     utils.DerefString(in.PracticeLecturer, existingClass.PracticeLecturer),
 		PracticeRoomID:       utils.DerefInt32(in.PracticeRoomID, existingClass.PracticeRoomID),
@@ -445,8 +489,8 @@ func (s *sClassService) UpdateClass(ctx context.Context, in *dto.UpdateClassReq)
 }
 
 func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32) (output []*dto.GetClassRes, err error) {
-	redisCacheKey := cache.BuildClassesListKey(courseID)        // classes:course:list:{courseID}
-	singleflightKey := fmt.Sprintf("class-list-%d", courseID)    // Use-case scoped singleflight
+	redisCacheKey := cache.BuildClassesListKey(courseID)      // classes:course:list:{courseID}
+	singleflightKey := fmt.Sprintf("class-list-%d", courseID) // Use-case scoped singleflight
 
 	// ========== STEP 1: CACHE HIT - Return full response directly ==========
 	cachedData, err := s.redisClient.Get(ctx, redisCacheKey).Bytes()
@@ -457,14 +501,14 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 			s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
 				return s.redisClient.Expire(ctxAsync, redisCacheKey, cache.ClassesListTTL).Err()
 			})
-			
+
 			// Fetch enrollment counts from cache or registration service
 			if len(dtoClasses) > 0 {
 				classIDs := make([]int32, 0, len(dtoClasses))
 				for _, class := range dtoClasses {
 					classIDs = append(classIDs, class.ClassID)
 				}
-				
+
 				// Try cache first
 				enrollmentCacheKey := cache.BuildEnrollmentCountsCacheKey(courseID)
 				var enrollmentCounts *registration.GetClassEnrollmentCountsResponse
@@ -484,7 +528,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 					}
 					// Corrupted cache, continue to fetch from service
 				}
-				
+
 				// Cache miss or error - fetch from registration service
 				enrollmentCounts, err = s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
 					ClassIDs: classIDs,
@@ -496,11 +540,11 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 					// Cache enrollment counts async (30 second TTL)
 					s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
 						if data, err := serialization.JSON.Marshal(enrollmentCounts); err == nil {
-							return s.redisClient.Set(ctxAsync, enrollmentCacheKey, data, cache.EnrollmentCountsTTL).Err()
+							return s.redisClient.Set(ctxAsync, enrollmentCacheKey, data, cache.AddJitter(cache.EnrollmentCountsTTL)).Err()
 						}
 						return nil
 					})
-					
+
 					// Update classes with enrollment counts
 					for _, class := range dtoClasses {
 						if count, exists := enrollmentCounts.Enrollments[class.ClassID]; exists {
@@ -509,12 +553,12 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 					}
 				}
 			}
-			
+
 			return dtoClasses, nil
 		}
 
 		// Corrupted cache entry - delete and proceed to DB query
-		s.logger.Warn("Failed to unmarshal cached classes data, deleting cache key", 
+		s.logger.Warn("Failed to unmarshal cached classes data, deleting cache key",
 			zap.String("cache_key", redisCacheKey), zap.Error(err))
 		_ = s.redisClient.Del(ctx, redisCacheKey).Err()
 	} else if err != redis.Nil {
@@ -562,7 +606,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 					PracticeInstructorID: row.Class.PracticeInstructorID,
 					// CreatedAt:            row.Class.CreatedAt,
 					// UpdatedAt:            row.Class.UpdatedAt,
-					Schedules:            make([]dto.GetScheduleRes, 0),
+					Schedules: make([]dto.GetScheduleRes, 0),
 				}
 				classMap[classID] = classRes
 
@@ -583,11 +627,11 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 					PracticeInstructorID: row.Class.PracticeInstructorID,
 					// CreatedAt:            row.Class.CreatedAt.Format(time.RFC3339),
 					// UpdatedAt:            row.Class.UpdatedAt.Format(time.RFC3339),
-					Schedules:            make([]cache.CacheableScheduleSummary, 0),
+					Schedules: make([]cache.CacheableScheduleSummary, 0),
 				}
 			}
 
-            // Add schedule if exists (LEFT JOIN may have NULL schedules for classes without schedules)
+			// Add schedule if exists (LEFT JOIN may have NULL schedules for classes without schedules)
 			if row.Schedule != nil && row.Schedule.ScheduleID > 0 {
 				classMap[classID].Schedules = append(classMap[classID].Schedules, dto.GetScheduleRes{
 					ScheduleID:   row.Schedule.ScheduleID,
@@ -603,10 +647,10 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 					RoomBuilding: row.Schedule.RoomBuilding,
 					Campus:       row.Schedule.Campus,
 					Weeks:        row.Schedule.Weeks,
-					WeeksMask:   row.Schedule.WeeksMask,
+					WeeksMask:    row.Schedule.WeeksMask,
 				})
 
-				cacheModelMap[classID].Schedules = append(cacheModelMap[classID].Schedules, 
+				cacheModelMap[classID].Schedules = append(cacheModelMap[classID].Schedules,
 					cache.CacheableScheduleSummary{
 						ScheduleID:   row.Schedule.ScheduleID,
 						ClassID:      row.Schedule.ClassID,
@@ -621,7 +665,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 						RoomBuilding: row.Schedule.RoomBuilding,
 						Campus:       row.Schedule.Campus,
 						Weeks:        row.Schedule.Weeks,
-						WeeksMask:   row.Schedule.WeeksMask,
+						WeeksMask:    row.Schedule.WeeksMask,
 					})
 			}
 		}
@@ -648,12 +692,12 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 						cacheModel.ClassEnrollment = count
 					}
 				}
-				
+
 				// Cache enrollment counts async (30 second TTL)
 				enrollmentCacheKey := cache.BuildEnrollmentCountsCacheKey(courseID)
 				s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
 					if data, err := serialization.JSON.Marshal(enrollmentCounts); err == nil {
-						return s.redisClient.Set(ctxAsync, enrollmentCacheKey, data, cache.EnrollmentCountsTTL).Err()
+						return s.redisClient.Set(ctxAsync, enrollmentCacheKey, data, cache.AddJitter(cache.EnrollmentCountsTTL)).Err()
 					}
 					return nil
 				})
@@ -666,7 +710,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 		for id := range classMap {
 			ids = append(ids, id)
 		}
-		sort.Slice(ids, func(i, j int)bool {return ids[i]< ids[j]})
+		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 		for _, id := range ids {
 			dtoClasses = append(dtoClasses, classMap[id])
 		}
@@ -697,7 +741,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 
 		// ASYNC WRITE: Non-blocking, no TTL failure in response
 		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-			if err := s.redisClient.Set(ctxAsync, redisCacheKey, cachedBytes, cache.ClassesListTTL).Err(); err != nil {
+			if err := s.redisClient.Set(ctxAsync, redisCacheKey, cachedBytes, cache.AddJitter(cache.ClassesListTTL)).Err(); err != nil {
 				cache.LogCacheError(s.logger, "set_classes_by_course_optimized", err)
 			}
 			return nil
@@ -712,7 +756,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 	}
 
 	if result == nil {
-		return nil, response.NewNotFoundError("classes")
+		return []*dto.GetClassRes{}, nil
 	}
 
 	out, ok := result.([]*dto.GetClassRes)
@@ -725,7 +769,7 @@ func (s *sClassService) GetClassesByCourseID(ctx context.Context, courseID int32
 
 // GetClassDetails implements IClassService.
 func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (output *dto.ClassDetailsRes, err error) {
-	redisCacheKey := cache.BuildClassDetailsKey(classID)       // class:details:{classID}
+	redisCacheKey := cache.BuildClassDetailsKey(classID)        // class:details:{classID}
 	singleflightKey := fmt.Sprintf("class-details-%d", classID) // Use-case scoped singleflight
 
 	// ========== CACHE HIT ==========
@@ -746,7 +790,7 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 		if decodeErr == nil {
 			// Build response from cache
 			classRes := buildClassDetailsResFromCache(&cachedModel)
-			
+
 			// Fetch enrollment count from registration service (not cached - hot row)
 			enrollmentCount := int32(0)
 			enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
@@ -760,11 +804,11 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 				s.logger.Warn("Failed to fetch enrollment count from registration service", zap.Int32("class_id", classID), zap.Error(err))
 			}
 			classRes.ClassEnrollment = enrollmentCount
-			
+
 			return classRes, nil
 		}
 		// Corrupted entry - delete and proceed to singleflight
-		s.logger.Warn("Failed to unmarshal cached class details", 
+		s.logger.Warn("Failed to unmarshal cached class details",
 			zap.Int32("class_id", classID), zap.Error(decodeErr))
 		_ = s.redisClient.Del(ctx, redisCacheKey).Err()
 	} else if err != redis.Nil {
@@ -773,146 +817,42 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 
 	// ========== CACHE MISS: Singleflight prevents stampede per use-case ==========
 	result, err, _ := s.singleflight.Do(singleflightKey, func() (interface{}, error) {
+		defer func() {
+			if r := recover(); r != nil {
+				s.logger.Error("panic in singleflight classRepo.GetClassWithDetails", zap.Any("panic", r))
+			}
+		}()
+
+		timeout := time.Duration(s.config.DBQueryTimeout) * time.Second
+		if timeout == 0 {
+			timeout = 5 * time.Second
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+
 		// Query DB with full details including subject info
-		classEntity, err := s.classRepo.GetClassWithDetails(ctx, classID)
+		classEntity, err := s.classRepo.GetClassWithDetails(dbCtx, classID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				// Negative cache for 1 minute
-				_ = s.redisClient.Set(ctx, redisCacheKey, notFoundSentinelBytesClass, cache.NotFoundTTL).Err()
+				s.cacheExecutor.Do(ctx, func(asyncCtx context.Context) error {
+					_ = s.redisClient.Set(asyncCtx, redisCacheKey, notFoundSentinelBytesClass, cache.AddJitter(cache.NotFoundTTL)).Err()
+					return nil
+				})
 				return nil, nil
 			}
 			return nil, err
 		}
 
 		if classEntity == nil {
-			_ = s.redisClient.Set(ctx, redisCacheKey, notFoundSentinelBytesClass, cache.NotFoundTTL).Err()
+			s.cacheExecutor.Do(ctx, func(asyncCtx context.Context) error {
+				_ = s.redisClient.Set(asyncCtx, redisCacheKey, notFoundSentinelBytesClass, cache.AddJitter(cache.NotFoundTTL)).Err()
+				return nil
+			})
 			return nil, nil
 		}
 
-		// ========== OPTIMIZATION: Parallel fetch schedules + enrollment count ==========
-		// Avoid sequential RPC calls; use goroutines to fetch in parallel
-		var scheduleRes []dto.GetScheduleRes
-		var enrollmentCount int32
-
-		// Channel to collect results from goroutines
-		type parallelResult struct {
-			schedules []*entity.Schedule
-			enrollment int32
-			schedErr  error
-			enrollErr error
-		}
-		resultChan := make(chan parallelResult, 1)
-
-		// Launch parallel goroutines
-		go func() {
-			var schedules []*entity.Schedule
-			var enrollment int32
-			var schedErr, enrollErr error
-
-			// Fetch schedules
-			schedulesPtr, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{classID})
-			schedErr = err
-			if schedulesPtr != nil {
-				// Convert []entity.Schedule to []*entity.Schedule
-				for _, schedule := range *schedulesPtr {
-					schedules = append(schedules, &schedule)
-				}
-			}
-
-			// Fetch enrollment count
-			enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
-				ClassIDs: []int32{classID},
-			})
-			enrollErr = err
-			if enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
-				if count, exists := enrollmentCounts.Enrollments[classID]; exists {
-					enrollment = count
-				}
-			}
-
-			resultChan <- parallelResult{
-				schedules:  schedules,
-				enrollment: enrollment,
-				schedErr:   schedErr,
-				enrollErr:  enrollErr,
-			}
-		}()
-
-		// Wait for parallel results
-		result := <-resultChan
-		if result.schedErr != nil {
-			s.logger.Warn("Failed to get schedules for class", zap.Int32("class_id", classID), zap.Error(result.schedErr))
-		}
-		if result.enrollErr != nil {
-			s.logger.Warn("Failed to fetch enrollment count", zap.Int32("class_id", classID), zap.Error(result.enrollErr))
-		}
-
-		// Convert schedules to DTO
-		if result.schedules != nil {
-			for _, schedule := range result.schedules {
-				scheduleRes = append(scheduleRes, dto.GetScheduleRes{
-					ScheduleID:    schedule.ScheduleID,
-					ClassID:       schedule.ClassID,
-					SubjectID:     schedule.SubjectID,
-					ClassGroup:    schedule.ClassGroup,
-					DayOfWeek:     schedule.DayOfWeek,
-					PeriodStart:   schedule.PeriodStart,
-					PeriodEnd:     schedule.PeriodEnd,
-					RoomID:        schedule.RoomID,
-					Campus:        schedule.Campus,
-					Weeks:         schedule.Weeks,
-					RoomName:      schedule.RoomName,
-					RoomBuilding:  schedule.RoomBuilding,
-					SubjectTitle:  schedule.SubjectTitle,
-					WeeksMask:    schedule.WeeksMask,
-				})
-			}
-		}
-		enrollmentCount = result.enrollment
-
-		// Build DTO response
-		classRes := &dto.ClassDetailsRes{
-			ClassId:              classEntity.ClassID,
-			SubjectId:            classEntity.SubjectID,
-			SubjectName:          classEntity.SubjectName,
-			Language:             classEntity.Language,
-			GroupClass:           classEntity.GroupClass,
-			TheoryLecturer:       classEntity.TheoryLecturer,
-			PracticeLecturer:     classEntity.PracticeLecturer,
-			TheoryCapacity:       classEntity.TheoryCapacity,
-			PracticeCapacity:     classEntity.PracticeCapacity,
-			ClassEnrollment:      enrollmentCount,
-			TheoryInstructorID:   classEntity.TheoryInstructorID,
-			PracticeInstructorID: classEntity.PracticeInstructorID,
-			Schedules:            scheduleRes,
-		}
-
-		// Build cache model with subject denormalization
-		cacheModel := convertClassDetailsToCacheWithEnrollment(classEntity, enrollmentCount)
-
-		// ASYNC CACHE WRITE: Non-blocking, no TTL failure affects response
-		buf := cache.AcquireBuffer()
-		defer cache.ReleaseBuffer(buf)
-
-		encoder := serialization.JSON.NewEncoder(buf)
-		if err := encoder.Encode(cacheModel); err != nil {
-			s.logger.Error("Failed to marshal class details for cache", zap.Error(err))
-			return classRes, nil // Return response even if cache write fails
-		}
-
-		// Copy buffer before async write (buffer reused after defer)
-		cachedBytes := make([]byte, buf.Len())
-		copy(cachedBytes, buf.Bytes())
-
-		// Non-blocking async write with 5-minute TTL (more volatile than summary)
-		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
-			if err := s.redisClient.Set(ctxAsync, redisCacheKey, cachedBytes, cache.ClassDetailsTTL).Err(); err != nil {
-				cache.LogCacheError(s.logger, "set_class_details", err)
-			}
-			return nil
-		})
-
-		return classRes, nil
+		return classEntity, nil
 	})
 
 	if err != nil {
@@ -920,18 +860,138 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 	}
 
 	if result == nil {
-		return nil, response.NewAPIError(
-			http.StatusNotFound, response.ErrResourceNotFound, "Class not found",
-			map[string]any{"class_id": classID},
-		)
+		return nil, response.NewNotFoundError("class")
 	}
 
-	out, ok := result.(*dto.ClassDetailsRes)
+	classEntity, ok := result.(*entity.ClassDetails)
 	if !ok {
-		return nil, response.NewInternalServerError(errors.New("type assertion failed for ClassDetailsRes"))
+		return nil, response.NewInternalServerError(errors.New("type assertion failed for class details"))
 	}
 
-	return out, nil
+	// ========== OPTIMIZATION: Parallel fetch schedules + enrollment count outside singleflight ==========
+	// Avoid sequential RPC calls; use goroutines to fetch in parallel
+	var scheduleRes []dto.GetScheduleRes
+	var enrollmentCount int32
+
+	// Channel to collect results from goroutines
+	type parallelResult struct {
+		schedules  []*entity.Schedule
+		enrollment int32
+		schedErr   error
+		enrollErr  error
+	}
+	resultChan := make(chan parallelResult, 1)
+
+	// Launch parallel goroutines
+	go func() {
+		var schedules []*entity.Schedule
+		var enrollment int32
+		var schedErr, enrollErr error
+
+		// Fetch schedules
+		schedulesPtr, err := s.scheduleRepo.GetSchedulesByClassIDs(ctx, []int32{classID})
+		schedErr = err
+		if schedulesPtr != nil {
+			// Convert []entity.Schedule to []*entity.Schedule
+			for _, schedule := range *schedulesPtr {
+				schedCopy := schedule
+				schedules = append(schedules, &schedCopy)
+			}
+		}
+
+		// Fetch enrollment count
+		enrollmentCounts, err := s.registrationClient.GetClassEnrollmentCounts(ctx, &registration.GetClassEnrollmentCountsRequest{
+			ClassIDs: []int32{classID},
+		})
+		enrollErr = err
+		if enrollmentCounts != nil && enrollmentCounts.Enrollments != nil {
+			if count, exists := enrollmentCounts.Enrollments[classID]; exists {
+				enrollment = count
+			}
+		}
+
+		resultChan <- parallelResult{
+			schedules:  schedules,
+			enrollment: enrollment,
+			schedErr:   schedErr,
+			enrollErr:  enrollErr,
+		}
+	}()
+
+	// Wait for parallel results
+	parResult := <-resultChan
+	if parResult.schedErr != nil {
+		s.logger.Warn("Failed to get schedules for class", zap.Int32("class_id", classID), zap.Error(parResult.schedErr))
+	}
+	if parResult.enrollErr != nil {
+		s.logger.Warn("Failed to fetch enrollment count", zap.Int32("class_id", classID), zap.Error(parResult.enrollErr))
+	}
+
+	// Convert schedules to DTO
+	if parResult.schedules != nil {
+		for _, schedule := range parResult.schedules {
+			scheduleRes = append(scheduleRes, dto.GetScheduleRes{
+				ScheduleID:   schedule.ScheduleID,
+				ClassID:      schedule.ClassID,
+				SubjectID:    schedule.SubjectID,
+				ClassGroup:   schedule.ClassGroup,
+				DayOfWeek:    schedule.DayOfWeek,
+				PeriodStart:  schedule.PeriodStart,
+				PeriodEnd:    schedule.PeriodEnd,
+				RoomID:       schedule.RoomID,
+				Campus:       schedule.Campus,
+				Weeks:        schedule.Weeks,
+				RoomName:     schedule.RoomName,
+				RoomBuilding: schedule.RoomBuilding,
+				SubjectTitle: schedule.SubjectTitle,
+				WeeksMask:    schedule.WeeksMask,
+			})
+		}
+	}
+	enrollmentCount = parResult.enrollment
+
+	// Build DTO response
+	classRes := &dto.ClassDetailsRes{
+		ClassId:              classEntity.ClassID,
+		SubjectId:            classEntity.SubjectID,
+		SubjectName:          classEntity.SubjectName,
+		Language:             classEntity.Language,
+		GroupClass:           classEntity.GroupClass,
+		TheoryLecturer:       classEntity.TheoryLecturer,
+		PracticeLecturer:     classEntity.PracticeLecturer,
+		TheoryCapacity:       classEntity.TheoryCapacity,
+		PracticeCapacity:     classEntity.PracticeCapacity,
+		ClassEnrollment:      enrollmentCount,
+		TheoryInstructorID:   classEntity.TheoryInstructorID,
+		PracticeInstructorID: classEntity.PracticeInstructorID,
+		Schedules:            scheduleRes,
+	}
+
+	// Build cache model with subject denormalization
+	cacheModel := convertClassDetailsToCacheWithEnrollment(classEntity, enrollmentCount)
+
+	// ASYNC CACHE WRITE: Non-blocking, no TTL failure affects response
+	buf := cache.AcquireBuffer()
+	defer cache.ReleaseBuffer(buf)
+
+	encoder := serialization.JSON.NewEncoder(buf)
+	if err := encoder.Encode(cacheModel); err == nil {
+		// Copy buffer before async write (buffer reused after defer)
+		cachedBytes := make([]byte, buf.Len())
+		copy(cachedBytes, buf.Bytes())
+
+		// Non-blocking async write with 5-minute TTL (more volatile than summary)
+		s.cacheExecutor.Do(ctx, func(ctxAsync context.Context) error {
+			if err := s.redisClient.Set(ctxAsync, redisCacheKey, cachedBytes, cache.AddJitter(cache.ClassDetailsTTL)).Err(); err != nil {
+				cache.LogCacheError(s.logger, "set_class_details", err)
+			}
+			return nil
+		})
+	} else {
+		s.logger.Error("Failed to marshal class details for cache", zap.Error(err))
+	}
+
+	return classRes, nil
 }
 
 // convertClassDetailsToCache converts entity.ClassDetails to CacheableClassFullDetails (deprecated)
@@ -985,7 +1045,7 @@ func buildClassDetailsResFromCache(cached *cache.CacheableClassFullDetails) *dto
 		PracticeLecturer:     cached.PracticeLecturer,
 		TheoryCapacity:       cached.TheoryCapacity,
 		PracticeCapacity:     cached.PracticeCapacity,
-		ClassEnrollment:      cached.EnrollmentCount,  // Use cached enrollment count
+		ClassEnrollment:      cached.EnrollmentCount, // Use cached enrollment count
 		TheoryInstructorID:   cached.TheoryInstructorID,
 		PracticeInstructorID: cached.PracticeInstructorID,
 		Schedules:            nil, // Schedules are not cached, will be fetched separately
@@ -1003,7 +1063,7 @@ func (s *sClassService) GetClassFact(ctx context.Context, classID int32) (*dto.C
 		}
 		return nil, response.NewInternalServerError(fmt.Errorf("get class fact: %w", err))
 	}
-	
+
 	return &dto.ClassFactRes{
 		ClassID:          classFact.ClassID,
 		TheoryCapacity:   classFact.TheoryCapacity,
@@ -1034,13 +1094,13 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 	// 	zap.Int32("class_id", classID),
 	// 	zap.Int("existing_class_count", len(existingClassIDs)),
 	// )
-	
+
 	var (
-		classFact              *entity.ClassFact
-		passedMask             []uint64
-		passedIDs              []string
-		totalCredits           float64
-		prereqMasks            *repo.SubjectPrerequisiteMasks
+		classFact               *entity.ClassFact
+		passedMask              []uint64
+		passedIDs               []string
+		totalCredits            float64
+		prereqMasks             *repo.SubjectPrerequisiteMasks
 		registeringSubjectsMask []uint64
 	)
 
@@ -1190,9 +1250,9 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 		SubjectCredits:   int32(classFact.SubjectCredits),
 		SubjectLevel:     int32(classFact.SubjectLevel),
 		// Student passed subjects
-		PassedSubjectsMask:  passedMask,
-		PassedSubjectIDs:    passedIDs,
-		TotalCreditsEarned:  totalCredits,
+		PassedSubjectsMask: passedMask,
+		PassedSubjectIDs:   passedIDs,
+		TotalCreditsEarned: totalCredits,
 		// Subject prerequisites
 		SubjectBitmaskIndex: int32(prereqMasks.BitmaskIndex),
 		RequiredMask:        prereqMasks.RequiredMask,
@@ -1212,7 +1272,7 @@ func (s *sClassService) GetEnrollmentFacts(ctx context.Context, studentID string
 // TTL: 1 hour (class info rarely changes during registration)
 func (s *sClassService) getClassFactCached(ctx context.Context, classID int32) (*entity.ClassFact, error) {
 	cacheKey := cache.BuildClassFactKey(classID)
-	
+
 	// Try cache first
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
@@ -1248,7 +1308,20 @@ func (s *sClassService) getClassFactCached(ctx context.Context, classID int32) (
 	// )
 	sfKey := fmt.Sprintf("classfact:%d", classID)
 	result, err, _ := s.singleflight.Do(sfKey, func() (interface{}, error) {
-		classFact, err := s.classRepo.GetClassFact(ctx, classID)
+		defer func() {
+			if r := recover(); r != nil {
+				s.logger.Error("panic in singleflight classRepo.GetClassFact", zap.Any("panic", r))
+			}
+		}()
+
+		timeout := time.Duration(s.config.DBQueryTimeout) * time.Second
+		if timeout == 0 {
+			timeout = 5 * time.Second
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+
+		classFact, err := s.classRepo.GetClassFact(dbCtx, classID)
 		if err != nil {
 			s.logger.Error("getClassFactCached: GetClassFact FAILED",
 				zap.Int32("class_id", classID),
@@ -1272,14 +1345,14 @@ func (s *sClassService) getClassFactCached(ctx context.Context, classID int32) (
 				SubjectCredits:   classFact.SubjectCredits,
 				SubjectLevel:     classFact.SubjectLevel,
 			}
-			
+
 			var buf bytes.Buffer
 			if err := serialization.JSON.NewEncoder(&buf).Encode(cacheModel); err != nil {
 				s.logger.Warn("Failed to encode ClassFact for cache", zap.Error(err))
 				return nil
 			}
-			
-			if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.ClassFactTTL).Err(); err != nil {
+
+			if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.AddJitter(cache.ClassFactTTL)).Err(); err != nil {
 				s.logger.Warn("Failed to cache ClassFact", zap.Error(err))
 			}
 			return nil
@@ -1299,7 +1372,7 @@ func (s *sClassService) getClassFactCached(ctx context.Context, classID int32) (
 // TTL: 5 minutes (changes after grades finalized)
 func (s *sClassService) getStudentPassedMaskCached(ctx context.Context, studentID string) ([]uint64, []string, float64, error) {
 	cacheKey := cache.BuildStudentPassedMaskKey(studentID)
-	
+
 	// Try cache first
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
@@ -1334,7 +1407,20 @@ func (s *sClassService) getStudentPassedMaskCached(ctx context.Context, studentI
 	}
 	sfKey := fmt.Sprintf("student-passed:%s", studentID)
 	result, err, _ := s.singleflight.Do(sfKey, func() (interface{}, error) {
-		passedSubjects, err := s.studentCourseTermRepo.GetStudentPassedSubjectsWithBitmaskIndex(ctx, studentID)
+		defer func() {
+			if r := recover(); r != nil {
+				s.logger.Error("panic in singleflight studentCourseTermRepo.GetStudentPassedSubjectsWithBitmaskIndex", zap.Any("panic", r))
+			}
+		}()
+
+		timeout := time.Duration(s.config.DBQueryTimeout) * time.Second
+		if timeout == 0 {
+			timeout = 5 * time.Second
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+
+		passedSubjects, err := s.studentCourseTermRepo.GetStudentPassedSubjectsWithBitmaskIndex(dbCtx, studentID)
 		if err != nil {
 			s.logger.Error("getStudentPassedMaskCached: GetStudentPassedSubjectsWithBitmaskIndex FAILED",
 				zap.String("student_id", studentID),
@@ -1369,14 +1455,14 @@ func (s *sClassService) getStudentPassedMaskCached(ctx context.Context, studentI
 				PassedSubjectIDs:   passedIDs,
 				TotalCreditsEarned: totalCredits,
 			}
-			
+
 			var buf bytes.Buffer
 			if err := serialization.JSON.NewEncoder(&buf).Encode(cacheModel); err != nil {
 				s.logger.Warn("Failed to encode StudentPassedMask for cache", zap.Error(err))
 				return nil
 			}
-			
-			if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.StudentPassedMaskTTL).Err(); err != nil {
+
+			if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.AddJitter(cache.StudentPassedMaskTTL)).Err(); err != nil {
 				s.logger.Warn("Failed to cache StudentPassedMask", zap.Error(err))
 			}
 			return nil
@@ -1401,7 +1487,7 @@ func (s *sClassService) getStudentPassedMaskCached(ctx context.Context, studentI
 // TTL: 24 hours (curriculum data is static)
 func (s *sClassService) getSubjectPrereqMaskCached(ctx context.Context, subjectID string) (*repo.SubjectPrerequisiteMasks, error) {
 	cacheKey := cache.BuildSubjectPrereqMaskKey(subjectID)
-	
+
 	// Try cache first
 	cachedData, err := s.redisClient.Get(ctx, cacheKey).Bytes()
 	if err == nil {
@@ -1432,7 +1518,15 @@ func (s *sClassService) getSubjectPrereqMaskCached(ctx context.Context, subjectI
 	// s.logger.Debug("getSubjectPrereqMaskCached CACHE MISS, fetching from DB",
 	// 	zap.String("subject_id", subjectID),
 	// )
-	prereqMasks, err := s.prerequisiteRepo.GetSubjectPrerequisiteMasks(ctx, subjectID)
+
+	timeout := time.Duration(s.config.DBQueryTimeout) * time.Second
+	if timeout == 0 {
+		timeout = 5 * time.Second
+	}
+	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+
+	prereqMasks, err := s.prerequisiteRepo.GetSubjectPrerequisiteMasks(dbCtx, subjectID)
 	if err != nil {
 		// Check if it's context canceled (expected when client disconnects)
 		if err == context.Canceled || err == context.DeadlineExceeded {
@@ -1463,14 +1557,14 @@ func (s *sClassService) getSubjectPrereqMaskCached(ctx context.Context, subjectI
 			ParallelMask:    prereqMasks.ParallelMask,
 			RecommendedMask: prereqMasks.RecommendedMask,
 		}
-		
+
 		var buf bytes.Buffer
 		if err := serialization.JSON.NewEncoder(&buf).Encode(cacheModel); err != nil {
 			s.logger.Warn("Failed to encode SubjectPrereqMask for cache", zap.Error(err))
 			return nil
 		}
-		
-		if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.SubjectPrereqMaskTTL).Err(); err != nil {
+
+		if err := s.redisClient.Set(ctxAsync, cacheKey, buf.Bytes(), cache.AddJitter(cache.SubjectPrereqMaskTTL)).Err(); err != nil {
 			s.logger.Warn("Failed to cache SubjectPrereqMask", zap.Error(err))
 		}
 		return nil
@@ -1481,6 +1575,7 @@ func (s *sClassService) getSubjectPrereqMaskCached(ctx context.Context, subjectI
 
 func ClassServiceImpl(
 	classRepo repo.ClassRepository,
+	config setting.Config,
 	classDomainService service.IClassDomainService,
 	scheduleRepo repo.ScheduleRepository,
 	scheduleService IScheduleService,
@@ -1494,6 +1589,7 @@ func ClassServiceImpl(
 ) IClassService {
 	return &sClassService{
 		classRepo:             classRepo,
+		config:                config,
 		classDomainService:    classDomainService,
 		scheduleRepo:          scheduleRepo,
 		scheduleService:       scheduleService,
@@ -1553,7 +1649,7 @@ func convertDTOToCacheSummary(dto *dto.GetClassRes) *cache.CacheableClassSummary
 		PracticeInstructorID: dto.PracticeInstructorID,
 		// CreatedAt:            dto.CreatedAt.Format(time.RFC3339),
 		// UpdatedAt:            dto.UpdatedAt.Format(time.RFC3339),
-		Schedules:            cacheSchedules,
+		Schedules: cacheSchedules,
 	}
 }
 
@@ -1580,7 +1676,7 @@ func buildGetClassResFromCache(cached *cache.CacheableClassSummaryWithSchedules)
 			RoomBuilding: sched.RoomBuilding,
 			Campus:       sched.Campus,
 			Weeks:        sched.Weeks,
-			WeeksMask:   sched.WeeksMask,
+			WeeksMask:    sched.WeeksMask,
 		})
 	}
 
@@ -1605,8 +1701,6 @@ func buildGetClassResFromCache(cached *cache.CacheableClassSummaryWithSchedules)
 		PracticeInstructorID: cached.PracticeInstructorID,
 		// CreatedAt:            createdAt,
 		// UpdatedAt:            updatedAt,
-		Schedules:            dtoSchedules,
+		Schedules: dtoSchedules,
 	}
 }
-
-

@@ -23,7 +23,7 @@ func InitCourse(
 	logger *zap.Logger,
 	redisClient *redis.Client,
 	cacheExecutor *cache.AsyncCacheExecutor,
-) *http.CourseHandler {
+) (*http.CourseHandler, *http.SystemHandler) {
 	cookieManager := auth.NewCookieManager(config.JwtExpiration)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{
 		SecretKey:       config.SecretKey,
@@ -52,8 +52,8 @@ func InitCourse(
 		rawData := make([]cache.SearchSubject, 0, len(subjects))
 		for _, s := range subjects {
 			rawData = append(rawData, cache.SearchSubject{
-				SubjectID:    s.SubjectID,
-				SubjectTitle: s.SubjectTitle,
+				SubjectID:     s.SubjectID,
+				SubjectTitle:  s.SubjectTitle,
 				SubjectCredit: int(s.SubjectCredit),
 			})
 		}
@@ -71,7 +71,8 @@ func InitCourse(
 		subjectSearchCache,
 	)
 	handler := http.NewCourseHandler(courseAdmin, courseInfo, cookieManager, tokenManager)
-	return handler
+	systemHandler := http.NewSystemHandler(courseAdmin)
+	return handler, systemHandler
 }
 
 func InitClass(
@@ -89,9 +90,9 @@ func InitClass(
 
 	classDomainService := domainService.NewClassDomainService()
 	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
-	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient, cacheExecutor)
-	
-	classService := service.ClassServiceImpl(classRepo, classDomainService, scheduleRepo, scheduleService, authClient, registrationClient, logger, redisClient, cacheExecutor, studentCourseTermRepo, prerequisiteRepo)
+	scheduleService := service.ScheduleServiceImpl(scheduleRepo, config, registrationClient, logger, redisClient, cacheExecutor)
+
+	classService := service.ClassServiceImpl(classRepo, config, classDomainService, scheduleRepo, scheduleService, authClient, registrationClient, logger, redisClient, cacheExecutor, studentCourseTermRepo, prerequisiteRepo)
 	handler := http.NewClassHandler(classService)
 	return handler
 }
@@ -105,7 +106,7 @@ func InitSchedule(
 	registrationClient *client.RegistrationClient,
 ) *http.ScheduleHandler {
 	scheduleRepo := repo.NewScheduleRepository(dbClients.WriteDB, dbClients.ReadDB)
-	scheduleService := service.ScheduleServiceImpl(scheduleRepo, registrationClient, logger, redisClient, cacheExecutor)
+	scheduleService := service.ScheduleServiceImpl(scheduleRepo, config, registrationClient, logger, redisClient, cacheExecutor)
 	handler := http.NewScheduleHandler(scheduleService)
 	return handler
 }

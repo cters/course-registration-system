@@ -44,10 +44,10 @@ func InitRedis(ctx context.Context, config RedisConfig, logger *zap.Logger) (*re
 
 				MinIdleConns: 100,
 
-				PoolTimeout: 3*time.Second,
-				DialTimeout:    3 * time.Second,
-				ReadTimeout:    2 * time.Second,
-				WriteTimeout:   2 * time.Second,		
+				PoolTimeout:  3 * time.Second,
+				DialTimeout:  3 * time.Second,
+				ReadTimeout:  2 * time.Second,
+				WriteTimeout: 2 * time.Second,
 			})
 
 			if _, err := rdb.Ping(ctx).Result(); err != nil {

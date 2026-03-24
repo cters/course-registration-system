@@ -20,19 +20,19 @@ func Run() (*gin.Engine, string) {
 
 	// 2> initialize logger
 	logger, err := NewLogger(LoggerConfig{
-		LogLevel:    config.LogLevel,
-		LogFile:     config.LogFile,
-		MaxSize:     config.LogMaxSize,
-		MaxBackups:  config.LogMaxBackup,
-		MaxAge:      config.LogMaxAge,
-		Compress:    config.LogCompress,
+		LogLevel:   config.LogLevel,
+		LogFile:    config.LogFile,
+		MaxSize:    config.LogMaxSize,
+		MaxBackups: config.LogMaxBackup,
+		MaxAge:     config.LogMaxAge,
+		Compress:   config.LogCompress,
 	})
 	if err != nil {
 		log.Fatalf("Could not initialize logger: %v", err)
 	}
 
 	// 3> initialize redis
-	ctx, cancel :=  context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	redisClient, err := InitRedis(ctx, RedisConfig{
@@ -53,7 +53,7 @@ func Run() (*gin.Engine, string) {
 
 	// 6> Inititalize Async Cache Executor
 	cacheExecutor := cache.NewAsyncExecutor(100, 2*time.Second, logger)
-	
+
 	// 5> Initialize gRPC server
 	go grpc_server.InitializeGRPCServer(
 		config,
@@ -62,8 +62,7 @@ func Run() (*gin.Engine, string) {
 		redisClient,
 		cacheExecutor,
 	)
-	
-	
+
 	// 7> Initialize router
 	r := InitRouter(config, dbClients, logger, redisClient, cacheExecutor)
 	return r, config.ServerPort

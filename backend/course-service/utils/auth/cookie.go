@@ -10,17 +10,15 @@ const (
 	TokenCookieName = "auth_token"
 )
 
-type CookieManager struct{
+type CookieManager struct {
 	JWTExpiration time.Duration
 }
-
 
 func NewCookieManager(jwtExpiration time.Duration) *CookieManager {
 	return &CookieManager{
 		JWTExpiration: jwtExpiration,
 	}
 }
-
 
 func (cm *CookieManager) SetTokenCookie(c *gin.Context, token string) {
 	c.SetCookie(
@@ -34,11 +32,9 @@ func (cm *CookieManager) SetTokenCookie(c *gin.Context, token string) {
 	)
 }
 
-
 func (cm *CookieManager) GetTokenFromCookie(c *gin.Context) (string, error) {
-	return c.Cookie(TokenCookieName) 
+	return c.Cookie(TokenCookieName)
 }
-
 
 func (cm *CookieManager) ClearTokenCookie(c *gin.Context) {
 	c.SetCookie(

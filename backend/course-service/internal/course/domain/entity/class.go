@@ -29,8 +29,8 @@ type ClassDetails struct {
 	SemesterID           int32     `json:"semester_id"`            // Foreign key to semester
 	CourseID             int32     `json:"course_id"`              // Foreign key to course
 	SubjectID            string    `json:"subject_id"`             // Foreign key to subject
-	SubjectName 		string    `json:"subject_name"`           // Subject name
-	SubjectCredits      int32     `json:"subject_credits"`        // Subject credits
+	SubjectName          string    `json:"subject_name"`           // Subject name
+	SubjectCredits       int32     `json:"subject_credits"`        // Subject credits
 	ClassSemester        string    `json:"class_semester"`         // Class semester (e.g., "2023A")
 	GroupClass           string    `json:"group_class"`            // Optional group class
 	RoomID               int32     `json:"room_id"`                // Foreign key to room (default: 0)
@@ -47,28 +47,28 @@ type ClassDetails struct {
 }
 
 type ClassUpdate struct {
-	ClassID              int32   `json:"class_id"`               // Primary key
-	RoomID               *int32  `json:"room_id,omitempty"`      // Foreign key to room
-	Language             *string `json:"language,omitempty"`     // Language of instruction
-	TheoryLecturer       *string `json:"theory_lecturer,omitempty"`    // Theory lecturer name
-	PracticeLecturer     *string `json:"practice_lecturer,omitempty"`  // Practice lecturer name
-	PracticeRoomID       *int32  `json:"practice_room_id,omitempty"`   // Foreign key to practice room
-	TheoryCapacity       *int32  `json:"theory_capacity,omitempty"`     // Theory class capacity
-	PracticeCapacity     *int32  `json:"practice_capacity,omitempty"`   // Practice class capacity
+	ClassID              int32   `json:"class_id"`                         // Primary key
+	RoomID               *int32  `json:"room_id,omitempty"`                // Foreign key to room
+	Language             *string `json:"language,omitempty"`               // Language of instruction
+	TheoryLecturer       *string `json:"theory_lecturer,omitempty"`        // Theory lecturer name
+	PracticeLecturer     *string `json:"practice_lecturer,omitempty"`      // Practice lecturer name
+	PracticeRoomID       *int32  `json:"practice_room_id,omitempty"`       // Foreign key to practice room
+	TheoryCapacity       *int32  `json:"theory_capacity,omitempty"`        // Theory class capacity
+	PracticeCapacity     *int32  `json:"practice_capacity,omitempty"`      // Practice class capacity
 	TheoryInstructorID   *string `json:"theory_instructor_id,omitempty"`   // Foreign key to theory instructor
 	PracticeInstructorID *string `json:"practice_instructor_id,omitempty"` // Foreign key to practice instructor
 }
 
 type ClassFact struct {
-	ClassID 	  int32 `json:"class_id"`
-	TheoryCapacity   int32 `json:"theory_capacity"`
-	PracticeCapacity int32 `json:"practice_capacity"`
-	SubjectID    string `json:"subject_id"`
-	SubjectCredits int16 `json:"subject_credits"`
-	SubjectLevel  int16 `json:"subject_level"`
+	ClassID          int32  `json:"class_id"`
+	TheoryCapacity   int32  `json:"theory_capacity"`
+	PracticeCapacity int32  `json:"practice_capacity"`
+	SubjectID        string `json:"subject_id"`
+	SubjectCredits   int16  `json:"subject_credits"`
+	SubjectLevel     int16  `json:"subject_level"`
 }
 
 type ClassWithSchedules struct {
-	Class     *Class
-	Schedule  *Schedule
+	Class    *Class
+	Schedule *Schedule
 }

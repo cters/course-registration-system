@@ -17,6 +17,26 @@ CREATE TABLE
     );
 
 CREATE INDEX IF NOT EXISTS idx_registration_periods_semester_id ON go_registration_periods(semester_id);
+
+COMMENT ON TABLE go_registration_periods IS 'Represents administrative time windows within a semester when students may perform course registration actions at HCMUT. Each semester is divided into multiple registration periods (e.g., Phase 1: Early Registration, Phase 2: Add/Drop, Phase 3: Late Registration) with specific start/end dates. Controls which students can enroll, add, drop, or modify course selections during each phase based on academic calendar policies.';
+
+COMMENT ON COLUMN go_registration_periods.period_id IS 'Unique surrogate identifier for this registration period. Auto-generated primary key used to reference this specific enrollment window.';
+
+COMMENT ON COLUMN go_registration_periods.semester_id IS 'References the semester this registration period belongs to. Foreign key to go_semester.semester_id. Each semester contains multiple registration periods with different rules and date ranges.';
+
+COMMENT ON COLUMN go_registration_periods.period_name IS 'Display name of this registration phase. Examples: "Phase 1 - Early Registration", "Add/Drop Period", "Late Registration", "Course Change Window". Identifies the purpose and enrollment activity allowed during this time window.';
+
+COMMENT ON COLUMN go_registration_periods.period_description IS 'Detailed text describing the registration rules and restrictions for this period. Examples: "Students with priority can register for courses. Maximum 25 credits allowed.", "Late registration with 5% surcharge. Limited to 5 courses.", "Final opportunity to change course selections before fee lock."';
+
+COMMENT ON COLUMN go_registration_periods.start_date IS 'Timestamp indicating when this registration period opens. Stored in Asia/Ho_Chi_Minh timezone. Students can begin enrollment actions at or after this date/time. Example: "2024-09-01 08:00:00+07:00".';
+
+COMMENT ON COLUMN go_registration_periods.end_date IS 'Timestamp indicating when this registration period closes. Stored in Asia/Ho_Chi_Minh timezone. Students cannot perform enrollment actions after this date/time. Enforces deadline for registration phase completion.';
+
+COMMENT ON COLUMN go_registration_periods.is_active IS 'Flag indicating whether this is the currently active registration period. Only one period should be TRUE per semester. Defaults to FALSE. Used to determine which enrollment actions students are currently allowed to perform.';
+
+COMMENT ON COLUMN go_registration_periods.created_at IS 'Audit timestamp recording when this registration period was created in the system. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at insertion.';
+
+COMMENT ON COLUMN go_registration_periods.updated_at IS 'Audit timestamp recording the last modification time of this registration period. Stored in Asia/Ho_Chi_Minh timezone. Updated whenever period dates, name, description, or active status are changed.';
 -- +goose StatementEnd
 
 -- +goose Down

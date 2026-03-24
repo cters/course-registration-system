@@ -42,7 +42,9 @@ type cacheService struct {
 	semesterRepo repository.SemesterRepository
 	regisRepo    repository.RegistrationRepository // Added for slot reservation fallback
 	logger       *zap.Logger
-	slotLoadGroup singleflight.Group // deduplicate cold-cache DB loads per classID
+	slotLoadGroup   singleflight.Group // deduplicate cold-cache DB loads per classID
+	classFactGroup  singleflight.Group // deduplicate external gRPC calls per classID
+	periodInfoGroup singleflight.Group // deduplicate DB loads per periodID
 	periodL1     *periodL1Cache      // L1 in-memory cache for period info (capacity 3)
 }
 
@@ -204,39 +206,36 @@ func (cs *cacheService) GetClassFact(ctx context.Context, classID int32) (*cours
 	}
 
 	// Cache miss or error - fetch from course service
-	classFact, err := cs.courseClient.GetClassFact(ctx, &course.GetClassFactRequest{ClassID: classID})
-	if err != nil {
-		return nil, fmt.Errorf("failed to get class fact from course service: %w", err)
-	}
+	v, err, _ := cs.classFactGroup.Do(fmt.Sprintf("sf_class_fact:%d", classID), func() (interface{}, error) {
+		classFact, err := cs.courseClient.GetClassFact(ctx, &course.GetClassFactRequest{ClassID: classID})
+		if err != nil {
+			return nil, fmt.Errorf("failed to get class fact from course service: %w", err)
+		}
 
-	// Store in cache with TTL
-	data, err := jsonAPI.Marshal(classFact)
-	if err != nil {
-		cs.logger.Warn(
-			"Failed to marshal class fact for caching",
-			zap.Int32("class_id", classID),
-			zap.Error(err),
-		)
-		// Return the data even if caching fails
+		// Store in cache with TTL
+		data, err := jsonAPI.Marshal(classFact)
+		if err != nil {
+			cs.logger.Warn(
+				"Failed to marshal class fact for caching",
+				zap.Int32("class_id", classID),
+				zap.Error(err),
+			)
+			// Return the data even if caching fails
+			return classFact, nil
+		}
+
+		if err := cs.redisClient.Set(ctx, cacheKey, data, ClassFactTTL).Err(); err != nil {
+			// Don't fail the request if caching fails
+		}
+
 		return classFact, nil
-	}
+	})
 
-	if err := cs.redisClient.Set(ctx, cacheKey, data, ClassFactTTL).Err(); err != nil {
-		// cs.logger.Warn(
-		// 	"Failed to cache class fact",
-		// 	zap.Int32("class_id", classID),
-		// 	zap.Error(err),
-		// )
-		// Don't fail the request if caching fails
-	} else {
-		// cs.logger.Debug(
-		// 	"Class fact cached successfully",
-		// 	zap.Int32("class_id", classID),
-		// 	zap.Duration("ttl", ClassFactTTL),
-		// )
+	if err != nil {
+		return nil, err
 	}
-
-	return classFact, nil
+	
+	return v.(*course.GetClassFactResponse), nil
 }
 
 // InvalidateClassFact removes class fact from cache
@@ -447,36 +446,44 @@ func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*ent
 	}
 
 	// ── L3: DB fallback ─────────────────────────────────────────────────
-	periodInfo, err := cs.periodRepo.GetRegistrationPeriodById(ctx, periodID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get period info from repository: %w", err)
-	}
-
-	// Populate L1
-	cs.periodL1.Put(periodID, periodInfo)
-
-	// Populate L2 (Redis)
-	if cs.redisClient != nil {
-		data, err := jsonAPI.Marshal(periodInfo)
+	v, err, _ := cs.periodInfoGroup.Do(fmt.Sprintf("sf_period_info:%d", periodID), func() (interface{}, error) {
+		periodInfo, err := cs.periodRepo.GetRegistrationPeriodById(ctx, periodID)
 		if err != nil {
-			cs.logger.Warn(
-				"Failed to marshal period info for caching",
-				zap.Int32("period_id", periodID),
-				zap.Error(err),
-			)
-		} else {
-			cacheKey := fmt.Sprintf("%s%d", periodInfoKeyPrefix, periodID)
-			if err := cs.redisClient.Set(ctx, cacheKey, data, PeriodInfoTTL).Err(); err != nil {
+			return nil, fmt.Errorf("failed to get period info from repository: %w", err)
+		}
+
+		// Populate L1
+		cs.periodL1.Put(periodID, periodInfo)
+
+		// Populate L2 (Redis)
+		if cs.redisClient != nil {
+			data, err := jsonAPI.Marshal(periodInfo)
+			if err != nil {
 				cs.logger.Warn(
-					"Failed to cache period info",
+					"Failed to marshal period info for caching",
 					zap.Int32("period_id", periodID),
 					zap.Error(err),
 				)
+			} else {
+				cacheKey := fmt.Sprintf("%s%d", periodInfoKeyPrefix, periodID)
+				if err := cs.redisClient.Set(ctx, cacheKey, data, PeriodInfoTTL).Err(); err != nil {
+					cs.logger.Warn(
+						"Failed to cache period info",
+						zap.Int32("period_id", periodID),
+						zap.Error(err),
+					)
+				}
 			}
 		}
+
+		return periodInfo, nil
+	})
+
+	if err != nil {
+		return nil, err
 	}
 
-	return periodInfo, nil
+	return v.(*entity.RegistrationPeriods), nil
 }
 
 // InvalidatePeriodInfo removes period info from both L1 (memory) and L2 (Redis) caches.
@@ -1005,3 +1012,54 @@ func (cs *cacheService) WarmEnrolledSet(ctx context.Context, studentID string, p
 	}
 	return nil
 }
+func (cs *cacheService) GetStudentEnrollmentFacts(ctx context.Context, studentID string) (*entity.CacheableStudentEnrollmentFacts, error) {
+	if cs.redisClient == nil {
+		return nil, nil
+	}
+	cacheKey := fmt.Sprintf("student:facts:%s", studentID)
+	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+	if err != nil {
+		return nil, nil
+	}
+	var fact entity.CacheableStudentEnrollmentFacts
+	if err := jsonAPI.Unmarshal([]byte(cachedData), &fact); err != nil {
+		return nil, nil
+	}
+	return &fact, nil
+}
+
+
+func (cs *cacheService) GetSubjectRuleFact(ctx context.Context, subjectID string) (*entity.CacheableSubjectPrereqMask, error) {
+if cs.redisClient == nil {
+return nil, nil // Redis unavailable
+}
+cacheKey := fmt.Sprintf("subject:prereq:%s", subjectID)
+cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+if err != nil {
+return nil, err // Cache miss or error
+}
+
+var fact entity.CacheableSubjectPrereqMask
+if err := jsonAPI.Unmarshal([]byte(cachedData), &fact); err != nil {
+return nil, err
+}
+return &fact, nil
+}
+
+func (cs *cacheService) GetStudentPassedMask(ctx context.Context, studentID string) (*entity.CacheableStudentPassedMask, error) {
+if cs.redisClient == nil {
+return nil, nil
+}
+cacheKey := fmt.Sprintf("student:passed:%s", studentID)
+cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+if err != nil {
+return nil, err // Cache miss or error
+}
+
+var fact entity.CacheableStudentPassedMask
+if err := jsonAPI.Unmarshal([]byte(cachedData), &fact); err != nil {
+return nil, err
+}
+return &fact, nil
+}
+

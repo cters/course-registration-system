@@ -37,13 +37,11 @@ func (h *ScheduleHandler) GetSchedulesByClassIDs(ctx *gin.Context) (res interfac
 		return nil, err
 	}
 
-
 	if out == nil {
 		return []dto.GetScheduleRes{}, nil
 	}
 	return out.Schedules, nil
 }
-
 
 // GetSchedulesByStudentIdAndPeriodId godoc
 // @Summary      Get schedules by student ID and period ID

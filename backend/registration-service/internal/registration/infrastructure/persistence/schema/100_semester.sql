@@ -21,6 +21,23 @@ ON go_semester(semester_id)
 INCLUDE (semester_code, semester_name) 
 WHERE is_active = TRUE;
 
+COMMENT ON TABLE go_semester IS 'Represents an academic semester/term in the university calendar at HCMUT. This administrative entity defines the time periods during which courses are offered, students enroll, and academic activities occur. Each semester has specific start/end dates and marks a distinct academic phase (e.g., Semester 1 Fall 2024, Semester 2 Spring 2024, Summer semester).';
+
+COMMENT ON COLUMN go_semester.semester_id IS 'Unique surrogate identifier for this semester. Auto-generated primary key used as foreign key in course offerings, enrollments, and academic records.';
+
+COMMENT ON COLUMN go_semester.semester_code IS 'Unique semantic code identifying the semester. Format typically YYYYN where YYYY=year and N=semester number. Examples: "20241" (Semester 1, 2024), "20242" (Semester 2, 2024), "20243" (Summer, 2024). Used for human-readable identification and querying by year/term.';
+
+COMMENT ON COLUMN go_semester.semester_name IS 'Human-readable display name for this semester. Examples: "Semester 1 2024", "Spring 2024", "Summer Session 2024". Used in student interfaces, academic calendars, and administrative reports.';
+
+COMMENT ON COLUMN go_semester.start_date IS 'Calendar date when this semester begins. Format DATE (YYYY-MM-DD). Marks the first day of instruction and enrollment period opening. Example: "2024-09-01".';
+
+COMMENT ON COLUMN go_semester.end_date IS 'Calendar date when this semester concludes. Format DATE (YYYY-MM-DD). Must be greater than or equal to start_date per CHECK constraint. Marks final day of instruction and grade finalization deadline.';
+
+COMMENT ON COLUMN go_semester.is_active IS 'Flag indicating whether this is the currently active/ongoing semester. Only one semester should be TRUE at any given time. Defaults to FALSE. Used to identify the current enrollment period and academic context.';
+
+COMMENT ON COLUMN go_semester.created_at IS 'Audit timestamp recording when this semester was created in the system. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at insertion.';
+
+COMMENT ON COLUMN go_semester.updated_at IS 'Audit timestamp recording the last modification time of this semester record. Stored in Asia/Ho_Chi_Minh timezone. Updated whenever semester dates, name, or active status changes.';
 -- +goose StatementEnd
 
 -- +goose Down

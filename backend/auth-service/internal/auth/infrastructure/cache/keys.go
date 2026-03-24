@@ -1,7 +1,8 @@
 package cache
 
 const (
-	UserProfileCacheKeyPattern      = "user:profile:%d"
-	UserLoginInfoCacheKeyPattern    = "user:login:%s"
-	StudentEnrollmentFactsCacheKey  = "student:facts:%s"
+	UserProfileCacheKeyPattern      = "auth:user:profile:%d"
+	UserSessionCacheKeyPattern      = "auth:session:%d"
+	StudentEnrollmentFactsCacheKey  = "auth:student:facts:%s"
+	NegativeLoginCacheKeyPattern    = "auth:user:neg_login:%s"
 )

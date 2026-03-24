@@ -9,19 +9,19 @@ import (
 )
 
 type contextKey string
+
 const (
 	SubjectUUIDKey contextKey = "subjectUUID"
-	Username contextKey = "username"
-	UserID contextKey = "user_id"
+	Username       contextKey = "username"
+	UserID         contextKey = "user_id"
 )
-
 
 func AuthenMiddleware(cookieManager *auth.CookieManager, tokenManager *auth.TokenManager) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		jwtToken, valid := cookieManager.GetTokenFromCookie(c)
 		if valid != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{
-				"code": http.StatusUnauthorized,
+				"code":    http.StatusUnauthorized,
 				"message": "Authentication required",
 			})
 			c.Abort()

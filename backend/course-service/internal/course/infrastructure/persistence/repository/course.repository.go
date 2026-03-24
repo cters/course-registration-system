@@ -24,11 +24,11 @@ func (cr *courseRepository) GetFullCourseInfoById(ctx context.Context, courseId 
 		return nil, fmt.Errorf("failed to get full course info: %w", err)
 	}
 	return &entity.FullCourseInfo{
-		CourseID:          result.CourseID,
-		SubjectID:         result.SubjectID,
-		SemesterID:    	result.SemesterID,
-		SubjectTitle:      result.SubjectTitle,
-		SubjectCredit:     int32(result.SubjectCredit),
+		CourseID:      result.CourseID,
+		SubjectID:     result.SubjectID,
+		SemesterID:    result.SemesterID,
+		SubjectTitle:  result.SubjectTitle,
+		SubjectCredit: int32(result.SubjectCredit),
 		SubjectNote: func() string {
 			if result.SubjectNote.Valid {
 				return result.SubjectNote.String
@@ -45,10 +45,10 @@ func (cr *courseRepository) CheckCourseBySubjectIdAndSemesterId(ctx context.Cont
 	// if err != nil {
 	// 	return false, fmt.Errorf("invalid semester format: %w", err)
 	// }
-	
+
 	count, err := cr.readQueries.CheckCourseBySubjectIdAndTerm(ctx, sqlc.CheckCourseBySubjectIdAndTermParams{
-		SubjectID:   subjectID,
-		SemesterID:  semesterID,
+		SubjectID:  subjectID,
+		SemesterID: semesterID,
 	})
 	if err != nil {
 		return false, fmt.Errorf("failed to check course existence: %w", err)
@@ -68,17 +68,17 @@ func (cr *courseRepository) CreateCourse(ctx context.Context, course *entity.Cou
 	// }
 
 	result, err := cr.writeQueries.AddCourse(ctx, sqlc.AddCourseParams{
-		SubjectID:         course.SubjectID,
-		SemesterID:        course.SemesterID,
+		SubjectID:  course.SubjectID,
+		SemesterID: course.SemesterID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create course: %w", err)
 	}
 
 	return &entity.Course{
-		CourseID:          result.CourseID,
-		SubjectID:         result.SubjectID,
-		SemesterID:        result.SemesterID,
+		CourseID:   result.CourseID,
+		SubjectID:  result.SubjectID,
+		SemesterID: result.SemesterID,
 	}, nil
 }
 
@@ -94,18 +94,18 @@ func (cr *courseRepository) UpdateCourse(ctx context.Context, course *entity.Cou
 	// }
 
 	result, err := cr.writeQueries.UpdateCourseById(ctx, sqlc.UpdateCourseByIdParams{
-		CourseID:          course.CourseID,
-		SubjectID:         course.SubjectID,
-		SemesterID:        course.SemesterID,
+		CourseID:   course.CourseID,
+		SubjectID:  course.SubjectID,
+		SemesterID: course.SemesterID,
 	})
 	if err != nil {
 		return &entity.Course{}, fmt.Errorf("failed to update course: %w", err)
 	}
 
 	return &entity.Course{
-		CourseID:          result.CourseID,
-		SubjectID:         result.SubjectID,
-		SemesterID:        result.SemesterID,
+		CourseID:   result.CourseID,
+		SubjectID:  result.SubjectID,
+		SemesterID: result.SemesterID,
 	}, nil
 }
 
@@ -116,15 +116,15 @@ func (cr *courseRepository) GetCourseById(ctx context.Context, courseId int32) (
 	}
 
 	return &entity.Course{
-		CourseID:          row.CourseID,
-		SubjectID:         row.SubjectID,
-		SemesterID:        row.SemesterID,
+		CourseID:   row.CourseID,
+		SubjectID:  row.SubjectID,
+		SemesterID: row.SemesterID,
 	}, nil
 }
 
 func (cr *courseRepository) GetCourseBySubjectIdAndSemesterId(ctx context.Context, subjectId string, semesterID int32) ([]*entity.CourseWithSubject, error) {
 	rows, err := cr.readQueries.GetCourseBySubjectIdAndTerm(ctx, sqlc.GetCourseBySubjectIdAndTermParams{
-		Column1:   subjectId,
+		Column1:    subjectId,
 		SemesterID: int32(semesterID),
 	})
 	if err != nil {
@@ -134,11 +134,11 @@ func (cr *courseRepository) GetCourseBySubjectIdAndSemesterId(ctx context.Contex
 	var courses []*entity.CourseWithSubject
 	for _, row := range rows {
 		course := &entity.CourseWithSubject{
-			CourseID:          row.CourseID,
-			SubjectID:         row.SubjectID,
-			SemesterID:        row.SemesterID,
-			SubjectTitle:      row.SubjectTitle,
-			SubjectCredit:     int32(row.SubjectCredit),
+			CourseID:      row.CourseID,
+			SubjectID:     row.SubjectID,
+			SemesterID:    row.SemesterID,
+			SubjectTitle:  row.SubjectTitle,
+			SubjectCredit: int32(row.SubjectCredit),
 		}
 		courses = append(courses, course)
 	}

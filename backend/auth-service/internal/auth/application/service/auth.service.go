@@ -14,4 +14,5 @@ type AuthService interface {
 	GetUserById(ctx context.Context, userID int32) (*httpDto.GetUserByIdRes, error)
 	Me(ctx context.Context, token string) (*httpDto.MeRes, error)
 	GetStudentEnrollmentFacts(ctx context.Context, studentID string) (*entity.StudentEnrollmentFacts, error)
+	WarmUpStudentEnrollmentFacts(ctx context.Context) error
 }

@@ -19,27 +19,23 @@ func writeJSON(c *gin.Context, statusCode int, v interface{}) {
 	c.Data(statusCode, "application/json; charset=utf-8", b)
 }
 
-
 var (
-	serviceName = "course-service"
+	serviceName    = "course-service"
 	serviceVersion = "1"
 )
-
 
 func SetServiceInfo(name, version string) {
 	serviceName = name
 	serviceVersion = version
 }
 
-
 // StandardResponse cung cấp cấu trúc ổn định cho client/AI agents (runtime).
 type StandardResponse[T any] struct {
-	Success  bool        `json:"success"`
-	Data     T           `json:"data,omitempty"`
-	Error    *APIError   `json:"error,omitempty"`
-	Metadata *Metadata   `json:"metadata,omitempty"`
+	Success  bool      `json:"success"`
+	Data     T         `json:"data,omitempty"`
+	Error    *APIError `json:"error,omitempty"`
+	Metadata *Metadata `json:"metadata,omitempty"`
 }
-
 
 // StatusResponse là “doc-only” để Swagger có thể map {data=YourDTO} trong @Success.
 type StatusResponse struct {
@@ -48,7 +44,6 @@ type StatusResponse struct {
 	Error    *APIError   `json:"error,omitempty"`
 	Metadata *Metadata   `json:"metadata,omitempty"`
 }
-
 
 // Metadata cho trace, versioning, phân trang.
 type Metadata struct {
@@ -66,14 +61,12 @@ type Metadata struct {
 	Pagination *Pagination `json:"pagination,omitempty"`
 }
 
-
 type Pagination struct {
 	Page       int `json:"page" example:"1"`
 	PageSize   int `json:"page_size" example:"20"`
 	Total      int `json:"total" example:"200"`
 	TotalPages int `json:"total_pages" example:"10"`
 }
-
 
 // =====================
 // Helpers (runtime)
@@ -88,7 +81,6 @@ func newMetadata(c *gin.Context) *Metadata {
 	}
 }
 
-
 func SuccessResponse[T any](c *gin.Context, statusCode int, data T) {
 	md := newMetadata(c)
 	c.Header(HeaderRequestID, md.RequestID)
@@ -99,23 +91,19 @@ func SuccessResponse[T any](c *gin.Context, statusCode int, data T) {
 	})
 }
 
-
 func OK[T any](c *gin.Context, data T) {
 	SuccessResponse(c, http.StatusOK, data)
 }
 
-
 func Created[T any](c *gin.Context, data T) {
 	SuccessResponse(c, http.StatusCreated, data)
 }
-
 
 func NoContent(c *gin.Context) {
 	rid := getOrSetRequestID(c)
 	c.Header(HeaderRequestID, rid)
 	c.Status(http.StatusNoContent)
 }
-
 
 // Error response with structured APIError
 func ErrorResponse(c *gin.Context, apiErr *APIError) {
@@ -131,13 +119,11 @@ func ErrorResponse(c *gin.Context, apiErr *APIError) {
 	})
 }
 
-
 // =====================
 // Handler wrapping
 // =====================
 
 type HandlerFunc func(ctx *gin.Context) (res interface{}, err error)
-
 
 func Wrap(handler HandlerFunc) func(c *gin.Context) {
 	return func(ctx *gin.Context) {
@@ -152,7 +138,7 @@ func Wrap(handler HandlerFunc) func(c *gin.Context) {
 			ErrorResponse(ctx, apiErr)
 			return
 		}
-		
+
 		// Handle different success scenarios
 		switch v := data.(type) {
 		case *CreatedResponse:
@@ -173,7 +159,6 @@ func Wrap(handler HandlerFunc) func(c *gin.Context) {
 	}
 }
 
-
 // =====================
 // “Special” response types
 // =====================
@@ -182,17 +167,14 @@ type CreatedResponse struct {
 	Data interface{} `json:"data"`
 }
 
-
 type PaginatedResponse struct {
 	Data       interface{} `json:"data"`
 	Pagination Pagination  `json:"pagination"`
 }
 
-
 func NewCreatedResponse(data interface{}) *CreatedResponse {
 	return &CreatedResponse{Data: data}
 }
-
 
 func NewPaginatedResponse(data interface{}, page, pageSize, total int) *PaginatedResponse {
 	totalPages := 0
@@ -210,7 +192,6 @@ func NewPaginatedResponse(data interface{}, page, pageSize, total int) *Paginate
 	}
 }
 
-
 // =====================
 // Internals
 // =====================
@@ -224,7 +205,6 @@ func getServiceName(c *gin.Context) string {
 	}
 	return serviceName
 }
-
 
 func getOrSetRequestID(c *gin.Context) string {
 	// Ưu tiên header đến từ upstream/gateway

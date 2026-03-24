@@ -19,6 +19,9 @@ import (
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"go.uber.org/zap"
+	"time"
+
+	"github.com/sony/gobreaker/v2"
 )
 
 type EnrollmentUsecase struct {
@@ -32,6 +35,7 @@ type EnrollmentUsecase struct {
 	asyncExecutor     port.AsyncExecutor
 	logger *zap.Logger
 	logChan           chan *entity.RegistrationLog
+	redisBreaker      *gobreaker.CircuitBreaker[any]
 }
 
 func NewEnrollmentUseCase(
@@ -46,6 +50,19 @@ func NewEnrollmentUseCase(
 	conflictService *schedule.ConflictService,
 	logChan           chan *entity.RegistrationLog,
 ) *EnrollmentUsecase {
+
+	cbSettings := gobreaker.Settings{
+		Name:        "redis-slot-gate-breaker",
+		MaxRequests: 10,
+		Interval:    10 * time.Second,
+		Timeout:     30 * time.Second,
+		ReadyToTrip: func(counts gobreaker.Counts) bool {
+			failureRatio := float64(counts.TotalFailures) / float64(counts.Requests)
+			return counts.Requests >= 20 && failureRatio >= 0.3 // Trip if >30% fail in 20 requests
+		},
+	}
+	cb := gobreaker.NewCircuitBreaker[any](cbSettings)
+
 	return &EnrollmentUsecase{
 		snapshotBuilder: snapshotBuilder,
 		hardEvaluator: hardEvaluator,
@@ -57,6 +74,7 @@ func NewEnrollmentUseCase(
 		authClient: authClient,
 		conflictService: conflictService,
 		logChan: logChan,
+		redisBreaker: cb,
 	}
 }
 
@@ -92,15 +110,35 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 	// ── PHASE A: Redis Slot Gate ──────────────────────────────────────────
 	// Try to reserve a slot in Redis BEFORE touching the DB.
 	// If Redis says "full" → reject immediately with 409 (no DB round-trip).
-	// If Redis is unavailable → fall through to DB (it has its own capacity check).
+	// If Redis is unavailable → fall through to DB or block via DB Circuit Breaker.
+
+	var reserveErr error
+	_, cbErr := uc.redisBreaker.Execute(func() (any, error) {
+		err := uc.cacheService.ReserveSlot(ctx, req.ClassId, int32(snapshot.TheoryCapacity))
+		if err != nil {
+			if errors.Is(err, service.ErrSlotsFull) {
+				reserveErr = err
+				return nil, nil // not an infrastructure failure
+			}
+			reserveErr = err
+			return nil, err // counts as a circuit breaker failure
+		}
+		return nil, nil
+	})
+
 	slotReserved := false
-	if reserveErr := uc.cacheService.ReserveSlot(ctx, req.ClassId, int32(snapshot.TheoryCapacity)); reserveErr != nil {
+	if cbErr != nil {
+		if errors.Is(cbErr, gobreaker.ErrOpenState) || errors.Is(cbErr, gobreaker.ErrTooManyRequests) {
+			uc.logger.Warn("Redis slot gate circuit breaker OPEN, rejecting request immediately", zap.Int32("class_id", req.ClassId))
+			return response.NewServiceUnavailableError("Registration queue is currently overloaded. Please try again later.")
+		}
+		// If circuit is still tracking but threw error, fall over cleanly
+		uc.logger.Warn("Redis slot gate unavailable, falling through to DB",
+			zap.Int32("class_id", req.ClassId), zap.Error(cbErr))
+	} else if reserveErr != nil {
 		if errors.Is(reserveErr, service.ErrSlotsFull) {
 			return response.NewConflictError("CAPACITY_FULL: class is full")
 		}
-		// Redis infrastructure error — proceed to DB as fallback
-		uc.logger.Warn("Redis slot gate unavailable, falling through to DB",
-			zap.Int32("class_id", req.ClassId), zap.Error(reserveErr))
 	} else {
 		slotReserved = true
 	}

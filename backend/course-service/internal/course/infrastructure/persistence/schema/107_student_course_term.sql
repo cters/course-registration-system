@@ -29,6 +29,31 @@ CREATE INDEX idx_student_passed_courses
 ON go_student_course_term (student_id) 
 WHERE status = 'completed';
 
+COMMENT ON TABLE go_student_course_term IS 'Represents a student''s enrollment in a specific class section for a semester, including their academic performance outcome. This is the primary enrollment/transcript record tracking which courses students have taken, when they registered, their grades, and pass/fail status. Each row represents one student-course-semester combination.';
+
+COMMENT ON COLUMN go_student_course_term.id IS 'Unique surrogate identifier for this enrollment record. Auto-generated primary key used to reference individual student enrollments.';
+
+COMMENT ON COLUMN go_student_course_term.student_id IS 'Unique identifier for the enrolled student. Foreign key reference to student identity system. Used to query all courses taken by a specific student (their academic transcript).';
+
+COMMENT ON COLUMN go_student_course_term.course_id IS 'References the course offering in the catalog. Foreign key to go_course.course_id. Links enrollment to course metadata and semester context.';
+
+COMMENT ON COLUMN go_student_course_term.subject_id IS 'Subject code being taken by student. Denormalized from go_course for query optimization. Example: "CO1005", "MA1001". Enables direct subject filtering without joins for transcript queries.';
+
+COMMENT ON COLUMN go_student_course_term.class_id IS 'References the specific class section the student enrolled in. Foreign key to go_class.class_id. Determines instructor, meeting times, and other section-specific attributes.';
+
+COMMENT ON COLUMN go_student_course_term.semester_id IS 'Academic semester when enrollment occurred. Links to semester/term master table. Example: "20241", "20242". Enables historical tracking of when courses were taken.';
+
+COMMENT ON COLUMN go_student_course_term.registration_date IS 'Timestamp when student registered for this course. Useful for analyzing registration timing and enrollment patterns. Defaults to current timestamp at insertion.';
+
+COMMENT ON COLUMN go_student_course_term.grade IS 'Numeric course grade awarded to student upon completion. Decimal format (0.0-4.0 scale typical for GPA systems). NULL if grade not yet recorded or course in progress. Used for GPA calculation and academic standing assessments.';
+
+COMMENT ON COLUMN go_student_course_term.status IS 'Outcome status of the enrollment: "completed" (student passed the course) or "failed" (student did not pass). Enum-like field with constraint validation. Determines whether credits count toward graduation requirements.';
+
+COMMENT ON COLUMN go_student_course_term.subject_credits IS 'Credit hours awarded for this subject upon passing. Denormalized from go_subject for transcript processing efficiency. Example: 3, 4. Used in credit accumulation and GPA calculations (grade × credits).';
+
+COMMENT ON COLUMN go_student_course_term.created_at IS 'Audit timestamp recording when this enrollment record was created in the system.';
+
+COMMENT ON COLUMN go_student_course_term.updated_at IS 'Audit timestamp recording the last modification time of this enrollment. Updated whenever grade, status, or other enrollment details are changed (e.g., grade appeals, status corrections).';
 -- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin

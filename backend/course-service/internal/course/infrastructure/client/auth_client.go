@@ -22,7 +22,7 @@ func NewAuthClient(authServiceURL string) (*AuthClient, error) {
 	}
 
 	client := auth.NewAuthServiceClient(conn)
-	
+
 	return &AuthClient{
 		conn:   conn,
 		client: client,

@@ -208,7 +208,7 @@ func (cr *classRepository) GetClassesWithSchedulesByCourse(ctx context.Context, 
 				PeriodEnd:    row.PeriodEnd.Int16,
 				RoomID:       row.ScheduleRoomID.Int32,
 				Campus:       row.Campus.String,
-				Weeks: 		row.Weeks.String,
+				Weeks:        row.Weeks.String,
 				WeeksMask:    row.WeeksMask.Int64, // Direct bitmask passthrough
 				RoomName:     row.RoomName.String,
 				RoomBuilding: row.RoomBuilding.String,
@@ -307,15 +307,14 @@ func (cr *classRepository) GetClassFact(ctx context.Context, classID int32) (*en
 	}
 
 	return &entity.ClassFact{
-		ClassID:         result.ClassID,
-		TheoryCapacity:  result.TheoryCapacity,
+		ClassID:          result.ClassID,
+		TheoryCapacity:   result.TheoryCapacity,
 		PracticeCapacity: result.PracticeCapacity,
-		SubjectID:       result.SubjectID,
-		SubjectCredits:  result.SubjectCredit,
-		SubjectLevel:    result.SubjectLevel,
+		SubjectID:        result.SubjectID,
+		SubjectCredits:   result.SubjectCredit,
+		SubjectLevel:     result.SubjectLevel,
 	}, nil
 }
-
 
 // GetClassWithDetails implements repository.ClassRepository.
 func (cr *classRepository) GetClassWithDetails(ctx context.Context, classID int32) (*entity.ClassDetails, error) {

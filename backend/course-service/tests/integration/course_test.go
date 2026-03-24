@@ -120,8 +120,8 @@ func TestAPI_CreateCourse_Success(t *testing.T) {
 	defer dbConn.Close()
 
 	payload := dto.CreateCourseReq{
-		SubjectID:     "MT1005",
-		SemesterID:    1,
+		SubjectID:  "MT1005",
+		SemesterID: 1,
 	}
 
 	code, respBody := doJSONRequest(t, r, "POST", "/v1/api/course/create", payload)
@@ -143,9 +143,9 @@ func TestAPI_UpdateCourse_Success(t *testing.T) {
 	defer dbConn.Close()
 
 	payload := dto.UpdateCourseReq{
-		CourseID:      1,
-		SubjectID:     "MT1003",
-		SemesterID:    1,
+		CourseID:   1,
+		SubjectID:  "MT1003",
+		SemesterID: 1,
 	}
 
 	code, respBody := doJSONRequest(t, r, "POST", "/v1/api/course/update", payload)

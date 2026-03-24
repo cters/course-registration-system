@@ -10,6 +10,16 @@ CREATE TABLE
         action VARCHAR(200) NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+COMMENT ON TABLE go_registration_logs IS 'Represents the event/audit log for registration transactions at HCMUT. Each row records an action performed on a student''s registration (enrollment, cancellation, drop, etc.), enabling historical tracking of registration lifecycle events and system auditing. Used for compliance, troubleshooting, and understanding registration change history.';
+
+COMMENT ON COLUMN go_registration_logs.log_id IS 'Unique surrogate identifier for this log entry. Auto-generated primary key. Each registration action receives a distinct log record with sequential ID.';
+
+COMMENT ON COLUMN go_registration_logs.registration_id IS 'References the registration transaction this log entry documents. Foreign key to go_registration.registration_id (non-enforced for historical data integrity). Links the action to the specific student enrollment record.';
+
+COMMENT ON COLUMN go_registration_logs.action IS 'Text description of the action performed on the registration. Examples: "student enrolled", "student dropped course", "registration canceled", "grade submitted", "course substitution approved", "seat reservation made". Captures the human-readable event that occurred.';
+
+COMMENT ON COLUMN go_registration_logs.created_at IS 'Audit timestamp recording when this action occurred. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at log creation. Enables chronological tracking of registration event sequence.';
 -- +goose StatementEnd
 
 -- +goose Down

@@ -28,5 +28,5 @@ func main() {
 	r, port := initialize.Run()
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-	r.Run(":" + port) 
+	r.Run(":" + port)
 }

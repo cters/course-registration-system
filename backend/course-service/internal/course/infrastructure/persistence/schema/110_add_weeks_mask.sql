@@ -111,8 +111,7 @@ WHERE weeks_mask != 0;
 -- +goose StatementBegin
 
 -- Step 5: Add a comment documenting the column
-COMMENT ON COLUMN go_schedule.weeks_mask IS 
-'Bitmask encoding of weeks. Bit (week-1) = 1 if schedule occurs in that week. E.g., week 35 → bit 34 set.';
+COMMENT ON COLUMN go_schedule.weeks_mask IS 'Optimized bitmask representation encoding which academic weeks this schedule occurs in. Each bit position represents a week: bit (week_number - 1) is set to 1 if class meets in that week. Example: weeks "35|36|37" encodes as bitmask with bits 34, 35, 36 set. Supports weeks 1-64 (covers all realistic academic calendars). Enables O(1) bitwise operations for schedule conflict detection and week overlap queries, avoiding expensive text parsing. Derived from and synchronized with the TEXT-based weeks column.';
 
 -- +goose StatementEnd
 

@@ -22,7 +22,7 @@ func NewRegistrationClient(registrationServiceURL string) (*RegistrationClient, 
 	}
 
 	client := registration.NewRegistrationServiceClient(conn)
-	
+
 	return &RegistrationClient{
 		conn:   conn,
 		client: client,
@@ -32,24 +32,24 @@ func NewRegistrationClient(registrationServiceURL string) (*RegistrationClient, 
 func (rc *RegistrationClient) GetClassIDsByPeriodID(ctx context.Context, req *registration.GetClassIDsByPeriodIDRequest) (*registration.GetClassIDsByPeriodIDResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	
+
 	resp, err := rc.client.GetClassIDsByPeriodID(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get class IDs by period ID: %w", err)
 	}
-	
+
 	return resp, nil
 }
 
 func (rc *RegistrationClient) GetClassEnrollmentCounts(ctx context.Context, req *registration.GetClassEnrollmentCountsRequest) (*registration.GetClassEnrollmentCountsResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	
+
 	resp, err := rc.client.GetClassEnrollmentCounts(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get class enrollment counts: %w", err)
 	}
-	
+
 	return resp, nil
 }
 

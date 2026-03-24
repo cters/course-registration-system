@@ -1,5 +1,5 @@
 # STEP 1: Build the Go app
-FROM golang:1.24 AS builder
+FROM golang:1.25 AS builder
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y protobuf-compiler
