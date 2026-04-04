@@ -1,6 +1,6 @@
 module gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service
 
-go 1.25.0
+go 1.25.3
 
 require (
 	github.com/golang-jwt/jwt/v4 v4.5.2

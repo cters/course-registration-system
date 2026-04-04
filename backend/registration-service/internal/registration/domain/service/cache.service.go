@@ -13,13 +13,7 @@ var ErrSlotsFull = errors.New("no available slots")
 
 // CacheService handles caching for frequently accessed data
 type CacheService interface {
-	GetStudentEnrollmentFacts(ctx context.Context, studentID string) (*entity.CacheableStudentEnrollmentFacts, error)
-
-	GetSubjectRuleFact(ctx context.Context, subjectID string) (*entity.CacheableSubjectPrereqMask, error)
-
 	BatchGetSubjectRuleFacts(ctx context.Context, subjectIDs []string) (map[string]*entity.CacheableSubjectPrereqMask, error)
-
-	GetStudentPassedMask(ctx context.Context, studentID string) (*entity.CacheableStudentPassedMask, error)
 
 	GetStudentEnrollmentFacts(ctx context.Context, studentID string) (*entity.CacheableStudentEnrollmentFacts, error)
 
