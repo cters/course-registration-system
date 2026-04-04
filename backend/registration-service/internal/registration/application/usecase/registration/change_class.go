@@ -247,7 +247,7 @@ func (c *ChangeClassUsecase) Execute(ctx context.Context, classID int32, student
 		Action:         fmt.Sprintf("ChangeClass %s: %d -> %d (subject: %s)", studentID, classID, changeReq.NewClassID, reg.SubjectID),
 	}:
 	default:
-		c.logger.Warn("Log channel full, dropping change class log",
+		c.logger.Debug("Log channel full, dropping change class log",
 			zap.Int32("registration_id", reg.RegistrationID),
 		)
 	}

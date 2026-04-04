@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
@@ -36,16 +38,16 @@ const (
 )
 
 type cacheService struct {
-	redisClient  *redis.Client
-	courseClient course.CourseServiceClient
-	periodRepo   repository.RegistrationPeriodRepository
-	semesterRepo repository.SemesterRepository
-	regisRepo    repository.RegistrationRepository // Added for slot reservation fallback
-	logger       *zap.Logger
+	redisClient     *redis.Client
+	courseClient    course.CourseServiceClient
+	periodRepo      repository.RegistrationPeriodRepository
+	semesterRepo    repository.SemesterRepository
+	regisRepo       repository.RegistrationRepository // Added for slot reservation fallback
+	logger          *zap.Logger
 	slotLoadGroup   singleflight.Group // deduplicate cold-cache DB loads per classID
 	classFactGroup  singleflight.Group // deduplicate external gRPC calls per classID
 	periodInfoGroup singleflight.Group // deduplicate DB loads per periodID
-	periodL1     *periodL1Cache      // L1 in-memory cache for period info (capacity 3)
+	periodL1        *periodL1Cache     // L1 in-memory cache for period info (capacity 3)
 }
 
 // NewCacheService creates a new cache service
@@ -158,7 +160,7 @@ func (cs *cacheService) ReleaseSlot(ctx context.Context, classID int32) error {
 	// Simply increment. If key doesn't exist, it's fine (will be reloaded next time)
 	// But if we increment a non-existent key, Redis creates it with value 1.
 	// We should only increment if it exists.
-	
+
 	script := redis.NewScript(`
 		if redis.call("EXISTS", KEYS[1]) == 1 then
 			return redis.call("INCR", KEYS[1])
@@ -166,7 +168,7 @@ func (cs *cacheService) ReleaseSlot(ctx context.Context, classID int32) error {
 			return 0
 		end
 	`)
-	
+
 	_, err := script.Run(ctx, cs.redisClient, []string{key}).Result()
 	return err
 }
@@ -234,7 +236,7 @@ func (cs *cacheService) GetClassFact(ctx context.Context, classID int32) (*cours
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return v.(*course.GetClassFactResponse), nil
 }
 
@@ -406,9 +408,10 @@ func (cs *cacheService) GetRegistrationPeriodById(ctx context.Context, periodID 
 }
 
 // GetPeriodInfo retrieves period info using a two-level cache:
-//   L1 – in-memory LRU (capacity 3, zero-latency)
-//   L2 – Redis (distributed, TTL-based)
-//   L3 – PostgreSQL (source of truth)
+//
+//	L1 – in-memory LRU (capacity 3, zero-latency)
+//	L2 – Redis (distributed, TTL-based)
+//	L3 – PostgreSQL (source of truth)
 func (cs *cacheService) GetPeriodInfo(ctx context.Context, periodID int32) (*entity.RegistrationPeriods, error) {
 	// ── L1: in-memory lookup (fastest) ──────────────────────────────────
 	if p, ok := cs.periodL1.Get(periodID); ok {
@@ -875,25 +878,51 @@ func (cs *cacheService) InvalidateRegistrationPeriodsBySemester(ctx context.Cont
 		return nil
 	}
 
+	const unlinkBatchSize = 1000
+
 	// Build pattern: reg_periods:sem_{id}:*
 	pattern := fmt.Sprintf("%s:sem_%d:*", registrationPeriodsFilteredKeyPrefix, semesterID)
 
-	// Use SCAN to find matching keys and delete them
+	// Use SCAN to find matching keys and unlink them in batches
 	iter := cs.redisClient.Scan(ctx, 0, pattern, 0).Iterator()
-	var deletedCount int64 = 0
+	var deletedCount int64
+	var unlinkErrors int
+	var firstUnlinkErr error
+	keysBatch := make([]string, 0, unlinkBatchSize)
 
-	for iter.Next(ctx) {
-		key := iter.Val()
-		if err := cs.redisClient.Del(ctx, key).Err(); err != nil {
+	flushBatch := func() {
+		if len(keysBatch) == 0 {
+			return
+		}
+
+		removed, err := cs.redisClient.Unlink(ctx, keysBatch...).Result()
+		if err != nil {
+			unlinkErrors++
+			if firstUnlinkErr == nil {
+				firstUnlinkErr = err
+			}
 			cs.logger.Warn(
-				"Failed to delete cache key",
-				zap.String("key", key),
+				"Failed to unlink cache key batch",
+				zap.Int32("semester_id", semesterID),
+				zap.Int("batch_size", len(keysBatch)),
 				zap.Error(err),
 			)
 		} else {
-			deletedCount++
+			deletedCount += removed
+		}
+
+		keysBatch = keysBatch[:0]
+	}
+
+	for iter.Next(ctx) {
+		keysBatch = append(keysBatch, iter.Val())
+		if len(keysBatch) >= unlinkBatchSize {
+			flushBatch()
 		}
 	}
+
+	// Flush remaining keys (including odd/final remainder smaller than batch size).
+	flushBatch()
 
 	if err := iter.Err(); err != nil {
 		cs.logger.Warn(
@@ -904,11 +933,15 @@ func (cs *cacheService) InvalidateRegistrationPeriodsBySemester(ctx context.Cont
 		return response.NewInternalServerError(fmt.Errorf("failed to invalidate cache pattern: %w", err))
 	}
 
+	if unlinkErrors > 0 {
+		return response.NewInternalServerError(fmt.Errorf("failed to unlink one or more cache key batches: %w", firstUnlinkErr))
+	}
+
 	if deletedCount > 0 {
 		cs.logger.Info(
 			"Invalidated registration periods cache",
 			zap.Int32("semester_id", semesterID),
-			zap.Int64("deleted_keys", deletedCount),
+			zap.Int64("unlinked_keys", deletedCount),
 		)
 	}
 
@@ -1016,50 +1049,259 @@ func (cs *cacheService) GetStudentEnrollmentFacts(ctx context.Context, studentID
 	if cs.redisClient == nil {
 		return nil, nil
 	}
-	cacheKey := fmt.Sprintf("student:facts:%s", studentID)
-	cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
-	if err != nil {
-		return nil, nil
-	}
-	var fact entity.CacheableStudentEnrollmentFacts
-	if err := jsonAPI.Unmarshal([]byte(cachedData), &fact); err != nil {
-		return nil, nil
-	}
-	return &fact, nil
-}
 
+	// Support both legacy key and auth-service warmup key.
+	cacheKeys := []string{
+		fmt.Sprintf("student:facts:%s", studentID),
+		fmt.Sprintf("auth:student:facts:%s", studentID),
+	}
+
+	cachedValues, err := cs.redisClient.MGet(ctx, cacheKeys...).Result()
+	if err != nil {
+		for _, cacheKey := range cacheKeys {
+			cs.logger.Warn("GetStudentEnrollmentFacts redis get failed",
+				zap.String("student_id", studentID),
+				zap.String("cache_key", cacheKey),
+				zap.Error(err),
+			)
+		}
+		return nil, nil
+	}
+
+	for i, cacheKey := range cacheKeys {
+		if i >= len(cachedValues) || cachedValues[i] == nil {
+			continue
+		}
+
+		var raw string
+		switch v := cachedValues[i].(type) {
+		case string:
+			raw = v
+		case []byte:
+			raw = string(v)
+		default:
+			cs.logger.Warn("GetStudentEnrollmentFacts unmarshal failed",
+				zap.String("student_id", studentID),
+				zap.String("cache_key", cacheKey),
+				zap.Error(fmt.Errorf("unexpected Redis value type %T", cachedValues[i])),
+			)
+			continue
+		}
+
+		var fact entity.CacheableStudentEnrollmentFacts
+		if err := jsonAPI.Unmarshal([]byte(raw), &fact); err != nil {
+			cs.logger.Warn("GetStudentEnrollmentFacts unmarshal failed",
+				zap.String("student_id", studentID),
+				zap.String("cache_key", cacheKey),
+				zap.Error(err),
+			)
+			continue
+		}
+
+		return &fact, nil
+	}
+
+	return nil, nil
+}
 
 func (cs *cacheService) GetSubjectRuleFact(ctx context.Context, subjectID string) (*entity.CacheableSubjectPrereqMask, error) {
-if cs.redisClient == nil {
-return nil, nil // Redis unavailable
-}
-cacheKey := fmt.Sprintf("subject:prereq:%s", subjectID)
-cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
-if err != nil {
-return nil, err // Cache miss or error
+	facts, err := cs.BatchGetSubjectRuleFacts(ctx, []string{subjectID})
+	if fact := facts[subjectID]; fact != nil {
+		return fact, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
-var fact entity.CacheableSubjectPrereqMask
-if err := jsonAPI.Unmarshal([]byte(cachedData), &fact); err != nil {
-return nil, err
-}
-return &fact, nil
+func (cs *cacheService) BatchGetSubjectRuleFacts(ctx context.Context, subjectIDs []string) (map[string]*entity.CacheableSubjectPrereqMask, error) {
+	factsBySubject := make(map[string]*entity.CacheableSubjectPrereqMask, len(subjectIDs))
+	if len(subjectIDs) == 0 {
+		return factsBySubject, nil
+	}
+
+	uniqueSubjectIDs := make([]string, 0, len(subjectIDs))
+	seen := make(map[string]struct{}, len(subjectIDs))
+	for _, rawID := range subjectIDs {
+		subjectID := strings.TrimSpace(rawID)
+		if subjectID == "" {
+			continue
+		}
+		if _, ok := seen[subjectID]; ok {
+			continue
+		}
+		seen[subjectID] = struct{}{}
+		uniqueSubjectIDs = append(uniqueSubjectIDs, subjectID)
+	}
+	if len(uniqueSubjectIDs) == 0 {
+		return factsBySubject, nil
+	}
+
+	misses := make([]string, 0, len(uniqueSubjectIDs))
+
+	if cs.redisClient != nil {
+		cacheKeys := make([]string, 0, len(uniqueSubjectIDs))
+		for _, subjectID := range uniqueSubjectIDs {
+			cacheKeys = append(cacheKeys, fmt.Sprintf("subject:prereq:%s", subjectID))
+		}
+
+		cachedValues, err := cs.redisClient.MGet(ctx, cacheKeys...).Result()
+		if err != nil {
+			cs.logger.Warn("BatchGetSubjectRuleFacts redis MGET failed, fallback to gRPC",
+				zap.Int("subject_count", len(uniqueSubjectIDs)),
+				zap.Error(err),
+			)
+			misses = append(misses, uniqueSubjectIDs...)
+		} else {
+			for i, subjectID := range uniqueSubjectIDs {
+				if i >= len(cachedValues) || cachedValues[i] == nil {
+					misses = append(misses, subjectID)
+					continue
+				}
+
+				raw, ok := cachedValues[i].(string)
+				if !ok {
+					if b, isBytes := cachedValues[i].([]byte); isBytes {
+						raw = string(b)
+					} else {
+						cs.logger.Warn("BatchGetSubjectRuleFacts unexpected Redis value type",
+							zap.String("subject_id", subjectID),
+						)
+						misses = append(misses, subjectID)
+						continue
+					}
+				}
+
+				var fact entity.CacheableSubjectPrereqMask
+				if unmarshalErr := jsonAPI.Unmarshal([]byte(raw), &fact); unmarshalErr != nil {
+					cs.logger.Warn("BatchGetSubjectRuleFacts unmarshal failed, fallback to gRPC",
+						zap.String("subject_id", subjectID),
+						zap.Error(unmarshalErr),
+					)
+					misses = append(misses, subjectID)
+					continue
+				}
+
+				factsBySubject[subjectID] = &fact
+			}
+		}
+	} else {
+		misses = append(misses, uniqueSubjectIDs...)
+	}
+
+	if len(misses) == 0 {
+		return factsBySubject, nil
+	}
+
+	fetchedForWriteBack := make(map[string]*entity.CacheableSubjectPrereqMask, len(misses))
+	failureCount := 0
+
+	for _, subjectID := range misses {
+		resp, err := cs.courseClient.GetSubjectPrerequisiteMask(ctx, &course.GetSubjectPrerequisiteMaskRequest{
+			SubjectId: subjectID,
+		})
+		if err != nil {
+			failureCount++
+			cs.logger.Warn("BatchGetSubjectRuleFacts gRPC fetch failed",
+				zap.String("subject_id", subjectID),
+				zap.Error(err),
+			)
+			continue
+		}
+
+		fact := &entity.CacheableSubjectPrereqMask{
+			SubjectID:       resp.SubjectId,
+			BitmaskIndex:    int16(resp.SubjectBitmaskIndex),
+			RequiredMask:    resp.RequiredMask,
+			ParallelMask:    resp.ParallelMask,
+			RecommendedMask: resp.RecommendedMask,
+		}
+
+		factsBySubject[subjectID] = fact
+		fetchedForWriteBack[subjectID] = fact
+	}
+
+	if cs.redisClient != nil && len(fetchedForWriteBack) > 0 {
+		pipe := cs.redisClient.Pipeline()
+		queuedWrite := 0
+		for subjectID, fact := range fetchedForWriteBack {
+			data, marshalErr := jsonAPI.Marshal(fact)
+			if marshalErr != nil {
+				cs.logger.Warn("BatchGetSubjectRuleFacts marshal failed, skip cache write-back",
+					zap.String("subject_id", subjectID),
+					zap.Error(marshalErr),
+				)
+				continue
+			}
+			pipe.Set(ctx, fmt.Sprintf("subject:prereq:%s", subjectID), data, 24*time.Hour)
+			queuedWrite++
+		}
+
+		if queuedWrite > 0 {
+			if _, err := pipe.Exec(ctx); err != nil {
+				cs.logger.Warn("BatchGetSubjectRuleFacts pipeline write-back failed",
+					zap.Int("subject_count", queuedWrite),
+					zap.Error(err),
+				)
+			}
+		}
+	}
+
+	if failureCount > 0 {
+		return factsBySubject, fmt.Errorf("batch get subject rule facts: failed %d/%d misses", failureCount, len(misses))
+	}
+
+	return factsBySubject, nil
 }
 
 func (cs *cacheService) GetStudentPassedMask(ctx context.Context, studentID string) (*entity.CacheableStudentPassedMask, error) {
-if cs.redisClient == nil {
-return nil, nil
-}
-cacheKey := fmt.Sprintf("student:passed:%s", studentID)
-cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
-if err != nil {
-return nil, err // Cache miss or error
-}
+	cacheKey := fmt.Sprintf("student:passed:%s", studentID)
 
-var fact entity.CacheableStudentPassedMask
-if err := jsonAPI.Unmarshal([]byte(cachedData), &fact); err != nil {
-return nil, err
-}
-return &fact, nil
-}
+	// Try Redis first
+	if cs.redisClient != nil {
+		cachedData, err := cs.redisClient.Get(ctx, cacheKey).Result()
+		if err == nil {
+			var fact entity.CacheableStudentPassedMask
+			if err := jsonAPI.Unmarshal([]byte(cachedData), &fact); err == nil {
+				return &fact, nil
+			}
+			cs.logger.Warn("GetStudentPassedMask unmarshal failed, fallback to gRPC",
+				zap.String("student_id", studentID),
+			)
+		} else if err != redis.Nil {
+			cs.logger.Warn("GetStudentPassedMask redis get failed, fallback to gRPC",
+				zap.String("student_id", studentID),
+				zap.Error(err),
+			)
+		}
+	}
 
+	// Cache miss -> fallback to Course gRPC
+	resp, err := cs.courseClient.GetStudentPassedSubjectsMask(ctx, &course.GetStudentPassedSubjectsMaskRequest{
+		StudentId: studentID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get student passed mask from course service: %w", err)
+	}
+
+	fact := &entity.CacheableStudentPassedMask{
+		StudentID:          studentID,
+		PassedSubjectsMask: resp.PassedSubjectsMask,
+		PassedSubjectIDs:   resp.PassedSubjectIds,
+		TotalCreditsEarned: resp.TotalCreditsEarned,
+	}
+
+	// Best-effort write-back
+	if cs.redisClient != nil {
+		go func(f *entity.CacheableStudentPassedMask) {
+			data, marshalErr := jsonAPI.Marshal(f)
+			if marshalErr != nil {
+				return
+			}
+			_ = cs.redisClient.Set(context.Background(), cacheKey, data, 5*time.Minute).Err()
+		}(fact)
+	}
+
+	return fact, nil
+}

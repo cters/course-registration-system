@@ -12,10 +12,7 @@ CREATE TABLE IF NOT EXISTS go_student_semester_credit (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
-    PRIMARY KEY (student_id, semester_id),
-    
-    CONSTRAINT ck_student_semester_credits_within_limit 
-        CHECK (total_credits <= max_credits)
+    PRIMARY KEY (student_id, semester_id)
 );
 
 -- Index: Hỗ trợ queries lấy sinh viên vượt quota
