@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	_ "github.com/lib/pq"
+	_ "github.com/jackc/pgx/v5/stdlib" // PostgreSQL driver
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/course-service/pkg"
 	"go.uber.org/zap"
 )
@@ -13,19 +13,23 @@ import (
 // initConnection tạo kết nối đơn lẻ
 func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.DB, error) {
 	var host string
+	var port string
 	if isWrite {
 		host = cfg.WriteDBHost
+		port = cfg.WriteDBPort
 	} else {
 		host = cfg.ReadDBHost
+		port = cfg.ReadDBPort
 		if host == "" {
 			host = cfg.WriteDBHost
+			port = cfg.WriteDBPort
 		}
 	}
 
-	dsn := fmt.Sprintf("postgres://%s:%s@%s:%v/%s?sslmode=%s",
-		cfg.WriteDBUser, cfg.WriteDBPass, host, cfg.WriteDBPort, cfg.WriteDBName, cfg.WriteDBSSL)
+	dsn := fmt.Sprintf("postgres://%s:%s@%s:%v/%s?sslmode=%s&default_query_exec_mode=simple_protocol",
+		cfg.WriteDBUser, cfg.WriteDBPass, host, port, cfg.WriteDBName, cfg.WriteDBSSL)
 
-	db, err := sql.Open("postgres", dsn)
+	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database connection: %w", err)
 	}

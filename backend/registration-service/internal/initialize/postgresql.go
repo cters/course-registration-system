@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	_ "github.com/lib/pq"
+	_ "github.com/jackc/pgx/v5/stdlib" // PostgreSQL driver
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"go.uber.org/zap"
 )
@@ -13,57 +13,70 @@ import (
 // initConnection creates a single database connection with specified settings
 func initConnection(cfg setting.Config, isWrite bool, logger *zap.Logger) (*sql.DB, error) {
 	var host string
-	var maxIdle, maxOpen int
-
+	var port string
 	if isWrite {
 		host = cfg.WriteDBHost
-		maxIdle = cfg.DBWriteMaxIdleConns
-		if maxIdle == 0 {
-			maxIdle = 20 // Increased from 10
-		}
-		maxOpen = cfg.DBWriteMaxOpenConns
-		if maxOpen == 0 {
-			maxOpen = 100 // Increased from 50
-		}
+		port = cfg.WriteDBPort
 	} else {
 		host = cfg.ReadDBHost
+		port = cfg.ReadDBPort
 		if host == "" {
-			// Fallback to write host if read host not configured
 			host = cfg.WriteDBHost
-		}
-		maxIdle = cfg.DBReadMaxIdleConns
-		if maxIdle == 0 {
-			maxIdle = 20 // Increased from 10
-		}
-		maxOpen = cfg.DBReadMaxOpenConns
-		if maxOpen == 0 {
-			maxOpen = 200 // Increased from 100
+			port = cfg.WriteDBPort
 		}
 	}
 
-	dsn := fmt.Sprintf("postgres://%s:%s@%s:%v/%s?sslmode=%s",
-		cfg.WriteDBUser, cfg.WriteDBPass, host, cfg.WriteDBPort, cfg.WriteDBName, cfg.WriteDBSSL)
+	dsn := fmt.Sprintf("postgres://%s:%s@%s:%v/%s?sslmode=%s&default_query_exec_mode=simple_protocol",
+		cfg.WriteDBUser, cfg.WriteDBPass, host, port, cfg.WriteDBName, cfg.WriteDBSSL)
 
-	db, err := sql.Open("postgres", dsn)
+	db, err := sql.Open("pgx", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect database: %w", err)
+		return nil, fmt.Errorf("failed to open database connection: %w", err)
 	}
 
 	if err = db.Ping(); err != nil {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	// Configure connection pool
-	db.SetMaxIdleConns(maxOpen) // Match MaxOpenConns to keep all connections alive
-	db.SetMaxOpenConns(maxOpen)
-	db.SetConnMaxLifetime(30*time.Minute)
-	db.SetConnMaxIdleTime(0) // Never close idle connections (pool manages lifecycle via MaxLifetime)
-
+	// Cấu hình connection pool dựa trên loại connection
+	maxOpen := 50
+	maxIdle := 10
 	if isWrite {
-		logger.Info("Write database connection established successfully.")
+		if cfg.DBWriteMaxOpenConns > 0 {
+			maxOpen = cfg.DBWriteMaxOpenConns
+		}
+		if cfg.DBWriteMaxIdleConns >= 0 {
+			maxIdle = cfg.DBWriteMaxIdleConns
+		}
 	} else {
-		logger.Info("Read database connection established successfully.")
+		maxOpen = 30
+		maxIdle = 10
+		if cfg.DBReadMaxOpenConns > 0 {
+			maxOpen = cfg.DBReadMaxOpenConns
+		}
+		if cfg.DBReadMaxIdleConns >= 0 {
+			maxIdle = cfg.DBReadMaxIdleConns
+		}
 	}
+
+	if maxIdle > maxOpen {
+		maxIdle = maxOpen
+	}
+
+	db.SetMaxOpenConns(maxOpen)
+	db.SetMaxIdleConns(maxIdle)
+	db.SetConnMaxLifetime(15 * time.Minute)
+	db.SetConnMaxIdleTime(5 * time.Minute)
+
+	connectionType := "read"
+	if isWrite {
+		connectionType = "write"
+	}
+	logger.Debug(fmt.Sprintf("%s database connection established", connectionType),
+		zap.String("host", host),
+		zap.Int("max_open_conns", maxOpen),
+		zap.Int("max_idle_conns", maxIdle),
+	)
 
 	return db, nil
 }

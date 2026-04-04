@@ -117,19 +117,81 @@ func (b *EnrollmentSnapshotBuilder) Build(ctx context.Context, req *dto.Register
 
 		// 4. In-Memory Calculation of Registering Subjects Mask based on existingRegs
 		var registeringMask []uint64
-		for _, reg := range existingRegs {
-			if reg.SubjectID != "" {
-				// O(1) Redis read to find out the bitmask position of existing course
-				if sf, _ := b.cacheService.GetSubjectRuleFact(ctx, reg.SubjectID); sf != nil {
-					idx := int(sf.BitmaskIndex)
-					word := idx >> 6
-					if word >= len(registeringMask) {
-						grown := make([]uint64, word+1)
-						copy(grown, registeringMask)
-						registeringMask = grown
-					}
-					registeringMask[word] |= 1 << uint(idx&63)
+		if len(existingClassIDs) > 0 {
+			uniqueClassIDs := make([]int32, 0, len(existingClassIDs))
+			seenClassID := make(map[int32]struct{}, len(existingClassIDs))
+			for _, classID := range existingClassIDs {
+				if _, seen := seenClassID[classID]; seen {
+					continue
 				}
+				seenClassID[classID] = struct{}{}
+				uniqueClassIDs = append(uniqueClassIDs, classID)
+			}
+
+			maskResp, maskErr := b.courseClient.GetSubjectsMaskByClassIDs(ctx, &course.GetSubjectsMaskByClassIDsRequest{
+				ClassIds: uniqueClassIDs,
+			})
+			if maskErr == nil && maskResp != nil {
+				registeringMask = maskResp.SubjectsMask
+				b.logger.Debug("Phase 1b-Course SUCCESS: Built registering mask via batch class IDs",
+					zap.Int("class_count", len(uniqueClassIDs)),
+					zap.Int("mask_words", len(registeringMask)),
+				)
+			} else {
+				b.logger.Warn("Phase 1b-Course BATCH FAILED: fallback to per-subject cache lookup",
+					zap.Int("class_count", len(uniqueClassIDs)),
+					zap.Error(maskErr),
+				)
+			}
+		}
+
+		// Fallback path: use cached subject facts (deduplicated by subjectID)
+		if len(registeringMask) == 0 && len(existingRegs) > 0 {
+			uniqueSubjectIDs := make([]string, 0, len(existingRegs))
+			seenSubjectID := make(map[string]struct{}, len(existingRegs))
+			for _, reg := range existingRegs {
+				subjectID := reg.SubjectID
+				if subjectID == "" {
+					continue
+				}
+				if _, seen := seenSubjectID[subjectID]; seen {
+					continue
+				}
+				seenSubjectID[subjectID] = struct{}{}
+				uniqueSubjectIDs = append(uniqueSubjectIDs, subjectID)
+			}
+
+			subjectFactByID, batchErr := b.cacheService.BatchGetSubjectRuleFacts(ctx, uniqueSubjectIDs)
+			if batchErr != nil {
+				b.logger.Warn("Phase 1b-Course FALLBACK PARTIAL: batch subject fact fetch has misses",
+					zap.Int("subject_count", len(uniqueSubjectIDs)),
+					zap.Error(batchErr),
+				)
+			}
+
+			for _, subjectID := range uniqueSubjectIDs {
+				sf := subjectFactByID[subjectID]
+				if sf == nil {
+					continue
+				}
+
+				idx := int(sf.BitmaskIndex)
+				// Validate bitmask index is non-negative before using it
+				if idx < 0 {
+					b.logger.Warn("Invalid negative bitmask index, skipping subject",
+						zap.String("subject_id", subjectID),
+						zap.Int("bitmask_index", idx),
+					)
+					continue
+				}
+
+				word := idx >> 6
+				if word >= len(registeringMask) {
+					grown := make([]uint64, word+1)
+					copy(grown, registeringMask)
+					registeringMask = grown
+				}
+				registeringMask[word] |= 1 << uint(idx&63)
 			}
 		}
 

@@ -36,6 +36,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/infrastructure/provider"
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/course"
+	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
 )
 
@@ -161,6 +162,15 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 	closePeriodUsecase := perioduc.NewCloseRegistrationPeriodUsecase(periodRepo, cacheService, logger)
 
 	eventBus := regevent.NewEventBus()
+	handlerConfig := setting.Config{
+		EnrollQueueSize:            20000,
+		EnrollWorkerCount:          80,
+		EnrollOverflowSlots:        24,
+		EnrollQueueWait:            800 * time.Millisecond,
+		EnrollWorkerTotalTimeout:   60 * time.Second,
+		EnrollLockReleaseTimeout:   2 * time.Second,
+		EnrollSetCacheWriteTimeout: 2 * time.Second,
+	}
 
 	cookieMgr := auth.NewCookieManager(15 * time.Minute)
 	tokenManager := auth.NewTokenManager(&auth.JWTCfg{SecretKey: "test-secret", TokenExpiration: 15 * time.Minute})
@@ -189,6 +199,7 @@ func newRouter(t *testing.T) (*gin.Engine, *sql.DB) {
 		redisClient,
 		cacheService,
 		logger,
+		handlerConfig,
 	)
 
 	httphandler.RegisterSemesterRoutes(v1, semesterHandler)
@@ -251,7 +262,7 @@ func resetDB(t *testing.T) {
 		t.Logf("Goose down-to 0 output: %s", string(output))
 		require.NoError(t, err, "goose down-to 0 failed: %s", string(output))
 	}
-	
+
 	cmd = exec.Command("goose", "-dir", "../../internal/registration/infrastructure/persistence/schema", "postgres", dsn, "up")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Logf("Goose up output: %s", string(output))

@@ -12,25 +12,39 @@ import (
 type logWorker struct {
 	logChan chan *entity.RegistrationLog
 	logRepo repository.LogRepository
-    logger  *zap.Logger
+	logger  *zap.Logger
 }
 
 func NewLogWorker(repo repository.LogRepository, logger *zap.Logger, bufferSize int) *logWorker {
-    return &logWorker{
-        logChan: make(chan *entity.RegistrationLog, bufferSize),
-        logRepo: repo,
-        logger:  logger,
-    }
+	return &logWorker{
+		logChan: make(chan *entity.RegistrationLog, bufferSize),
+		logRepo: repo,
+		logger:  logger,
+	}
+}
+
+// NewLogWorkerWithChannel reuses an externally managed channel so producers and
+// consumer are guaranteed to communicate over the same queue.
+func NewLogWorkerWithChannel(logChan chan *entity.RegistrationLog, repo repository.LogRepository, logger *zap.Logger) *logWorker {
+	if logChan == nil {
+		logChan = make(chan *entity.RegistrationLog, 10000)
+	}
+
+	return &logWorker{
+		logChan: logChan,
+		logRepo: repo,
+		logger:  logger,
+	}
 }
 
 func (w *logWorker) PublishLog(ctx context.Context, log *entity.RegistrationLog) error {
-    select {
-    case w.logChan <- log:
-        return nil
-    default:
-        w.logger.Warn("Log channel full, dropping log", zap.Int32("reg_id", log.RegistrationID))
-        return nil
-    }
+	select {
+	case w.logChan <- log:
+		return nil
+	default:
+		w.logger.Debug("Log channel full, dropping log", zap.Int32("reg_id", log.RegistrationID))
+		return nil
+	}
 }
 
 func (lw *logWorker) Start(ctx context.Context) {

@@ -97,7 +97,7 @@ func (w *WithdrawUsecase) Execute(ctx context.Context, classID int32, studentID 
 		Action:         fmt.Sprintf("Withdraw %s - Class %d", studentID, classID),
 	}:
 	default:
-		w.logger.Warn("Log channel full, dropping withdraw log", zap.Int32("registration_id", reg.RegistrationID))
+		w.logger.Debug("Log channel full, dropping withdraw log", zap.Int32("registration_id", reg.RegistrationID))
 	}
 	return nil
 }

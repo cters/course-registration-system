@@ -119,3 +119,24 @@ services:
         condition: service_healthy
     networks:
       - local-networks
+
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: pgbouncer
+    ports:
+      - "6432:6432"
+    volumes:
+      # Mount 2 file cấu hình vào container
+      - ./pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    networks:
+      - local-networks
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      postgres-course:
+        condition: service_healthy
+      postgres-registration:
+        condition: service_healthy
+      postgres-decision:
+        condition: service_healthy

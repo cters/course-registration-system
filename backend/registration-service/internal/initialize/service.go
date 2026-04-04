@@ -50,15 +50,15 @@ func InitRegistration(
 	regisRepo := repository.NewRegistrationRepository(dbClients.WriteDB, dbClients.ReadDB)
 	periodRepo := repository.NewRegistrationPeriodRepository(dbClients.WriteDB, dbClients.ReadDB)
 	semesterRepo := repository.NewSemesterRepository(dbClients.WriteDB, dbClients.ReadDB)
-	
+
 	// Cache service
 	cacheService := cache.NewCacheService(redisClient, courseClient, periodRepo, semesterRepo, regisRepo, logger)
-	
+
 	// Schedule infrastructure components
 	scheduleCache := cache.NewScheduleCache(cache.DefaultCacheConfig(), redisClient)
 	scheduleProvider := provider.NewScheduleProvider(courseClient, scheduleCache)
 	conflictDomainService := schedule.NewConflictService()
-	
+
 	// ════════════════════════════════════════════════════════════════════════
 	// Soft Rule Evaluator (Local Embedded Zen Engine)
 	// ════════════════════════════════════════════════════════════════════════
@@ -149,17 +149,27 @@ func InitRegistration(
 	} else {
 		logger.Warn("Decision Service URL not configured, rule cache will remain empty (soft rules will return error)")
 	}
-	
+
 	// Log channel for async audit logs
-	logChan := make(chan *entity.RegistrationLog, 1000)
+	logChan := make(chan *entity.RegistrationLog, 50000)
+	logRepo := repository.NewLogRepository(dbClients.WriteDB, dbClients.ReadDB)
+	logWorker := worker.NewLogWorkerWithChannel(logChan, logRepo, logger)
+	const logWorkerCount = 2
+	for i := 0; i < logWorkerCount; i++ {
+		go logWorker.Start(context.Background())
+	}
+	logger.Info("Registration log worker started",
+		zap.Int("buffer_size", cap(logChan)),
+		zap.Int("workers", logWorkerCount),
+	)
 
 	// Async cache executor for post-write cache invalidation
 	asyncExecutor := cache.NewAsyncExecutor(100, 2*time.Second, logger)
-	
+
 	// Build usecases
 	snapshotBuilder := builder.NewEnrollmentSnapshotBuilder(cacheService, authClient, courseClient, logger)
 	hardEvaluator := enrollment.NewHardRuleEvaluator(logger, scheduleProvider, conflictDomainService)
-	
+
 	enrollmentUsecase := registration.NewEnrollmentUseCase(
 		snapshotBuilder,
 		hardEvaluator,
@@ -172,7 +182,7 @@ func InitRegistration(
 		conflictDomainService,
 		logChan,
 	)
-	
+
 	checkUserRegisteredClassUsecase := registration.NewCheckUserRegisteredClassUseCase(regisRepo, logger)
 	getClassEnrollmentCountsUsecase := registration.NewGetClassEnrollmentCountsUseCase(regisRepo, logger)
 	getDetailedRegisteredClassesUsecase := registration.NewGetDetailedRegisteredClassesUseCase(regisRepo, logger, periodRepo, courseClient)
@@ -181,7 +191,7 @@ func InitRegistration(
 	getStudentRegistrationsUsecase := registration.NewGetStudentRegistrationsUseCase(regisRepo, logger)
 	withdrawUsecase := registration.NewWithdrawUsecase(regisRepo, cacheService, asyncExecutor, logger, logChan)
 	changeClassUsecase := registration.NewChangeClassUsecase(regisRepo, cacheService, asyncExecutor, logger, logChan, scheduleProvider)
-	
+
 	// ════════════════════════════════════════════════════════════════════════
 	// Slot Reconciliation Worker (background)
 	// Periodically syncs Redis slot counters with DB truth to fix ghost slots
@@ -214,10 +224,10 @@ func InitRegistration(
 		redisClient,
 		cacheService,
 		logger,
+		config,
 	)
 	return handler
 }
-
 
 func InitSemester(
 	config setting.Config,
@@ -245,7 +255,6 @@ func InitSemester(
 	)
 	return handler
 }
-
 
 func InitPeriod(
 	config setting.Config,
