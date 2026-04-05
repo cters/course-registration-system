@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
@@ -203,9 +202,12 @@ func (b *RuleCacheBootstrapper) fetchFromGRPC(ctx context.Context) (map[string]j
 
 // saveToFile persists rules to a JSON file. Creates the directory if needed.
 func (b *RuleCacheBootstrapper) saveToFile(rules map[string]json.RawMessage) error {
-	dir := filepath.Dir(b.cacheFilePath)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return fmt.Errorf("create directory %q: %w", dir, err)
+	f, err := os.OpenFile(b.cacheFilePath, os.O_CREATE, 0644)
+	if err != nil {
+		return fmt.Errorf("touch cache file %q: %w", b.cacheFilePath, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close cache file %q: %w", b.cacheFilePath, err)
 	}
 
 	data, err := serialization.JSON.MarshalIndent(rules, "", "  ")
