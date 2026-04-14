@@ -2,12 +2,10 @@ package initialize
 
 import (
 	"github.com/redis/go-redis/v9"
+	agentAdapter "gitlab.com/dacn9315724/course-registration-ddd/agent/adapter"
 	agentAppService "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/service"
-	agentServices "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/services"
 	agentUseCase "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/usecase"
 	agentHttp "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/controller/http"
-	agentInfra "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/agent"
-	agentPrompts "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/agent/prompts"
 	agentRepo "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/persistence/repository"
 	agentInfraService "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/service"
@@ -59,22 +57,18 @@ func InitAgentHandler(
 	config setting.Config,
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
-	aiAdapter *agentInfra.GeminiAdapter,
+	aiAdapter *agentAdapter.GeminiAdapter,
 ) (*agentHttp.AgentHandler, error) {
 	decisionRepo := postgres.NewDecisionRepository(dbClients.WriteDB)
 	agentRepository := agentRepo.NewAgentRepository(dbClients.WriteDB)
-	contextBuilder := agentPrompts.NewContextBuilder(decisionRepo)
-	domainAgentService, err := agentInfraService.NewDecisionAgentServiceImplWithAdapter(aiAdapter, contextBuilder)
+	domainAgentService, err := agentInfraService.NewDecisionAgentServiceImplWithAdapter(aiAdapter)
 	if err != nil {
 		return nil, err
 	}
-	graphExecService := agentServices.NewDefaultGraphExecutionService()
-	actionExecutor := agentServices.NewActionExecutor(graphExecService)
 	modifyGraphUC := agentUseCase.NewModifyGraphUseCase(
 		logger,
 		decisionRepo,
 		domainAgentService,
-		actionExecutor,
 		agentRepository,
 	)
 	appService := agentAppService.NewAgentServiceImpl(modifyGraphUC)

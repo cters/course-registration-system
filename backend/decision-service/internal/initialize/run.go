@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	agent "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/agent"
+	agentAdapter "gitlab.com/dacn9315724/course-registration-ddd/agent/adapter"
 	"go.uber.org/zap"
 )
 
@@ -51,7 +51,7 @@ func Run() (*gin.Engine, string) {
 	}
 
 	// 5> Initialize AI Adapter
-	aiAdapter, err := agent.NewGeminiAdapter(context.Background(), config.GeminiAPIKey, config.GeminiModelName)
+	aiAdapter, err := agentAdapter.NewGeminiAdapter(context.Background(), config.GeminiAPIKey, config.GeminiModelName)
 	if err != nil {
 		logger.Fatal("Could not initialize AI Adapter", zap.Error(err))
 	}

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/aggregates"
+	agentAggregates "gitlab.com/dacn9315724/course-registration-ddd/agent/domain/aggregates"
 )
 
 // ==============================
@@ -520,7 +520,7 @@ func (d *DecisionDefinition) UpdateKey(newKey string, updatedBy string) error {
 	return nil
 }
 
-func (d *DecisionDefinition) UpdateGraph(graph *aggregates.DecisionGraph) error {
+func (d *DecisionDefinition) UpdateGraph(graph *agentAggregates.DecisionGraph) error {
 	jsonBytes, err := graph.ToJSON()
 	if err != nil {
 		return err

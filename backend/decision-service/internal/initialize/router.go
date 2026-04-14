@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	agentHttp "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/controller/http"
-	agentInfra "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/agent"
+	agentAdapter "gitlab.com/dacn9315724/course-registration-ddd/agent/adapter"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/http"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/middleware"
 	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/pkg"
@@ -17,7 +17,7 @@ func InitRouter(
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
 	redisClient *redis.Client,
-	aiAdapter *agentInfra.GeminiAdapter,
+	aiAdapter *agentAdapter.GeminiAdapter,
 ) *gin.Engine {
 	// Initialize the router
 	// This function will set up the routes and middlware for the application
