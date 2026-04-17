@@ -1,5 +1,8 @@
-import { console } from "inspector";
 import { NextResponse, type NextRequest } from "next/server";
+import createMiddleware from "next-intl/middleware";
+import { routing } from "@shared/i18n/routing";
+import { splitLocale } from "@shared/i18n/navigation";
+import { paths } from "@shared/config/paths";
 
 const AUTH_COOKIE = process.env.NEXT_PUBLIC_AUTH_COOKIE ?? "auth_token";
 const LEEWAY_S = 30;
@@ -26,23 +29,26 @@ function hasValidSession(req: NextRequest): boolean {
   return payload.exp > nowS + LEEWAY_S;
 }
 
+const handleI18nRouting = createMiddleware(routing);
+
 export function proxy(request: NextRequest) {
-  // return NextResponse.redirect(new URL("/home", request.url));
   const url = request.nextUrl;
   const path = url.pathname;
 
-  const isProtected = path === "/dkmh" || path.startsWith("/dkmh/");
-  const isAuthRoute = path === "/auth" || path.startsWith("/auth/");
+  if (path === "/api" || path.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
+  const { locale, barePath } = splitLocale(path);
+
+  const isProtected = barePath === "/dkmh" || barePath.startsWith("/dkmh/");
+  const isAuthRoute = barePath === "/auth" || barePath.startsWith("/auth/");
 
   const valid = hasValidSession(request);
-  console.log(
-    `Proxying request to ${path}, isProtected: ${isProtected}, isAuthRoute: ${isAuthRoute}, hasValidSession: ${valid}`
-  );
 
   // Protected routes nếu chưa đăng nhập / token hết hạn
   if (isProtected && !valid) {
-    const loginUrl = new URL("/auth/login", url);
-    loginUrl.searchParams.set("redirectTo", url.href);
+    const loginUrl = new URL(paths.auth.login(locale, url.pathname), url);
     return NextResponse.redirect(loginUrl);
   }
 
@@ -54,15 +60,19 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(target);
   }
 
-  return NextResponse.next();
+  return handleI18nRouting(request);
 }
 
 export const config = {
   matcher: [
+    "/:locale(en|vi)/dkmh/:path*",
+    "/:locale(en|vi)/auth/:path*",
     "/dkmh",
     "/dkmh/:path*",
     "/auth",
     "/auth/:path*",
     "/api/auth/:path*",
+    "/admin",
+    "/admin/:path*",
   ],
 };
