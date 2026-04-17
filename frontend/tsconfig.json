@@ -35,7 +35,7 @@
       "@shared/*": [
         "./src/shared/*"
       ],
-    "@widgets/*": [
+      "@widgets/*": [
         "./src/widgets/*"
       ],
       "@/*": [

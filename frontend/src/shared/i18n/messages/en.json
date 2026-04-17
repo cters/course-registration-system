@@ -1,0 +1,91 @@
+{
+  "title": "Course Registration",
+  "university": "Ho Chi Minh City University of Technology",
+  "description": "Online course registration system of Ho Chi Minh City University of Technology",
+  "schedule": {
+    "day": "Day",
+    "days": {
+      "mon": "Monday",
+      "mon_short": "Mon",
+      "tue": "Tuesday",
+      "tue_short": "Tue",
+      "wed": "Wednesday",
+      "wed_short": "Wed",
+      "thu": "Thursday",
+      "thu_short": "Thu",
+      "fri": "Friday",
+      "fri_short": "Fri",
+      "sat": "Saturday",
+      "sat_short": "Sat",
+      "sun": "Sunday",
+      "sun_short": "Sun"
+    },
+    "period": "Period",
+    "period_short": "Per",
+    "room": "Room",
+    "campus": "Campus",
+    "exercise-lab": "Exercise/ Lab",
+    "weeks": "Weeks"
+  },
+  "classInfo": {
+    "group-class": "Group class",
+    "enrolled_capacity": "Enrolled/ Capacity",
+    "lang": "Language",
+    "lecture-class": "Lecture class",
+    "lecturer": "Lecturer",
+    "lecture-capacity": "Lecture capacity",
+    "exercise-class": "Exercise class",
+    "exercise-lecturer": "Exercise lecturer"
+  },
+  "studentInfo": {
+    "student-id": "Student ID",
+    "name": "Name",
+    "faculty": "Faculty",
+    "program": "Program",
+    "course-year": "Course Year",
+    "academic-year": "Academic Year",
+    "semester": "Semester"
+  },
+  "auth": {
+    "login": "Login",
+    "logout": "Logout",
+    "username": "Username",
+    "password": "Password"
+  },
+  "RegistrationPage": {
+    "title": "Registration / Adjustment",
+    "overview": {
+      "total-credit": "Total Credits",
+      "total-courses": "Total Courses"
+    },
+    "list": "List",
+    "timetable": "Table",
+    "search-section": {
+      "title": "Select courses",
+
+      "search": "Search",
+      "search-placeholder": "Search by course code, course name...",
+
+      "choose": "Choose"
+    },
+    "schedule-section-title": "Schedule",
+    "form-title": "Registered courses"
+  },
+  "DotPage": {
+    "history": "Registration History",
+    "history-hint": "Review your course registration, cancellation, or modification actions of current period",
+    "registration-status": "Status",
+    "registration-period": "Period",
+    "registration-time": "Time",
+    "registration-from": "From",
+    "registration-to": "To"
+  },
+  "common": {
+    "date": {
+      "from": "From",
+      "to": "To"
+    },
+    "logout": "Log out",
+    "userName": "User name"
+  }
+}

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -7,6 +8,8 @@ const nextConfig: NextConfig = {
   // },
   cacheComponents: true,
   output: "standalone",
+  allowedDevOrigins: ["http://localhost:3000", "http://192.168.1.2:3000"],
 };
 
-export default nextConfig;
+const withNextIntl = createNextIntlPlugin("./src/shared/i18n/request.ts");
+export default withNextIntl(nextConfig);
