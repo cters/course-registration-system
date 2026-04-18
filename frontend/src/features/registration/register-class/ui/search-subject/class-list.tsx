@@ -1,14 +1,16 @@
 import React from "react";
-import { ColGroup, TableElement, TableHead } from "@shared/ui/table";
-import { Button } from "@shared/ui/button";
 import { Check } from "lucide-react";
-import { ClassCard } from "@entities/course-class/ui/class-card";
+import { useTranslations } from "next-intl";
+
+import { ColGroup, TableElement, TableHead } from "@shared/ui/table";
+
 import {
   BASE_CLASS_COLUMNS,
-  SCHEDULE_COLUMNS,
+  getScheduleColumns,
   useGetClassesByCourseId,
+  ClassCard,
 } from "@entities/course-class";
-import { useRegisteredClasses } from "@entities/registration/model/regis-class-context";
+import { useRegistrationStore } from "@entities/registration";
 import { RegisterCourseButton } from "../register-class/button";
 
 export function ClassList({
@@ -20,25 +22,30 @@ export function ClassList({
   subject_code: string;
   subject_name: string;
 }) {
+  const t = useTranslations();
   const {
     data: classes,
     isLoading,
     isError,
   } = useGetClassesByCourseId(courseId);
 
-  const { classes: registeredClasses } = useRegisteredClasses();
+  const { classes: registeredClasses } = useRegistrationStore();
 
   const isRegistered = React.useCallback(
     (classId: number) =>
       registeredClasses.some(
-        (x) => x.course_id === courseId && x.class_id === classId
+        (x) => x.course_id === courseId && x.class_id === classId,
       ),
-    [registeredClasses, courseId]
+    [registeredClasses, courseId],
   );
 
   const classColumns = React.useMemo(
     () => [
-      ...BASE_CLASS_COLUMNS,
+      ...BASE_CLASS_COLUMNS.map(({ labelKey, ...col }) => ({
+        ...col,
+        label: t(`classInfo.${labelKey}`),
+        labelKey,
+      })),
       {
         key: "actions",
         label: "#",
@@ -62,8 +69,18 @@ export function ClassList({
         },
       },
     ],
-    [isRegistered]
+    [isRegistered],
   );
+
+  const scheduleColumns = React.useMemo(() => {
+    // Lấy danh sách cột thô và dịch label dựa trên labelKey
+    return getScheduleColumns((key) => t(`schedule.days.${key}`)).map(
+      (col) => ({
+        ...col,
+        label: t(`schedule.${col.labelKey}`), // Dịch tiêu đề cột (Thứ, Tiết, Phòng...)
+      }),
+    );
+  }, [t]);
 
   if (isLoading) return <div>Loading classes...</div>;
 
@@ -107,7 +124,7 @@ export function ClassList({
             </tr>
             <ClassCard
               columns={classColumns}
-              schedules={SCHEDULE_COLUMNS}
+              schedules={scheduleColumns}
               data={item}
             />
           </React.Fragment>

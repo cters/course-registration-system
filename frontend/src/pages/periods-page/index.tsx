@@ -6,6 +6,7 @@ import {
   groupPeriodsBySemester,
 } from "@entities/period";
 import { isOk } from "@shared/api/types";
+import { Locale } from "@shared/i18n/routing";
 
 function ErrorBox({ message }: { message: string }) {
   return (
@@ -16,7 +17,7 @@ function ErrorBox({ message }: { message: string }) {
   );
 }
 
-export async function PeriodPage() {
+export async function PeriodPage({ locale }: { locale: Locale }) {
   "use cache";
   const res = await getPeriods();
 
@@ -34,7 +35,7 @@ export async function PeriodPage() {
     <section className={styles.period}>
       <OpenStateToggle />
       {data.map((group, index) => (
-        <TermCard key={index} semester={group} />
+        <TermCard key={index} semester={group} locale={locale} />
       ))}
     </section>
   );

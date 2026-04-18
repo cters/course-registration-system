@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import s from "./button.module.css";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 import * as React from "react";
 
 const buttonVariants = cva(s.btn, {
@@ -52,7 +52,7 @@ type PolymorphicProps<C extends React.ElementType, P> = P &
   Omit<React.ComponentPropsWithoutRef<C>, keyof P | "as" | "ref">;
 
 export function Button<C extends React.ElementType = "button">(
-  props: PolymorphicProps<C, ButtonOwnProps>
+  props: PolymorphicProps<C, ButtonOwnProps>,
 ) {
   const {
     as,
@@ -95,7 +95,7 @@ export function Button<C extends React.ElementType = "button">(
           hover,
           icon: Boolean(leadingIcon || trailingIcon),
         }),
-        className
+        className,
       )}
       {...(isNativeButton
         ? { disabled: computedDisabled }

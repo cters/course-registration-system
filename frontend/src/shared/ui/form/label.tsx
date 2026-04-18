@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 
 const labelVariants = cva("font-medium leading-none", {
   variants: {
@@ -24,7 +24,8 @@ const labelVariants = cva("font-medium leading-none", {
 });
 
 export interface LabelProps
-  extends React.LabelHTMLAttributes<HTMLLabelElement>,
+  extends
+    React.LabelHTMLAttributes<HTMLLabelElement>,
     VariantProps<typeof labelVariants> {}
 
 export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
@@ -35,7 +36,7 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
       className={cn(labelVariants({ size, required, disabled }), className)}
       {...props}
     />
-  )
+  ),
 );
 
 Label.displayName = "Label";

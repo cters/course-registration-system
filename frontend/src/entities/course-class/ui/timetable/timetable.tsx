@@ -1,33 +1,46 @@
-export function Timetable() {
+"use client";
+import useIsMobile from "@shared/lib/hooks/useMediaQuery";
+import { useTranslations } from "next-intl";
+
+import styles from "./style.module.css";
+
+export const DAY_KEYS = [
+  "days.mon",
+  "days.tue",
+  "days.wed",
+  "days.thu",
+  "days.fri",
+  "days.sat",
+  "days.sun",
+];
+
+export function Timetable({ children }: { children?: React.ReactNode }) {
+  const t = useTranslations("schedule");
+  const isMobile = useIsMobile();
+
   return (
-    <table>
+    <table className={styles.timetable}>
+      <colgroup>
+        <col style={{ width: "8%" }} />
+        <col style={{ width: "13%" }} />
+        <col style={{ width: "13%" }} />
+        <col style={{ width: "13%" }} />
+        <col style={{ width: "13%" }} />
+        <col style={{ width: "13%" }} />
+        <col style={{ width: "13%" }} />
+        <col style={{ width: "13%" }} />
+      </colgroup>
+
       <thead>
         <tr>
-          <th>Tiết</th>
-          {[
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday",
-            "Sunday",
-          ].map((item) => (
-            <th>{item}</th>
+          <th>{t(`period${isMobile ? "_short" : ""}`)}</th>
+          {DAY_KEYS.map((item, index) => (
+            <th key={index}>{t(`${item}${isMobile ? "_short" : ""}`)}</th>
           ))}
         </tr>
       </thead>
 
-      <tbody>
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((period) => (
-          <tr key={period}>
-            <td>{period}</td>
-            {Array.from({ length: 7 }).map((_, dayIndex) => (
-              <td key={dayIndex}></td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
+      <tbody>{children}</tbody>
     </table>
   );
 }

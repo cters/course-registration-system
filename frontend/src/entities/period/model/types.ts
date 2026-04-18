@@ -1,4 +1,4 @@
-export type PeriodRaw = {
+export type PeriodDTO = {
   period_id: number;
   period_name: string;
   period_description: string;
@@ -10,7 +10,7 @@ export type PeriodRaw = {
   end_date: string; // từ API
 };
 
-export type Period = Omit<PeriodRaw, "start_date" | "end_date"> & {
+export type Period = Omit<PeriodDTO, "start_date" | "end_date"> & {
   start_date: Date; // đã parse
   end_date: Date; // đã parse
 };
@@ -51,34 +51,35 @@ export function groupPeriodsBySemester(data: Period[]): SemesterGroup[] {
     g.periods.sort((a, b) => {
       const sa = t(a.start_date);
       const sb = t(b.start_date);
-      if (sa !== sb) return sa - sb;
+      if (sa !== sb) return sb - sa;
 
       const ea = t(a.end_date);
       const eb = t(b.end_date);
-      if (ea !== eb) return ea - eb;
+      if (ea !== eb) return eb - ea;
 
       return String(a.period_name ?? "").localeCompare(
-        String(b.period_name ?? "")
+        String(b.period_name ?? ""),
       );
     });
   }
 
-  // sort các group theo mốc bắt đầu sớm nhất
+  // sort các group theo mốc bắt đầu gần đây nhất (mới nhất) lên đầu
   const groups = Array.from(map.values());
   groups.sort((ga, gb) => {
     const mina = ga.periods.reduce(
       (min, p) => Math.min(min, t(p.start_date)),
-      Number.POSITIVE_INFINITY
+      Number.POSITIVE_INFINITY,
     );
     const minb = gb.periods.reduce(
       (min, p) => Math.min(min, t(p.start_date)),
-      Number.POSITIVE_INFINITY
+      Number.POSITIVE_INFINITY,
     );
 
-    if (mina !== minb) return mina - minb;
+    // đảo chiều: ngày lớn hơn (mới hơn) xếp trước
+    if (mina !== minb) return minb - mina;
 
     const nameCmp = String(ga.semester_name ?? "").localeCompare(
-      String(gb.semester_name ?? "")
+      String(gb.semester_name ?? ""),
     );
     if (nameCmp) return nameCmp;
 
@@ -87,3 +88,14 @@ export function groupPeriodsBySemester(data: Period[]): SemesterGroup[] {
 
   return groups;
 }
+
+export type RegistrationPeriodStatus = "upcoming" | "open" | "closed";
+
+export type RegistrationPeriod = {
+  id: string;
+  semesterId: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  status: RegistrationPeriodStatus;
+};

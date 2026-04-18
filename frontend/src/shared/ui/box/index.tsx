@@ -1,6 +1,6 @@
 import * as React from "react";
 import s from "./box.module.css";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 
 type BoxProps = {
   as?: React.ElementType;

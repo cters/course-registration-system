@@ -2,7 +2,7 @@
 
 import "react-toastify/dist/ReactToastify.css";
 import { ToastContainer } from "react-toastify";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 import * as Portal from "@radix-ui/react-portal";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
@@ -39,7 +39,7 @@ const ClientSideToastContainer = () => {
         style={{ zIndex: 9999 }}
       />
     </div>,
-    document.body
+    document.body,
   );
 };
 

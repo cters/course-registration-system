@@ -5,7 +5,7 @@ import styles from "./chip.module.css";
 const chipClasses = cva(styles.chip, {
   variants: {
     variant: {
-      default: "",
+      default: "bg-white",
       credit: styles.credit,
       id: styles.id,
       status: styles.statusBase,

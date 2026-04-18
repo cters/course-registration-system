@@ -4,22 +4,40 @@ import {
   TableHead,
   Table,
   withWidths,
+  ColumnDef,
 } from "@shared/ui/table";
 import React from "react";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 import {
   Class as ClassType,
   Schedule as ScheduleType,
 } from "../../model/types";
-import { BASE_CLASS_COLUMNS } from "../../model/class-columns";
-import { SCHEDULE_COLUMNS } from "../../model/schedule-columns";
+import { BASE_CLASS_COLUMNS } from "./class-columns";
+import { getScheduleColumns } from "./schedule-columns";
+import { useTranslations } from "next-intl";
+
 import styles from "./style.module.css";
 
 export function ClassTable({ data }: { data: ClassType[] }) {
-  const scheduleColumns = withWidths<ScheduleType>(SCHEDULE_COLUMNS, {
+  const t = useTranslations();
+  const scheduleColumnsLabel = getScheduleColumns((key) =>
+    t(`schedule.days.${key}`),
+  ).map((col) => ({
+    ...col,
+    label: t(`schedule.${col.labelKey}`),
+  }));
+
+  const scheduleColumns = withWidths<ScheduleType>(scheduleColumnsLabel, {
     day: "10%",
     weeks: "42%",
   });
+
+  const classColumns: ColumnDef<ClassType>[] = BASE_CLASS_COLUMNS.map(
+    ({ labelKey, ...col }) => ({
+      ...col,
+      label: t(`classInfo.${labelKey}`),
+    }),
+  );
 
   return (
     <TableElement
@@ -28,8 +46,8 @@ export function ClassTable({ data }: { data: ClassType[] }) {
       responsive={true}
       className={styles.class_table}
     >
-      <ColGroup widths={BASE_CLASS_COLUMNS.map((col) => col.width || "auto")} />
-      <TableHead columns={BASE_CLASS_COLUMNS.map((col) => col.label)} colored />
+      <ColGroup widths={classColumns.map((col) => col.width || "auto")} />
+      <TableHead columns={classColumns.map((col) => col.label)} colored />
       <tbody>
         {data.map((entry, entryIndex) => (
           <React.Fragment key={entry?.class_id || entryIndex}>
@@ -37,7 +55,7 @@ export function ClassTable({ data }: { data: ClassType[] }) {
               key={entry?.class_id || entryIndex}
               className={styles.bottom_border}
             >
-              {BASE_CLASS_COLUMNS.map((col, columnIndex) => {
+              {classColumns.map((col, columnIndex) => {
                 const k = col.key as Exclude<keyof ClassType, "schedules">;
                 const value = entry[k];
                 return (

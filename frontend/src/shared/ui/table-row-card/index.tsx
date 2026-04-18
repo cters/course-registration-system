@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import s from "./style.module.css";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 
 type Elem = React.ElementType;
 
@@ -42,7 +42,7 @@ type TableRowCardProps<H extends Elem = "tr", B extends Elem = "tr"> = {
 
 export default function TableRowCard<
   H extends Elem = "tr",
-  B extends Elem = "tr"
+  B extends Elem = "tr",
 >({
   children,
   wrapper,
@@ -52,7 +52,7 @@ export default function TableRowCard<
   divider = false,
 }: TableRowCardProps<H, B>) {
   const isSlot = (
-    x: unknown
+    x: unknown,
   ): x is { as?: Elem; props?: Record<string, any> } =>
     !!x &&
     typeof x === "object" &&
@@ -101,13 +101,13 @@ export default function TableRowCard<
     s.card_header,
     strokeClass,
     divider && s.divider,
-    headerProps.className
+    headerProps.className,
   );
   bodyProps.className = cn(
     s.card_body,
     strokeClass,
     divider && s.divider,
-    bodyProps.className
+    bodyProps.className,
   );
 
   const Content = (

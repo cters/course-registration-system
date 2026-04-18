@@ -1,0 +1,100 @@
+.wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px; /* Khoảng cách giữa border và thumb */
+  background-color: #f1f5f9; /* Màu nền xám nhạt */
+  border: 1px solid #e2e8f0;
+  border-radius: 9999px;
+  isolation: isolate; /* Tạo lớp layer riêng biệt cho các z-index bên trong */
+}
+
+.thumb {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: calc(100% - 8px);
+  width: var(--thumb-width);
+  transform: translateX(var(--thumb-left));
+  background-color: #002d96; /* Màu xanh đậm như trong ảnh */
+  border-radius: 9999px;
+  transition:
+    transform 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    width 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 1; /* Nằm dưới text */
+}
+
+.option {
+  position: relative;
+  z-index: 2; /* Nằm trên thumb */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 24px;
+  min-width: 100px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 15px;
+  color: #1e293b; /* Màu text khi chưa chọn */
+  transition: color 200ms ease;
+  user-select: none;
+  background: transparent !important; /* Quan trọng: label không được có nền */
+}
+
+/* Khi radio được chọn, đổi màu text của label đi kèm */
+.selected {
+  color: #ffffff;
+}
+
+/* Ẩn radio gốc */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* .wrap :global(.ant-segmented) {
+  background: var(--seg-bg);
+  border-radius: 9999px;
+  padding: 4px;
+  box-shadow: 0 0 0 1px var(--seg-border);
+  background-blend-mode: difference;
+}
+
+.wrap :global(.ant-segmented-item) {
+  border-radius: 9999px;
+  font-weight: 700;
+  transition: color 10s cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+.wrap :global(.ant-segmented-thumb) {
+  border-radius: 9999px;
+  background: #0b2a77;
+}
+
+.wrap :global(.ant-segmented-item-selected) {
+  background: #0b2a77;
+}
+
+.wrap :global(.ant-segmented-item-selected .ant-segmented-item-label) {
+  color: #fff;
+}
+.wrap :global(.ant-segmented-item-label) {
+
+  mix-blend-mode: normal;
+} */
+
+.wrap :global(.ant-segmented-item-selected .ant-segmented-item-label) {
+  /* color: red !important; */
+}
+
+.wrap :global(.ant-segmented-item-label) {
+  position: relative;
+  z-index: 2;
+}

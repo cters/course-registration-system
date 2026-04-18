@@ -5,7 +5,7 @@ export function Footer() {
         <p className="text-sm">
           {/* &copy; {new Date().getFullYear()} HCMUT. All rights reserved. */}
         </p>
-        <p className="text-xs mt-2">Developed by Nguyễn Bảo Trâm</p>
+        <p className="text-xs mt-2">Developed by HCMUT</p>
       </div>
     </footer>
   );

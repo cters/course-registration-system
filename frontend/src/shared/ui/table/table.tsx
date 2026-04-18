@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 import styles from "./table.module.css";
 
 const tableRoot = cva(styles.table, {
@@ -48,8 +48,7 @@ const tableRoot = cva(styles.table, {
 type TableElementVariants = VariantProps<typeof tableRoot>;
 
 interface TableElementProps
-  extends React.HTMLAttributes<HTMLTableElement>,
-    TableElementVariants {
+  extends React.HTMLAttributes<HTMLTableElement>, TableElementVariants {
   bordered?: boolean;
   rounded?: boolean;
   responsive?: boolean;
@@ -82,7 +81,7 @@ export const TableElement: React.FC<TableElementProps> = ({
           gap,
           separate,
         }),
-        className
+        className,
       )}
       {...props}
     >
@@ -133,13 +132,15 @@ export type ColumnDef<T> = {
   className?: string;
   headerClassName?: string;
   render?: (value: any, row: T) => React.ReactNode;
+
+  labelKey?: string; // Dùng để map i18n
 };
 
 type WidthMap<T> = Partial<Record<ColumnDef<T>["key"], string>>;
 
 export const withWidths = <T,>(
   cols: ColumnDef<T>[],
-  widths: WidthMap<T>
+  widths: WidthMap<T>,
 ): ColumnDef<T>[] =>
   cols.map((c) => (widths[c.key] ? { ...c, width: widths[c.key] } : c));
 
@@ -214,6 +215,7 @@ export function Table<T extends Record<string, any>>({
                   <td
                     key={colIdx}
                     data-label={labels[colIdx]}
+                    data-type={col.labelKey ?? labels[colIdx]}
                     className={cn(col.className)}
                   >
                     {content}

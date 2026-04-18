@@ -1,6 +1,4 @@
 "use client";
-
-import React from "react";
 import {
   Dialog,
   DialogTrigger,
@@ -13,10 +11,11 @@ import {
 import { Check, X } from "lucide-react";
 import { SwapClassTable } from "./table";
 import { Button } from "@shared/ui/button";
+import { SwapClassInput } from "../model/use-swap-class";
+
 import { Course } from "@entities/course";
 import { ClassType } from "@entities/course-class";
-import { SwapClassInput, useSwapClass } from "../model/use-swap-class";
-import ClientSideToastContainer from "@shared/lib/client-toast-container";
+import { useSwapClass } from "../model/use-swap-class";
 
 type Props = {
   trigger: React.ReactNode;

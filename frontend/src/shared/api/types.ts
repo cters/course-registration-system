@@ -5,15 +5,16 @@ export type ApiError = {
   request_id?: string;
 };
 
-export type ApiPagination = {
+export type PagedDTO<T> = {
   page: number;
   page_size: number;
   total: number;
   total_pages: number;
+  data: T[];
 };
 
 export type ApiMetadata = {
-  pagination?: ApiPagination;
+  pagination?: PagedDTO<unknown>;
   request_id?: string;
   service?: string;
   timestamp?: string;

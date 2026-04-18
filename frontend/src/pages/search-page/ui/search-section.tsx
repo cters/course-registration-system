@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card } from "@shared/ui/card";
 import { Button } from "@shared/ui/button";
 import { SubjectResults } from "@features/registration/register-class";
+import { useTranslations } from "next-intl";
 
 type SearchSectionProps = {
   dotId?: string;
@@ -12,6 +13,8 @@ type SearchSectionProps = {
 export function SearchSection({ dotId }: SearchSectionProps) {
   const [input, setInput] = useState("");
   const [keyword, setKeyword] = useState("");
+
+  const t = useTranslations("RegistrationPage.search-section");
 
   const onSearch = () => {
     setKeyword(input.trim());
@@ -29,13 +32,13 @@ export function SearchSection({ dotId }: SearchSectionProps) {
             }}
           >
             <span>
-              <strong>Chọn môn học</strong>
+              <strong>{t("title")}</strong>
             </span>
 
             <input
               type="search"
-              aria-label="Tìm môn học"
-              placeholder="Mã môn học"
+              aria-label={t("search")}
+              placeholder={t("search-placeholder")}
               //   placeholder="Mã môn học/Tên môn học (Để trống => toàn bộ lớp môn học - RẤT CHẬM!!!)"
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -53,7 +56,7 @@ export function SearchSection({ dotId }: SearchSectionProps) {
             />
 
             <Button size="md" type="submit">
-              Tìm
+              {t("search")}
             </Button>
           </form>
         ),

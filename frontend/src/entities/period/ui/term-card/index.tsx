@@ -1,11 +1,26 @@
-import Link from "next/link";
+import { format } from "date-fns";
+import { getTranslations } from "next-intl/server";
+
 import styles from "./card.module.css";
+
+import { Locale } from "@shared/i18n/routing";
 import { RowLink } from "@shared/ui/table";
 import { StatusChip } from "@shared/ui/chip";
-import { SemesterGroup } from "../../model/types";
-import { format } from "date-fns";
 
-export function TermCard({ semester }: { semester: SemesterGroup }) {
+import { SemesterGroup } from "../../model/types";
+
+export async function TermCard({
+  semester,
+  locale,
+}: {
+  semester: SemesterGroup;
+  locale: Locale;
+}) {
+  const t = await getTranslations({
+    locale: locale,
+    namespace: "DotPage",
+  });
+
   return (
     <details className={styles.card_term} open>
       <summary className={styles.card_term_summary}>
@@ -22,40 +37,42 @@ export function TermCard({ semester }: { semester: SemesterGroup }) {
         <thead>
           <tr>
             <th colSpan={2} className="px-4 py-2.5">
-              Đợt Đăng ký
+              {t("registration-period")}
             </th>
             <th colSpan={2} className="px-4 py-2.5">
-              Thời gian đăng ký
+              {t("registration-time")}
             </th>
-            <th className="px-4 py-2.5">Trạng thái</th>
+            <th className="px-4 py-2.5">{t("registration-status")}</th>
           </tr>
         </thead>
-        <tbody>
-          {semester.periods.map((period, index) => {
-            return (
+        {semester.periods.map((period, index) => {
+          return (
+            <tbody key={index}>
               <RowLink
                 // key={period.periodID}
                 key={index}
                 href={`/dkmh/${period.period_id}`}
+                locale={locale}
                 status={period.is_active ? "open" : "closed"}
               >
                 <td className="px-4 py-2.5">{period.period_name}</td>
                 <td className={`px-4 py-2.5 ${styles.description}`}>
                   {period.period_description}
                 </td>
-                <td className="px-4 py-2.5" data-label="Mở">
+                <td className="px-4 py-2.5" data-label={t("registration-from")}>
                   {format(period.start_date, "dd/MM/yyyy HH:mm")}
                 </td>
-                <td className="px-4 py-2.5" data-label="Đóng">
+                <td className="px-4 py-2.5" data-label={t("registration-to")}>
                   {format(period.end_date, "dd/MM/yyyy HH:mm")}
                 </td>
                 <td className="px-4 py-2.5">
                   <StatusChip status={period.is_active ? "open" : "closed"} />
                 </td>
               </RowLink>
-            );
-          })}
-          {/* <RowLink href="/dkmh/1" status="open">
+            </tbody>
+          );
+        })}
+        {/* <RowLink href="/dkmh/1" status="open">
             <td className="px-4 py-2.5">HK243_D2</td>
             <td className={`px-4 py-2.5 ${styles.description}`}>
               Đăng ký các học phần có nhu cầu học HK1/2025-2026 tất cả diện sinh
@@ -88,7 +105,6 @@ export function TermCard({ semester }: { semester: SemesterGroup }) {
               <StatusChip status="closed" />
             </td>
           </RowLink> */}
-        </tbody>
       </table>
     </details>
   );

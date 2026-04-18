@@ -3,8 +3,11 @@ export {
   type PeriodRaw,
   type Period,
   type SemesterGroup,
+  type RegistrationPeriod,
 } from "./model/types";
 export { PeriodProvider, usePeriod } from "./model/period-context";
+
+export { periodStatusMap } from "./lib/status";
 
 export { getPeriods, getPeriodById } from "./api/get-periods";
 

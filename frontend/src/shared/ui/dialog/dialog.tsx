@@ -1,7 +1,8 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { cn } from "@shared/utils/cn";
+
+import { cn } from "@shared/lib/cn";
 
 type DivProps = React.ComponentPropsWithoutRef<"div">;
 
@@ -20,7 +21,7 @@ export const DialogOverlay = React.forwardRef<
       "fixed inset-0 z-10 bg-black/50",
       "data-[state=open]:animate-in data-[state=closed]:animate-out",
       "data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
-      className
+      className,
     )}
     {...props}
   />
@@ -44,7 +45,7 @@ export const DialogContent = React.forwardRef<
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95",
         "data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
-        className
+        className,
       )}
       {...props}
     >

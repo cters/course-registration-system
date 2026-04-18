@@ -1,12 +1,20 @@
 // app/components/Breadcrumb.tsx
-import Link from "next/link";
+// import Link from "next/link";
+
+import { Link } from "@shared/i18n/navigation";
 
 interface Crumb {
   label: string;
   href?: string;
 }
 
-export default function Breadcrumb({ items }: { items: Crumb[] }) {
+export default function Breadcrumb({
+  items,
+  locale,
+}: {
+  items: Crumb[];
+  locale?: string;
+}) {
   return (
     <nav
       aria-label="Breadcrumb"
@@ -18,6 +26,7 @@ export default function Breadcrumb({ items }: { items: Crumb[] }) {
           {item.href ? (
             <Link
               href={item.href}
+              locale={locale}
               className="text-primary hover:underline hover:text-blue-800 transition-colors"
             >
               {item.label}

@@ -21,14 +21,15 @@ export const ClassCard: React.FC<ClassProps> = ({
   schedules = [],
 }) => {
   const headerChildren = columns.map((col) => {
-    const value = (data as any)[col.key]; // vì actions không nằm trong ClassType
-    const content = col.render ? col.render(value, data) : value ?? "";
+    const value = (data as any)[col.key];
+    const content = col.render ? col.render(value, data) : (value ?? "");
 
     return (
       <td
         key={String(col.key)}
         className={col.className}
         data-label={col.label}
+        data-type={col.labelKey ?? col.label}
       >
         {content}
       </td>

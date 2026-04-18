@@ -1,6 +1,6 @@
 import { api } from "@shared/api/api-client";
-import type { Period, PeriodRaw } from "../model/types";
-import { isOk, type APIResponse } from "@shared/api/types";
+import type { Period, PeriodDTO } from "../model/types";
+import { isOk, type PagedDTO, type APIResponse } from "@shared/api/types";
 import { env, isDev } from "@shared/config/env";
 import { MOCK_PERIODS_RAW } from "../mocks";
 
@@ -18,9 +18,12 @@ const parseDate = (s: string) => {
 };
 
 export const getPeriods = async (): Promise<APIResponse<Period[]>> => {
-  const res = await api.get<PeriodRaw[]>(`${env.apiUrl}/v1/api/period`, {
-    next: { revalidate: 300, tags: ["periods"] },
-  });
+  const res = await api.get<PagedDTO<PeriodDTO>>(
+    `${env.apiUrl}/v1/api/period`,
+    {
+      next: { revalidate: 300, tags: ["periods"] },
+    },
+  );
 
   if (!isOk(res)) {
     // res: Err → wrap lại đúng shape của APIResponse<Period[]>
@@ -29,7 +32,7 @@ export const getPeriods = async (): Promise<APIResponse<Period[]>> => {
 
   try {
     const data: Period[] =
-      res.data?.map((r) => ({
+      res.data?.data?.map((r) => ({
         ...r,
         start_date: parseDate(r.start_date),
         end_date: parseDate(r.end_date),
@@ -51,9 +54,9 @@ export const getPeriods = async (): Promise<APIResponse<Period[]>> => {
 };
 
 export const getPeriodById = async (
-  id: string
+  id: string,
 ): Promise<APIResponse<Period | null>> => {
-  const res = await api.get<PeriodRaw>(`${env.apiUrl}/v1/api/period/${id}`, {
+  const res = await api.get<PeriodDTO>(`${env.apiUrl}/v1/api/period/${id}`, {
     next: { revalidate: 300, tags: ["periods", `period:${id}`] },
   });
 
