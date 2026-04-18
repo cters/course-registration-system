@@ -17,30 +17,52 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/usecase/registration"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/controller/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/domain/service"
+	setting "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/utils/auth"
 )
 
-const enrollLockTTL = 15 * time.Second
+const (
+	enrollLockTTL                 = 15 * time.Second
+	defaultEnrollQueueSize        = 12000
+	defaultEnrollWorkerCount      = 64
+	defaultEnrollQueueWaitTTL     = 1 * time.Second
+	defaultEnrollWorkerTotalTTL   = 45 * time.Second
+	defaultEnrollLockReleaseTTL   = 2 * time.Second
+	defaultEnrollSetCacheWriteTTL = 2 * time.Second
+	defaultEnrollOverflowSlots    = 24
+)
+
+type enrollJob struct {
+	req     dto.RegisterClassReq
+	userID  int32
+	lockKey string
+}
 
 // RegistrationHandler xử lý HTTP requests liên quan đến registration
 type RegistrationHandler struct {
-	enrollmentUsecase *registration.EnrollmentUsecase
-	checkUserRegisteredClassUsecase *registration.CheckUserRegisteredClassUsecase
-	getClassEnrollmentCountsUsecase *registration.GetClassEnrollmentCountsUsecase
+	enrollmentUsecase                   *registration.EnrollmentUsecase
+	checkUserRegisteredClassUsecase     *registration.CheckUserRegisteredClassUsecase
+	getClassEnrollmentCountsUsecase     *registration.GetClassEnrollmentCountsUsecase
 	getDetailedRegisteredClassesUsecase *registration.GetDetailedRegisteredClassesUsecase
-	getRegisteredClassIDsUsecase *registration.GetRegisteredClassIDsUsecase
-	getRegistrationResultUsecase *registration.GetRegistrationResultUsecase
-	getStudentRegistrationsUsecase *registration.GetStudentRegistrationsUsecase
-	withdrawUsecase *registration.WithdrawUsecase
-	changeClassUsecase *registration.ChangeClassUsecase
-	cookieManager *auth.CookieManager         // Quản lý cookies
-	tokenManager  *auth.TokenManager          // Quản lý JWT tokens
-	eventBus      event.EventBus              // Gửi events tới client (real-time updates)
-	redisClient   *redis.Client               // Redis client for SETNX gatekeeper
-	cacheService  service.CacheService         // For enrolled-set operations (Layer 1)
-	logger        *zap.Logger                 // Structured logging
+	getRegisteredClassIDsUsecase        *registration.GetRegisteredClassIDsUsecase
+	getRegistrationResultUsecase        *registration.GetRegistrationResultUsecase
+	getStudentRegistrationsUsecase      *registration.GetStudentRegistrationsUsecase
+	withdrawUsecase                     *registration.WithdrawUsecase
+	changeClassUsecase                  *registration.ChangeClassUsecase
+	cookieManager                       *auth.CookieManager  // Quản lý cookies
+	tokenManager                        *auth.TokenManager   // Quản lý JWT tokens
+	eventBus                            event.EventBus       // Gửi events tới client (real-time updates)
+	redisClient                         *redis.Client        // Redis client for SETNX gatekeeper
+	cacheService                        service.CacheService // For enrolled-set operations (Layer 1)
+	logger                              *zap.Logger          // Structured logging
+	enrollQueue                         chan enrollJob
+	enrollOverflowSem                   chan struct{}
+	enrollQueueWaitTTL                  time.Duration
+	enrollWorkerTotalTTL                time.Duration
+	enrollLockReleaseTTL                time.Duration
+	enrollSetCacheWriteTTL              time.Duration
 }
 
 // Enroll godoc
@@ -68,7 +90,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 			return nil, response.NewUnauthorizedError("missing token")
 		}
 	}
-	
+
 	// Parse JWT token để lấy claims (user info)
 	// Extract: UserID, email, roles, exp, iat, etc.
 	tokenClaims, err := rh.tokenManager.ParseJwtTokenSubject(token)
@@ -81,7 +103,7 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		return nil, response.NewValidationError(err.Error())
 	}
-	
+
 	// Validate struct field theo rules (e.g., ClassID > 0, StudentID not empty)
 	if apiErr := utils.ValidateStruct(req); apiErr != nil {
 		return nil, apiErr
@@ -114,37 +136,50 @@ func (rh *RegistrationHandler) Enroll(ctx *gin.Context) (res interface{}, err er
 			fmt.Sprintf("student %s is already registering class %d", req.StudentId, req.ClassId))
 	}
 
-	go func(courseID int32, userID int32, lockKey string) {
-		btx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
+	job := enrollJob{
+		req:     req,
+		userID:  tokenClaims.UserID,
+		lockKey: lockKey,
+	}
 
-		ev := event.RegistrationEvent{
-			CourseID:           courseID,
-			RegistrationStatus: "ENROLLED",
+	enqueueCtx, cancelEnqueue := context.WithTimeout(ctx.Request.Context(), rh.enrollQueueWaitTTL)
+	defer cancelEnqueue()
+
+	select {
+	case rh.enrollQueue <- job:
+		// queued successfully
+	case <-enqueueCtx.Done():
+		if rh.tryStartOverflow(job) {
+			return response.NewAcceptedResponse(dto.EnrollResponse{
+				Status:   "started",
+				ClassID:  req.ClassId,
+				CourseID: req.CourseId,
+			}), nil
 		}
-		
-		err := rh.enrollmentUsecase.Execute(btx, &req)
-		if err != nil {
-			ev.RegistrationStatus = "ENROLL_FAILED"
-			ev.Error = err.Error()
-			// Enrollment failed → release lock so student can retry
-			rh.redisClient.Del(btx, lockKey)
-		} else {
-			// Success → add to enrolled set + delete lock
-			if addErr := rh.cacheService.AddEnrolled(btx, req.StudentId, req.PeriodId, req.ClassId); addErr != nil {
-				rh.logger.Warn("Failed to SADD enrolled set",
-					zap.String("student_id", req.StudentId), zap.Error(addErr))
-			}
-			rh.redisClient.Del(btx, lockKey)
+
+		rh.logger.Debug("Enrollment queue saturated, rejecting request",
+			zap.String("student_id", req.StudentId),
+			zap.Int32("class_id", req.ClassId),
+			zap.Int("queue_len", len(rh.enrollQueue)),
+			zap.Int("queue_cap", cap(rh.enrollQueue)),
+			zap.Int("overflow_inflight", len(rh.enrollOverflowSem)),
+			zap.Int("overflow_cap", cap(rh.enrollOverflowSem)),
+			zap.Duration("queue_wait_timeout", rh.enrollQueueWaitTTL),
+			zap.Error(enqueueCtx.Err()),
+		)
+		if unlockErr := rh.releaseEnrollLock(lockKey); unlockErr != nil {
+			rh.logger.Warn("Failed to release enroll lock after queue reject",
+				zap.String("key", lockKey),
+				zap.Error(unlockErr),
+			)
 		}
-		
-		rh.eventBus.Publish(userID, ev)
-	}(req.CourseId, tokenClaims.UserID, lockKey)
+		return nil, response.NewServiceUnavailableError("Registration queue is overloaded. Please retry shortly.")
+	}
 
 	// Update: EventBus sẽ gửi RegistrationEvent khi xử lý xong
-	
+
 	return response.NewAcceptedResponse(dto.EnrollResponse{
-		Status:   "started",           // Processing started
+		Status:   "started", // Processing started
 		ClassID:  req.ClassId,
 		CourseID: req.CourseId,
 	}), nil
@@ -312,11 +347,11 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 				}
 			}
 			timeout.Reset(30 * time.Minute)
-			
+
 			data, _ := serialization.JSON.Marshal(event)
 			_, _ = fmt.Fprintf(w, "event: registration\ndata: %s\n\n", data)
 			flusher.Flush()
-			
+
 			// Don't close connection after event - allow continuous streaming
 			// This enables multiple events to be sent to the same client
 		}
@@ -324,7 +359,7 @@ func (rh *RegistrationHandler) StreamStatus(ctx *gin.Context) {
 }
 
 // ChangeClass godoc
-// @Summary Change registered class 
+// @Summary Change registered class
 // @Description Đổi môn học đã đăng ký
 // @Tags registration
 // @Accept json
@@ -381,8 +416,8 @@ func (rh *RegistrationHandler) ChangeClass(ctx *gin.Context) (res interface{}, e
 	}(classID, tokenClaims.UserID)
 
 	return map[string]any{
-		"status":        "started",
-		"class_id":      classID,
+		"status":       "started",
+		"class_id":     classID,
 		"new_class_id": req.NewClassID,
 	}, nil
 }
@@ -419,6 +454,141 @@ func (rh *RegistrationHandler) GetStudentRegisteredClassesInPeriod(ctx *gin.Cont
 	return classes, nil
 }
 
+func (rh *RegistrationHandler) startEnrollWorkers(workerCount int) {
+	for i := 0; i < workerCount; i++ {
+		go rh.runEnrollWorker(i)
+	}
+
+	rh.logger.Info("Enrollment worker pool started",
+		zap.Int("workers", workerCount),
+		zap.Int("queue_size", cap(rh.enrollQueue)),
+	)
+}
+
+func (rh *RegistrationHandler) runEnrollWorker(workerID int) {
+	for job := range rh.enrollQueue {
+		rh.processEnrollJob(workerID, job)
+	}
+}
+
+func (rh *RegistrationHandler) processEnrollJob(workerID int, job enrollJob) {
+	btx, cancel := context.WithTimeout(context.Background(), rh.enrollWorkerTotalTTL)
+	defer cancel()
+
+	req := job.req
+	ev := event.RegistrationEvent{
+		CourseID:           req.CourseId,
+		RegistrationStatus: "ENROLLED",
+	}
+
+	defer func() {
+		if unlockErr := rh.releaseEnrollLock(job.lockKey); unlockErr != nil {
+			rh.logger.Warn("Failed to release enroll lock",
+				zap.String("key", job.lockKey),
+				zap.Int("worker_id", workerID),
+				zap.Error(unlockErr),
+			)
+		}
+		rh.eventBus.Publish(job.userID, ev)
+	}()
+
+	if err := rh.enrollmentUsecase.Execute(btx, &req); err != nil {
+		ev.RegistrationStatus = "ENROLL_FAILED"
+		ev.Error = err.Error()
+		return
+	}
+
+	addCtx, addCancel := context.WithTimeout(context.Background(), rh.enrollSetCacheWriteTTL)
+	defer addCancel()
+	if addErr := rh.cacheService.AddEnrolled(addCtx, req.StudentId, req.PeriodId, req.ClassId); addErr != nil {
+		rh.logger.Warn("Failed to SADD enrolled set",
+			zap.String("student_id", req.StudentId),
+			zap.Int32("class_id", req.ClassId),
+			zap.Int("worker_id", workerID),
+			zap.Error(addErr),
+		)
+	}
+}
+
+func (rh *RegistrationHandler) tryStartOverflow(job enrollJob) bool {
+	if rh.enrollOverflowSem == nil {
+		return false
+	}
+
+	select {
+	case rh.enrollOverflowSem <- struct{}{}:
+		go func() {
+			defer func() { <-rh.enrollOverflowSem }()
+			rh.processEnrollJob(-1, job)
+		}()
+		return true
+	default:
+		return false
+	}
+}
+
+func (rh *RegistrationHandler) releaseEnrollLock(lockKey string) error {
+	if rh.redisClient == nil || lockKey == "" {
+		return nil
+	}
+
+	releaseCtx, cancel := context.WithTimeout(context.Background(), rh.enrollLockReleaseTTL)
+	defer cancel()
+	return rh.redisClient.Del(releaseCtx, lockKey).Err()
+}
+
+func sanitizeIntConfig(logger *zap.Logger, key string, value int, fallback int, min int, max int) int {
+	v := value
+	if v <= 0 {
+		v = fallback
+	}
+
+	if v < min {
+		logger.Warn("Integer config below minimum, clamping",
+			zap.String("key", key),
+			zap.Int("value", v),
+			zap.Int("min", min),
+		)
+		return min
+	}
+	if v > max {
+		logger.Warn("Integer config above maximum, clamping",
+			zap.String("key", key),
+			zap.Int("value", v),
+			zap.Int("max", max),
+		)
+		return max
+	}
+
+	return v
+}
+
+func sanitizeDurationConfig(logger *zap.Logger, key string, value time.Duration, fallback time.Duration, min time.Duration, max time.Duration) time.Duration {
+	v := value
+	if v <= 0 {
+		v = fallback
+	}
+
+	if v < min {
+		logger.Warn("Duration config below minimum, clamping",
+			zap.String("key", key),
+			zap.Duration("value", v),
+			zap.Duration("min", min),
+		)
+		return min
+	}
+	if v > max {
+		logger.Warn("Duration config above maximum, clamping",
+			zap.String("key", key),
+			zap.Duration("value", v),
+			zap.Duration("max", max),
+		)
+		return max
+	}
+
+	return v
+}
+
 func NewRegistrationHandler(
 	enrollmentUsecase *registration.EnrollmentUsecase,
 	checkUserRegisteredClassUsecase *registration.CheckUserRegisteredClassUsecase,
@@ -435,22 +605,53 @@ func NewRegistrationHandler(
 	redisClient *redis.Client,
 	cacheService service.CacheService,
 	logger *zap.Logger,
+	config setting.Config,
 ) *RegistrationHandler {
-	return &RegistrationHandler{
-		enrollmentUsecase: enrollmentUsecase,
-		checkUserRegisteredClassUsecase: checkUserRegisteredClassUsecase,
-		getClassEnrollmentCountsUsecase: getClassEnrollmentCountsUsecase,
-		getDetailedRegisteredClassesUsecase: getDetailedRegisteredClassesUsecase,
-		getRegisteredClassIDsUsecase: getRegisteredClassIDsUsecase,
-		getRegistrationResultUsecase: getRegistrationResultUsecase,
-		getStudentRegistrationsUsecase: getStudentRegistrationsUsecase,
-		withdrawUsecase: withdrawUsecase,
-		changeClassUsecase: changeClassUsecase,
-		cookieManager: cookieManager,
-		tokenManager:  tokenManager,
-		eventBus:      eventBus,
-		redisClient:   redisClient,
-		cacheService:  cacheService,
-		logger:        logger,
+	queueSize := sanitizeIntConfig(logger, "ENROLL_QUEUE_SIZE", config.EnrollQueueSize, defaultEnrollQueueSize, 1000, 100000)
+	workerCount := sanitizeIntConfig(logger, "ENROLL_WORKER_COUNT", config.EnrollWorkerCount, defaultEnrollWorkerCount, 1, 512)
+	queueWaitTTL := sanitizeDurationConfig(logger, "ENROLL_QUEUE_WAIT", config.EnrollQueueWait, defaultEnrollQueueWaitTTL, 50*time.Millisecond, 15*time.Second)
+	workerTotalTTL := sanitizeDurationConfig(logger, "ENROLL_WORKER_TOTAL_TIMEOUT", config.EnrollWorkerTotalTimeout, defaultEnrollWorkerTotalTTL, 10*time.Second, 2*time.Minute)
+	lockReleaseTTL := sanitizeDurationConfig(logger, "ENROLL_LOCK_RELEASE_TIMEOUT", config.EnrollLockReleaseTimeout, defaultEnrollLockReleaseTTL, 100*time.Millisecond, 10*time.Second)
+	setCacheWriteTTL := sanitizeDurationConfig(logger, "ENROLL_SET_CACHE_WRITE_TIMEOUT", config.EnrollSetCacheWriteTimeout, defaultEnrollSetCacheWriteTTL, 100*time.Millisecond, 10*time.Second)
+	overflowSlots := sanitizeIntConfig(logger, "ENROLL_OVERFLOW_SLOTS", config.EnrollOverflowSlots, defaultEnrollOverflowSlots, 0, 1024)
+
+	var overflowSem chan struct{}
+	if overflowSlots > 0 {
+		overflowSem = make(chan struct{}, overflowSlots)
 	}
+
+	handler := &RegistrationHandler{
+		enrollmentUsecase:                   enrollmentUsecase,
+		checkUserRegisteredClassUsecase:     checkUserRegisteredClassUsecase,
+		getClassEnrollmentCountsUsecase:     getClassEnrollmentCountsUsecase,
+		getDetailedRegisteredClassesUsecase: getDetailedRegisteredClassesUsecase,
+		getRegisteredClassIDsUsecase:        getRegisteredClassIDsUsecase,
+		getRegistrationResultUsecase:        getRegistrationResultUsecase,
+		getStudentRegistrationsUsecase:      getStudentRegistrationsUsecase,
+		withdrawUsecase:                     withdrawUsecase,
+		changeClassUsecase:                  changeClassUsecase,
+		cookieManager:                       cookieManager,
+		tokenManager:                        tokenManager,
+		eventBus:                            eventBus,
+		redisClient:                         redisClient,
+		cacheService:                        cacheService,
+		logger:                              logger,
+		enrollQueue:                         make(chan enrollJob, queueSize),
+		enrollOverflowSem:                   overflowSem,
+		enrollQueueWaitTTL:                  queueWaitTTL,
+		enrollWorkerTotalTTL:                workerTotalTTL,
+		enrollLockReleaseTTL:                lockReleaseTTL,
+		enrollSetCacheWriteTTL:              setCacheWriteTTL,
+	}
+
+	handler.startEnrollWorkers(workerCount)
+	handler.logger.Info("Enrollment queue tuning applied",
+		zap.Int("queue_size", queueSize),
+		zap.Int("worker_count", workerCount),
+		zap.Int("overflow_slots", overflowSlots),
+		zap.Duration("queue_wait_timeout", queueWaitTTL),
+		zap.Duration("worker_total_timeout", workerTotalTTL),
+	)
+
+	return handler
 }

@@ -3,8 +3,8 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
@@ -162,9 +162,12 @@ func (w *RuleSyncWorker) sync(ctx context.Context) {
 
 // saveToFile persists rules to a JSON file. Creates the directory if needed.
 func (w *RuleSyncWorker) saveToFile(rules map[string]json.RawMessage) error {
-	dir := filepath.Dir(w.cacheFilePath)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
+	f, err := os.OpenFile(w.cacheFilePath, os.O_CREATE, 0644)
+	if err != nil {
+		return fmt.Errorf("touch cache file %q: %w", w.cacheFilePath, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close cache file %q: %w", w.cacheFilePath, err)
 	}
 
 	data, err := serialization.JSON.MarshalIndent(rules, "", "  ")

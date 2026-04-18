@@ -1,0 +1,4 @@
+"auth_user" "auth_pass"
+"course_user" "course_pass"
+"registration_user" "registration_pass"
+"decision_user" "decision_pass"

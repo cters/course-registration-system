@@ -10,7 +10,8 @@ sql
 config
 
 cmd/swag/docs
-swag/docs
+**/proto/gen/auth
+**/sqlc
 
 tests
 **/*_test.go
@@ -18,6 +19,7 @@ tests
 vendor/
 
 *.log
+log.txt
 
 *.md
 README*

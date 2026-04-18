@@ -69,13 +69,22 @@ func (r *prerequisiteRepository) GetSubjectPrerequisiteMasks(ctx context.Context
 	var result repository.SubjectPrerequisiteMasks
 	result.SubjectID = subjectID
 
-	subjectQuery := `SELECT COALESCE(bitmask_index, -1) FROM go_subject WHERE subject_id = $1`
-	err := r.readDB.QueryRowContext(ctx, subjectQuery, subjectID).Scan(&result.BitmaskIndex)
+	// Get the subject's bitmask_index - returns NULL if not a prerequisite
+	subjectQuery := `SELECT bitmask_index FROM go_subject WHERE subject_id = $1`
+	var bitmaskIndex sql.NullInt16
+	err := r.readDB.QueryRowContext(ctx, subjectQuery, subjectID).Scan(&bitmaskIndex)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("subject not found: %s", subjectID)
 		}
 		return nil, fmt.Errorf("failed to get subject bitmask index: %w", err)
+	}
+
+	// If subject is not a prerequisite (no bitmask index), use -1 as sentinel
+	if !bitmaskIndex.Valid {
+		result.BitmaskIndex = -1
+	} else {
+		result.BitmaskIndex = bitmaskIndex.Int16
 	}
 
 	// Query to get all prerequisites with their bitmask indices and types

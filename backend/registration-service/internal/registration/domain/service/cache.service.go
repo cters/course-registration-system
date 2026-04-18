@@ -13,6 +13,7 @@ var ErrSlotsFull = errors.New("no available slots")
 
 // CacheService handles caching for frequently accessed data
 type CacheService interface {
+	BatchGetSubjectRuleFacts(ctx context.Context, subjectIDs []string) (map[string]*entity.CacheableSubjectPrereqMask, error)
 
 	GetStudentEnrollmentFacts(ctx context.Context, studentID string) (*entity.CacheableStudentEnrollmentFacts, error)
 
@@ -42,7 +43,6 @@ type CacheService interface {
 	GetSemesterInfo(ctx context.Context, semesterID int32) (*entity.Semester, error)
 
 	InvalidateSemesterInfo(ctx context.Context, semesterID int32) error
-
 
 	GetStudentRegistrations(ctx context.Context, studentID string, periodID int32) ([]*entity.Registration, error)
 

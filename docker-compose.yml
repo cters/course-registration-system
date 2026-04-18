@@ -3,6 +3,7 @@ networks:
     driver: bridge
 
 volumes:
+  registration_service_data:
   postgres_auth:
   postgres_course:
   postgres_registration:
@@ -108,10 +109,12 @@ services:
       dockerfile: Dockerfile
     image: kng1259/crs-registration-service:0.0.1
     container_name: registration_service
+    read_only: true
+    volumes:
+      - registration_service_data:/home/nonroot/data
     ports:
       - "9093:9093"
       - "50053:50053"
-      - "9090:9090"
     env_file:
       - ./backend/registration-service/.env
     environment:

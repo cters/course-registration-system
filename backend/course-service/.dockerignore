@@ -10,7 +10,8 @@ sql
 config
 
 cmd/swag/docs
-swag/docs
+**/proto/gen/auth
+**/sqlc
 
 tests
 **/*_test.go

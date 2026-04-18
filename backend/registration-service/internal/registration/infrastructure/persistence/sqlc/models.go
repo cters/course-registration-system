@@ -8,64 +8,114 @@ import (
 	"time"
 )
 
+// Represents a student's course registration transaction for a specific class during a registration period at HCMUT. This transactional record captures when a student enrolls (success) or withdraws from (canceled) a class, including the registration timestamp and credits attempted. Used for enrollment history tracking, seat management, and academic record maintenance.
 type GoRegistration struct {
-	RegistrationID     int32
-	GroupClass         string
-	StudentID          string
-	ClassID            int32
-	CourseID           int32
-	RegistrationStatus string
-	PeriodID           int32
-	RegistrationDate   time.Time
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	SubjectCredits     int16
-	SubjectID          string
-	Version            int32
-}
-
-type GoRegistrationCount struct {
-	ClassID           int32
-	ShardID           int32
-	RegistrationCount int32
-	MaxCapacity       int32
-}
-
-type GoRegistrationLog struct {
-	LogID          int32
+	// Unique surrogate identifier for this registration transaction. Auto-generated primary key. Each registration event (enrollment or cancellation) receives a distinct ID.
 	RegistrationID int32
-	Action         string
-	CreatedAt      time.Time
+	// Group identifier for the class section being registered. Examples: "01", "02", "03", "A", "B". Identifies which parallel section of the course the student is enrolling in.
+	GroupClass string
+	// Unique identifier for the registering student. Foreign key reference to student identity system. Used to track which courses each student has registered for and enrollment history.
+	StudentID string
+	// References the specific class section being registered. Foreign key to go_class.class_id. Links registration to course, subject, instructor, and scheduling information.
+	ClassID int32
+	// References the course offering. Foreign key to go_course.course_id. Used to access semester, subject, and course-level metadata for this registration.
+	CourseID int32
+	// Outcome status of this registration transaction: "success" (student successfully enrolled), "canceled" (student dropped/withdrew from the class). Enum-like field with CHECK constraint validation. Enables tracking both active enrollments and historical withdrawals.
+	RegistrationStatus string
+	// References the registration period during which this enrollment occurred. Foreign key to go_registration_periods.period_id. Links registration to the academic phase (Early Registration, Add/Drop, Late, etc.) when action was taken.
+	PeriodID int32
+	// Timestamp when student performed this registration action. Stored in Asia/Ho_Chi_Minh timezone. Records exact date/time of enrollment or cancellation for audit trails and historical analysis.
+	RegistrationDate time.Time
+	// Audit timestamp recording when this registration record was created in the system. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at insertion.
+	CreatedAt time.Time
+	// Audit timestamp recording the last modification time of this registration record. Stored in Asia/Ho_Chi_Minh timezone. Auto-updated via trigger on any row change (status updates, version increments). Tracks registration lifecycle changes.
+	UpdatedAt time.Time
+	// Credit hours for the course being registered. Denormalized from go_subject for efficient transcript processing. Non-negative integer (0+ credits). Used in credit accumulation calculations without requiring subject table joins.
+	SubjectCredits int16
+	// Course code being registered. Denormalized from go_course.subject_id. Example: "CO1005", "MA1001". Enables direct subject filtering without joins; used to enforce unique registration constraints (one registration per subject per period).
+	SubjectID string
+	// Optimistic locking version counter for concurrency control. Incremented on each update. Used to detect and prevent lost updates in concurrent registration scenarios (e.g., simultaneous enrollment attempts).
+	Version int32
 }
 
+// Represents sharded counters for tracking real-time registration enrollment by class at HCMUT. Uses a sharding pattern where each class's seat count is split across multiple shard rows to enable high-concurrency registration without contention bottlenecks. Each shard maintains a portion of the registration count and capacity for a class, allowing distributed writes during peak registration periods.
+type GoRegistrationCount struct {
+	// Identifies the class section for which this registration count shard applies. Foreign key reference to go_class.class_id. Multiple rows can exist for the same class_id (one per shard_id) representing partitioned seat tracking.
+	ClassID int32
+	// Shard partition identifier for this class's seat counter. Integer index (0, 1, 2, ...) dividing registration writes across shards to reduce lock contention. Part of composite primary key. Application distributes student registrations across shards using hash(student_id) % num_shards.
+	ShardID int32
+	// Number of successful registrations recorded in this shard for the class. Non-negative integer (0 or positive). Updated atomically when students enroll. Sum of registration_count across all shards for a class_id equals total enrollment.
+	RegistrationCount int32
+	// Total seat capacity for this class distributed to this shard. Part of the class's total capacity when summed across all shards. Ensures registration_count <= max_capacity per CHECK constraint. Used to validate seat availability before allowing enrollment.
+	MaxCapacity int32
+}
+
+// Represents the event/audit log for registration transactions at HCMUT. Each row records an action performed on a student's registration (enrollment, cancellation, drop, etc.), enabling historical tracking of registration lifecycle events and system auditing. Used for compliance, troubleshooting, and understanding registration change history.
+type GoRegistrationLog struct {
+	// Unique surrogate identifier for this log entry. Auto-generated primary key. Each registration action receives a distinct log record with sequential ID.
+	LogID int32
+	// References the registration transaction this log entry documents. Foreign key to go_registration.registration_id (non-enforced for historical data integrity). Links the action to the specific student enrollment record.
+	RegistrationID int32
+	// Text description of the action performed on the registration. Examples: "student enrolled", "student dropped course", "registration canceled", "grade submitted", "course substitution approved", "seat reservation made". Captures the human-readable event that occurred.
+	Action string
+	// Audit timestamp recording when this action occurred. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at log creation. Enables chronological tracking of registration event sequence.
+	CreatedAt time.Time
+}
+
+// Represents administrative time windows within a semester when students may perform course registration actions at HCMUT. Each semester is divided into multiple registration periods (e.g., Phase 1: Early Registration, Phase 2: Add/Drop, Phase 3: Late Registration) with specific start/end dates. Controls which students can enroll, add, drop, or modify course selections during each phase based on academic calendar policies.
 type GoRegistrationPeriod struct {
-	PeriodID          int32
-	SemesterID        int32
-	PeriodName        string
+	// Unique surrogate identifier for this registration period. Auto-generated primary key used to reference this specific enrollment window.
+	PeriodID int32
+	// References the semester this registration period belongs to. Foreign key to go_semester.semester_id. Each semester contains multiple registration periods with different rules and date ranges.
+	SemesterID int32
+	// Display name of this registration phase. Examples: "Phase 1 - Early Registration", "Add/Drop Period", "Late Registration", "Course Change Window". Identifies the purpose and enrollment activity allowed during this time window.
+	PeriodName string
+	// Detailed text describing the registration rules and restrictions for this period. Examples: "Students with priority can register for courses. Maximum 25 credits allowed.", "Late registration with 5% surcharge. Limited to 5 courses.", "Final opportunity to change course selections before fee lock."
 	PeriodDescription string
-	StartDate         time.Time
-	EndDate           time.Time
-	IsActive          bool
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	// Timestamp indicating when this registration period opens. Stored in Asia/Ho_Chi_Minh timezone. Students can begin enrollment actions at or after this date/time. Example: "2024-09-01 08:00:00+07:00".
+	StartDate time.Time
+	// Timestamp indicating when this registration period closes. Stored in Asia/Ho_Chi_Minh timezone. Students cannot perform enrollment actions after this date/time. Enforces deadline for registration phase completion.
+	EndDate time.Time
+	// Flag indicating whether this is the currently active registration period. Only one period should be TRUE per semester. Defaults to FALSE. Used to determine which enrollment actions students are currently allowed to perform.
+	IsActive bool
+	// Audit timestamp recording when this registration period was created in the system. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at insertion.
+	CreatedAt time.Time
+	// Audit timestamp recording the last modification time of this registration period. Stored in Asia/Ho_Chi_Minh timezone. Updated whenever period dates, name, description, or active status are changed.
+	UpdatedAt time.Time
 }
 
+// Represents an academic semester/term in the university calendar at HCMUT. This administrative entity defines the time periods during which courses are offered, students enroll, and academic activities occur. Each semester has specific start/end dates and marks a distinct academic phase (e.g., Semester 1 Fall 2024, Semester 2 Spring 2024, Summer semester).
 type GoSemester struct {
-	SemesterID   int32
+	// Unique surrogate identifier for this semester. Auto-generated primary key used as foreign key in course offerings, enrollments, and academic records.
+	SemesterID int32
+	// Unique semantic code identifying the semester. Format typically YYYYN where YYYY=year and N=semester number. Examples: "20241" (Semester 1, 2024), "20242" (Semester 2, 2024), "20243" (Summer, 2024). Used for human-readable identification and querying by year/term.
 	SemesterCode string
+	// Human-readable display name for this semester. Examples: "Semester 1 2024", "Spring 2024", "Summer Session 2024". Used in student interfaces, academic calendars, and administrative reports.
 	SemesterName string
-	StartDate    time.Time
-	EndDate      time.Time
-	IsActive     bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// Calendar date when this semester begins. Format DATE (YYYY-MM-DD). Marks the first day of instruction and enrollment period opening. Example: "2024-09-01".
+	StartDate time.Time
+	// Calendar date when this semester concludes. Format DATE (YYYY-MM-DD). Must be greater than or equal to start_date per CHECK constraint. Marks final day of instruction and grade finalization deadline.
+	EndDate time.Time
+	// Flag indicating whether this is the currently active/ongoing semester. Only one semester should be TRUE at any given time. Defaults to FALSE. Used to identify the current enrollment period and academic context.
+	IsActive bool
+	// Audit timestamp recording when this semester was created in the system. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at insertion.
+	CreatedAt time.Time
+	// Audit timestamp recording the last modification time of this semester record. Stored in Asia/Ho_Chi_Minh timezone. Updated whenever semester dates, name, or active status changes.
+	UpdatedAt time.Time
 }
 
+// Represents a student's credit enrollment tracking and quota management for a specific semester at HCMUT. This administrative entity records the total credits an individual student has registered for and the maximum allowed credits for that semester, enforcing enrollment load limits. Used to validate registration requests, prevent credit overload, and track semester enrollment intensity.
 type GoStudentSemesterCredit struct {
-	StudentID    string
-	SemesterID   int32
+	// Unique identifier for the student. Part of composite primary key combined with semester_id. Foreign key reference to student identity system. Used to track credit enrollment per student across multiple semesters.
+	StudentID string
+	// References the academic semester for this credit tracking record. Foreign key to go_semester.semester_id. Part of composite primary key. Enables separate credit quotas for different semesters (e.g., normal semester vs. summer).
+	SemesterID int32
+	// Sum of credit hours the student has successfully registered for in this semester. Non-negative integer (0 or positive). Updated as student enrolls in or drops courses. Must not exceed max_credits per CHECK constraint.
 	TotalCredits int32
-	MaxCredits   int32
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// Maximum allowed credit hours the student is permitted to register for in this semester. Positive integer (typically 18-24). Defaults to 20. Enforces institutional enrollment load policies. Can vary by student academic standing or program requirements.
+	MaxCredits int32
+	// Audit timestamp recording when this student-semester credit record was created in the system. Stored in Asia/Ho_Chi_Minh timezone. Automatically set to current timestamp at insertion.
+	CreatedAt time.Time
+	// Audit timestamp recording the last modification time of this credit tracking record. Stored in Asia/Ho_Chi_Minh timezone. Updated whenever total_credits or max_credits change (course registration, drop, or policy adjustment).
+	UpdatedAt time.Time
 }

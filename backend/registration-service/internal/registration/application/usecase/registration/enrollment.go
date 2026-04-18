@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"time"
+
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/builder"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/enrollment"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/application/port"
@@ -19,24 +21,30 @@ import (
 	authproto "gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/internal/registration/proto/gen/auth"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/registration-service/pkg/response"
 	"go.uber.org/zap"
-	"time"
 
 	"github.com/sony/gobreaker/v2"
 )
 
 type EnrollmentUsecase struct {
 	snapshotBuilder   *builder.EnrollmentSnapshotBuilder
-	hardEvaluator enrollment.HardRuleEvaluator
+	hardEvaluator     enrollment.HardRuleEvaluator
 	authClient        authproto.AuthServiceClient
-	softRuleEvaluator port.SoftRuleEvaluator 
+	softRuleEvaluator port.SoftRuleEvaluator
 	conflictService   *schedule.ConflictService
-	regisRepo repository.RegistrationRepository
+	regisRepo         repository.RegistrationRepository
 	cacheService      service.CacheService
 	asyncExecutor     port.AsyncExecutor
-	logger *zap.Logger
+	logger            *zap.Logger
 	logChan           chan *entity.RegistrationLog
 	redisBreaker      *gobreaker.CircuitBreaker[any]
 }
+
+const (
+	enrollmentPrecheckTimeout = 12 * time.Second
+	enrollmentPeriodTimeout   = 5 * time.Second
+	enrollmentTxTimeout       = 30 * time.Second
+	slotCompensateTimeout     = 2 * time.Second
+)
 
 func NewEnrollmentUseCase(
 	snapshotBuilder *builder.EnrollmentSnapshotBuilder,
@@ -48,7 +56,7 @@ func NewEnrollmentUseCase(
 	logger *zap.Logger,
 	authClient authproto.AuthServiceClient,
 	conflictService *schedule.ConflictService,
-	logChan           chan *entity.RegistrationLog,
+	logChan chan *entity.RegistrationLog,
 ) *EnrollmentUsecase {
 
 	cbSettings := gobreaker.Settings{
@@ -64,29 +72,36 @@ func NewEnrollmentUseCase(
 	cb := gobreaker.NewCircuitBreaker[any](cbSettings)
 
 	return &EnrollmentUsecase{
-		snapshotBuilder: snapshotBuilder,
-		hardEvaluator: hardEvaluator,
+		snapshotBuilder:   snapshotBuilder,
+		hardEvaluator:     hardEvaluator,
 		softRuleEvaluator: softEvaluator,
-		cacheService: cacheService,
-		asyncExecutor: asyncExecutor,
-		regisRepo: regisRepo,
-		logger:       logger,
-		authClient: authClient,
-		conflictService: conflictService,
-		logChan: logChan,
-		redisBreaker: cb,
+		cacheService:      cacheService,
+		asyncExecutor:     asyncExecutor,
+		regisRepo:         regisRepo,
+		logger:            logger,
+		authClient:        authClient,
+		conflictService:   conflictService,
+		logChan:           logChan,
+		redisBreaker:      cb,
 	}
 }
 
 func (uc *EnrollmentUsecase) Execute(ctx context.Context, req *dto.RegisterClassReq) error {
-	snapshot, err := uc.snapshotBuilder.Build(ctx, req)
-	if err != nil { return err }
+	precheckCtx, cancelPrecheck := context.WithTimeout(ctx, enrollmentPrecheckTimeout)
+	defer cancelPrecheck()
 
-	hardResult := uc.hardEvaluator.Evaluate(ctx, snapshot, req)
-	if !hardResult.Passed { return uc.buildHardRuleError(hardResult) }
+	snapshot, err := uc.snapshotBuilder.Build(precheckCtx, req)
+	if err != nil {
+		return err
+	}
+
+	hardResult := uc.hardEvaluator.Evaluate(precheckCtx, snapshot, req)
+	if !hardResult.Passed {
+		return uc.buildHardRuleError(hardResult)
+	}
 
 	if uc.softRuleEvaluator != nil {
-		softResult, err := uc.softRuleEvaluator.EvaluateSoftRules(ctx, snapshot)
+		softResult, err := uc.softRuleEvaluator.EvaluateSoftRules(precheckCtx, snapshot)
 		if err != nil {
 			uc.logger.Error("Soft rule evaluation failed — fail-closed",
 				zap.String("student_id", snapshot.StudentID),
@@ -145,11 +160,13 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 
 	// ── PHASE B: DB Transaction ──────────────────────────────────────────
 	// Get period info for transaction input
-	periodInfo, err := uc.cacheService.GetPeriodInfo(ctx, req.PeriodId)
+	periodCtx, cancelPeriod := context.WithTimeout(ctx, enrollmentPeriodTimeout)
+	periodInfo, err := uc.cacheService.GetPeriodInfo(periodCtx, req.PeriodId)
+	cancelPeriod()
 	if err != nil {
 		// Compensate: release the slot we just reserved
 		if slotReserved {
-			_ = uc.cacheService.ReleaseSlot(ctx, req.ClassId)
+			uc.releaseReservedSlot(req.ClassId)
 		}
 		return response.NewInternalServerError(fmt.Errorf("get period info: %w", err))
 	}
@@ -168,11 +185,13 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 		TheoryCapacity: int32(snapshot.TheoryCapacity),
 	}
 
-	txResult, err := uc.regisRepo.Enroll(ctx, txInput)
+	txCtx, cancelTx := context.WithTimeout(ctx, enrollmentTxTimeout)
+	txResult, err := uc.regisRepo.Enroll(txCtx, txInput)
+	cancelTx()
 	if err != nil {
 		// Compensate: release the slot we just reserved
 		if slotReserved {
-			_ = uc.cacheService.ReleaseSlot(ctx, req.ClassId)
+			uc.releaseReservedSlot(req.ClassId)
 		}
 
 		uc.logger.Error(
@@ -193,7 +212,7 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 	// ── PHASE C: Post-commit (non-blocking) ──────────────────────────────
 	// Write-through: build updated list from in-memory snapshot + new registration.
 	// Avoids invalidating (which causes the next enroll to miss cache and hit DB).
-	uc.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
+	uc.asyncExecutor.Do(context.Background(), func(asyncCtx context.Context) error {
 		newReg := &entity.Registration{
 			RegistrationID:     txResult.RegistrationID,
 			ClassID:            txInput.ClassID,
@@ -222,10 +241,16 @@ func (uc *EnrollmentUsecase) executeEnrollmentTx(ctx context.Context, snapshot *
 		Action:         fmt.Sprintf("Enroll %s - Class %d, Group %s", snapshot.CourseID, req.ClassId, req.GroupClass),
 	}:
 	default:
-		uc.logger.Warn("Log channel full, dropping log", zap.Int32("registration_id", txResult.RegistrationID))
+		uc.logger.Debug("Log channel full, dropping log", zap.Int32("registration_id", txResult.RegistrationID))
 	}
 
 	return nil
+}
+
+func (uc *EnrollmentUsecase) releaseReservedSlot(classID int32) {
+	releaseCtx, cancel := context.WithTimeout(context.Background(), slotCompensateTimeout)
+	defer cancel()
+	_ = uc.cacheService.ReleaseSlot(releaseCtx, classID)
 }
 
 // buildHardRuleError converts HardRuleResult to HTTP error response

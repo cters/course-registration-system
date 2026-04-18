@@ -67,7 +67,7 @@ export function searchCourse(course_base_url, token, subjectId, semesterId, sear
   if (success) {
     searchCourseSuccessTrend.add(dur);
   } else {
-    fail(`Search course class failed: ${res.status}`);
+    fail(`Search course failed: ${res.status}`);
   }
 
   return res.json().data; 
@@ -154,6 +154,9 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
         if (checkResult) {
           eventSuccess = true;
         }
+        else {
+          console.log(`Received registration event with unexpected data: ${e.data}`);
+        }
       }
       // Always close on any SSE frame — avoids goroutine leak when the
       // server sends keepalive comments or an event with a different name.
@@ -166,6 +169,9 @@ export function listenToRegistrationEvents(registration_base_url, token, registr
   check(res, {
     'get registration result status is 200': (r) => r.status === 200,
   });
+  if (res.status !== 200) {
+    console.log(`Failed to connect to SSE stream: ${res.status} ${res.body}`);
+  }
 
   const duration = Math.max(0, Date.now() - start);
   registrationEventTrend.add(duration);

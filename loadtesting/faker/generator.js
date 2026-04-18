@@ -337,21 +337,22 @@ class StudentCourseTermGenerator extends Generator {
     // checks succeed during registration.
     // index = position in subject_ids.json → course_id = index+100, class_id = index*4+100
     this.prerequisiteSubjects = [
-      { subjectId: 'MT1003', credit: 4, index: 0 },
-      { subjectId: 'MT1007', credit: 4, index: 2 },
-      { subjectId: 'CO1007', credit: 4, index: 7 },
-      { subjectId: 'SP1031', credit: 1, index: 10 },
-      { subjectId: 'SP1033', credit: 1, index: 11 },
-      { subjectId: 'SP1035', credit: 1, index: 12 },
-      { subjectId: 'SP1039', credit: 1, index: 14 },
-      { subjectId: 'CO1005', credit: 3, index: 15 },
-      { subjectId: 'LA1003', credit: 2, index: 22 },
-      { subjectId: 'LA1005', credit: 2, index: 23 },
-      { subjectId: 'LA1007', credit: 2, index: 24 },
-      { subjectId: 'CO1023', credit: 3, index: 26 },
-      { subjectId: 'CO1027', credit: 4, index: 27 },
-      { subjectId: 'CO2003', credit: 4, index: 28 },
-      { subjectId: 'CO3335', credit: 3, index: 72 },
+      { subjectId: 'MT1003', credit: 4, index: 4 },
+      { subjectId: 'MT1007', credit: 4, index: 6 },
+      { subjectId: 'CO1007', credit: 4, index: 13 },
+      { subjectId: 'SP1031', credit: 1, index: 28 },
+      { subjectId: 'SP1033', credit: 1, index: 29 },
+      { subjectId: 'SP1035', credit: 1, index: 30 },
+      { subjectId: 'SP1039', credit: 1, index: 31 },
+      { subjectId: 'CO1005', credit: 3, index: 11 },
+      { subjectId: 'LA1003', credit: 2, index: 0 },
+      { subjectId: 'LA1005', credit: 2, index: 1 },
+      { subjectId: 'LA1007', credit: 2, index: 2 },
+      { subjectId: 'CO1023', credit: 3, index: 12 },
+      { subjectId: 'CO1027', credit: 4, index: 14 },
+      { subjectId: 'CO2003', credit: 4, index: 15 },
+      { subjectId: 'CO3335', credit: 3, index: 25 },
+      { subjectId: 'CO4029', credit: 3, index: 26 },
     ];
   }
 
