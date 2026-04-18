@@ -1,24 +1,40 @@
 "use client";
-
+import * as React from "react";
 import { History } from "lucide-react";
-import React from "react";
 import { usePathname } from "next/navigation";
 import { Tooltip } from "@shared/ui/tooltip";
 import { Button } from "@shared/ui/button";
+import { useTranslations } from "next-intl";
 
-export function HistoryButton() {
-  const pathname = usePathname();
-  const isIndexPage = /^\/dkmh\/[^/]+(?:\/.*)?$/.test(pathname ?? "");
-  // console.log("Button - Current pathname:", pathname, isIndexPage);
-  if (!isIndexPage) return null;
-  return (
-    <Tooltip
-      trigger={
-        <Button leadingIcon={<History strokeWidth={3} />} hover={"darker"}>
-          Xem Lịch sử đăng ký
-        </Button>
-      }
-      content="Xem lại các thao tác đăng ký, hủy hoặc thay đổi môn học của bạn"
-    />
-  );
-}
+type Props = React.ComponentPropsWithoutRef<"button">;
+
+export const HistoryButton = React.forwardRef<HTMLButtonElement, Props>(
+  ({ ...props }, ref) => {
+    const pathname = usePathname();
+    const isIndexPage = /^\/(?:(?:en|vi)\/)?dkmh\/[^/]+(?:\/.*)?$/.test(
+      pathname ?? "",
+    );
+
+    const t = useTranslations("DotPage");
+
+    if (!isIndexPage) return null;
+    return (
+      <Tooltip
+        trigger={
+          <Button
+            leadingIcon={<History strokeWidth={3} />}
+            hover={"darker"}
+            ref={ref}
+            type="button"
+            {...props}
+          >
+            {t("history")}
+          </Button>
+        }
+        content={t("history-hint")}
+      />
+    );
+  },
+);
+
+HistoryButton.displayName = "HistoryButton";

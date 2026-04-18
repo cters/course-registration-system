@@ -1,6 +1,6 @@
 import * as React from "react";
 import s from "./card.module.css";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 
 /** Polymorphic helpers */
 type As<C extends React.ElementType> = {
@@ -85,8 +85,8 @@ export function Card<C extends React.ElementType = "div">(props: CardProps<C>) {
   const headerSlot: HeaderSlot | undefined = isHeaderSlot(header)
     ? header
     : header != null
-    ? { title: header as React.ReactNode }
-    : undefined;
+      ? { title: header as React.ReactNode }
+      : undefined;
 
   const HeaderComp = (headerSlot?.as ?? "div") as React.ElementType;
   const headerPadded = headerSlot?.padded ?? true;
@@ -108,8 +108,8 @@ export function Card<C extends React.ElementType = "div">(props: CardProps<C>) {
   const footerObj: FooterSlot | undefined = isFooterSlot(footer)
     ? (footer as FooterSlot)
     : footer != null
-    ? { children: footer as React.ReactNode }
-    : undefined;
+      ? { children: footer as React.ReactNode }
+      : undefined;
 
   const FooterComp = (footerObj?.as ?? "div") as React.ElementType;
   const footerPadded = footerObj?.padded ?? true;
@@ -124,7 +124,7 @@ export function Card<C extends React.ElementType = "div">(props: CardProps<C>) {
             s.card_header,
             headerPadded ? s.padding : "",
             headerDivider && s.divider,
-            headerSlot?.className
+            headerSlot?.className,
           )}
         >
           <div className={s.title}>{headerSlot.title}</div>
@@ -145,7 +145,7 @@ export function Card<C extends React.ElementType = "div">(props: CardProps<C>) {
             s.card_footer,
             footerPadded ? s.padding : "",
             footerDivider && s.divider,
-            footerObj.className
+            footerObj.className,
           )}
         >
           {footerObj.children}

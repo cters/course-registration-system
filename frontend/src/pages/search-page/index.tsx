@@ -5,10 +5,7 @@ import { readUserMeta } from "@entities/user";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiErr } from "@shared/api/types";
-import {
-  regisClassesQueryOptions,
-  RegisSSEListener,
-} from "@features/registration/view-registration-classes";
+import { regisClassesQueryOptions } from "@entities/registration";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { getQueryClient } from "@shared/lib/get-query-client";
 import { RegistrationClassesSection } from "./ui/registration-classes-section";
@@ -24,7 +21,7 @@ export default async function SearchPage({ dotId }: { dotId: string }) {
     regisClassesQueryOptions({
       studentID: userId ?? "",
       periodID: dotId,
-    })
+    }),
   );
   return (
     <div className="flex flex-col gap-4">
@@ -34,7 +31,6 @@ export default async function SearchPage({ dotId }: { dotId: string }) {
         <HydrationBoundary state={dehydrate(queryClient)}>
           <RegistrationClassesSection studentID={userId} periodID={dotId} />
         </HydrationBoundary>
-        <RegisSSEListener studentID={userId ?? ""} periodID={dotId} />
       </Card>
     </div>
   );

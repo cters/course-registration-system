@@ -1,12 +1,18 @@
 import { CreditChip, IdChip } from "@shared/ui/chip";
 import { Course } from "../model/types";
 
-export function CourseBaseCells({ course }: { course: Course }) {
+export function CourseBaseCells({
+  idx,
+  course,
+}: {
+  idx?: number;
+  course: Course;
+}) {
   return (
     <>
       <td>
         <div>
-          <IdChip text={String(course.id)} />
+          <IdChip text={String(idx ?? course.id)} />
           <IdChip text={course.code} />
         </div>
       </td>

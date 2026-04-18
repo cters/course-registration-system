@@ -1,0 +1,70 @@
+.timetable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 8px;
+  background: #ffffff;
+  border-radius: 8px;
+  overflow: hidden;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+.timetable thead th {
+  background: #f4f6f8;
+  color: #55657f;
+  font-weight: 600;
+  font-size: 14px;
+  text-align: center;
+  /* padding: 10px 8px; */
+  height: 36px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+/* ===== BODY ===== */
+
+/* .timetable tbody td {
+  border-bottom: 1px solid #e5e7eb;
+  border-right: 1px solid #e5e7eb;
+} */
+
+/* .timetable tbody tr:last-child td {
+  border-bottom: none;
+} */
+
+.periodCell {
+  text-align: center;
+  font-weight: 600;
+  /* color: #334155; */
+  height: 54.5px;
+  /* padding: 8px 0; */
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+.cell {
+  /* height: 56px; */
+  /* padding: 6px; */
+  vertical-align: top;
+  position: relative;
+  padding: 0;
+}
+
+.cell > .group {
+  display: grid;
+  row-gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .timetable {
+    border-spacing: 4px;
+  }
+
+  .cell > .group {
+    row-gap: 4px;
+  }
+}

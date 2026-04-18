@@ -1,3 +1,7 @@
+.class_header.class_header {
+  width: 100%;
+}
+
 .class_header.class_header td[data-label="#"] {
   position: relative;
 }
@@ -18,6 +22,12 @@
 .schedule_table.schedule_table > thead > tr {
   background-color: var(--color-stone-50);
 }
+
+/* .class_header.class_header td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+} */
 
 @media only screen and (min-width: 768px) {
   .class_header.class_header td[data-label="#"] svg {
@@ -45,13 +55,14 @@
     row-gap: 0;
   }
 
-  .class_header.class_header td {
-    order: 6;
+  .class_header.class_header td,
+  .class_header.class_header td > * {
     grid-column: unset;
     padding: 4px;
+    text-wrap-mode: wrap;
   }
 
-  .class_header.class_header td[data-label="Nhóm lớp"] {
+  .class_header.class_header td[data-label="group-class"] {
     vertical-align: middle;
     display: flex;
     align-items: center;
@@ -85,43 +96,25 @@
     grid-column: span 2;
   }
 
-  /* .class_header.class_header td:last-child {
-    order: 3;
-    text-align: right;
-  } */
-
-  /* .class_header.class_header td:nth-child(3), */
-  /* .class_header.class_header td:nth-child(6) {
-    order: -1;
-    grid-column: span 1;
-  } */
-
-  .class_header.class_header td:nth-child(-n + 2) {
-    order: -1;
+  .class_header.class_header td[data-label="#"],
+  .class_header.class_header td[data-type="enrolled_capacity"] {
+    grid-column: var(--col);
+    grid-row: 1;
   }
 
-  .class_header.class_header td:last-child {
-    order: 3;
+  .class_header.class_header td[data-type="enrolled_capacity"] {
+    --col: 3;
+  }
+
+  .class_header.class_header td[data-label="#"] {
+    --col: 4;
     text-align: right;
   }
 
-  .class_header.class_header td:nth-child(6) {
-    order: 4;
-    grid-column: span 1;
-    /* padding-inline: 0; */
-  }
-
-  .class_header.class_header td:nth-last-child(2) {
-    order: 5;
+  .class_header.class_header td[data-type="lang"],
+  .class_header.class_header td[data-type="lecture-capacity"] {
     grid-column: span 2;
-  }
-
-  .class_header.class_header td:nth-child(3) {
-    order: 4;
-    /* text-align: center; */
-    grid-column: span 2;
-    /* padding-block: 10px; */
-    padding-inline: 4px;
+    grid-row: 2;
   }
 
   /* class_body  */
@@ -169,16 +162,16 @@
     color: black;
   }
 
-  .schedule_table.schedule_table tr > td[data-label="Thứ"] {
+  .schedule_table.schedule_table tr > td[data-type="day"] {
     font-weight: 600;
     color: var(--color-primary);
   }
 
-  .schedule_table.schedule_table tr > td[data-label="Tuần học"] {
+  .schedule_table.schedule_table tr > td[data-type="weeks"] {
     display: block;
   }
 
-  .schedule_table.schedule_table tr > td[data-label="Tuần học"]::before {
+  .schedule_table.schedule_table tr > td[data-type="weeks"]::before {
     padding-top: 0px;
     content: attr(data-label) ": ";
     /* font-weight: 600; */

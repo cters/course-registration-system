@@ -16,27 +16,27 @@ import {
 } from "react-hook-form";
 import { ZodType, z } from "zod";
 
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 
 /** =========================
  * FormField context
  * ========================= */
 type FormFieldContextValue<
   TFieldValues extends FieldValues = FieldValues,
-  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
 > = {
   name: TName;
 };
 
 const FormFieldContext = React.createContext<FormFieldContextValue | null>(
-  null
+  null,
 );
 
 const FormField = <
   TFieldValues extends FieldValues,
-  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>
+  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
 >(
-  props: ControllerProps<TFieldValues, TName>
+  props: ControllerProps<TFieldValues, TName>,
 ) => {
   return (
     <FormFieldContext.Provider value={{ name: props.name }}>
@@ -196,7 +196,7 @@ type FormProps<TFormValues extends FieldValues, Schema> = {
 
 const Form = <
   Schema extends ZodType<any, any, any>,
-  TFormValues extends FieldValues = z.infer<Schema>
+  TFormValues extends FieldValues = z.infer<Schema>,
 >({
   onSubmit,
   children,

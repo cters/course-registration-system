@@ -6,7 +6,7 @@ import { getUserIdClient } from "@shared/lib/auth/get-user-id";
 import { SwapClassReq } from "../api/types";
 import { showToast } from "@shared/lib/toast";
 import { getQueryClient } from "@shared/lib/get-query-client";
-import { classQueryKeys } from "@entities/course-class/model/use-get-classes";
+import { classQueryKeys } from "@entities/course-class/api/use-get-classes";
 import { isOk } from "@shared/api/types";
 import { viMessageFromHttpStatus } from "@shared/api/regis/http-vi";
 
@@ -39,7 +39,7 @@ export function useSwapClass(classID: string) {
         const httpStatus = res.metadata?.http_status;
         const message = viMessageFromHttpStatus(
           httpStatus ?? 0,
-          res.error?.message
+          res.error?.message,
         );
         throw new Error(message || "Swap class failed");
       }

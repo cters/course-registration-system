@@ -1,5 +1,5 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { cn } from "@shared/utils/cn";
+import { cn } from "@shared/lib/cn";
 import { cva, type VariantProps } from "class-variance-authority";
 import React from "react";
 
@@ -8,7 +8,7 @@ const tooltipContentVariants = cva(
     "z-50 rounded-md px-2 py-1 text-xs shadow-md",
     "data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in",
     "data-[state=closed]:animate-out data-[state=closed]:fade-out",
-    "will-change-[transform,opacity]"
+    "will-change-[transform,opacity]",
   ),
   {
     variants: {
@@ -25,7 +25,7 @@ const tooltipContentVariants = cva(
       variant: "dark",
       size: "md",
     },
-  }
+  },
 );
 
 const tooltipArrowVariants = cva("", {
@@ -75,7 +75,7 @@ export function AppTooltip({
             sideOffset={sideOffset}
             className={cn(
               tooltipContentVariants({ variant, size }),
-              contentClassName
+              contentClassName,
             )}
           >
             {content}

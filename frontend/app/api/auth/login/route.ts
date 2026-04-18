@@ -7,7 +7,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const UPSTREAM = `${API_URL}/v1/api/auth/login`;
 
 async function readJsonBody<T = any>(
-  req: Request
+  req: Request,
 ): Promise<
   { ok: true; data: T } | { ok: false; code: "EOF" | "INVALID_JSON" }
 > {
@@ -103,7 +103,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     return NextResponse.json(
       { error: "Bad Gateway", detail: err?.message ?? "Upstream fetch failed" },
-      { status: 502 }
+      { status: 502 },
     );
   }
 }
