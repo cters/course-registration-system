@@ -4,38 +4,43 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"time"
 
+	"github.com/google/uuid"
+	agentAggregates "gitlab.com/dacn9315724/course-registration-ddd/agent/domain/aggregates"
+	agentPrompts "gitlab.com/dacn9315724/course-registration-ddd/agent/prompts"
+	agentTools "gitlab.com/dacn9315724/course-registration-ddd/agent/tools"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/dto"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/services"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/aggregates"
+	aiTypes "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/ai"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/entities"
 	domainAgentRepo "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/repository"
 	domainAgentService "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/service"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/agent/prompts"
 	domainDecisionRepo "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/domain/decision"
 	"go.uber.org/zap"
 )
 
+const maxHistoryMessages = 10
+
 type ModifyGraphUseCase struct {
-	logger         *zap.Logger
-	decisionRepo   domainDecisionRepo.DecisionRepository
-	agent          domainAgentService.DecisionAgentService
-	actionExecutor *services.ActionExecutor
-	agentRepo      domainAgentRepo.AgentRepository
+	logger           *zap.Logger
+	decisionRepo     domainDecisionRepo.DecisionRepository
+	agent            domainAgentService.DecisionAgentService
+	agentRepo        domainAgentRepo.AgentRepository
+	historyConverter *domainAgentService.HistoryConverter
 }
 
 func NewModifyGraphUseCase(
 	logger *zap.Logger,
 	decisionRepo domainDecisionRepo.DecisionRepository,
 	agent domainAgentService.DecisionAgentService,
-	actionExecutor *services.ActionExecutor,
 	agentRepo domainAgentRepo.AgentRepository,
 ) *ModifyGraphUseCase {
 	return &ModifyGraphUseCase{
-		logger:         logger,
-		decisionRepo:   decisionRepo,
-		agent:          agent,
-		actionExecutor: actionExecutor,
-		agentRepo:      agentRepo,
+		logger:           logger,
+		decisionRepo:     decisionRepo,
+		agent:            agent,
+		agentRepo:        agentRepo,
+		historyConverter: domainAgentService.NewHistoryConverter(),
 	}
 }
 
@@ -43,13 +48,21 @@ func (uc *ModifyGraphUseCase) Execute(
 	ctx context.Context,
 	cmd dto.ModifyGraphCommand,
 ) (*dto.ModifyGraphResult, error) {
-	
+
 	uc.logger.Info("ModifyGraphUseCase: Starting execution",
 		zap.String("decision_id", cmd.DecisionID),
+		zap.String("conversation_id", cmd.ConversationID),
 		zap.String("message", cmd.Message),
 	)
-	
-	// Step 1: Load Decision from Database
+
+	// Step 1: Sanitize user message
+	sanitized, err := domainAgentService.SanitizeUserMessage(cmd.Message)
+	if err != nil {
+		return nil, fmt.Errorf("invalid message: %w", err)
+	}
+	userMessage := sanitized.Message
+
+	// Step 2: Load Decision from Database
 	decisionIDInt, err := strconv.Atoi(cmd.DecisionID)
 	if err != nil {
 		return nil, fmt.Errorf("invalid decision id: %w", err)
@@ -64,49 +77,46 @@ func (uc *ModifyGraphUseCase) Execute(
 		return nil, fmt.Errorf("decision not found with id: %d", decisionIDInt)
 	}
 
-	// Step 2: Parse Current Graph
-	currentGraph, err := aggregates.NewDecisionGraphFromJSON(decision.Payload())
+	// Step 3: Parse Current Graph
+	currentGraph, err := agentAggregates.NewDecisionGraphFromJSON(decision.Payload())
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse decision payload: %w", err)
 	}
-	
+
 	uc.logger.Info("Current graph parsed",
 		zap.Int("nodes_count", len(currentGraph.Nodes)),
 		zap.Int("edges_count", len(currentGraph.Edges)),
 	)
 
-	// Step 3: Call AI Agent to Generate Actions
-	actions, err := uc.agent.GenerateActions(ctx, currentGraph, cmd.Message)
+	inputSchema := string(decision.InputSchema())
+
+	// Step 4: Load conversation history and call AI
+	actions, err := uc.generateActions(ctx, currentGraph, inputSchema, cmd.ConversationID, userMessage)
 	if err != nil {
 		return nil, fmt.Errorf("ai action generation failed: %w", err)
 	}
-	
-	uc.logger.Info("AI generated actions",
-		zap.Int("actions_count", len(actions)),
-	)
 
-	// Step 4: Execute Actions on Graph
+	uc.logger.Info("AI generated actions", zap.Int("actions_count", len(actions)))
+
+	// Step 5: Execute Actions on Graph
 	actionSummaries := []dto.ActionSummary{}
-	modifiedGraph := currentGraph // Start with current graph
-	
+	modifiedGraph := currentGraph
+
 	for _, action := range actions {
 		summary := dto.ActionSummary{
 			Action:     action.Name,
 			Parameters: action.Args,
 		}
-		
-		// Convert FunctionCall to ActionResponse
-		actionResp := &prompts.ActionResponse{
+
+		actionResp := &agentPrompts.ActionResponse{
 			Action:     action.Name,
 			Parameters: action.Args,
 		}
-		
-		// Execute the action
-		result, err := uc.actionExecutor.ExecuteAction(ctx, modifiedGraph, actionResp)
-		
+
+		result, err := agentTools.ExecuteAction(ctx, modifiedGraph, actionResp)
+
 		if err != nil {
-			// Handle special error types
-			if askErr, ok := err.(*services.AskUserError); ok {
+			if askErr, ok := err.(*agentTools.AskUserError); ok {
 				uc.logger.Info("AI needs clarification",
 					zap.String("question", askErr.Question),
 					zap.Strings("options", askErr.Options),
@@ -120,8 +130,8 @@ func (uc *ModifyGraphUseCase) Execute(
 					ActionsExecuted:    actionSummaries,
 				}, nil
 			}
-			
-			if refuseErr, ok := err.(*services.RefusalError); ok {
+
+			if refuseErr, ok := err.(*agentTools.RefusalError); ok {
 				uc.logger.Warn("AI refused request",
 					zap.String("reason", refuseErr.Reason),
 					zap.String("suggestion", refuseErr.Suggestion),
@@ -130,78 +140,76 @@ func (uc *ModifyGraphUseCase) Execute(
 				summary.Error = refuseErr.Reason
 				summary.Reasoning = refuseErr.Suggestion
 				actionSummaries = append(actionSummaries, summary)
-				
+
 				return &dto.ModifyGraphResult{
 					DecisionID:      cmd.DecisionID,
 					ValidationError: refuseErr.Reason,
 					ActionsExecuted: actionSummaries,
 				}, nil
 			}
-			
-			if validErr, ok := err.(*services.ValidationError); ok {
+
+			if validErr, ok := err.(*agentTools.ValidationError); ok {
 				uc.logger.Error("Validation failed", zap.Error(validErr))
 				summary.Status = "failed"
 				summary.Error = validErr.Error()
 				actionSummaries = append(actionSummaries, summary)
-				
+
 				return &dto.ModifyGraphResult{
 					DecisionID:      cmd.DecisionID,
 					ValidationError: validErr.Error(),
 					ActionsExecuted: actionSummaries,
-					NewGraph:        currentGraph, // Rollback
+					NewGraph:        currentGraph,
 				}, nil
 			}
-			
-			// Unknown error
+
 			summary.Status = "failed"
 			summary.Error = err.Error()
 			actionSummaries = append(actionSummaries, summary)
 			uc.logger.Error("Action execution failed", zap.Error(err))
 			continue
 		}
-		
+
 		summary.Status = "success"
 		actionSummaries = append(actionSummaries, summary)
-		modifiedGraph = result // Apply changes
+		modifiedGraph = result
 	}
 
-	// Step 5: Validate Modified Graph
+	// Step 6: Validate Modified Graph
 	if err := uc.validateGraph(modifiedGraph); err != nil {
 		uc.logger.Error("Graph validation failed", zap.Error(err))
 		return &dto.ModifyGraphResult{
 			DecisionID:      cmd.DecisionID,
 			ValidationError: err.Error(),
-			NewGraph:        currentGraph, // Rollback
+			NewGraph:        currentGraph,
 			ActionsExecuted: actionSummaries,
 		}, nil
 	}
 
-	// Step 6: Update Decision with New Graph
-	err = decision.UpdateGraph(modifiedGraph)
-	if err != nil {
+	// Step 7: Persist graph
+	if err := decision.UpdateGraph(modifiedGraph); err != nil {
 		return nil, fmt.Errorf("failed to update decision payload: %w", err)
 	}
-
-	// Step 7: Persist to Database (Atomic)
-	err = uc.decisionRepo.Update(ctx, decision)
-	if err != nil {
+	if err := uc.decisionRepo.Update(ctx, decision); err != nil {
 		return nil, fmt.Errorf("failed to save updated decision: %w", err)
 	}
-	
+
+	// Step 8: Save conversation messages (best-effort — don't fail the request)
+	if cmd.ConversationID != "" {
+		uc.saveMessages(ctx, cmd.ConversationID, userMessage, actionSummaries)
+	}
+
 	uc.logger.Info("Graph successfully updated",
 		zap.Int("new_nodes_count", len(modifiedGraph.Nodes)),
 		zap.Int("new_edges_count", len(modifiedGraph.Edges)),
 		zap.Int("actions_executed", len(actionSummaries)),
 	)
 
-	result := &dto.ModifyGraphResult{
+	return &dto.ModifyGraphResult{
 		DecisionID:      cmd.DecisionID,
 		NewGraph:        modifiedGraph,
 		Success:         true,
 		ActionsExecuted: actionSummaries,
-	}
-
-	return result, nil
+	}, nil
 }
 
 // ExecuteStream runs the same pipeline as Execute but streams SSE events through a channel.
@@ -213,7 +221,6 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 ) {
 	defer close(events)
 
-	// Helper to send events
 	send := func(e dto.SSEEvent) {
 		select {
 		case events <- e:
@@ -221,7 +228,6 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 		}
 	}
 
-	// Step 1: Thinking
 	send(dto.SSEEvent{
 		Type:    dto.SSEEventThinking,
 		Step:    "thinking",
@@ -230,10 +236,18 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 
 	uc.logger.Info("ExecuteStream: Starting execution",
 		zap.String("decision_id", cmd.DecisionID),
+		zap.String("conversation_id", cmd.ConversationID),
 		zap.String("message", cmd.Message),
 	)
 
-	// Step 2: Load Decision from Database
+	// Sanitize message
+	sanitized, err := domainAgentService.SanitizeUserMessage(cmd.Message)
+	if err != nil {
+		send(dto.SSEEvent{Type: dto.SSEEventError, Message: fmt.Sprintf("invalid message: %v", err)})
+		return
+	}
+	userMessage := sanitized.Message
+
 	decisionIDInt, err := strconv.Atoi(cmd.DecisionID)
 	if err != nil {
 		send(dto.SSEEvent{Type: dto.SSEEventError, Message: fmt.Sprintf("invalid decision id: %v", err)})
@@ -250,8 +264,7 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 		return
 	}
 
-	// Step 3: Parse Current Graph
-	currentGraph, err := aggregates.NewDecisionGraphFromJSON(decision.Payload())
+	currentGraph, err := agentAggregates.NewDecisionGraphFromJSON(decision.Payload())
 	if err != nil {
 		send(dto.SSEEvent{Type: dto.SSEEventError, Message: fmt.Sprintf("failed to parse decision payload: %v", err)})
 		return
@@ -262,8 +275,9 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 		zap.Int("edges_count", len(currentGraph.Edges)),
 	)
 
-	// Step 4: Call AI Agent to Generate Actions
-	actions, err := uc.agent.GenerateActions(ctx, currentGraph, cmd.Message)
+	inputSchema := string(decision.InputSchema())
+
+	actions, err := uc.generateActions(ctx, currentGraph, inputSchema, cmd.ConversationID, userMessage)
 	if err != nil {
 		uc.logger.Error("AI action generation failed", zap.Error(err))
 		send(dto.SSEEvent{Type: dto.SSEEventError, Message: fmt.Sprintf("AI action generation failed: %v", err)})
@@ -272,13 +286,11 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 
 	uc.logger.Info("AI generated actions", zap.Int("actions_count", len(actions)))
 
-	// Step 5: Execute Actions on Graph
 	actionSummaries := []dto.ActionSummary{}
 	modifiedGraph := currentGraph
 	totalActions := len(actions)
 
 	for i, action := range actions {
-		// Notify action started
 		send(dto.SSEEvent{
 			Type:    dto.SSEEventActionStarted,
 			Action:  action.Name,
@@ -292,16 +304,15 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 			Parameters: action.Args,
 		}
 
-		actionResp := &prompts.ActionResponse{
+		actionResp := &agentPrompts.ActionResponse{
 			Action:     action.Name,
 			Parameters: action.Args,
 		}
 
-		result, err := uc.actionExecutor.ExecuteAction(ctx, modifiedGraph, actionResp)
+		result, err := agentTools.ExecuteAction(ctx, modifiedGraph, actionResp)
 
 		if err != nil {
-			// Handle special error types
-			if askErr, ok := err.(*services.AskUserError); ok {
+			if askErr, ok := err.(*agentTools.AskUserError); ok {
 				uc.logger.Info("AI needs clarification", zap.String("question", askErr.Question))
 				send(dto.SSEEvent{
 					Type:    dto.SSEEventClarification,
@@ -318,7 +329,7 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 				return
 			}
 
-			if refuseErr, ok := err.(*services.RefusalError); ok {
+			if refuseErr, ok := err.(*agentTools.RefusalError); ok {
 				uc.logger.Warn("AI refused request", zap.String("reason", refuseErr.Reason))
 				summary.Status = "failed"
 				summary.Error = refuseErr.Reason
@@ -337,7 +348,7 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 				return
 			}
 
-			if validErr, ok := err.(*services.ValidationError); ok {
+			if validErr, ok := err.(*agentTools.ValidationError); ok {
 				uc.logger.Error("Validation failed", zap.Error(validErr))
 				summary.Status = "failed"
 				summary.Error = validErr.Error()
@@ -356,7 +367,6 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 				return
 			}
 
-			// Unknown error — log and continue
 			summary.Status = "failed"
 			summary.Error = err.Error()
 			actionSummaries = append(actionSummaries, summary)
@@ -386,7 +396,6 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 		})
 	}
 
-	// Step 6: Validate Modified Graph
 	send(dto.SSEEvent{
 		Type:    dto.SSEEventValidating,
 		Step:    "validating",
@@ -408,7 +417,6 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 		return
 	}
 
-	// Step 7: Persist to Database
 	send(dto.SSEEvent{
 		Type:    dto.SSEEventPersisting,
 		Step:    "persisting",
@@ -425,13 +433,17 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 		return
 	}
 
+	// Save conversation messages (best-effort)
+	if cmd.ConversationID != "" {
+		uc.saveMessages(ctx, cmd.ConversationID, userMessage, actionSummaries)
+	}
+
 	uc.logger.Info("Graph successfully updated (stream)",
 		zap.Int("new_nodes_count", len(modifiedGraph.Nodes)),
 		zap.Int("new_edges_count", len(modifiedGraph.Edges)),
 		zap.Int("actions_executed", len(actionSummaries)),
 	)
 
-	// Step 8: Send final result
 	finalResult := &dto.ModifyGraphResult{
 		DecisionID:      cmd.DecisionID,
 		NewGraph:        modifiedGraph,
@@ -445,17 +457,96 @@ func (uc *ModifyGraphUseCase) ExecuteStream(
 		Payload: finalResult,
 	})
 
-	send(dto.SSEEvent{
-		Type: dto.SSEEventDone,
-	})
+	send(dto.SSEEvent{Type: dto.SSEEventDone})
+}
+
+// generateActions loads conversation history (if any) and dispatches to the correct AI path.
+// Multi-turn: history = past turns + current user message appended; graphContext sent as trigger.
+// Single-turn: full prompt (graphContext + user request) sent as one message.
+func (uc *ModifyGraphUseCase) generateActions(
+	ctx context.Context,
+	graph *agentAggregates.DecisionGraph,
+	inputSchema string,
+	conversationID string,
+	userMessage string,
+) ([]aiTypes.ToolCall, error) {
+	if conversationID == "" {
+		return uc.agent.GenerateActions(ctx, graph, inputSchema, userMessage)
+	}
+
+	pastMessages, err := uc.agentRepo.GetMessagesByConversationID(ctx, conversationID, maxHistoryMessages)
+	if err != nil {
+		uc.logger.Warn("Failed to load conversation history, falling back to single-turn",
+			zap.String("conversation_id", conversationID),
+			zap.Error(err),
+		)
+		return uc.agent.GenerateActions(ctx, graph, inputSchema, userMessage)
+	}
+
+	if len(pastMessages) == 0 {
+		return uc.agent.GenerateActions(ctx, graph, inputSchema, userMessage)
+	}
+
+	// Build provider-agnostic history; append current user message as the last turn.
+	history := uc.historyConverter.ToHistory(pastMessages)
+	history = append(history, aiTypes.ChatMessage{Role: "user", Content: userMessage})
+
+	return uc.agent.GenerateActionsWithHistory(ctx, graph, inputSchema, history)
+}
+
+// saveMessages persists the user message and AI action summary to the conversation log.
+// Failures are logged but do not propagate — conversation persistence is best-effort.
+func (uc *ModifyGraphUseCase) saveMessages(
+	ctx context.Context,
+	conversationID string,
+	userMessage string,
+	summaries []dto.ActionSummary,
+) {
+	now := time.Now().UTC()
+
+	userMsg := entities.Message{
+		ID:             uuid.New().String(),
+		ConversationID: conversationID,
+		Role:           "user",
+		Content:        userMessage,
+		CreatedAt:      now,
+	}
+	if err := uc.agentRepo.SaveMessage(ctx, userMsg); err != nil {
+		uc.logger.Warn("Failed to save user message", zap.String("conversation_id", conversationID), zap.Error(err))
+	}
+
+	modelMsg := entities.Message{
+		ID:             uuid.New().String(),
+		ConversationID: conversationID,
+		Role:           "model",
+		Content:        buildActionSummary(summaries),
+		CreatedAt:      now.Add(time.Millisecond), // ensure ordering
+	}
+	if err := uc.agentRepo.SaveMessage(ctx, modelMsg); err != nil {
+		uc.logger.Warn("Failed to save model message", zap.String("conversation_id", conversationID), zap.Error(err))
+	}
+}
+
+// buildActionSummary converts executed action summaries into a concise model-turn string.
+func buildActionSummary(summaries []dto.ActionSummary) string {
+	if len(summaries) == 0 {
+		return "No actions executed."
+	}
+	summary := fmt.Sprintf("Executed %d action(s): ", len(summaries))
+	for i, s := range summaries {
+		if i > 0 {
+			summary += ", "
+		}
+		summary += s.Action + "(" + s.Status + ")"
+	}
+	return summary
 }
 
 // validateGraph runs safety checks before persisting
-func (uc *ModifyGraphUseCase) validateGraph(graph *aggregates.DecisionGraph) error {
-	// Check for required nodes
+func (uc *ModifyGraphUseCase) validateGraph(graph *agentAggregates.DecisionGraph) error {
 	hasInput := false
 	hasOutput := false
-	
+
 	for _, node := range graph.Nodes {
 		if node.Type == "inputNode" {
 			hasInput = true
@@ -464,18 +555,13 @@ func (uc *ModifyGraphUseCase) validateGraph(graph *aggregates.DecisionGraph) err
 			hasOutput = true
 		}
 	}
-	
+
 	if !hasInput {
 		return fmt.Errorf("graph must have an input node")
 	}
 	if !hasOutput {
 		return fmt.Errorf("graph must have an output node")
 	}
-	
-	// TODO: Add more validation
-	// - Check for cycles using graph.HasCycle()
-	// - Check for orphaned nodes
-	// - Validate node content schemas
-	
+
 	return nil
 }

@@ -19,6 +19,7 @@ import (
 	agentdto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/dto"
 	controllerdto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/controller/dto"
 	agenthttp "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/controller/http"
+	aiTypes "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/ai"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/middleware"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/pkg/response"
 )
@@ -535,4 +536,133 @@ func TestCompletion_EmptyMessage_Returns400(t *testing.T) {
 	// Note: Gin's "required" binding might catch empty strings first (400)
 	// If not, the use case sanitizer will catch it
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+// ==================== Phase 3: Typed ai.Error mapping characterization tests ====================
+// These tests lock the HTTP status code contract for each ai.ErrorCode.
+// If the mapping changes, these tests fail — that's intentional (contract regression).
+
+func TestCompletion_AIError_Timeout_Returns502(t *testing.T) {
+	mockService := new(MockAgentService)
+	handler := agenthttp.NewAgentHandler(mockService)
+	r := setupTestRouter(handler)
+
+	mockService.On("Completion", mock.Anything, mock.Anything).
+		Return(nil, &aiTypes.Error{
+			Code:      aiTypes.ErrCodeTimeout,
+			Provider:  "gemini",
+			Message:   "AI provider error",
+			Retryable: true,
+		})
+
+	body := map[string]interface{}{
+		"decision_id":     "1",
+		"conversation_id": "conv-1",
+		"user_message":    "add a node",
+	}
+	w := performRequest(r, "POST", "/v1/api/chat/completion", body)
+
+	assert.Equal(t, http.StatusBadGateway, w.Code)
+	resp := parseAPIResponse(t, w)
+	assert.Equal(t, "AI service unavailable", resp.Message)
+}
+
+func TestCompletion_AIError_ProviderUnavailable_Returns502(t *testing.T) {
+	mockService := new(MockAgentService)
+	handler := agenthttp.NewAgentHandler(mockService)
+	r := setupTestRouter(handler)
+
+	mockService.On("Completion", mock.Anything, mock.Anything).
+		Return(nil, &aiTypes.Error{
+			Code:      aiTypes.ErrCodeProviderUnavailable,
+			Provider:  "gemini",
+			Message:   "AI provider error",
+			Retryable: true,
+		})
+
+	body := map[string]interface{}{
+		"decision_id":     "1",
+		"conversation_id": "conv-1",
+		"user_message":    "add a node",
+	}
+	w := performRequest(r, "POST", "/v1/api/chat/completion", body)
+
+	assert.Equal(t, http.StatusBadGateway, w.Code)
+	resp := parseAPIResponse(t, w)
+	assert.Equal(t, "AI service unavailable", resp.Message)
+}
+
+func TestCompletion_AIError_InvalidToolCall_Returns502(t *testing.T) {
+	mockService := new(MockAgentService)
+	handler := agenthttp.NewAgentHandler(mockService)
+	r := setupTestRouter(handler)
+
+	mockService.On("Completion", mock.Anything, mock.Anything).
+		Return(nil, &aiTypes.Error{
+			Code:      aiTypes.ErrCodeInvalidToolCall,
+			Provider:  "gemini",
+			Message:   "AI provider error",
+			Retryable: false,
+		})
+
+	body := map[string]interface{}{
+		"decision_id":     "1",
+		"conversation_id": "conv-1",
+		"user_message":    "add a node",
+	}
+	w := performRequest(r, "POST", "/v1/api/chat/completion", body)
+
+	assert.Equal(t, http.StatusBadGateway, w.Code)
+	resp := parseAPIResponse(t, w)
+	assert.Equal(t, "AI service returned invalid response", resp.Message)
+}
+
+func TestCompletion_AIError_NoFunctionCalls_Returns502(t *testing.T) {
+	mockService := new(MockAgentService)
+	handler := agenthttp.NewAgentHandler(mockService)
+	r := setupTestRouter(handler)
+
+	mockService.On("Completion", mock.Anything, mock.Anything).
+		Return(nil, &aiTypes.Error{
+			Code:      aiTypes.ErrCodeNoFunctionCalls,
+			Provider:  "gemini",
+			Message:   "AI provider error",
+			Retryable: false,
+		})
+
+	body := map[string]interface{}{
+		"decision_id":     "1",
+		"conversation_id": "conv-1",
+		"user_message":    "add a node",
+	}
+	w := performRequest(r, "POST", "/v1/api/chat/completion", body)
+
+	assert.Equal(t, http.StatusBadGateway, w.Code)
+	resp := parseAPIResponse(t, w)
+	assert.Equal(t, "AI service returned invalid response", resp.Message)
+}
+
+func TestCompletion_AIError_DoesNotLeakProviderDetails(t *testing.T) {
+	mockService := new(MockAgentService)
+	handler := agenthttp.NewAgentHandler(mockService)
+	r := setupTestRouter(handler)
+
+	mockService.On("Completion", mock.Anything, mock.Anything).
+		Return(nil, &aiTypes.Error{
+			Code:     aiTypes.ErrCodeTimeout,
+			Provider: "gemini",
+			Message:  "gemini API timeout: connection refused at 192.168.1.1:443",
+		})
+
+	body := map[string]interface{}{
+		"decision_id":     "1",
+		"conversation_id": "conv-1",
+		"user_message":    "add a node",
+	}
+	w := performRequest(r, "POST", "/v1/api/chat/completion", body)
+
+	assert.Equal(t, http.StatusBadGateway, w.Code)
+	bodyStr := w.Body.String()
+	assert.NotContains(t, bodyStr, "192.168.1.1")
+	assert.NotContains(t, bodyStr, "connection refused")
 }

@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/generative-ai-go/genai"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	aiTypes "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/ai"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/entities"
 	domainService "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/service"
 )
@@ -46,7 +46,7 @@ func (m *MockAgentRepository) GetConversationByID(ctx context.Context, conversat
 
 func TestHistoryConverter_EmptyMessages(t *testing.T) {
 	converter := domainService.NewHistoryConverter()
-	result := converter.ToGeminiHistory([]entities.Message{})
+	result := converter.ToHistory([]entities.Message{})
 	assert.Empty(t, result)
 }
 
@@ -59,14 +59,14 @@ func TestHistoryConverter_MultiTurnConversation(t *testing.T) {
 		{Role: "user", Content: "Thêm node output"},
 	}
 
-	result := converter.ToGeminiHistory(messages)
+	result := converter.ToHistory(messages)
 
 	assert.Len(t, result, 3)
 	assert.Equal(t, "user", result[0].Role)
 	assert.Equal(t, "model", result[1].Role)
 	assert.Equal(t, "user", result[2].Role)
-	assert.Equal(t, genai.Text("Thêm node input"), result[0].Parts[0])
-	assert.Equal(t, genai.Text("Đã thêm input node"), result[1].Parts[0])
+	assert.Equal(t, "Thêm node input", result[0].Content)
+	assert.Equal(t, "Đã thêm input node", result[1].Content)
 }
 
 // --- Tests for ConversationMemory flow ---
@@ -150,7 +150,6 @@ func TestConversationMemoryFlow_WithHistory(t *testing.T) {
 	ctx := context.Background()
 	convID := uuid.New().String()
 
-	// Simulate existing conversation with 4 messages
 	existingMessages := []entities.Message{
 		{Role: "user", Content: "Tạo decision table mới"},
 		{Role: "model", Content: "Đã tạo decision table với input và output node"},
@@ -160,25 +159,21 @@ func TestConversationMemoryFlow_WithHistory(t *testing.T) {
 
 	repo.On("GetMessagesByConversationID", ctx, convID, 10).Return(existingMessages, nil)
 
-	// Step 1: Fetch history
 	messages, err := repo.GetMessagesByConversationID(ctx, convID, 10)
 	assert.NoError(t, err)
 	assert.Len(t, messages, 4)
 
-	// Step 2: Convert to Gemini format
-	history := converter.ToGeminiHistory(messages)
+	history := converter.ToHistory(messages)
 	assert.Len(t, history, 4)
 	assert.Equal(t, "user", history[0].Role)
 	assert.Equal(t, "model", history[1].Role)
 
-	// Step 3: Append new user message
+	// Append new user message as provider-agnostic ChatMessage
 	newUserMessage := "Thêm điều kiện xếp loại"
-	history = append(history, &genai.Content{
-		Role:  "user",
-		Parts: []genai.Part{genai.Text(newUserMessage)},
-	})
+	history = append(history, aiTypes.ChatMessage{Role: "user", Content: newUserMessage})
 	assert.Len(t, history, 5)
 	assert.Equal(t, "user", history[4].Role)
+	assert.Equal(t, newUserMessage, history[4].Content)
 
 	repo.AssertExpectations(t)
 }
@@ -189,25 +184,20 @@ func TestConversationMemoryFlow_NewConversation(t *testing.T) {
 	ctx := context.Background()
 	convID := uuid.New().String()
 
-	// No existing messages for new conversation
 	repo.On("GetMessagesByConversationID", ctx, convID, 10).Return([]entities.Message{}, nil)
 
-	// Step 1: Fetch history (empty)
 	messages, err := repo.GetMessagesByConversationID(ctx, convID, 10)
 	assert.NoError(t, err)
 	assert.Empty(t, messages)
 
-	// Step 2: Convert (empty)
-	history := converter.ToGeminiHistory(messages)
+	history := converter.ToHistory(messages)
 	assert.Empty(t, history)
 
-	// Step 3: Only the new user message
 	newMessage := "Tạo decision table xếp loại sinh viên"
-	history = append(history, &genai.Content{
-		Role:  "user",
-		Parts: []genai.Part{genai.Text(newMessage)},
-	})
+	history = append(history, aiTypes.ChatMessage{Role: "user", Content: newMessage})
 	assert.Len(t, history, 1)
+	assert.Equal(t, "user", history[0].Role)
+	assert.Equal(t, newMessage, history[0].Content)
 
 	repo.AssertExpectations(t)
 }
@@ -234,11 +224,9 @@ func TestConversationMemoryFlow_SaveAfterSuccess(t *testing.T) {
 	repo.On("SaveMessage", ctx, userMsg).Return(nil)
 	repo.On("SaveMessage", ctx, aiMsg).Return(nil)
 
-	// Save user message
 	err := repo.SaveMessage(ctx, userMsg)
 	assert.NoError(t, err)
 
-	// Save AI response
 	err = repo.SaveMessage(ctx, aiMsg)
 	assert.NoError(t, err)
 

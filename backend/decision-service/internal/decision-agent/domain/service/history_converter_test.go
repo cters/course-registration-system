@@ -3,22 +3,21 @@ package service_test
 import (
 	"testing"
 
-	"github.com/google/generative-ai-go/genai"
 	"github.com/stretchr/testify/assert"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/entities"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/service"
 )
 
-func TestHistoryConverter_ToGeminiHistory(t *testing.T) {
+func TestHistoryConverter_ToHistory(t *testing.T) {
 	converter := service.NewHistoryConverter()
 
 	t.Run("empty messages returns empty history", func(t *testing.T) {
-		result := converter.ToGeminiHistory([]entities.Message{})
+		result := converter.ToHistory([]entities.Message{})
 		assert.Empty(t, result)
 	})
 
 	t.Run("nil messages returns empty history", func(t *testing.T) {
-		result := converter.ToGeminiHistory(nil)
+		result := converter.ToHistory(nil)
 		assert.Empty(t, result)
 	})
 
@@ -26,21 +25,17 @@ func TestHistoryConverter_ToGeminiHistory(t *testing.T) {
 		messages := []entities.Message{
 			{Role: "user", Content: "Thêm node quyết định"},
 		}
-
-		result := converter.ToGeminiHistory(messages)
-
+		result := converter.ToHistory(messages)
 		assert.Len(t, result, 1)
 		assert.Equal(t, "user", result[0].Role)
-		assert.Len(t, result[0].Parts, 1)
+		assert.Equal(t, "Thêm node quyết định", result[0].Content)
 	})
 
 	t.Run("single model message", func(t *testing.T) {
 		messages := []entities.Message{
 			{Role: "model", Content: "Đã thêm node thành công"},
 		}
-
-		result := converter.ToGeminiHistory(messages)
-
+		result := converter.ToHistory(messages)
 		assert.Len(t, result, 1)
 		assert.Equal(t, "model", result[0].Role)
 	})
@@ -49,9 +44,7 @@ func TestHistoryConverter_ToGeminiHistory(t *testing.T) {
 		messages := []entities.Message{
 			{Role: "assistant", Content: "Đã xử lý xong"},
 		}
-
-		result := converter.ToGeminiHistory(messages)
-
+		result := converter.ToHistory(messages)
 		assert.Len(t, result, 1)
 		assert.Equal(t, "model", result[0].Role)
 	})
@@ -64,9 +57,7 @@ func TestHistoryConverter_ToGeminiHistory(t *testing.T) {
 			{Role: "model", Content: "Đã thêm node output"},
 			{Role: "user", Content: "Nối input với output"},
 		}
-
-		result := converter.ToGeminiHistory(messages)
-
+		result := converter.ToHistory(messages)
 		assert.Len(t, result, 5)
 		assert.Equal(t, "user", result[0].Role)
 		assert.Equal(t, "model", result[1].Role)
@@ -82,9 +73,7 @@ func TestHistoryConverter_ToGeminiHistory(t *testing.T) {
 			{Role: "model", Content: "Hi"},
 			{Role: "unknown", Content: "???"},
 		}
-
-		result := converter.ToGeminiHistory(messages)
-
+		result := converter.ToHistory(messages)
 		assert.Len(t, result, 2)
 		assert.Equal(t, "user", result[0].Role)
 		assert.Equal(t, "model", result[1].Role)
@@ -95,11 +84,8 @@ func TestHistoryConverter_ToGeminiHistory(t *testing.T) {
 		messages := []entities.Message{
 			{Role: "user", Content: content},
 		}
-
-		result := converter.ToGeminiHistory(messages)
-
+		result := converter.ToHistory(messages)
 		assert.Len(t, result, 1)
-		// genai.Text is a string type alias
-		assert.Equal(t, genai.Text(content), result[0].Parts[0])
+		assert.Equal(t, content, result[0].Content)
 	})
 }
