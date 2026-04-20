@@ -2,12 +2,11 @@ package initialize
 
 import (
 	"github.com/redis/go-redis/v9"
-	agentAdapter "gitlab.com/dacn9315724/course-registration-ddd/agent/adapter"
 	agentAppService "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/service"
 	agentUseCase "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/usecase"
 	agentHttp "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/controller/http"
+	domainAgentService "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/service"
 	agentRepo "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/persistence/repository"
-	agentInfraService "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/infrastructure/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/application/service"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/controller/http"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision/domain/decision"
@@ -52,23 +51,20 @@ func InitDecisionHandler(
 	return handler
 }
 
-// AgentHandler ← AgentServiceImpl ← ModifyGraphUseCase ← DecisionAgentServiceImpl + GeminiAdapter
+// AgentHandler ← AgentServiceImpl ← ModifyGraphUseCase ← aiService (DecisionAgentService)
+// The aiService is built by NewAIService in ai_factory.go and injected here.
 func InitAgentHandler(
 	config setting.Config,
 	dbClients *setting.DatabaseClients,
 	logger *zap.Logger,
-	aiAdapter *agentAdapter.GeminiAdapter,
+	aiService domainAgentService.DecisionAgentService,
 ) (*agentHttp.AgentHandler, error) {
 	decisionRepo := postgres.NewDecisionRepository(dbClients.WriteDB)
 	agentRepository := agentRepo.NewAgentRepository(dbClients.WriteDB)
-	domainAgentService, err := agentInfraService.NewDecisionAgentServiceImplWithAdapter(aiAdapter)
-	if err != nil {
-		return nil, err
-	}
 	modifyGraphUC := agentUseCase.NewModifyGraphUseCase(
 		logger,
 		decisionRepo,
-		domainAgentService,
+		aiService,
 		agentRepository,
 	)
 	appService := agentAppService.NewAgentServiceImpl(modifyGraphUC)

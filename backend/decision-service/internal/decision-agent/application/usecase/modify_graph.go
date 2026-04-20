@@ -6,12 +6,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/google/generative-ai-go/genai"
 	"github.com/google/uuid"
 	agentAggregates "gitlab.com/dacn9315724/course-registration-ddd/agent/domain/aggregates"
 	agentPrompts "gitlab.com/dacn9315724/course-registration-ddd/agent/prompts"
 	agentTools "gitlab.com/dacn9315724/course-registration-ddd/agent/tools"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/dto"
+	aiTypes "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/ai"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/entities"
 	domainAgentRepo "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/repository"
 	domainAgentService "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/service"
@@ -469,12 +469,11 @@ func (uc *ModifyGraphUseCase) generateActions(
 	inputSchema string,
 	conversationID string,
 	userMessage string,
-) ([]*genai.FunctionCall, error) {
+) ([]aiTypes.ToolCall, error) {
 	if conversationID == "" {
 		return uc.agent.GenerateActions(ctx, graph, inputSchema, userMessage)
 	}
 
-	// Load past messages for this conversation
 	pastMessages, err := uc.agentRepo.GetMessagesByConversationID(ctx, conversationID, maxHistoryMessages)
 	if err != nil {
 		uc.logger.Warn("Failed to load conversation history, falling back to single-turn",
@@ -485,16 +484,12 @@ func (uc *ModifyGraphUseCase) generateActions(
 	}
 
 	if len(pastMessages) == 0 {
-		// First turn of a new conversation — single-turn path
 		return uc.agent.GenerateActions(ctx, graph, inputSchema, userMessage)
 	}
 
-	// Build Gemini history from past turns, appending current user message as last entry
-	history := uc.historyConverter.ToGeminiHistory(pastMessages)
-	history = append(history, &genai.Content{
-		Role:  "user",
-		Parts: []genai.Part{genai.Text(userMessage)},
-	})
+	// Build provider-agnostic history; append current user message as the last turn.
+	history := uc.historyConverter.ToHistory(pastMessages)
+	history = append(history, aiTypes.ChatMessage{Role: "user", Content: userMessage})
 
 	return uc.agent.GenerateActionsWithHistory(ctx, graph, inputSchema, history)
 }

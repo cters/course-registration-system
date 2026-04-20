@@ -1,40 +1,32 @@
 package service
 
 import (
-	"github.com/google/generative-ai-go/genai"
+	aiTypes "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/ai"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/entities"
 )
 
-// HistoryConverter converts domain messages to Gemini-compatible format.
-// This keeps Gemini SDK details out of the usecase layer.
+// HistoryConverter converts domain messages to the provider-agnostic ChatMessage format.
+// SDK-specific conversion (e.g. genai.Content) lives in infrastructure/service.
 type HistoryConverter struct{}
 
 func NewHistoryConverter() *HistoryConverter {
 	return &HistoryConverter{}
 }
 
-// ToGeminiHistory converts domain messages to []*genai.Content.
-// Messages must be in chronological order (oldest first).
-// Role mapping: "user" → "user", "model"/"assistant" → "model"
-func (hc *HistoryConverter) ToGeminiHistory(messages []entities.Message) []*genai.Content {
-	history := make([]*genai.Content, 0, len(messages))
-
+// ToHistory converts domain messages to []ai.ChatMessage (oldest-first order expected).
+// Role mapping: "user" → "user", "model"/"assistant" → "model"; unknown roles are skipped.
+func (hc *HistoryConverter) ToHistory(messages []entities.Message) []aiTypes.ChatMessage {
+	history := make([]aiTypes.ChatMessage, 0, len(messages))
 	for _, msg := range messages {
 		role := mapRole(msg.Role)
 		if role == "" {
-			continue // skip unknown roles
+			continue
 		}
-
-		history = append(history, &genai.Content{
-			Role:  role,
-			Parts: []genai.Part{genai.Text(msg.Content)},
-		})
+		history = append(history, aiTypes.ChatMessage{Role: role, Content: msg.Content})
 	}
-
 	return history
 }
 
-// mapRole converts domain message roles to Gemini roles.
 func mapRole(role string) string {
 	switch role {
 	case "user":
