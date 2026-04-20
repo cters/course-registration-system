@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/dto"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/application/service"
 	controllerdto "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/controller/dto"
+	aiTypes "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/ai"
 	"gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/pkg/response"
 )
 
@@ -134,31 +136,36 @@ func (h *AgentHandler) CompletionStream(ctx *gin.Context) {
 }
 
 // mapApplicationError translates domain/application errors into appropriate HTTP status codes.
+// AI provider failures are matched by typed ai.Error code; domain errors fall back to string matching.
 // Internal details (DB connection strings, stack traces) are never exposed to the client.
 func mapApplicationError(err error) error {
-	msg := err.Error()
+	// --- Typed AI provider errors (Phase 3: stable code-based mapping) ---
+	var aiErr *aiTypes.Error
+	if errors.As(err, &aiErr) {
+		switch aiErr.Code {
+		case aiTypes.ErrCodeTimeout, aiTypes.ErrCodeProviderUnavailable:
+			return response.NewAPIError(http.StatusBadGateway, "AI service unavailable", nil)
+		case aiTypes.ErrCodeInvalidToolCall, aiTypes.ErrCodeNoFunctionCalls:
+			return response.NewAPIError(http.StatusBadGateway, "AI service returned invalid response", nil)
+		default:
+			return response.NewAPIError(http.StatusBadGateway, "AI service error", nil)
+		}
+	}
 
+	// --- Domain / application errors (string-based, stable message contract) ---
+	msg := err.Error()
 	switch {
-	// 404 — Decision not found
 	case strings.Contains(msg, "decision not found"):
 		return response.NewAPIError(http.StatusNotFound, "Decision not found", nil)
-
-	// 400 — Invalid input (bad decision_id format, parse errors, sanitization)
 	case strings.Contains(msg, "invalid decision id"),
 		strings.Contains(msg, "failed to parse decision payload"),
 		strings.Contains(msg, "invalid user message"):
 		return response.NewAPIError(http.StatusBadRequest, "Invalid request parameters", nil)
-
-	// 409 — Graph validation failed (cycles, dangling edges, etc.)
 	case strings.Contains(msg, "graph validation failed"):
 		return response.NewAPIError(http.StatusConflict, "Graph validation failed", nil)
-
-	// 502 — AI service error (Gemini unreachable, function calling failed)
 	case strings.Contains(msg, "ai action generation failed"),
 		strings.Contains(msg, "function calling failed"):
 		return response.NewAPIError(http.StatusBadGateway, "AI service unavailable", nil)
-
-	// 500 — Everything else (DB errors, unexpected failures)
 	default:
 		return response.NewAPIError(http.StatusInternalServerError, "Internal server error", nil)
 	}

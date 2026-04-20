@@ -1,6 +1,6 @@
 package dto
 
-import "gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service/internal/decision-agent/domain/aggregates"
+import agentAggregates "gitlab.com/dacn9315724/course-registration-ddd/agent/domain/aggregates"
 
 type ModifyGraphCommand struct {
 	DecisionID     string `json:"decision_id" binding:"required"`
@@ -9,8 +9,8 @@ type ModifyGraphCommand struct {
 }
 
 type ModifyGraphResult struct {
-	DecisionID string                    `json:"decision_id"`
-	NewGraph   *aggregates.DecisionGraph `json:"new_graph,omitempty"`
+	DecisionID string                              `json:"decision_id"`
+	NewGraph   *agentAggregates.DecisionGraph `json:"new_graph,omitempty"`
 	Success    bool                      `json:"success"`
 	
 	// Clarification flow (when AI needs more info)
