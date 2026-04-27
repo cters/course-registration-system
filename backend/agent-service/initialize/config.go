@@ -46,12 +46,16 @@ func LoadConfig() (Config, error) {
 
 	// Defaults
 	viper.SetDefault("SERVER_PORT", "9095")
+	viper.SetDefault("REDIS_HOST", "localhost")
 	viper.SetDefault("REDIS_PORT", 26379)
+	viper.SetDefault("REDIS_PASSWORD", "")
 	viper.SetDefault("REDIS_DB", 0)
 	viper.SetDefault("CONVERSATION_TTL", "24h")
 	viper.SetDefault("MAX_HISTORY_MESSAGES", 10)
 	viper.SetDefault("MAX_MESSAGES_PER_CONVERSATION", 200)
 	viper.SetDefault("MAX_MESSAGE_LENGTH", 2000)
+	viper.SetDefault("DECISION_SERVICE_URL", "http://localhost:9094")
+	viper.SetDefault("GEMINI_API_KEY", "")
 	viper.SetDefault("GEMINI_MODEL_NAME", "gemini-2.0-flash")
 	viper.SetDefault("LOG_LEVEL", "info")
 	viper.SetDefault("DEV_MODE", false)

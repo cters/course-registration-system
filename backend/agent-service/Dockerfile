@@ -4,13 +4,11 @@
 FROM golang:1.26-bookworm AS builder
 
 WORKDIR /app
-ENV GOPROXY=direct
+ENV GOPROXY=https://proxy.golang.org,direct
 ENV GOSUMDB=off
 
-# Copy local agent module first (satisfies replace directive: ../../agent)
-COPY agent/ ./agent/
-
 # Copy module files before source for layer caching
+COPY agent/go.mod agent/go.sum ./agent/
 COPY backend/agent-service/go.mod backend/agent-service/go.sum ./backend/agent-service/
 WORKDIR /app/backend/agent-service
 RUN --mount=type=cache,target=/go/pkg/mod \
@@ -19,6 +17,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 # Copy remaining source
 WORKDIR /app
+COPY agent/ ./agent/
 COPY backend/agent-service/ ./backend/agent-service/
 
 WORKDIR /app/backend/agent-service

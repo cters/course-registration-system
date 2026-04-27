@@ -9,6 +9,7 @@ func InitRouter(handler *agentHttp.AgentHandler) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
 	r.Use(gin.Logger())
+	r.Use(agentHttp.CORS())
 	r.Use(agentHttp.RequestID())
 	r.Use(agentHttp.BodySizeLimit(agentHttp.DefaultBodyLimit))
 

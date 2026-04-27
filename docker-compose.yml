@@ -291,6 +291,26 @@ services:
     networks:
       - local-networks
 
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: pgbouncer
+    ports:
+      - "6432:6432"
+    volumes:
+      - ./backend/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./backend/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    networks:
+      - local-networks
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      postgres-course:
+        condition: service_healthy
+      postgres-registration:
+        condition: service_healthy
+      postgres-decision:
+        condition: service_healthy
+
   redis:
     image: bitnamisecure/redis:latest
     container_name: redis
