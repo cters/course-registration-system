@@ -5,13 +5,15 @@ WORKDIR /app
 ENV GOPROXY=direct
 ENV GOSUMDB=off
 
-COPY go.mod go.sum vendor ./
-RUN go mod verify
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go mod download
 
 COPY . .
-RUN --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-    -mod=vendor \
     -ldflags="-s -w" \
     -o main cmd/server/main.go
 

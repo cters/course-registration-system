@@ -21,3 +21,6 @@
 /backend/decision-service/.env
 /backend/decision-service/cmd/swag/docs
 /backend/decision-service/build
+# Go vendor directories (dependencies managed in go.mod/go.sum)
+backend/*/vendor/
+vendor/
