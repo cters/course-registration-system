@@ -13,18 +13,16 @@ COPY agent/ ./agent/
 # Copy module files before source for layer caching
 COPY backend/agent-service/go.mod backend/agent-service/go.sum ./backend/agent-service/
 WORKDIR /app/backend/agent-service
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    go mod download
+RUN go mod verify
 
 # Copy remaining source
 WORKDIR /app
 COPY backend/agent-service/ ./backend/agent-service/
 
 WORKDIR /app/backend/agent-service
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+    -mod=vendor \
     -ldflags="-s -w" \
     -o /app/main ./cmd/server/main.go
 
