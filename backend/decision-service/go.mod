@@ -2,8 +2,6 @@ module gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service
 
 go 1.25.3
 
-replace gitlab.com/dacn9315724/course-registration-ddd/agent => ../../agent
-
 require (
 	github.com/golang-jwt/jwt/v4 v4.5.2
 	github.com/golang/protobuf v1.5.4
@@ -14,7 +12,6 @@ require (
 	github.com/stretchr/testify v1.11.1
 	github.com/swaggo/files v1.0.1
 	github.com/swaggo/gin-swagger v1.6.0
-	gitlab.com/dacn9315724/course-registration-ddd/agent v0.0.0
 	go.uber.org/zap v1.27.0
 	google.golang.org/grpc v1.78.0
 )

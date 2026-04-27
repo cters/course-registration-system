@@ -2,7 +2,7 @@
 FROM golang:1.26-bookworm AS builder
 WORKDIR /app
 
-ENV GOPROXY=direct
+ENV GOPROXY=https://proxy.golang.org,direct
 ENV GOSUMDB=off
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
