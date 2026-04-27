@@ -5,10 +5,10 @@
  * Streams events from POST /chat/completion/stream using EventSource-like
  * manual fetch + ReadableStream (POST is not supported by native EventSource).
  */
-
+  
 import type { CompletionRequest, SSEEvent } from '@/lib/types/chat.types';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8081/v1/api';
 
 const buildUrl = (path: string) => {
   if (!API_BASE_URL) return path;

@@ -39,6 +39,7 @@ type MockDecisionApplicationService struct {
 	GetRuleSnapshotFunc     func(ctx context.Context) (*dto.RuleSnapshotResult, error)
 	RenameDecisionFunc            func(ctx context.Context, cmd dto.RenameDecisionCommand) (*dto.DecisionResult, error)
 	ExecuteActiveDecisionsFunc func(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error)
+	PatchGraphFunc             func(ctx context.Context, cmd dto.UpdateDecisionCommand) (*dto.DecisionResult, error)
 }
 
 func (m *MockDecisionApplicationService) CreateDecision(ctx context.Context, cmd dto.CreateDecisionCommand) (*dto.DecisionResult, error) {
@@ -149,6 +150,13 @@ func (m *MockDecisionApplicationService) GetRuleSnapshot(ctx context.Context) (*
 func (m *MockDecisionApplicationService) ExecuteActiveDecisions(ctx context.Context, cmd dto.ExecuteActiveDecisionsCommand) (*dto.ExecuteActiveDecisionsResult, error) {
 	if m.ExecuteActiveDecisionsFunc != nil {
 		return m.ExecuteActiveDecisionsFunc(ctx, cmd)
+	}
+	return nil, nil
+}
+
+func (m *MockDecisionApplicationService) PatchGraph(ctx context.Context, cmd dto.UpdateDecisionCommand) (*dto.DecisionResult, error) {
+	if m.PatchGraphFunc != nil {
+		return m.PatchGraphFunc(ctx, cmd)
 	}
 	return nil, nil
 }

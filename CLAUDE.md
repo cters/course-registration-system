@@ -13,7 +13,7 @@ make docker-logs        # tail all logs
 make bootstrap          # full flow: build → up → generate → seed → warmup
 ```
 
-### Decision Service (Go — primary service being developed)
+### Decision Service (Go)
 ```bash
 cd backend/decision-service
 
@@ -27,7 +27,7 @@ go test ./... -run TestName -v -count=1          # single test by name
 make test-coverage                               # HTML coverage report
 
 # Database migrations (requires goose, reads .env for DB URL)
-make upse-all     # run all pending migrations (decision + agent tables)
+make upse-all     # run all pending decision migrations
 make downse       # reset decision migrations
 
 # Code generation
@@ -35,7 +35,23 @@ make sqlgen       # regenerate sqlc query code
 make swag         # regenerate Swagger docs from annotations
 ```
 
-### Agent module
+### Agent Service (Go — AI graph-modification microservice)
+```bash
+cd backend/agent-service
+
+go run ./cmd/server            # run dev server (requires .env)
+make dev                       # same via Makefile
+
+# Tests (miniredis + httptest — no external services needed)
+make test                      # all internal tests with -v
+make test-coverage             # HTML coverage report
+go test ./... -run TestName -v -count=1  # single test by name
+
+# Build
+make build                     # outputs bin/server
+```
+
+### Agent module (pure AI logic)
 ```bash
 cd agent
 go build ./...    # must build cleanly; no external dependencies on backend/
@@ -60,6 +76,7 @@ Go binary is at `/usr/local/go/bin/go` if not in PATH.
 | Path | Role |
 |---|---|
 | `agent/` | Standalone Go module — pure AI logic, no HTTP/DB knowledge |
+| `backend/agent-service/` | Go service — AI graph-modification microservice, Redis conversation store |
 | `backend/decision-service/` | Go service — HTTP + gRPC + PostgreSQL + Redis |
 | `backend/auth-service/` | Authentication and student identity |
 | `backend/course-service/` | Course catalog data |
@@ -70,19 +87,19 @@ Go binary is at `/usr/local/go/bin/go` if not in PATH.
 
 Services are exposed via Nginx gateway at `http://localhost:8081/v1/api`.
 
-Ports: auth=9091, course=9092, registration=9093, decision=9094 (HTTP); gRPC is +10000 on each.
+Ports: auth=9091, course=9092, registration=9093, decision=9094, agent=9095 (HTTP); gRPC is +10000 on each.
 
 ---
 
 ## Agent Module (`/agent`)
 
-The `agent/` directory is a **separate Go module** (`go.mod`) consumed by `backend/decision-service` via a `replace` directive.
+The `agent/` directory is a **separate Go module** (`go.mod`) consumed by `backend/agent-service` via a `replace` directive.
 
 **Strict dependency rule:** `agent/` never imports anything from `backend/`. It is transport-agnostic (no Gin, no HTTP, no DB).
 
 ```
-backend/decision-service  ──imports──>  agent/
-agent/                    ──NEVER──>   backend/
+backend/agent-service  ──imports──>  agent/
+agent/                 ──NEVER──>   backend/
 ```
 
 ### Internal structure of `agent/`
@@ -112,9 +129,9 @@ agent/
 
 ## Decision Service (`/backend/decision-service`)
 
-DDD-layered Go service. Two bounded contexts live inside `internal/`:
+DDD-layered Go service. One bounded context inside `internal/`:
 
-### 1. `decision/` — Rule management domain
+### `decision/` — Rule management domain
 Manages CRUD, versioning, validation, and caching of decision definitions (JSON graphs stored as `payload` bytes). Exposes HTTP + gRPC.
 
 ```
@@ -133,60 +150,88 @@ internal/decision/
     └── engine/           # Zen Engine executor (gorules/zen-go) for graph evaluation
 ```
 
-### 2. `decision-agent/` — AI graph-modification domain
-Handles AI-driven graph editing via Gemini function calling.
-
-```
-internal/decision-agent/
-├── domain/
-│   ├── service/AgentService.go   # DecisionAgentService interface (GenerateActions, GenerateActionsWithHistory)
-│   ├── entities/                 # Conversation, Message (persistence-only; not the graph model)
-│   ├── repository/               # AgentRepository interface (conversation persistence)
-│   └── validation/               # Graph structural validators (delegates to agent module)
-├── application/
-│   ├── usecase/modify_graph.go   # Orchestrates: load → AI → execute tools → validate → persist
-│   ├── dto/                      # ModifyGraphCommand, ModifyGraphResult, SSEEvent types
-│   └── service/                  # AgentService application interface + impl
-├── controller/http/              # Gin handler for /agent endpoints; SSE streaming
-└── infrastructure/
-    ├── service/AgentServiceImpl.go  # Implements domain AgentService; wraps agent/adapter.GeminiAdapter
-    └── persistence/                 # Conversation/message repository implementations
-```
+AI graph modification has been extracted to `backend/agent-service/` (separate microservice).
 
 ### Dependency injection and wiring
 
 All wiring happens in `internal/initialize/`:
-- `run.go` — loads config, initialises Redis + DB + Gemini adapter, calls `InitRouter`
-- `service.go` — `InitAgentHandler` and `InitDecision` factory functions
-- `router.go` — registers Gin routes for both bounded contexts
-
-The Gemini adapter is created once (`agentAdapter.NewGeminiAdapter`) and passed down; it is the agent module's type, not a local copy.
-
-### Graph data flow (AI modification path)
-
-```
-POST /agent/modify
-  → AgentHandler (parse DTO)
-  → AgentServiceImpl (application layer)
-  → ModifyGraphUseCase.Execute / ExecuteStream
-      1. Load DecisionDefinition from DB → parse JSON payload to agentAggregates.DecisionGraph
-      2. Fetch decision.InputSchema() as string
-      3. agent.GenerateActions(ctx, graph, inputSchema, userRequest) → []*genai.FunctionCall
-      4. For each FunctionCall: agentTools.ExecuteAction(ctx, graph, actionResp) → updated graph
-         • AskUserError  → return NeedsClarification SSE event
-         • RefusalError  → return error SSE event
-         • ValidationError → rollback + return error SSE event
-      5. validateGraph (must have inputNode + outputNode)
-      6. decision.UpdateGraph(modifiedGraph) → ToJSON() → UpdatePayload
-      7. decisionRepo.Update → persist
-```
+- `run.go` — loads config, initialises Redis + DB, calls `InitRouter`
+- `service.go` — `InitDecision` and `InitDecisionHandler` factory functions
+- `router.go` — registers Gin routes for the decision bounded context
 
 ### Code generation
 
 - **sqlc** — SQL → Go query methods. Config in `sqlc.yaml`. Run `make sqlgen` after changing `.sql` files in `infrastructure/persistence/*/sqlc/`.
 - **Swagger** — annotations on handlers, generated to `cmd/swag/docs/`. Run `make swag`.
 - **protoc** — proto files in `internal/decision/proto/`. Run `make proto`.
-- **goose** — migration files in `internal/decision/infrastructure/persistence/decision/schema/` and `internal/decision-agent/infrastructure/persistence/schema/`.
+- **goose** — migration files in `internal/decision/infrastructure/persistence/decision/schema/`.
+
+---
+
+## Agent Service (`/backend/agent-service`)
+
+Standalone Go microservice that handles AI-driven graph editing. It communicates with decision-service over HTTP and stores conversation history in Redis (no Postgres dependency).
+
+```
+backend/agent-service/
+├── internal/
+│   ├── domain/
+│   │   ├── ai/               # Provider-agnostic ToolCall, ChatMessage types and typed Error codes
+│   │   ├── entities/         # Conversation, Message domain entities
+│   │   ├── repository/       # ConversationRepository interface
+│   │   └── service/          # DecisionAgentService interface, HistoryConverter, SanitizeUserMessage
+│   ├── application/
+│   │   ├── dto/              # ModifyGraphCommand, ModifyGraphResult, SSEEvent
+│   │   ├── service/          # AgentService interface + impl (delegates to use case)
+│   │   └── usecase/          # ModifyGraphUseCase — main orchestration (Execute + ExecuteStream)
+│   ├── controller/
+│   │   ├── dto/              # CompletionRequest + ToCommand mapper
+│   │   └── http/             # AgentHandler + router (POST /chat/completion[/stream])
+│   └── infrastructure/
+│       ├── client/decision/  # HTTP client for decision-service (GetDecision, UpdateDecisionGraph)
+│       ├── persistence/redis/ # Redis-backed ConversationRepository (list + HASH, 24h TTL)
+│       └── service/          # DecisionAgentServiceImpl wraps agent/adapter.GeminiAdapter
+└── initialize/               # Config, Logger, Redis, wiring (InitAgentHandler), Router, Run
+```
+
+### Graph data flow (AI modification path)
+
+```
+POST /v1/api/chat/completion
+  → AgentHandler — propagates Authorization header into context
+  → ModifyGraphUseCase.Execute / ExecuteStream
+      1. decisionClient.GetDecision(id) → HTTP GET decision-service
+      2. Parse JSON payload → agentAggregates.DecisionGraph
+      3. Load conversation history from Redis (if conversationID set)
+      4. agent.GenerateActions / GenerateActionsWithHistory → []ToolCall
+      5. For each ToolCall: agentTools.ExecuteAction → updated graph
+         • AskUserError     → NeedsClarification result / SSE event
+         • RefusalError     → error result / SSE event
+         • ValidationError  → rollback + error
+      6. validateGraph (must have inputNode + outputNode)
+      7. modifiedGraph.ToJSON() → decisionClient.UpdateDecisionGraph
+         → HTTP PATCH /decisions/:id/graph on decision-service
+      8. SaveMessage(user + model) to Redis conversation list
+```
+
+### Redis key scheme
+
+| Key pattern | Type | Contents |
+|---|---|---|
+| `agent:conv:{id}` | HASH | title, created_at, updated_at |
+| `agent:conv:{id}:messages` | LIST | JSON-encoded Message structs (capped at 200) |
+
+Both keys share the same TTL (default 24 h), refreshed on every message write.
+
+### Docker build note
+
+The build context for agent-service is the **repo root** (`.`) so the local `agent/` module (referenced via `replace ../../agent` in `go.mod`) is accessible:
+
+```yaml
+build:
+  context: .
+  dockerfile: backend/agent-service/Dockerfile
+```
 
 ---
 
@@ -202,4 +247,6 @@ POST /agent/modify
 
 5. **SSE streaming.** `ModifyGraphUseCase.ExecuteStream` sends typed `dto.SSEEvent` values through a channel; the handler reads and flushes them. `ExecuteStream` owns the channel lifetime (closes on return).
 
-6. **Session state is the backend's responsibility.** Conversation history is stored in the `conversations`/`messages` tables by `AgentRepository`, not inside the agent module.
+6. **Conversation history lives in Redis, not Postgres.** `ConversationRepository` uses an RPUSH list capped at 200 entries per conversation, with a 24-hour TTL refreshed on every write. The agent module is never aware of persistence.
+
+7. **agent-service → decision-service over HTTP.** `decisionClient.Client` calls `GET /v1/api/decisions/:id` to load a graph and `PATCH /v1/api/decisions/:id/graph` to persist the modified payload. The `Authorization` header is forwarded from the end-user request via `context.Context`.

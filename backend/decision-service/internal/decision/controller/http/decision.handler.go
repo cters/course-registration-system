@@ -586,6 +586,59 @@ func (h *DecisionHandler) RenameDecision(ctx *gin.Context) (interface{}, error) 
 	}, nil
 }
 
+// PatchGraph godoc
+// @Summary Patch only the graph payload of a decision
+// @Description Replaces the graph payload of a decision without touching other fields.
+// @Description Intended for use by the agent-service after AI-driven graph modification.
+// @Tags Decisions
+// @Accept json
+// @Produce json
+// @Param id path int true "Decision ID"
+// @Param payload body controllerdto.PatchGraphRequest true "Graph patch data"
+// @Success 200 {object} response.StatusResponse{data=controllerdto.DecisionWithPayloadResult}
+// @Failure 400 {object} response.APIResponse
+// @Failure 404 {object} response.APIResponse
+// @Failure 500 {object} response.APIResponse
+// @Router /decisions/{id}/graph [patch]
+func (h *DecisionHandler) PatchGraph(ctx *gin.Context) (interface{}, error) {
+	id, err := parseIDParam(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var req controllerdto.PatchGraphRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		return nil, response.NewAPIError(http.StatusBadRequest, "Invalid request body", err.Error())
+	}
+
+	updatedBy := req.UpdatedBy
+	if updatedBy == "" {
+		updatedBy = getUserIDFromContext(ctx)
+	}
+
+	cmd := dto.UpdateDecisionCommand{
+		ID:        id,
+		Payload:   req.Payload,
+		UpdatedBy: updatedBy,
+	}
+	_, err = h.service.PatchGraph(ctx.Request.Context(), cmd)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	query := mapper.ToGetDecisionQuery(id)
+	fullResult, err := h.service.GetDecision(ctx.Request.Context(), query)
+	if err != nil {
+		return nil, mapApplicationError(err)
+	}
+
+	return response.StatusResponse{
+		Status:  http.StatusOK,
+		Message: "Graph updated successfully",
+		Data:    mapper.ToDecisionWithPayloadResult(fullResult),
+	}, nil
+}
+
 // ============================================================================
 // Helper Functions - HTTP-level only
 // ============================================================================
