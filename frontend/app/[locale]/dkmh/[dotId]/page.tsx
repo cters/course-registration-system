@@ -4,7 +4,7 @@ import RegistrationResultPage from "@pages/registration-result-page";
 export default async function Page({
   params,
 }: {
-  params: Promise<{ dotId: string; locale: Locale }>;
+  params: Promise<{ dotId: string; locale: string }>;
 }) {
   const { dotId, locale } = await params;
 
@@ -15,5 +15,5 @@ export default async function Page({
   //   return notFound();
   // }
 
-  return <RegistrationResultPage dotId={dotId} locale={locale} />;
+  return <RegistrationResultPage dotId={dotId} locale={locale as Locale} />;
 }

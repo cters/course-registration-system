@@ -1,6 +1,6 @@
-import type { PeriodRaw, RegistrationPeriod } from "./model/types";
+import type { PeriodDTO, RegistrationPeriod } from "./model/types";
 
-export const MOCK_PERIODS_RAW: PeriodRaw[] = [
+export const MOCK_PERIODS_RAW: PeriodDTO[] = [
   {
     period_id: 1,
     period_name: "ĐK học phần",

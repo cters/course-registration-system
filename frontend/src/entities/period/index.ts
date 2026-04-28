@@ -1,6 +1,6 @@
 export {
   groupPeriodsBySemester,
-  type PeriodRaw,
+  type PeriodDTO,
   type Period,
   type SemesterGroup,
   type RegistrationPeriod,

@@ -5,14 +5,14 @@ import { setRequestLocale } from "next-intl/server";
 export default async function DkmhPage({
   params,
 }: {
-  params: { locale: Locale };
+  params: { locale: string };
 }) {
   const { locale } = await params;
 
-  setRequestLocale(locale);
+  setRequestLocale(locale as Locale);
   return (
     <main>
-      <PeriodPage locale={locale} />
+      <PeriodPage locale={locale as Locale} />
     </main>
   );
 }
