@@ -2,10 +2,7 @@ module gitlab.com/dacn9315724/course-registration-ddd/backend/decision-service
 
 go 1.25.3
 
-replace gitlab.com/dacn9315724/course-registration-ddd/agent => ../../agent
-
 require (
-	gitlab.com/dacn9315724/course-registration-ddd/agent v0.0.0
 	github.com/golang-jwt/jwt/v4 v4.5.2
 	github.com/golang/protobuf v1.5.4
 	github.com/gorules/zen-go v0.20.0
