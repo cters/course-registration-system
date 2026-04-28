@@ -20,13 +20,14 @@
         }
       }" > ~/.docker/config.json
   script:
-    - buildctl-daemonless.sh build
-      --frontend dockerfile.v0
-      --local context=$SERVICE_DIR
-      --local dockerfile=$DOCKERFILE
-      --export-cache type=inline
-      --import-cache type=registry,ref=$OCI_REGISTRY_PATH/cache
-      --output type=image,name=$OCI_REGISTRY_PATH:$CI_COMMIT_SHA,push=true
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=$SERVICE_DIR \
+        --local dockerfile=$DOCKERFILE \
+        --export-cache type=inline \
+        --import-cache type=registry,ref=$OCI_REGISTRY_PATH/cache \
+        --output type=image,name=$OCI_REGISTRY_PATH:$CI_COMMIT_SHA,push=true
 
 .copy_to_prod:
   stage: release
