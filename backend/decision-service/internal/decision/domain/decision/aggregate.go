@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
-
-	agentAggregates "gitlab.com/dacn9315724/course-registration-ddd/agent/domain/aggregates"
 )
 
 // ==============================
@@ -520,14 +518,6 @@ func (d *DecisionDefinition) UpdateKey(newKey string, updatedBy string) error {
 	return nil
 }
 
-func (d *DecisionDefinition) UpdateGraph(graph *agentAggregates.DecisionGraph) error {
-	jsonBytes, err := graph.ToJSON()
-	if err != nil {
-		return err
-	}
-	d.payload = DecisionPayload{data: jsonBytes}
-	return nil
-}
 
 // Activate activates an inactive decision
 func (d *DecisionDefinition) Activate(updatedBy string) error {

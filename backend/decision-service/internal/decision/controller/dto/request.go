@@ -77,3 +77,10 @@ type RenameDecisionRequest struct {
 	EditedBy  string `json:"edited_by,omitempty"` // Optional: user performing the rename (defaults to context user)
 }
 
+// PatchGraphRequest contains data for updating only the graph payload of a decision.
+// Used by the agent-service to persist AI-modified graphs without touching other fields.
+type PatchGraphRequest struct {
+	Payload   []byte `json:"payload" binding:"required"`
+	UpdatedBy string `json:"updated_by,omitempty"`
+}
+

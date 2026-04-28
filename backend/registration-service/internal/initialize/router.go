@@ -29,16 +29,17 @@ func InitRouter(
 		gin.SetMode(gin.DebugMode)
 		gin.ForceConsoleColor()
 		r = gin.Default()
-	} else {
-		gin.SetMode(gin.ReleaseMode)
-		r = gin.New()
-	}
+		// Start pprof profiling server in debug mode only
 		go func() {
 			debugRouter := gin.Default()
 			pprof.Register(debugRouter)
 			debugRouter.Run(":9090")
 			logger.Info("Pprof server started on :9090")
 		}()
+	} else {
+		gin.SetMode(gin.ReleaseMode)
+		r = gin.New()
+	}
 	// middlewares
 	r.Use(middleware.CORS) // cross
 	// r.Use(middleware.ValidatorMiddleware()) // validation now uses package-level singleton in utils

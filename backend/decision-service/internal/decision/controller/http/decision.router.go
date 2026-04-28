@@ -43,5 +43,8 @@ func RegisterDecisionRoutes(rg *gin.RouterGroup, handler *DecisionHandler) {
 		// Decision history and rollback
 		decisionsGroup.GET("/:id/history", response.Wrap(handler.GetDecisionHistory))
 		decisionsGroup.POST("/:id/rollback", response.Wrap(handler.RollbackDecision))
+
+		// Patch graph payload only — used by agent-service to persist AI-modified graphs
+		decisionsGroup.PATCH("/:id/graph", response.Wrap(handler.PatchGraph))
 	}
 }

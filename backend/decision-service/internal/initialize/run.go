@@ -45,13 +45,7 @@ func Run() (*gin.Engine, string) {
 		log.Fatalf("Could not initialize database: %v", err)
 	}
 
-	// Build AI service via factory — provider chosen by AI_PROVIDER config (default: gemini).
-	aiService, err := NewAIService(config, logger)
-	if err != nil {
-		logger.Fatal("Could not initialize AI service", zap.Error(err))
-	}
-
-	r := InitRouter(config, dbClients, logger, redisClient, aiService)
+	r := InitRouter(config, dbClients, logger, redisClient)
 
 	return r, config.ServerPort
 }

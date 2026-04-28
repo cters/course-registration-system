@@ -28,6 +28,8 @@ services:
         condition: service_started
       registration-service:
         condition: service_started
+      agent-service:
+        condition: service_started
     networks:
       - local-networks
 
@@ -150,6 +152,31 @@ services:
     networks:
       - local-networks
 
+  agent-service:
+    build:
+      context: .
+      dockerfile: backend/agent-service/Dockerfile
+    image: kng1259/crs-agent-service:0.0.1
+    container_name: agent_service
+    ports:
+      - "9095:9095"
+    env_file:
+      - ./backend/agent-service/.env
+    environment:
+      - REDIS_HOST=redis-sentinel
+      - REDIS_PORT=26379
+      - REDIS_PASSWORD=redis_pass
+      - DECISION_SERVICE_URL=http://decision-service:9094
+      - CONVERSATION_TTL=24h
+      - LOG_LEVEL=error
+    depends_on:
+      redis:
+        condition: service_healthy
+      decision-service:
+        condition: service_started
+    networks:
+      - local-networks
+
   decision-service:
     build:
       context: ./backend/decision-service
@@ -263,6 +290,26 @@ services:
       - postgres_decision:/var/lib/postgresql/18/docker
     networks:
       - local-networks
+
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: pgbouncer
+    ports:
+      - "6432:6432"
+    volumes:
+      - ./backend/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./backend/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    networks:
+      - local-networks
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      postgres-course:
+        condition: service_healthy
+      postgres-registration:
+        condition: service_healthy
+      postgres-decision:
+        condition: service_healthy
 
   redis:
     image: bitnamisecure/redis:latest

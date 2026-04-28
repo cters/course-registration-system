@@ -49,20 +49,4 @@ type Config struct {
 	LogMaxAge    int    `mapstructure:"LOG_MAX_AGE"`
 	LogCompress  bool   `mapstructure:"LOG_COMPRESS"`
 
-	GeminiAPIKey    string `mapstructure:"GEMINI_API_KEY"`
-	GeminiModelName string `mapstructure:"GEMINI_MODEL_NAME"`
-
-	// AI provider selection — defaults to "gemini" for backward compatibility.
-	AIProvider  string `mapstructure:"AI_PROVIDER"`
-	AIModel     string `mapstructure:"AI_MODEL"`
-	AITimeoutMs int    `mapstructure:"AI_TIMEOUT_MS"`
-
-	// Canary routing: CanaryWeight (0.0–1.0) of traffic goes to CanaryAIProvider.
-	CanaryAIProvider string  `mapstructure:"CANARY_AI_PROVIDER"`
-	CanaryAIModel    string  `mapstructure:"CANARY_AI_MODEL"`
-	CanaryWeight     float64 `mapstructure:"CANARY_WEIGHT"`
-
-	// DevMode disables JWT auth on agent routes when true.
-	// Never set in production — use environment-specific config files.
-	DevMode bool `mapstructure:"DEV_MODE"`
 }
