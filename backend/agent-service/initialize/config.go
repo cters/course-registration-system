@@ -56,7 +56,7 @@ func LoadConfig() (Config, error) {
 	viper.SetDefault("MAX_MESSAGE_LENGTH", 2000)
 	viper.SetDefault("DECISION_SERVICE_URL", "http://localhost:9094")
 	viper.SetDefault("GEMINI_API_KEY", "")
-	viper.SetDefault("GEMINI_MODEL_NAME", "gemini-2.0-flash")
+	viper.SetDefault("GEMINI_MODEL_NAME", "gemini-2.5-flash")
 	viper.SetDefault("LOG_LEVEL", "info")
 	viper.SetDefault("DEV_MODE", false)
 
