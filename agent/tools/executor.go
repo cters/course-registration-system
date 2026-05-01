@@ -13,21 +13,38 @@ type toolFn func(ctx context.Context, graph *aggregates.DecisionGraph, params ma
 
 // registry maps action names to their implementation.
 var registry = map[string]toolFn{
-	"add_node":                    AddNode,
-	"delete_node":                 DeleteNode,
-	"add_edge":                    AddEdge,
-	"delete_edge":                 DeleteEdge,
-	"configure_decision_table":    ConfigureDecisionTable,
-	"update_decision_table_rule":  UpdateDecisionTableRule,
-	"add_decision_table_rule":     AddDecisionTableRule,
-	"delete_decision_table_rule":  DeleteDecisionTableRule,
-	"add_switch_case":             AddSwitchCase,
-	"update_switch_case":          UpdateSwitchCase,
-	"remove_switch_case":          RemoveSwitchCase,
-	"update_expression":           UpdateExpression,
-	"validate_graph":              ValidateGraph,
-	"ask_user":                    AskUser,
-	"REFUSE":                      Refuse,
+	// Graph structure
+	"add_node":    AddNode,
+	"delete_node": DeleteNode,
+	"add_edge":    AddEdge,
+	"delete_edge": DeleteEdge,
+
+	// Decision table
+	"configure_decision_table":   ConfigureDecisionTable,
+	"add_decision_table_rule":    AddDecisionTableRule,
+	"update_decision_table_rule": UpdateDecisionTableRule,
+	"delete_decision_table_rule": DeleteDecisionTableRule,
+
+	// Switch node
+	"add_switch_case":    AddSwitchCase,
+	"update_switch_case": UpdateSwitchCase,
+	"remove_switch_case": RemoveSwitchCase,
+
+	// Expression node
+	"update_expression": UpdateExpression,
+	"add_expression":    AddExpression,
+	"delete_expression": DeleteExpression,
+
+	// Function node (Zen Engine JS handler)
+	"update_function_node": UpdateFunctionNode,
+
+	// Custom node (Zen Engine registered Go handler)
+	"configure_custom_node": ConfigureCustomNode,
+
+	// Meta
+	"validate_graph": ValidateGraph,
+	"ask_user":       AskUser,
+	"REFUSE":         Refuse,
 }
 
 // structuralActions are actions that modify graph topology and require post-validation.

@@ -1,0 +1,358 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 50, "y": 400},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "expr-1",
+      "name": "Normalize",
+      "type": "expressionNode",
+      "position": {"x": 250, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-1", "key": "normalizedGpa", "value": "gpa / 4.0"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-2",
+      "name": "StandingCalc",
+      "type": "expressionNode",
+      "position": {"x": 450, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-2", "key": "standing", "value": "semester >= 6 ? 'senior' : 'junior'"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "switch-1",
+      "name": "RouteSwitch",
+      "type": "switchNode",
+      "position": {"x": 700, "y": 200},
+      "content": {
+        "hitPolicy": "first",
+        "statements": [
+          {"id": "s-1", "condition": "standing == 'senior'", "isDefault": false},
+          {"id": "s-default", "condition": "", "isDefault": true}
+        ]
+      }
+    },
+    {
+      "id": "switch-2",
+      "name": "RouteSwitchB",
+      "type": "switchNode",
+      "position": {"x": 700, "y": 450},
+      "content": {
+        "hitPolicy": "first",
+        "statements": [
+          {"id": "s-1", "condition": "scholarship == 'gold'", "isDefault": false},
+          {"id": "s-2", "condition": "scholarship == 'silver'", "isDefault": false},
+          {"id": "s-default", "condition": "", "isDefault": true}
+        ]
+      }
+    },
+    {
+      "id": "switch-3",
+      "name": "RouteSwitchC",
+      "type": "switchNode",
+      "position": {"x": 700, "y": 700},
+      "content": {
+        "hitPolicy": "first",
+        "statements": [
+          {"id": "s-1", "condition": "major == 'CS'", "isDefault": false},
+          {"id": "s-2", "condition": "major == 'EE'", "isDefault": false},
+          {"id": "s-default", "condition": "", "isDefault": true}
+        ]
+      }
+    },
+    {
+      "id": "expr-3",
+      "name": "SeniorBonus",
+      "type": "expressionNode",
+      "position": {"x": 950, "y": 100},
+      "content": {
+        "expressions": [
+          {"id": "ex-3", "key": "bonus", "value": "normalizedGpa * 1.3"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-4",
+      "name": "JuniorBonus",
+      "type": "expressionNode",
+      "position": {"x": 950, "y": 300},
+      "content": {
+        "expressions": [
+          {"id": "ex-4", "key": "bonus", "value": "normalizedGpa * 1.1"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-5",
+      "name": "GoldCalc",
+      "type": "expressionNode",
+      "position": {"x": 950, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-5", "key": "scholarshipBonus", "value": "bonus + 20"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-6",
+      "name": "SilverCalc",
+      "type": "expressionNode",
+      "position": {"x": 950, "y": 500},
+      "content": {
+        "expressions": [
+          {"id": "ex-6", "key": "scholarshipBonus", "value": "bonus + 10"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-7",
+      "name": "NoScholarship",
+      "type": "expressionNode",
+      "position": {"x": 950, "y": 600},
+      "content": {
+        "expressions": [
+          {"id": "ex-7", "key": "scholarshipBonus", "value": "bonus"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-8",
+      "name": "CSTrack",
+      "type": "expressionNode",
+      "position": {"x": 950, "y": 700},
+      "content": {
+        "expressions": [
+          {"id": "ex-8", "key": "trackMultiplier", "value": "1.2"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-9",
+      "name": "EETrack",
+      "type": "expressionNode",
+      "position": {"x": 950, "y": 800},
+      "content": {
+        "expressions": [
+          {"id": "ex-9", "key": "trackMultiplier", "value": "1.1"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-10",
+      "name": "DefaultTrack",
+      "type": "expressionNode",
+      "position": {"x": 950, "y": 900},
+      "content": {
+        "expressions": [
+          {"id": "ex-10", "key": "trackMultiplier", "value": "1.0"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-11",
+      "name": "MergeScore",
+      "type": "expressionNode",
+      "position": {"x": 1200, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-11", "key": "mergedScore", "value": "scholarshipBonus * trackMultiplier"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-12",
+      "name": "PenaltyCalc",
+      "type": "expressionNode",
+      "position": {"x": 1400, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-12", "key": "penalizedScore", "value": "mergedScore - penalty"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-13",
+      "name": "CapScore",
+      "type": "expressionNode",
+      "position": {"x": 1600, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-13", "key": "cappedScore", "value": "penalizedScore > 100 ? 100 : penalizedScore"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-1",
+      "name": "GradeTable",
+      "type": "decisionTableNode",
+      "position": {"x": 1800, "y": 400},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "Score", "field": "cappedScore"}],
+        "outputs": [{"id": "out-1", "name": "Grade", "field": "grade"}],
+        "rules": [
+          {"in-1": ">= 90", "out-1": "\"A\""},
+          {"in-1": ">= 80", "out-1": "\"B\""},
+          {"in-1": ">= 70", "out-1": "\"C\""},
+          {"in-1": "< 70", "out-1": "\"F\""}
+        ]
+      }
+    },
+    {
+      "id": "expr-14",
+      "name": "FinalStatus",
+      "type": "expressionNode",
+      "position": {"x": 2000, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-14", "key": "approved", "value": "grade != 'F'"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-15",
+      "name": "AuditCalc",
+      "type": "expressionNode",
+      "position": {"x": 2200, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-15", "key": "auditScore", "value": "cappedScore * 0.1"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-2",
+      "name": "ApprovalTable",
+      "type": "decisionTableNode",
+      "position": {"x": 2400, "y": 400},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "Approved", "field": "approved"}],
+        "outputs": [{"id": "out-1", "name": "Status", "field": "status"}],
+        "rules": [
+          {"in-1": "true", "out-1": "\"registered\""},
+          {"in-1": "false", "out-1": "\"rejected\""}
+        ]
+      }
+    },
+    {
+      "id": "expr-16",
+      "name": "NotifyCalc",
+      "type": "expressionNode",
+      "position": {"x": 2600, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-16", "key": "notifyMsg", "value": "status == 'registered' ? 'Welcome!' : 'Try again'"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-17",
+      "name": "LogEntry",
+      "type": "expressionNode",
+      "position": {"x": 2800, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-17", "key": "logTs", "value": "now()"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-18",
+      "name": "SummaryCalc",
+      "type": "expressionNode",
+      "position": {"x": 3000, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-18", "key": "summary", "value": "status + ' | ' + grade"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 3200, "y": 400},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "expr-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "expr-1", "targetId": "expr-2"},
+    {"id": "e-3", "type": "edge", "sourceId": "expr-2", "targetId": "switch-1"},
+    {"id": "e-4", "type": "edge", "sourceId": "expr-2", "targetId": "switch-2"},
+    {"id": "e-5", "type": "edge", "sourceId": "expr-2", "targetId": "switch-3"},
+    {"id": "e-6", "type": "edge", "sourceId": "switch-1", "targetId": "expr-3", "sourceHandle": "s-1"},
+    {"id": "e-7", "type": "edge", "sourceId": "switch-1", "targetId": "expr-4", "sourceHandle": "s-default"},
+    {"id": "e-8", "type": "edge", "sourceId": "switch-2", "targetId": "expr-5", "sourceHandle": "s-1"},
+    {"id": "e-9", "type": "edge", "sourceId": "switch-2", "targetId": "expr-6", "sourceHandle": "s-2"},
+    {"id": "e-10", "type": "edge", "sourceId": "switch-2", "targetId": "expr-7", "sourceHandle": "s-default"},
+    {"id": "e-11", "type": "edge", "sourceId": "switch-3", "targetId": "expr-8", "sourceHandle": "s-1"},
+    {"id": "e-12", "type": "edge", "sourceId": "switch-3", "targetId": "expr-9", "sourceHandle": "s-2"},
+    {"id": "e-13", "type": "edge", "sourceId": "switch-3", "targetId": "expr-10", "sourceHandle": "s-default"},
+    {"id": "e-14", "type": "edge", "sourceId": "expr-3", "targetId": "expr-11"},
+    {"id": "e-15", "type": "edge", "sourceId": "expr-4", "targetId": "expr-11"},
+    {"id": "e-16", "type": "edge", "sourceId": "expr-5", "targetId": "expr-11"},
+    {"id": "e-17", "type": "edge", "sourceId": "expr-6", "targetId": "expr-11"},
+    {"id": "e-18", "type": "edge", "sourceId": "expr-7", "targetId": "expr-11"},
+    {"id": "e-19", "type": "edge", "sourceId": "expr-8", "targetId": "expr-11"},
+    {"id": "e-20", "type": "edge", "sourceId": "expr-9", "targetId": "expr-11"},
+    {"id": "e-21", "type": "edge", "sourceId": "expr-10", "targetId": "expr-11"},
+    {"id": "e-22", "type": "edge", "sourceId": "expr-11", "targetId": "expr-12"},
+    {"id": "e-23", "type": "edge", "sourceId": "expr-12", "targetId": "expr-13"},
+    {"id": "e-24", "type": "edge", "sourceId": "expr-13", "targetId": "table-1"},
+    {"id": "e-25", "type": "edge", "sourceId": "table-1", "targetId": "expr-14"},
+    {"id": "e-26", "type": "edge", "sourceId": "expr-14", "targetId": "expr-15"},
+    {"id": "e-27", "type": "edge", "sourceId": "expr-15", "targetId": "table-2"},
+    {"id": "e-28", "type": "edge", "sourceId": "table-2", "targetId": "expr-16"},
+    {"id": "e-29", "type": "edge", "sourceId": "expr-16", "targetId": "expr-17"},
+    {"id": "e-30", "type": "edge", "sourceId": "expr-17", "targetId": "expr-18"},
+    {"id": "e-31", "type": "edge", "sourceId": "expr-18", "targetId": "output-1"}
+  ]
+}

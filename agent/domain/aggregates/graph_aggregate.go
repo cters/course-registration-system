@@ -91,7 +91,8 @@ func (g *DecisionGraph) AddNode(newNode *entities.Node) error {
 }
 
 // AddEdge adds a directed edge between two existing nodes, rejecting cycles.
-func (g *DecisionGraph) AddEdge(sourceID, targetID string) error {
+// For switchNode sources, sourceHandle distinguishes multiple edges to the same target.
+func (g *DecisionGraph) AddEdge(sourceID, targetID string, sourceHandle *string) error {
 	if sourceID == targetID {
 		return errors.New("cannot create self-referential edge")
 	}
@@ -105,7 +106,10 @@ func (g *DecisionGraph) AddEdge(sourceID, targetID string) error {
 
 	for _, edge := range g.Edges {
 		if edge.SourceID == sourceID && edge.TargetID == targetID {
-			return errors.New("edge already exists between these nodes")
+			if (sourceHandle == nil && edge.SourceHandle == nil) ||
+				(sourceHandle != nil && edge.SourceHandle != nil && *sourceHandle == *edge.SourceHandle) {
+				return errors.New("edge already exists between these nodes")
+			}
 		}
 	}
 
@@ -114,10 +118,15 @@ func (g *DecisionGraph) AddEdge(sourceID, targetID string) error {
 		return errors.New("adding this edge would create a cycle")
 	}
 
+	id := sourceID + "->" + targetID
+	if sourceHandle != nil {
+		id = sourceID + "->" + targetID + ":" + *sourceHandle
+	}
 	newEdge := entities.Edge{
-		ID:       sourceID + "->" + targetID,
-		SourceID: sourceID,
-		TargetID: targetID,
+		ID:           id,
+		SourceID:     sourceID,
+		TargetID:     targetID,
+		SourceHandle: sourceHandle,
 	}
 	g.Edges = append(g.Edges, newEdge)
 	return nil

@@ -1,0 +1,37 @@
+{
+  "nodes": [
+    {
+      "id": "g-input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 100, "y": 200},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "g-expr-1",
+      "name": "Normalize",
+      "type": "expressionNode",
+      "position": {"x": 300, "y": 200},
+      "content": {}
+    },
+    {
+      "id": "g-table-1",
+      "name": "EligibilityTable",
+      "type": "decisionTableNode",
+      "position": {"x": 550, "y": 200},
+      "content": {}
+    },
+    {
+      "id": "g-output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 800, "y": 200},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "g-e-1", "type": "edge", "sourceId": "g-input-1", "targetId": "g-expr-1"},
+    {"id": "g-e-2", "type": "edge", "sourceId": "g-expr-1", "targetId": "g-table-1"},
+    {"id": "g-e-3", "type": "edge", "sourceId": "g-table-1", "targetId": "g-output-1"}
+  ]
+}

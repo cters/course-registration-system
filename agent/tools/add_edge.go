@@ -12,6 +12,11 @@ func AddEdge(ctx context.Context, graph *aggregates.DecisionGraph, params map[st
 	sourceName := params["sourceName"].(string)
 	targetName := params["targetName"].(string)
 
+	var sourceHandle *string
+	if h, ok := params["sourceHandle"].(string); ok && h != "" {
+		sourceHandle = &h
+	}
+
 	sourceID := findNodeIDByName(graph, sourceName)
 	targetID := findNodeIDByName(graph, targetName)
 
@@ -22,7 +27,7 @@ func AddEdge(ctx context.Context, graph *aggregates.DecisionGraph, params map[st
 		return graph, fmt.Errorf("target node not found: %s", targetName)
 	}
 
-	if err := graph.AddEdge(sourceID, targetID); err != nil {
+	if err := graph.AddEdge(sourceID, targetID, sourceHandle); err != nil {
 		return graph, fmt.Errorf("failed to add edge %s→%s: %w", sourceName, targetName, err)
 	}
 	return graph, nil

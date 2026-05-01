@@ -9,9 +9,15 @@ import (
 )
 
 // DeleteEdge removes a directed connection between two nodes.
+// For switchNode sources, sourceHandle can specify which case's edge to delete.
 func DeleteEdge(ctx context.Context, graph *aggregates.DecisionGraph, params map[string]interface{}) (*aggregates.DecisionGraph, error) {
 	sourceName := params["sourceName"].(string)
 	targetName := params["targetName"].(string)
+
+	var sourceHandle *string
+	if h, ok := params["sourceHandle"].(string); ok && h != "" {
+		sourceHandle = &h
+	}
 
 	sourceID := findNodeIDByName(graph, sourceName)
 	targetID := findNodeIDByName(graph, targetName)
@@ -24,14 +30,21 @@ func DeleteEdge(ctx context.Context, graph *aggregates.DecisionGraph, params map
 	found := false
 	for _, edge := range graph.Edges {
 		if edge.SourceID == sourceID && edge.TargetID == targetID {
-			found = true
-			continue
+			if (sourceHandle == nil && edge.SourceHandle == nil) ||
+				(sourceHandle != nil && edge.SourceHandle != nil && *sourceHandle == *edge.SourceHandle) {
+				found = true
+				continue
+			}
 		}
 		newEdges = append(newEdges, edge)
 	}
 
 	if !found {
-		return graph, fmt.Errorf("edge not found: %s→%s", sourceName, targetName)
+		handle := ""
+		if sourceHandle != nil {
+			handle = " (handle: " + *sourceHandle + ")"
+		}
+		return graph, fmt.Errorf("edge not found: %s→%s%s", sourceName, targetName, handle)
 	}
 
 	graph.Edges = newEdges

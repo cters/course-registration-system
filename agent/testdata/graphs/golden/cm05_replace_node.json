@@ -1,0 +1,29 @@
+{
+  "nodes": [
+    {
+      "id": "g-input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 100, "y": 200},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "g-expr-1",
+      "name": "WeightedScore",
+      "type": "expressionNode",
+      "position": {"x": 400, "y": 200},
+      "content": {}
+    },
+    {
+      "id": "g-output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 700, "y": 200},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "g-e-1", "type": "edge", "sourceId": "g-input-1", "targetId": "g-expr-1"},
+    {"id": "g-e-2", "type": "edge", "sourceId": "g-expr-1", "targetId": "g-output-1"}
+  ]
+}

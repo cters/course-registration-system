@@ -53,3 +53,10 @@ type ExpressionConfig struct {
 type EmptyConfig struct {
 	Schema string `json:"schema,omitempty"`
 }
+
+// CustomNodeContent defines the configuration for a customNode.
+// Kind identifies the registered Go handler; Config is handler-specific.
+type CustomNodeContent struct {
+	Kind   string                 `json:"kind"`
+	Config map[string]interface{} `json:"config"`
+}

@@ -1,0 +1,90 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 50, "y": 500},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "expr-1",
+      "name": "Branch1",
+      "type": "expressionNode",
+      "position": {"x": 350, "y": 100},
+      "content": {
+        "expressions": [
+          {"id": "ex-1", "key": "score1", "value": "gpa * 10"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-2",
+      "name": "Branch2",
+      "type": "expressionNode",
+      "position": {"x": 350, "y": 300},
+      "content": {
+        "expressions": [
+          {"id": "ex-2", "key": "score2", "value": "credits * 0.5"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-3",
+      "name": "Branch3",
+      "type": "expressionNode",
+      "position": {"x": 350, "y": 500},
+      "content": {
+        "expressions": [
+          {"id": "ex-3", "key": "score3", "value": "semester * 2"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-4",
+      "name": "Branch4",
+      "type": "expressionNode",
+      "position": {"x": 350, "y": 700},
+      "content": {
+        "expressions": [
+          {"id": "ex-4", "key": "score4", "value": "bonus + 5"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-5",
+      "name": "Branch5",
+      "type": "expressionNode",
+      "position": {"x": 350, "y": 900},
+      "content": {
+        "expressions": [
+          {"id": "ex-5", "key": "score5", "value": "penalty * 0.1"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 700, "y": 500},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "expr-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "input-1", "targetId": "expr-2"},
+    {"id": "e-3", "type": "edge", "sourceId": "input-1", "targetId": "expr-3"},
+    {"id": "e-4", "type": "edge", "sourceId": "input-1", "targetId": "expr-4"},
+    {"id": "e-5", "type": "edge", "sourceId": "input-1", "targetId": "expr-5"}
+  ]
+}

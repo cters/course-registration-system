@@ -1,0 +1,39 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 100, "y": 200},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "table-1",
+      "name": "ScholarshipTable",
+      "type": "decisionTableNode",
+      "position": {"x": 400, "y": 200},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {"id": "in-1", "name": "GPA", "field": "gpa"}
+        ],
+        "outputs": [
+          {"id": "out-1", "name": "Tier", "field": "tier"},
+          {"id": "out-2", "name": "Amount", "field": "amount"}
+        ],
+        "rules": []
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 700, "y": 200},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "table-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "table-1", "targetId": "output-1"}
+  ]
+}

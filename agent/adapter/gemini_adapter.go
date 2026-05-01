@@ -112,6 +112,10 @@ func (g *GeminiAdapter) GenerateActionsWithHistory(
 // extractFunctionCalls parses function calls from a GenerateContentResponse.
 func (g *GeminiAdapter) extractFunctionCalls(resp *genai.GenerateContentResponse) ([]*genai.FunctionCall, error) {
 	log.Printf("[GeminiAdapter] Response: %d candidates", len(resp.Candidates))
+	if m := resp.UsageMetadata; m != nil {
+		log.Printf("[GeminiAdapter] Tokens — prompt:%d output:%d cached:%d total:%d",
+			m.PromptTokenCount, m.CandidatesTokenCount, m.CachedContentTokenCount, m.TotalTokenCount)
+	}
 
 	if len(resp.Candidates) == 0 {
 		return nil, fmt.Errorf("no candidates in response")

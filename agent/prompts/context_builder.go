@@ -69,11 +69,37 @@ func (b *ContextBuilder) sanitizeNodes(nodes map[string]*entities.Node) []map[st
 			"name": node.Name,
 			"type": node.Type,
 		}
-		if node.Content != nil {
-			if node.Type == entities.DecisionTableNode {
-				n["content"] = b.sanitizeDecisionTableContent(node.Content)
-			} else {
-				n["content"] = node.Content
+		if len(node.Content) > 0 {
+			switch node.Type {
+			case entities.DecisionTableNode:
+				var contentMap map[string]interface{}
+				if json.Unmarshal(node.Content, &contentMap) == nil {
+					n["content"] = b.sanitizeDecisionTableContent(contentMap)
+				}
+			case entities.FunctionNode:
+				// Show a short preview of the JS code, not the full text
+				var code string
+				if json.Unmarshal(node.Content, &code) == nil && code != "" {
+					preview := code
+					if len(preview) > 80 {
+						preview = preview[:80] + "…"
+					}
+					n["content"] = map[string]interface{}{"codePreview": preview}
+				}
+			default:
+				var contentMap map[string]interface{}
+				if json.Unmarshal(node.Content, &contentMap) == nil {
+					filtered := make(map[string]interface{}, len(contentMap))
+					for k, v := range contentMap {
+						if s, ok := v.(string); ok && s == "" {
+							continue
+						}
+						filtered[k] = v
+					}
+					if len(filtered) > 0 {
+						n["content"] = filtered
+					}
+				}
 			}
 		}
 		result = append(result, n)
@@ -99,10 +125,8 @@ func (b *ContextBuilder) sanitizeDecisionTableContent(contentMap map[string]inte
 	if rules, ok := contentMap["rules"].([]interface{}); ok {
 		content["ruleCount"] = len(rules)
 
-		// Build field name mapping for readable summaries
 		fieldNames := b.buildFieldNameMap(content)
 
-		// Include at most 3 rule summaries to help AI understand current state
 		maxRules := 3
 		if len(rules) < maxRules {
 			maxRules = len(rules)

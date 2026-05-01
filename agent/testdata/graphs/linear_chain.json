@@ -1,0 +1,55 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 50, "y": 200},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "expr-1",
+      "name": "Normalize",
+      "type": "expressionNode",
+      "position": {"x": 250, "y": 200},
+      "content": {
+        "expressions": [
+          {"id": "ex-1", "key": "normalizedGpa", "value": "gpa / 4.0"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-1",
+      "name": "ScholarshipTable",
+      "type": "decisionTableNode",
+      "position": {"x": 500, "y": 200},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {"id": "in-1", "name": "NormalizedGPA", "field": "normalizedGpa"}
+        ],
+        "outputs": [
+          {"id": "out-1", "name": "ScholarshipTier", "field": "tier"}
+        ],
+        "rules": [
+          {"in-1": ">= 0.9", "out-1": "\"gold\""},
+          {"in-1": ">= 0.75", "out-1": "\"silver\""}
+        ]
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 800, "y": 200},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "expr-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "expr-1", "targetId": "table-1"},
+    {"id": "e-3", "type": "edge", "sourceId": "table-1", "targetId": "output-1"}
+  ]
+}

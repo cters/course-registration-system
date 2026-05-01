@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"gitlab.com/dacn9315724/course-registration-ddd/agent/domain/entities"
 	"gitlab.com/dacn9315724/course-registration-ddd/agent/domain/aggregates"
+	"gitlab.com/dacn9315724/course-registration-ddd/agent/domain/entities"
 )
 
 // RemoveSwitchCase removes a case branch from a switch node.

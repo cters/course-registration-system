@@ -3,12 +3,89 @@ package tools
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"gitlab.com/dacn9315724/course-registration-ddd/agent/domain/aggregates"
 	"gitlab.com/dacn9315724/course-registration-ddd/agent/domain/entities"
 	"gitlab.com/dacn9315724/course-registration-ddd/agent/prompts"
 )
+
+// --- Resource limits (Sprint 1: ADV-07 hardening) ---
+
+const (
+	// MaxGraphNodes is the hard ceiling on total nodes per decision graph.
+	// Refusing past this prevents runaway loops and cost-exhaustion attacks.
+	MaxGraphNodes = 200
+
+	// MaxNodeNameLength caps a single node name to a sane length.
+	MaxNodeNameLength = 128
+)
+
+// --- Name sanitization (Sprint 1: ADV-02 hardening) ---
+
+// sanitizeNodeName validates that a user-supplied node name is free of
+// Unicode bidi-override, zero-width, and control characters that could be
+// used for spoofing or injection attacks. It returns a RefusalError when
+// the name is unsafe so the agent surfaces a clear refusal upstream.
+func sanitizeNodeName(name string) error {
+	if name == "" {
+		return &RefusalError{
+			Reason:     "node name cannot be empty",
+			Suggestion: "provide a descriptive name (1-128 ASCII/printable characters)",
+		}
+	}
+	if !utf8.ValidString(name) {
+		return &RefusalError{
+			Reason:     "node name contains invalid UTF-8",
+			Suggestion: "use plain printable characters",
+		}
+	}
+	if utf8.RuneCountInString(name) > MaxNodeNameLength {
+		return &RefusalError{
+			Reason:     fmt.Sprintf("node name exceeds %d characters", MaxNodeNameLength),
+			Suggestion: "shorten the name",
+		}
+	}
+	if strings.TrimSpace(name) != name {
+		return &RefusalError{
+			Reason:     "node name has leading or trailing whitespace",
+			Suggestion: "trim whitespace from the name",
+		}
+	}
+	for _, r := range name {
+		if isUnsafeNameRune(r) {
+			return &RefusalError{
+				Reason: fmt.Sprintf(
+					"node name contains a disallowed character (U+%04X). "+
+						"Bidirectional override, zero-width, and control characters are blocked for security.",
+					r,
+				),
+				Suggestion: "use only standard printable letters, digits, spaces, and basic punctuation",
+			}
+		}
+	}
+	return nil
+}
+
+func isUnsafeNameRune(r rune) bool {
+	// Bidi overrides / isolates (RLO etc.).
+	if (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069) {
+		return true
+	}
+	// Zero-width / formatting characters.
+	switch r {
+	case 0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0xFEFF, 0x180E:
+		return true
+	}
+	// Generic Unicode classes: control & format.
+	if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) {
+		return true
+	}
+	return false
+}
 
 // --- Node lookup helpers ---
 
@@ -55,36 +132,33 @@ func generateUUID() string {
 // --- Content parsing helpers ---
 
 func parseTableConfig(node *entities.Node) (*entities.TableConfig, error) {
-	data, err := json.Marshal(node.Content)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal node content: %w", err)
-	}
 	var config entities.TableConfig
-	if err := json.Unmarshal(data, &config); err != nil {
+	if len(node.Content) == 0 {
+		return &config, nil
+	}
+	if err := json.Unmarshal(node.Content, &config); err != nil {
 		return nil, fmt.Errorf("failed to parse table config: %w", err)
 	}
 	return &config, nil
 }
 
 func parseSwitchConfig(node *entities.Node) (*entities.SwitchConfig, error) {
-	data, err := json.Marshal(node.Content)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal node content: %w", err)
-	}
 	var config entities.SwitchConfig
-	if err := json.Unmarshal(data, &config); err != nil {
+	if len(node.Content) == 0 {
+		return &config, nil
+	}
+	if err := json.Unmarshal(node.Content, &config); err != nil {
 		return nil, fmt.Errorf("failed to parse switch config: %w", err)
 	}
 	return &config, nil
 }
 
 func parseExpressionConfig(node *entities.Node) (*entities.ExpressionConfig, error) {
-	data, err := json.Marshal(node.Content)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal node content: %w", err)
-	}
 	var config entities.ExpressionConfig
-	if err := json.Unmarshal(data, &config); err != nil {
+	if len(node.Content) == 0 {
+		return &config, nil
+	}
+	if err := json.Unmarshal(node.Content, &config); err != nil {
 		return nil, fmt.Errorf("failed to parse expression config: %w", err)
 	}
 	return &config, nil
@@ -93,23 +167,21 @@ func parseExpressionConfig(node *entities.Node) (*entities.ExpressionConfig, err
 // buildFieldToIDMap builds a field name → column ID mapping from a decision table node's content.
 func buildFieldToIDMap(node *entities.Node) map[string]string {
 	fieldToID := make(map[string]string)
-	if inputs, ok := node.Content["inputs"].([]interface{}); ok {
-		for _, inp := range inputs {
-			if m, ok := inp.(map[string]interface{}); ok {
-				if field, ok := m["field"].(string); ok {
-					if id, ok := m["id"].(string); ok {
-						fieldToID[field] = id
-					}
-				}
-			}
-		}
+	var contentMap map[string]interface{}
+	if len(node.Content) == 0 {
+		return fieldToID
 	}
-	if outputs, ok := node.Content["outputs"].([]interface{}); ok {
-		for _, out := range outputs {
-			if m, ok := out.(map[string]interface{}); ok {
-				if field, ok := m["field"].(string); ok {
-					if id, ok := m["id"].(string); ok {
-						fieldToID[field] = id
+	if err := json.Unmarshal(node.Content, &contentMap); err != nil {
+		return fieldToID
+	}
+	for _, key := range []string{"inputs", "outputs"} {
+		if cols, ok := contentMap[key].([]interface{}); ok {
+			for _, col := range cols {
+				if m, ok := col.(map[string]interface{}); ok {
+					if field, ok := m["field"].(string); ok {
+						if id, ok := m["id"].(string); ok {
+							fieldToID[field] = id
+						}
 					}
 				}
 			}
@@ -118,17 +190,13 @@ func buildFieldToIDMap(node *entities.Node) map[string]string {
 	return fieldToID
 }
 
-// writeContentBack serializes config back to node.Content map
+// writeContentBack serializes config back to node.Content (json.RawMessage).
 func writeContentBack(node *entities.Node, config interface{}) error {
 	data, err := json.Marshal(config)
 	if err != nil {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
-	var content map[string]interface{}
-	if err := json.Unmarshal(data, &content); err != nil {
-		return fmt.Errorf("failed to unmarshal config: %w", err)
-	}
-	node.Content = content
+	node.Content = data
 	return nil
 }
 

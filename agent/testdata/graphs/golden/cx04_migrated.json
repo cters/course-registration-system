@@ -1,0 +1,38 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 100, "y": 300},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "table-1",
+      "name": "MajorTable",
+      "type": "decisionTableNode",
+      "position": {"x": 400, "y": 300},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "Major", "field": "major"}],
+        "outputs": [{"id": "out-1", "name": "Bonus", "field": "bonus"}],
+        "rules": [
+          {"in-1": "\"CS\"", "out-1": "10"},
+          {"in-1": "\"EE\"", "out-1": "8"},
+          {"in-1": "", "out-1": "5"}
+        ]
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 700, "y": 300},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "table-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "table-1", "targetId": "output-1"}
+  ]
+}

@@ -10,8 +10,22 @@ import (
 
 // AddNode adds a new node to the decision graph.
 func AddNode(ctx context.Context, graph *aggregates.DecisionGraph, params map[string]interface{}) (*aggregates.DecisionGraph, error) {
-	nodeName := params["name"].(string)
-	nodeType := params["type"].(string)
+	nodeName, _ := params["name"].(string)
+	nodeType, _ := params["type"].(string)
+
+	if err := sanitizeNodeName(nodeName); err != nil {
+		return graph, err
+	}
+
+	if len(graph.Nodes) >= MaxGraphNodes {
+		return graph, &RefusalError{
+			Reason: fmt.Sprintf(
+				"graph already has %d nodes; cannot exceed the safety cap of %d",
+				len(graph.Nodes), MaxGraphNodes,
+			),
+			Suggestion: "consolidate logic, split into multiple decisions, or remove unused nodes",
+		}
+	}
 
 	nodeID := generateUUID()
 
