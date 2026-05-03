@@ -25,7 +25,7 @@ export function useRegisterClass(courseID: number, classID: number) {
         const httpStatus = res.metadata?.http_status;
         const message = viMessageFromHttpStatus(
           httpStatus ?? 0,
-          res.error?.message
+          res.error?.message,
         );
         throw new Error(message || "Register class failed");
       }

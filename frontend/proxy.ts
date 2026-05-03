@@ -49,7 +49,9 @@ export function proxy(request: NextRequest) {
   // Protected routes nếu chưa đăng nhập / token hết hạn
   if (isProtected && !valid) {
     const loginUrl = new URL(paths.auth.login(locale, url.pathname), url);
-    return NextResponse.redirect(loginUrl);
+    const res = NextResponse.redirect(loginUrl);
+    res.headers.set("Cache-Control", "no-store");
+    return res;
   }
 
   // Redirect từ /auth nếu đã đăng nhập

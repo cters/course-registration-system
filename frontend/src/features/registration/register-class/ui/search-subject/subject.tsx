@@ -9,7 +9,6 @@ import { usePeriod } from "@entities/period";
 import s from "./style.module.css";
 
 export function Subject({ course, idx }: { course: Course; idx: number }) {
-  const period = usePeriod();
   const [isOpen, setOpenCourse] = useState<boolean>(false);
 
   return (

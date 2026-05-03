@@ -10,6 +10,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { getQueryClient } from "@shared/lib/get-query-client";
 import { RegistrationClassesSection } from "./ui/registration-classes-section";
 import { SearchSection } from "./ui/search-section";
+import { RegistrationSyncProvider } from "@entities/registration/ui/registration-sync-provider";
 
 export default async function SearchPage({ dotId }: { dotId: string }) {
   const meta = await readUserMeta();
@@ -25,6 +26,7 @@ export default async function SearchPage({ dotId }: { dotId: string }) {
   );
   return (
     <div className="flex flex-col gap-4">
+      <RegistrationSyncProvider studentID={userId} periodID={dotId} />
       <SearchSection dotId={dotId} />
 
       <Card header={{ title: "Phiếu đăng ký", divider: true }}>

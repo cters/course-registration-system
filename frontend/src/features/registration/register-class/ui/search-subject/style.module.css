@@ -21,6 +21,10 @@
   padding-bottom: 10px;
 }
 
+.row_toggle_header > td:first-child {
+  vertical-align: top;
+}
+
 .row_toggle_header:has(details:not([open])) > td {
   border-bottom: 1px solid #e5e9f0;
 }

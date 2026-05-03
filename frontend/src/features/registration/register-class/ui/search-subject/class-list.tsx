@@ -12,6 +12,7 @@ import {
 } from "@entities/course-class";
 import { useRegistrationStore } from "@entities/registration";
 import { RegisterCourseButton } from "../register-class/button";
+import { usePeriod } from "@entities/period";
 
 export function ClassList({
   courseId,
@@ -23,6 +24,7 @@ export function ClassList({
   subject_name: string;
 }) {
   const t = useTranslations();
+  const period = usePeriod();
   const {
     data: classes,
     isLoading,
@@ -52,6 +54,8 @@ export function ClassList({
         render: (_: unknown, row: any) => {
           const classId = Number(row.class_id ?? row.classId); // tuỳ naming của row
           const checked = Number.isFinite(classId) && isRegistered(classId);
+
+          if (!period?.is_active) return;
 
           return checked ? (
             <div className="flex items-center justify-end gap-2">
