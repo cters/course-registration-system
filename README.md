@@ -145,12 +145,23 @@ make dev
 
 The other backend services follow the same pattern in their own folders.
 
+### Run database migrations for all services
+
+If you are running the backend services locally without Docker, or need to run migrations manually, you can use a single command to execute migrations across all backend services:
+
+```bash
+make migrate-all
+```
+
+This avoids the need to `cd` into each service folder. Under the hood, it runs `make upse` for auth, course, and registration services, and `make upse-all` for the decision service.
+
 ### Useful root commands
 
 ```bash
 make docker-down
 make docker-logs
 make refresh-mv
+make migrate-all
 ```
 
 ### Registration SSE endpoint

@@ -220,7 +220,7 @@ services:
       POSTGRES_PASSWORD: auth_pass
       POSTGRES_DB: auth_db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U auth_user"]
+      test: ["CMD-SHELL", "pg_isready -U auth_user -d auth_db"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -240,7 +240,7 @@ services:
       POSTGRES_PASSWORD: course_pass
       POSTGRES_DB: course_db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U course_user"]
+      test: ["CMD-SHELL", "pg_isready -U course_user -d course_db"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -260,7 +260,7 @@ services:
       POSTGRES_PASSWORD: registration_pass
       POSTGRES_DB: registration_db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U registration_user"]
+      test: ["CMD-SHELL", "pg_isready -U registration_user -d registration_db"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -280,7 +280,7 @@ services:
       POSTGRES_PASSWORD: decision_pass
       POSTGRES_DB: decision_db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U decision_user"]
+      test: ["CMD-SHELL", "pg_isready -U decision_user -d decision_db"]
       interval: 5s
       timeout: 3s
       retries: 5
