@@ -42,7 +42,7 @@ type UserLoginRes struct {
 	Username    string `json:"name" example:"Nguyen Van A"`
 	UserEmail   string `json:"email" example:"user@example.com"`
 	UserPhone   string `json:"phone" example:"0987654321"`
-	StudentID   string `json:"student_id " example:"2212001"`
+	StudentID   string `json:"student_id" example:"2212001"`
 	Token       string `json:"token" example:"eyJhbGciOi..."` // truncated JWT
 }
 

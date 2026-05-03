@@ -1,0 +1,49 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 50, "y": 300},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "expr-1",
+      "name": "ValidationCheck",
+      "type": "expressionNode",
+      "position": {"x": 300, "y": 300},
+      "content": {
+        "expressions": [{"id": "ex-1", "key": "valid", "value": "gpa > 0"}],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-1",
+      "name": "EligibilityTable",
+      "type": "decisionTableNode",
+      "position": {"x": 550, "y": 300},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "GPA", "field": "gpa"}],
+        "outputs": [{"id": "out-1", "name": "Eligible", "field": "eligible"}],
+        "rules": [
+          {"in-1": ">= 3.0", "out-1": "true"},
+          {"in-1": "< 3.0", "out-1": "false"}
+        ]
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 800, "y": 300},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "expr-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "expr-1", "targetId": "table-1"},
+    {"id": "e-3", "type": "edge", "sourceId": "table-1", "targetId": "output-1"}
+  ]
+}

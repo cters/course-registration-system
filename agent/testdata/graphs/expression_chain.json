@@ -1,0 +1,35 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 100, "y": 200},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "expr-1",
+      "name": "ScoreCalc",
+      "type": "expressionNode",
+      "position": {"x": 400, "y": 200},
+      "content": {
+        "expressions": [
+          {"id": "ex-1", "key": "score", "value": "gpa * 10"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 700, "y": 200},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "expr-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "expr-1", "targetId": "output-1"}
+  ]
+}

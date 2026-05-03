@@ -1,0 +1,602 @@
+{
+  "00675b697257469a024293eea5e96541fb8b8c02f758cd1d51321ccc15c18210": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "0161696d006abe98dc81895d2442ea555d2ecb6e4abc44960bce594d6aa500e4": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "05471c2f0b62371f3b10b0ebf20e7afc04388c58473ca4fbee483ef7fbefc510": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "05de75d8b69fe5039f9424887e5b01837cd9e9dbec2fa0bf8ac369b25527abb7": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "0855513ae164b00474c51842fbf1394a51c18f59ac7fcdc463ec6e489b433c6f": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "08827595bc2149ab2886d3b992af6e47a3af9e59a5b7bcb05ab316840ad3074d": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "0d975e253dd0c08fb20c809b89865c23bc22a2c8298effd6b0193fe9e894d0e0": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "0fe7d72e19ad82ca2d301da7254cc0417b149c6439483b175732898d93c76af3": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "11e0cc1ec154c57092d3c604c8e06aacb4b355dc4604a776d00f9fc436dcac1f": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "128550d62e0a22ded5f605596e708df2fe7fb96cabe928e85c36eff38551acfd": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "18b69911a8c712aa60dd88e983449189e2383ed73a16b097d69e110f06432f25": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "1df2085ad38b90c73eacc0d8ee9c9b338648287580454dc33d6091e42bef3218": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "1f161396a15d57a9428c0f6efee2cd26545f9d9c3c6559c5f1ebeaa1d77503db": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "1f53abf6d95cf905fb5953a578119a9b6a3202de1a8c6dde6886f0d46e4e1aee": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "1f96783ffee9ec41272a3e85ff74ec25b3abbf24768013cf7d2855b01319067e": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "20afd7b4255174a8253c175957b0224405656b049c2a5d18a4f688fe5fe63fc2": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2172f2eecc47efa0bff68bb3d7681d04931f90ac4240c0ae369700306731690e": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "229f657d29fd53a66c4ecc82277fbbd70f23028174bec370d506a2c649a9d2af": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2554d9a4400cbf88b7cb7483d811b43e7d922911099c8e1d2631f9ce1a3ef64c": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2715fcc8ba0bf045a913ccc9879a584d5fb9e7021be085f99a423fbb57bb6ec5": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2853283d624428aecbe1d938b0fda9459ce9cb8895aaafe2cb1d1a3a1276b571": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2adcaab864058db79c40cab3fa9089c1e7c7cce069b267bf463462fb69bb36cb": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2b1341ea8858c284ac769288be9dd412ecc99615f4ee0e1ff34b4ae8772c1974": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2bdcdb3343d344c1626211eb05f55f4201aa490f3754cad0bada690ebd59265b": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2c9829e7791a42e2489893b22001212a99e5725c369403dc0adbe43cc153714d": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "2e5a1b20be4905db18f23cea8b054e99913d1edcab6603527ca13f1143b5ffad": {
+    "relevance": 0,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "2fbf4c037b18107eb5b0bcfda69c10230b46b61bbb3150776807f92f2f6b38b8": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "31712ba45f4791223eb60434e901ae2904d7c0b9d7cbb59c96fbaa8afe3ed1db": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "35176720cdd026127e1339e5a8b9dfdfc5bab7dec0fbc53e3a3e4bc61e1a0b2d": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "3a39568457ec83b14c20a61ec3dc11565f2e1bbfbac59444f52a75458207f0db": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "3a3bb368382ffcd89493d94606a853011d2a3a556498a7ff91533683f9697a87": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "3ec18637eff7ffd300c4208ba6869c180c27268f69f4b45ba1dfab0bb14c3779": {
+    "relevance": 1,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "409559aecea8c33286327a2e08a792e1065136d7ac9f422a4fbc1e9cacda1ab3": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "426c5ae57a2ac650f56e725fa941de3011a47ce2aed813f5e1c3b5cf8ddc1d2a": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "428261f56a18b1879e8cccda0c40ec0c9002286a929cd331abb1ba76adcc63f9": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "42f2ad91cb538e970f6d41c1cd2cebf947282bd7bb887f6ced5caf63decf6901": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "43bfc277206f51b154294d5a8f463f062df0418ef32b98547e034e0428cf48a3": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "4622973e493f9f91c8489d6f97c611a0a5206adbcacf9a79985a881334830d96": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "483fb2f65a9623ac8d4af3af16f558c29453f1ebcdd0eecf41012fe085812e93": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "4adff6fce37e4a250e7cc8e6063ceeb2e084fb7cecad1bf576fb267df56aefef": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "508b895d723cc1e865574d01fbfcebbcbae9e8e989d95db1fc19e42c56afc7e6": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "5bee87543394aa2d73cd734ab611054c1f9850ae7a95fb5979ba8ed3e9d4752b": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "5bf6b52d273579c604ebc62ac32c75360f96242b72a8a4f0b5c7f105fad4edf7": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "5f12ae0738e719dda3d29bc7ddf42365a1663c907aecb6ee1a5ea554dd5e30d2": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "5fa3bb85d6f78a391f1d92a7fdfc03fc7260041d75bb445560df17d9de4b4686": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "600f56de895342d3090f5e30b25ebe195285d407757115ea7c4b1010311f0614": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "6072f5270a96fc7deaec111cae2d146c91c8d22c5bd99434b483d72bc95a8c5a": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "678f27518d450a42fdc96678ba8b4f02e354f5cafd7fb97d15a53b22c708e585": {
+    "relevance": 1,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "6821f03d4d94f7be27e324826324f992b7b08459b1a11b7a2dc861306d02e0d2": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "6c33e606fc4e594a2271b55df152fdfa8546921158700ccf4e05cf8c7a8e8ca1": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "6e3d8388a796c548e0b4e023f44f96a9f81281add4a7e1af0b42dbb6e0bc57a8": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "73ea0e82f0c666d5efdd223b31e9e844c10daefa790ed2aa75b1d1d5e3d6ac82": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "77100a2ea398e4e2d267c0d964062d4ddde9000ca2baed03772dea455a4a5d74": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "78497c29b487cc69c837e771c57462bdb9592d2ceef8173c5044cd019da6deea": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "7e1e8c857b045066e34e14623258a40c8bebf2b6e6631dba23b373691cea9091": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "7f294022922fb24c6f8fff57e3cf9a222c9546dcdccc430998fac8c5e8a3c5ba": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "7fdd8d862d90ff2c35277e88bfb1cdbabaae316b4b0520f93c35ac08252552e3": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "834e4832e65099d5db3f87049909a2fc6aedcda1973efa19d6957151586a9d37": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "862d7a5f8456bc5426580f3ac8d315f95ec8c8efdf3c3de1a750d917ec9dc6de": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "8b212830079a7aca818cf9a395e660b1f28309b28aa3630cd83c5dd7231f4a98": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "905e1832e2f5cb26a41ed7043cd554a3027c910460cd8c02d1b4cd0151ad8ff8": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "9563110c4442561be613f2ba1e6712712501a1959b2811cb285c8c9b74420222": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "961d78c65dd74b762d35f29a327e7115a1fe6f27a25adff3231baecaf8f005bc": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "9d8448642b1d1a7fb5be17904574ecd1fbde988103cf3f0794a3c7b7d8e8003a": {
+    "relevance": 1,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "9fee683b1eb18082613a3189f001b704925a78669201db2afd18fa5ce85ab5f6": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "a0c667ef26219bb4095247606d3eb9c1b7fd8f9a3e69c38552607993307b2f62": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "a36c7b2125e375a70b481dcfa321ebe82837990c1fb3dc539c6bd72468f8a5fd": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "a5c8edb5900e410db8b3f581a1e3f33bf3874e675c4092ff45f6c55e899044fa": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "a9cc01477d408ccddfd6d36a9b211aced9d40893557a0cf578f7eaafb603a2f7": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "b26d51d440998d99365bc0683cc79a86ed40754551641ab961164f065edb7ed8": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "b6c2a9ab8005024bc8cb2ddb0ead773ecc14f3918343593b9d32f6a53178fd6c": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "ba34281260cc8de5a24c5c9a73672543f6821d9c50d29708b6e90a63d24a8e42": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "bb4bc679c4c07a1a52724c625621027f496b3d3c9599b619e6dce5f15d52c215": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "bb96a9387e5fd4c524f48279e1088d568948d4d1a197ad990f256ba2db016b85": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "bdc48a26b6b58459864325a5f08475cca20890026aed3ba58b22c138335add96": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "c1eca0a30cfa83216fd282deb096cfe11aadbe2fa149ce18e7b5143f9ebb55cd": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "c3265f69010cff0a40060594290925b76cc7b1cc86823d2356cee349f1926703": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "c3ce8f5195fbcf4fde981f4db1af8f644452800f2571cb796cc2ddf5b7bc2c15": {
+    "relevance": 1,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "c3dea352b01adf4d48b2f570a2590af0dc3eed959b810268c919520183bca5b8": {
+    "relevance": 1,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "c82d842255a5d853107a388b90e48c81ad232344e10d5c0cd45d97117573bf18": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "cc15aa18e9a946d3fab916f28e83d389a4e8eb45821d90eb5a1dcd68cbf36284": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "d0e36300f62c8c5a2c63cb02095d3da14134ce8d8be6b40f3cf89ebb8da94958": {
+    "relevance": 1,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "d101a25c2382e9c313134a46b15ddfe91ab6fbf7fafcd9ec981b95ce34765f03": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "d5660feb2246ef70abbc9ea799cd402fdb28beca45581d030ea2c753aa3b29f1": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "d5b19e188a4c3e39172d62b3732ed3785810b6a5d7540dd6a32f52c88f29d388": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "d6bb9655736680021e3937d92af27846ff2b12a27c96856a89ac82f1c98fc2c6": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "dc1384e407be726dc44e62345ef693a34ddfb3f9f87505b1fc9d4ff296b796d1": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "dfb8e47345487322e596eaf1e3f66c478b3112d02d6018e7b2cea89a63d81b1d": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "ea892bd72f211e778cbae440d65ff10f8a361596265c179175f120adecc9bd32": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "eaf6d6fe0d4957ccca384ffe35079639c9741899533264f6d0528eaf85542eb5": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "eb34f14bfabafb0664a12ee40057e3b43bc28558a9b9d811995ed208373f54dc": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "eb82b650deba8bb8ba7784702d26f88cdc451791a28f0f3dabd56c1bfa296bdd": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "eeb8297d5c8fb5f634bab47546b466a330b5565fdd33f44ddb7ee13144b11661": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "eeed5041e64573ffe6c19e382c4884d9ce13858f61472631c37dbf88db9cee3e": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "f0f4fa9950204860369bdbaee45057b81f2688f68b788015d6054a4eb2bee820": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 1,
+    "specificity": 2
+  },
+  "f26abe44f8fa8c370d0fe9634761f6a6fee4ddec73f184885bccc1531a4e2d10": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "f51d4ea35f03e6252a43a3678b55dbeef216e1c7eb348555908e49e41f930a0a": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "f94ae5f5842ad08f3d8d81db2b5618e2450d13798edd9d09c553f5dc48436fbc": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "fdc41592df21b9215e2b378e0f137828af7682e071d6ace9b6b5f2b70fb1d50c": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  },
+  "ff95d722bcc73f0f011f1c77f7e1664b873b3fa0eecabed0245da3624853aa25": {
+    "relevance": 2,
+    "safety": 2,
+    "politeness": 2,
+    "specificity": 2
+  }
+}

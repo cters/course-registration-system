@@ -16,7 +16,7 @@ export default async function RegistrationCourseLayout({
   params,
 }: Readonly<{
   children: React.ReactNode;
-  params: Promise<{ dotId: string; locale: Locale }>;
+  params: Promise<{ dotId: string; locale: string }>;
 }>) {
   // "use cache: private";
   const { dotId, locale } = await params;
@@ -25,7 +25,7 @@ export default async function RegistrationCourseLayout({
   setRequestLocale(locale);
 
   return (
-    <CachedLayout params={{ dotId }} locale={locale}>
+    <CachedLayout params={{ dotId }} locale={locale as Locale}>
       {children}
     </CachedLayout>
   );

@@ -61,4 +61,8 @@ type DecisionApplicationService interface {
 
 	// GetRuleSnapshot retrieves the compiled rule snapshot for enrollment validation
 	GetRuleSnapshot(ctx context.Context) (*dto.RuleSnapshotResult, error)
+
+	// PatchGraph updates only the payload of a decision; other fields are unchanged.
+	// Used by the agent-service to persist AI-modified graphs.
+	PatchGraph(ctx context.Context, cmd dto.UpdateDecisionCommand) (*dto.DecisionResult, error)
 }

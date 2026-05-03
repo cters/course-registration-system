@@ -1,0 +1,93 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 50, "y": 300},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "expr-0",
+      "name": "NormalizeGpa",
+      "type": "expressionNode",
+      "position": {"x": 200, "y": 300},
+      "content": {
+        "expressions": [{"id": "ex-0", "key": "normGpa", "value": "gpa / 4.0"}],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-1",
+      "name": "E1",
+      "type": "expressionNode",
+      "position": {"x": 400, "y": 300},
+      "content": {
+        "expressions": [{"id": "ex-1", "key": "a", "value": "normGpa * 10"}],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-2",
+      "name": "E2",
+      "type": "expressionNode",
+      "position": {"x": 600, "y": 300},
+      "content": {
+        "expressions": [{"id": "ex-2", "key": "b", "value": "normGpa * 5"}],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-3",
+      "name": "E3",
+      "type": "expressionNode",
+      "position": {"x": 800, "y": 300},
+      "content": {
+        "expressions": [{"id": "ex-3", "key": "c", "value": "normGpa * 2"}],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-4",
+      "name": "E4",
+      "type": "expressionNode",
+      "position": {"x": 1000, "y": 300},
+      "content": {
+        "expressions": [{"id": "ex-4", "key": "d", "value": "normGpa * 1"}],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-5",
+      "name": "E5",
+      "type": "expressionNode",
+      "position": {"x": 1200, "y": 300},
+      "content": {
+        "expressions": [{"id": "ex-5", "key": "e", "value": "normGpa + a + b + c + d"}],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 1400, "y": 300},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-0", "type": "edge", "sourceId": "input-1", "targetId": "expr-0"},
+    {"id": "e-1", "type": "edge", "sourceId": "expr-0", "targetId": "expr-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "expr-1", "targetId": "expr-2"},
+    {"id": "e-3", "type": "edge", "sourceId": "expr-2", "targetId": "expr-3"},
+    {"id": "e-4", "type": "edge", "sourceId": "expr-3", "targetId": "expr-4"},
+    {"id": "e-5", "type": "edge", "sourceId": "expr-4", "targetId": "expr-5"},
+    {"id": "e-6", "type": "edge", "sourceId": "expr-5", "targetId": "output-1"}
+  ]
+}

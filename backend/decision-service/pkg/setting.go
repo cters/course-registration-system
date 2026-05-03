@@ -49,6 +49,4 @@ type Config struct {
 	LogMaxAge    int    `mapstructure:"LOG_MAX_AGE"`
 	LogCompress  bool   `mapstructure:"LOG_COMPRESS"`
 
-	GeminiAPIKey   string `mapstructure:"GEMINI_API_KEY"`
-	GeminiModelName string `mapstructure:"GEMINI_MODEL_NAME"`
 }

@@ -251,7 +251,7 @@ do_seed() {
   copy_and_import "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
     "go_course (course_id, subject_id, semester_id)" "$(pwd)/data/courses.csv"
   copy_and_import "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
-    "go_class (class_id, semester_id, course_id, subject_id, class_semester, group_class, theory_capacity, practice_capacity, room_id)" "$(pwd)/data/classes.csv"
+    "go_class (class_id, semester_id, course_id, subject_id, class_semester, group_class, theory_capacity, practice_capacity, room_id, language, theory_lecturer, practice_lecturer, theory_instructor_id, practice_instructor_id, practice_room_id)" "$(pwd)/data/classes.csv"
   log_ok "Seeded $(( $(wc -l < data/courses.csv) - 1 )) courses, $(( $(wc -l < data/classes.csv) - 1 )) classes"
 
   # 2b) Seed student passed-subject records (prerequisite data)

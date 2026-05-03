@@ -72,14 +72,19 @@ cp frontend/.env.example frontend/.env.local
 cp rule-management-ui/.env.example rule-management-ui/.env
 ```
 
-2. Build and start infrastructure + backend services.
+2. Add the following line to /etc/hosts to resolve all hosts to 127.0.0.1:
+```bash
+127.0.0.1       localhost redis postgres auth-service course-service registration-service decision-service
+```
+
+3. Build and start infrastructure + backend services.
 
 ```bash
 make docker-build
 make docker-up
 ```
 
-3. (Recommended) Generate and seed local test data, then warm caches.
+4. (Recommended) Generate and seed local test data, then warm caches.
 
 ```bash
 bash ./loadtesting/k6/tests.sh generate
@@ -87,13 +92,13 @@ bash ./loadtesting/k6/tests.sh seed
 bash ./loadtesting/k6/tests.sh warmup
 ```
 
-4. Confirm the gateway is reachable.
+5. Confirm the gateway is reachable.
 
 ```bash
 curl -i http://localhost:8081/v1/api/period
 ```
 
-5. Follow logs when needed.
+6. Follow logs when needed.
 
 ```bash
 make docker-logs
@@ -140,12 +145,23 @@ make dev
 
 The other backend services follow the same pattern in their own folders.
 
+### Run database migrations for all services
+
+If you are running the backend services locally without Docker, or need to run migrations manually, you can use a single command to execute migrations across all backend services:
+
+```bash
+make migrate-all
+```
+
+This avoids the need to `cd` into each service folder. Under the hood, it runs `make upse` for auth, course, and registration services, and `make upse-all` for the decision service.
+
 ### Useful root commands
 
 ```bash
 make docker-down
 make docker-logs
 make refresh-mv
+make migrate-all
 ```
 
 ### Registration SSE endpoint

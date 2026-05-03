@@ -161,3 +161,9 @@ func (s *DecisionApplicationService) RenameDecision(ctx context.Context, cmd dto
 func (s *DecisionApplicationService) GetRuleSnapshot(ctx context.Context) (*dto.RuleSnapshotResult, error) {
 	return s.getRuleSnapshot.Execute(ctx)
 }
+
+// PatchGraph updates only the payload of an existing decision.
+// Delegates to updateDecision use case with payload-only command.
+func (s *DecisionApplicationService) PatchGraph(ctx context.Context, cmd dto.UpdateDecisionCommand) (*dto.DecisionResult, error) {
+	return s.updateDecision.Execute(ctx, cmd)
+}

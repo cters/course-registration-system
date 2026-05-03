@@ -18,7 +18,6 @@ function ErrorBox({ message }: { message: string }) {
 }
 
 export async function PeriodPage({ locale }: { locale: Locale }) {
-  "use cache";
   const res = await getPeriods();
 
   if (!isOk(res)) {
