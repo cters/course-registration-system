@@ -12,7 +12,7 @@ func CORS(ctx *gin.Context) {
         ctx.Header("Vary", "Origin")
     }
 
-    // ctx.Header("Access-Control-Allow-Credentials", "true")
+    ctx.Header("Access-Control-Allow-Credentials", "true")
     ctx.Header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD")
     ctx.Header("Access-Control-Allow-Headers",
         "Content-Type, Authorization, X-Requested-With, Accept, Origin, Cache-Control, Pragma, Date, If-Modified-Since, X-API-Key")
