@@ -238,9 +238,21 @@ func (rh *RegistrationHandler) Withdraw(ctx *gin.Context) (res interface{}, err 
 		}
 		err := rh.withdrawUsecase.Execute(btx, classID, req.StudentID)
 		if err != nil {
+			if apiErr, ok := err.(*response.APIError); ok {
+				rh.logger.Info("Withdraw failed",
+					zap.Int32("class_id", classID),
+					zap.Int("status_code", apiErr.StatusCode),
+					zap.String("error_code", apiErr.Code),
+					zap.Any("details", apiErr.Details),
+				)
+			} else {
+				rh.logger.Info("Withdraw failed",
+					zap.Int32("class_id", classID),
+					zap.Error(err),
+				)
+			}
 			ev.RegistrationStatus = "WITHDRAW_FAILED"
 			ev.Error = err.Error()
-			// fmt.Printf("Failed to withdraw class: %v\n", err)
 		}
 		rh.eventBus.Publish(userID, ev)
 	}(classID, tokenClaims.UserID)
@@ -407,9 +419,21 @@ func (rh *RegistrationHandler) ChangeClass(ctx *gin.Context) (res interface{}, e
 		}
 		err := rh.changeClassUsecase.Execute(btx, classID, req.StudentID, &req)
 		if err != nil {
+			if apiErr, ok := err.(*response.APIError); ok {
+				rh.logger.Info("Change class failed",
+					zap.Int32("class_id", classID),
+					zap.Int("status_code", apiErr.StatusCode),
+					zap.String("error_code", apiErr.Code),
+					zap.Any("details", apiErr.Details),
+				)
+			} else {
+				rh.logger.Info("Change class failed",
+					zap.Int32("class_id", classID),
+					zap.Error(err),
+				)
+			}
 			ev.RegistrationStatus = "CHANGE_FAILED"
 			ev.Error = err.Error()
-			// fmt.Printf("Failed to change class: %v\n", err)
 		}
 
 		rh.eventBus.Publish(userID, ev)
@@ -493,6 +517,25 @@ func (rh *RegistrationHandler) processEnrollJob(workerID int, job enrollJob) {
 	}()
 
 	if err := rh.enrollmentUsecase.Execute(btx, &req); err != nil {
+		if apiErr, ok := err.(*response.APIError); ok {
+			rh.logger.Info("Enrollment failed",
+				zap.Int("worker_id", workerID),
+				zap.String("student_id", req.StudentId),
+				zap.Int32("class_id", req.ClassId),
+				zap.Int32("course_id", req.CourseId),
+				zap.Int("status_code", apiErr.StatusCode),
+				zap.String("error_code", apiErr.Code),
+				zap.Any("details", apiErr.Details),
+			)
+		} else {
+			rh.logger.Info("Enrollment failed",
+				zap.Int("worker_id", workerID),
+				zap.String("student_id", req.StudentId),
+				zap.Int32("class_id", req.ClassId),
+				zap.Int32("course_id", req.CourseId),
+				zap.Error(err),
+			)
+		}
 		ev.RegistrationStatus = "ENROLL_FAILED"
 		ev.Error = err.Error()
 		return
