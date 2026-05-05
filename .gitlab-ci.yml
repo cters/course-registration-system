@@ -8,6 +8,7 @@ include:
 
 variables:
   PROJECT_NAME: "crs"
+  DEFAULT_BRANCH: "ddd"
 
 build_image_auth:
   extends: .build_image
@@ -30,13 +31,27 @@ build_image_registration:
     SERVICE_DIR: "./backend/registration-service"
     DOCKERFILE: "./backend/registration-service"
 
+build_image_decision:
+  extends: .build_image
+  variables:
+    SERVICE_NAME: "decision-service"
+    SERVICE_DIR: "./backend/decision-service"
+    DOCKERFILE: "./backend/decision-service"
+
+build_image_agent:
+  extends: .build_image
+  variables:
+    SERVICE_NAME: "agent-service"
+    SERVICE_DIR: "./backend/agent-service"
+    DOCKERFILE: "./backend/agent-service"
+
 version_bump:
   stage: version
   image:
     name: alpine:latest
-    entrypoint: ["/bin/sh", "-c"]
+    entrypoint: [ "/bin/sh", "-c" ]
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $DEFAULT_BRANCH
   before_script:
     - apk add --no-cache git
   script:
@@ -78,7 +93,7 @@ release_app:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $DEFAULT_BRANCH
   script:
     - echo "Version $VERSION"
   release:
@@ -100,3 +115,13 @@ copy_to_prod_registration:
   extends: .copy_to_prod
   variables:
     SERVICE_NAME: "registration-service"
+
+copy_to_prod_decision:
+  extends: .copy_to_prod
+  variables:
+    SERVICE_NAME: "decision-service"
+
+copy_to_prod_agent:
+  extends: .copy_to_prod
+  variables:
+    SERVICE_NAME: "agent-service"

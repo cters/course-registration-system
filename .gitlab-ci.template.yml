@@ -1,14 +1,14 @@
 .build_image:
   stage: build
   rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      # changes:
-      #   - $SERVICE_NAME/**/*
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $DEFAULT_BRANCH
+      changes:
+        - $SERVICE_DIR/**/*
   variables:
     OCI_REGISTRY_PATH: "$OCI_REGISTRY/$OCI_REGISTRY_REPOSITORY/$PROJECT_NAME-$SERVICE_NAME"
   image:
     name: moby/buildkit:latest
-    entrypoint: [""]
+    entrypoint: [ "" ]
   before_script:
     - mkdir -p ~/.docker
     - |
@@ -32,16 +32,17 @@
 .copy_to_prod:
   stage: release
   rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      # changes:
-      #   - $SERVICE_NAME/**/*
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $DEFAULT_BRANCH
+      changes:
+        - $SERVICE_DIR/**/*
   image:
     name: ghcr.io/oras-project/oras:v1.3.0
-    entrypoint: [""]
+    entrypoint: [ "" ]
   variables:
     OCI_REGISTRY_PATH: "$OCI_REGISTRY/$OCI_REGISTRY_REPOSITORY/$PROJECT_NAME-$SERVICE_NAME"
     GIT_STRATEGY: none
   before_script:
-    - echo $OCI_REGISTRY_PASSWORD | oras login $OCI_REGISTRY -u $OCI_REGISTRY_USER --password-stdin
+    - echo $OCI_REGISTRY_PASSWORD | oras login $OCI_REGISTRY -u
+      $OCI_REGISTRY_USER --password-stdin
   script:
     - oras tag $OCI_REGISTRY_PATH:$CI_COMMIT_SHA latest $VERSION
