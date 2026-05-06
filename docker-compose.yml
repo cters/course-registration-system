@@ -28,6 +28,8 @@ services:
         condition: service_started
       registration-service:
         condition: service_started
+      decision-service:
+        condition: service_started
       agent-service:
         condition: service_started
     networks:
