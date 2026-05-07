@@ -967,8 +967,8 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 		Schedules:            scheduleRes,
 	}
 
-	// Build cache model with subject denormalization
-	cacheModel := convertClassDetailsToCacheWithEnrollment(classEntity, enrollmentCount)
+	// Build cache model with subject denormalization + schedules
+	cacheModel := convertClassDetailsToCacheWithEnrollment(classEntity, enrollmentCount, scheduleRes)
 
 	// ASYNC CACHE WRITE: Non-blocking, no TTL failure affects response
 	buf := cache.AcquireBuffer()
@@ -995,15 +995,36 @@ func (s *sClassService) GetClassDetails(ctx context.Context, classID int32) (out
 }
 
 // convertClassDetailsToCache converts entity.ClassDetails to CacheableClassFullDetails (deprecated)
-// Use convertClassDetailsToCacheWithEnrollment instead to include enrollment count
+// Use convertClassDetailsToCacheWithEnrollment instead to include enrollment count + schedules
 func convertClassDetailsToCache(entity *entity.ClassDetails) *cache.CacheableClassFullDetails {
-	return convertClassDetailsToCacheWithEnrollment(entity, 0)
+	return convertClassDetailsToCacheWithEnrollment(entity, 0, nil)
 }
 
-// convertClassDetailsToCacheWithEnrollment converts entity.ClassDetails + enrollment count to CacheableClassFullDetails
-func convertClassDetailsToCacheWithEnrollment(entity *entity.ClassDetails, enrollmentCount int32) *cache.CacheableClassFullDetails {
+// convertClassDetailsToCacheWithEnrollment converts entity.ClassDetails + enrollment count + schedules to CacheableClassFullDetails
+func convertClassDetailsToCacheWithEnrollment(entity *entity.ClassDetails, enrollmentCount int32, schedules []dto.GetScheduleRes) *cache.CacheableClassFullDetails {
 	if entity == nil {
 		return nil
+	}
+
+	// Convert schedules DTO to cache model
+	cacheSchedules := make([]cache.CacheableScheduleSummary, 0, len(schedules))
+	for _, sched := range schedules {
+		cacheSchedules = append(cacheSchedules, cache.CacheableScheduleSummary{
+			ScheduleID:   sched.ScheduleID,
+			ClassID:      sched.ClassID,
+			SubjectID:    sched.SubjectID,
+			SubjectTitle: sched.SubjectTitle,
+			ClassGroup:   sched.ClassGroup,
+			DayOfWeek:    sched.DayOfWeek,
+			PeriodStart:  sched.PeriodStart,
+			PeriodEnd:    sched.PeriodEnd,
+			RoomID:       sched.RoomID,
+			RoomName:     sched.RoomName,
+			RoomBuilding: sched.RoomBuilding,
+			Campus:       sched.Campus,
+			Weeks:        sched.Weeks,
+			WeeksMask:    sched.WeeksMask,
+		})
 	}
 
 	return &cache.CacheableClassFullDetails{
@@ -1026,6 +1047,7 @@ func convertClassDetailsToCacheWithEnrollment(entity *entity.ClassDetails, enrol
 		UpdatedAt:            entity.UpdatedAt.Format(time.RFC3339),
 		SubjectID:            entity.SubjectID,
 		SubjectName:          entity.SubjectName,
+		Schedules:            cacheSchedules,
 	}
 }
 
@@ -1033,6 +1055,30 @@ func convertClassDetailsToCacheWithEnrollment(entity *entity.ClassDetails, enrol
 func buildClassDetailsResFromCache(cached *cache.CacheableClassFullDetails) *dto.ClassDetailsRes {
 	if cached == nil {
 		return nil
+	}
+
+	// Convert cached schedules back to DTO
+	var dtoSchedules []dto.GetScheduleRes
+	if len(cached.Schedules) > 0 {
+		dtoSchedules = make([]dto.GetScheduleRes, 0, len(cached.Schedules))
+		for _, sched := range cached.Schedules {
+			dtoSchedules = append(dtoSchedules, dto.GetScheduleRes{
+				ScheduleID:   sched.ScheduleID,
+				ClassID:      sched.ClassID,
+				SubjectID:    sched.SubjectID,
+				SubjectTitle: sched.SubjectTitle,
+				ClassGroup:   sched.ClassGroup,
+				DayOfWeek:    sched.DayOfWeek,
+				PeriodStart:  sched.PeriodStart,
+				PeriodEnd:    sched.PeriodEnd,
+				RoomID:       sched.RoomID,
+				RoomName:     sched.RoomName,
+				RoomBuilding: sched.RoomBuilding,
+				Campus:       sched.Campus,
+				Weeks:        sched.Weeks,
+				WeeksMask:    sched.WeeksMask,
+			})
+		}
 	}
 
 	return &dto.ClassDetailsRes{
@@ -1045,10 +1091,10 @@ func buildClassDetailsResFromCache(cached *cache.CacheableClassFullDetails) *dto
 		PracticeLecturer:     cached.PracticeLecturer,
 		TheoryCapacity:       cached.TheoryCapacity,
 		PracticeCapacity:     cached.PracticeCapacity,
-		ClassEnrollment:      cached.EnrollmentCount, // Use cached enrollment count
+		ClassEnrollment:      cached.EnrollmentCount,
 		TheoryInstructorID:   cached.TheoryInstructorID,
 		PracticeInstructorID: cached.PracticeInstructorID,
-		Schedules:            nil, // Schedules are not cached, will be fetched separately
+		Schedules:            dtoSchedules,
 	}
 }
 

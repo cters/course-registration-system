@@ -252,9 +252,9 @@ type CacheableClassFullDetails struct {
 	PracticeInstructorID string `json:"practice_instructor_id"`
 	CreatedAt            string `json:"created_at"` // ISO 8601
 	UpdatedAt            string `json:"updated_at"` // ISO 8601
-	SubjectID            string `json:"subject_id"`
-	SubjectName          string `json:"subject_name"`
-	// All fields needed for ClassDetailsRes
+	SubjectID            string                     `json:"subject_id"`
+	SubjectName          string                     `json:"subject_name"`
+	Schedules            []CacheableScheduleSummary `json:"schedules"` // Embedded schedules for cache-hit consistency
 }
 
 // CacheableClassesListFullResponse caches GetClassesByCourseID response
