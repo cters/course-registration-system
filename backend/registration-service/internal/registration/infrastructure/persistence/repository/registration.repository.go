@@ -504,7 +504,7 @@ func (rr *registrationRepository) Withdraw(ctx context.Context, input *repositor
 	// ─────────────────────────────────────────────────────────────────────────
 	err = qtx.UpdateRegistrationStatus(ctx, sqlc.UpdateRegistrationStatusParams{
 		RegistrationID:     input.RegistrationID,
-		RegistrationStatus: "withdrawn",
+		RegistrationStatus: "canceled",
 	})
 	if err != nil {
 		return fmt.Errorf("update registration status: %w", err)
