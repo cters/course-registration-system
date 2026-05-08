@@ -89,7 +89,8 @@ export function SwapClassTableView({
                 data-label={t("schedule.weeks")}
                 data-type="Tuần"
               >
-                {item.schedules[0].weeks.join("|\u200B")}
+                {/* {item.schedules[0].weeks.join("|\u200B")} */}
+                <WeekBadges weeks={item.schedules[0].weeks} />
               </td>
               <td
                 rowSpan={item.schedules.length}
@@ -124,7 +125,8 @@ export function SwapClassTableView({
                     className="whitespace-normal wrap-break-word"
                     data-label={t("schedule.weeks")}
                   >
-                    {sch.weeks.join("|\u200B")}
+                    {/* {sch.weeks.join("|\u200B")} */}
+                    <WeekBadges weeks={sch.weeks} />
                   </td>
                 </tr>
               );
@@ -132,6 +134,25 @@ export function SwapClassTableView({
           </tbody>
         ))}
       </TableElement>
+    </div>
+  );
+}
+
+function WeekBadges({ weeks }: { weeks: Array<string | number> }) {
+  return (
+    <div className="flex max-w-[180px] flex-wrap gap-1">
+      {weeks.map((week, index) => (
+        <span
+          key={`${week}-${index}`}
+          className="
+            inline-flex h-5 min-w-5 items-center justify-center rounded
+            border border-blue-200 bg-blue-50 px-1
+            text-[10px] font-medium leading-none text-blue-700
+          "
+        >
+          {week}
+        </span>
+      ))}
     </div>
   );
 }

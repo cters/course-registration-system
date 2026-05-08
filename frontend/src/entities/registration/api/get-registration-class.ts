@@ -7,8 +7,12 @@ import { RegistrationClassesReq, RegistrationClassDTO } from "./dto";
 export const getRegistrationClasses = async ({
   studentID,
   periodID,
-}: RegistrationClassesReq): Promise<APIResponse<RegistrationClassDTO[]>> => {
+  signal,
+}: RegistrationClassesReq & { signal?: AbortSignal }): Promise<
+  APIResponse<RegistrationClassDTO[]>
+> => {
   return await api.get<RegistrationClassDTO[]>(
     `${env.apiUrl}/v1/api/registration/student/${studentID}/period/${periodID}/classes`,
+    { signal },
   );
 };

@@ -22,5 +22,5 @@ export type SubjectItem = {
   course: Course;
   class_info: Class;
   IsActive: boolean;
-  registration_status: string;
+  // registration_status: string;
 };

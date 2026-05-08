@@ -5,6 +5,7 @@ import { showToast } from "@shared/lib/toast";
 import { RegistrationEvent, RegistrationEventType } from "./types";
 import { toastFromRegisEvent } from "./mappers";
 import { useQueryClient } from "@tanstack/react-query";
+import { regisClassesQueryKey } from "../api/queries";
 
 export function useRegistrationSync({
   studentID,
@@ -51,7 +52,13 @@ export function useRegistrationSync({
       showToast(t.kind, { message: t.message, action: t.action });
       if (t.kind === "success") {
         await queryClient.invalidateQueries({
-          queryKey: ["registration", "classes", studentID, periodID] as const,
+          // queryKey: regisClassesQueryKey({
+          //   studentID,
+          //   periodID,
+          // }),
+          predicate: (query) =>
+            query.queryKey[0] === "registration" &&
+            query.queryKey.includes(studentID),
         });
 
         console.log(
@@ -63,9 +70,16 @@ export function useRegistrationSync({
         );
 
         await queryClient.refetchQueries({
-          queryKey: ["registration", "classes", studentID, periodID],
+          queryKey: regisClassesQueryKey({
+            studentID,
+            periodID,
+          }),
           type: "active",
         });
+
+        if (ev.EventType === RegistrationEventType.SWAP_CLASS) {
+          await queryClient.invalidateQueries({});
+        }
       }
     };
 
@@ -98,5 +112,5 @@ export function useRegistrationSync({
       es.close();
       console.log("Regis SSE disconnected");
     };
-  }, [studentID, enabled]);
+  }, [studentID, periodID, enabled, queryClient]);
 }

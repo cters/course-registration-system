@@ -8,6 +8,7 @@ type RequestOptions = {
   params?: Record<string, string | number | boolean | undefined | null>;
   cache?: RequestCache;
   next?: NextFetchRequestConfig;
+  signal?: AbortSignal;
 };
 
 function isApiEnvelope(x: any): x is APIResponse<any> {
@@ -16,7 +17,7 @@ function isApiEnvelope(x: any): x is APIResponse<any> {
 
 export async function fetchApi<T>(
   url: string,
-  options: RequestOptions = {}
+  options: RequestOptions = {},
 ): Promise<APIResponse<T>> {
   try {
     const {
@@ -27,6 +28,7 @@ export async function fetchApi<T>(
       params,
       cache = "no-store",
       next,
+      signal,
     } = options;
 
     const hasRevalidate = typeof next?.revalidate === "number";
@@ -42,6 +44,7 @@ export async function fetchApi<T>(
       body: body ? JSON.stringify(body) : undefined,
       credentials: "include",
       ...(hasRevalidate ? { next } : { cache: cache ?? "no-store", next }),
+      signal,
     });
 
     const httpStatus = res.status;
@@ -91,6 +94,10 @@ export async function fetchApi<T>(
       data: (json ?? (text as any)) as T,
     };
   } catch (e: any) {
+    if (e.name === "AbortError") {
+      throw e;
+    }
+
     return {
       success: false,
       error: {
@@ -111,21 +118,21 @@ export const api = {
   post<T>(
     url: string,
     body?: any,
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<APIResponse<T>> {
     return fetchApi<T>(url, { ...options, method: "POST", body });
   },
   put<T>(
     url: string,
     body?: any,
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<APIResponse<T>> {
     return fetchApi<T>(url, { ...options, method: "PUT", body });
   },
   patch<T>(
     url: string,
     body?: any,
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<APIResponse<T>> {
     return fetchApi<T>(url, { ...options, method: "PATCH", body });
   },

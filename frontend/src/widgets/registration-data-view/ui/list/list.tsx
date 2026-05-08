@@ -51,7 +51,7 @@ export function RegistrationList({
         </colgroup>
         <tbody className="max-md:block max-md:w-full">
           {data?.map((item, idx) => {
-            if (item.registration_status === "canceled") return null;
+            // if (item.registration_status === "canceled") return null;
             return (
               <React.Fragment key={idx}>
                 <TableRowCard

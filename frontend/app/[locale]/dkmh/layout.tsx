@@ -1,4 +1,3 @@
-"use cache";
 import { Footer } from "@widgets/footer";
 import { Header } from "@widgets/header";
 import { setRequestLocale } from "next-intl/server";

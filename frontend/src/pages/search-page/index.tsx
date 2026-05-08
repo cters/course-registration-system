@@ -14,14 +14,14 @@ import { RegistrationSyncProvider } from "@entities/registration/ui/registration
 
 export default async function SearchPage({ dotId }: { dotId: string }) {
   const meta = await readUserMeta();
-  const userId = meta?.id;
+  const userId = meta?.student_id;
 
   const queryClient = getQueryClient();
 
   await queryClient.prefetchQuery(
     regisClassesQueryOptions({
-      studentID: userId ?? "",
-      periodID: dotId,
+      studentID: userId?.trim() ?? "",
+      periodID: dotId.trim(),
     }),
   );
   return (

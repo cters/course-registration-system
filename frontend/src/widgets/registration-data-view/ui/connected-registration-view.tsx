@@ -38,15 +38,15 @@ export function ConnectedRegistrationView({
   const mapped = React.useMemo(
     () =>
       (data ?? [])
-        .filter((item: any) => {
-          const s = String(
-            item.registration_status ??
-              item.status ??
-              item.registrationStatus ??
-              "",
-          ).toLowerCase();
-          return !["canceled", "cancelled", "cancled"].includes(s);
-        })
+        // .filter((item: any) => {
+        //   const s = String(
+        //     item.registration_status ??
+        //       item.status ??
+        //       item.registrationStatus ??
+        //       "",
+        //   ).toLowerCase();
+        //   return !["canceled", "cancelled", "cancled"].includes(s);
+        // })
         .map((item: any) => ({
           course_id: Number(item.course.id),
           class_id: Number(item.class_info.class_id),

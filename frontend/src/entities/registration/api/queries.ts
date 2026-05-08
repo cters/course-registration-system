@@ -3,25 +3,31 @@ import type { RegistrationClassesReq } from "./dto";
 import { getRegistrationClasses } from "./get-registration-class";
 import { adaptRegistrationClassDTO } from "./mapper";
 
-export const regisClassesQueryOptions = (params: RegistrationClassesReq) => ({
-  queryKey: [
-    "registration",
-    "classes",
-    params.studentID,
-    params.periodID,
-  ] as const,
+export const regisClassesQueryKey = ({
+  studentID,
+  periodID,
+}: {
+  studentID: string;
+  periodID: string;
+}) => ["registration", "classes", studentID.trim(), periodID.trim()] as const;
 
-  queryFn: async () => {
+export const regisClassesQueryOptions = (params: RegistrationClassesReq) => ({
+  queryKey: regisClassesQueryKey({
+    studentID: params.studentID,
+    periodID: params.periodID,
+  }),
+
+  queryFn: async ({ signal }: { signal: any }) => {
     const res = await getRegistrationClasses({
       studentID: params.studentID,
       periodID: params.periodID,
+      signal,
     });
 
     if (!isOk(res)) {
       const err = res.error as ApiErr["error"];
       throw new Error(err?.message ?? "Failed to fetch registration classes");
     }
-    console.log("Fetched registration classes:", res.data[0]?.schedules[0]);
 
     return adaptRegistrationClassDTO(res.data ?? []);
   },

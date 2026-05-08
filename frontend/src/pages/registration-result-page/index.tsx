@@ -29,7 +29,7 @@ export default async function RegistrationResultPage({
   const period = await getPeriodById(dotId);
 
   const meta = await readUserMeta();
-  const userId = meta?.id;
+  const userId = meta?.student_id;
 
   const queryClient = getQueryClient();
 

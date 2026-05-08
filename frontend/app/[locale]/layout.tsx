@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { Locale, hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { clsx } from "clsx";
 import { Open_Sans } from "next/font/google";
 import { routing } from "@shared/i18n/routing";
 // import "./styles.css";

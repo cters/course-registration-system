@@ -2,16 +2,17 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { regisClassesQueryOptions } from "./queries";
+import { useMemo } from "react";
 
 export const useRegisteredClassesQuery = (params: {
   studentID?: string;
   periodID?: string;
   enabled?: boolean;
 }) => {
-  const studentID = params.studentID?.trim();
-  const periodID = params.periodID?.trim();
+  const studentID = useMemo(() => params.studentID?.trim(), [params.studentID]);
+  const periodID = useMemo(() => params.periodID?.trim(), [params.periodID]);
 
-  const enabled = (params.enabled ?? true) && !!studentID && !!periodID;
+  const enabled = !!studentID && !!periodID && (params.enabled ?? true);
 
   return useQuery({
     ...regisClassesQueryOptions({
@@ -19,8 +20,13 @@ export const useRegisteredClassesQuery = (params: {
       periodID: periodID ?? "",
     }),
     enabled,
-    staleTime: 60_000,
-    gcTime: 10 * 60_000,
-    refetchOnWindowFocus: false,
+    staleTime: 0,
+    gcTime: 5 * 60_000,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    // staleTime: 60_000,
+    // gcTime: 10 * 60_000,
+    // refetchOnWindowFocus: false,
   });
 };

@@ -1,5 +1,4 @@
 "use client";
-import { getUserIdClient } from "@shared/lib/auth/get-user-id";
 import { useRegistrationSync } from "../model/use-registration-sync";
 
 export function RegistrationSyncProvider({

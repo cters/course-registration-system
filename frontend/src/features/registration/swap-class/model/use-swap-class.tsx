@@ -24,7 +24,7 @@ export type SwapClassInput = Omit<
 export function useSwapClass(classID: string) {
   const queryClient = getQueryClient();
   return useMutation({
-    mutationKey: ["swap-class", classID],
+    mutationKey: ["registration", "swap-class", classID],
     mutationFn: async (vars: SwapClassInput) => {
       const userId = getUserIdClient();
       if (!userId)
