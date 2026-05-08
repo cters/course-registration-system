@@ -34,21 +34,24 @@ func InitRedis(ctx context.Context, config RedisConfig, logger *zap.Logger) (*re
 				}
 			}()
 
-			// rdb = redis.NewClient(&redis.Options{
-			// 	Addr: fmt.Sprintf("%s:%v", config.Host, config.Port),
-			// 	Password: config.Password,
-			// 	DB: config.Database,
-			// 	PoolSize: 100,
-			// })
+		rdb = redis.NewFailoverClient(&redis.FailoverOptions{
+			MasterName:       "mymaster",
+			SentinelAddrs:    []string{fmt.Sprintf("%s:%v", config.Host, config.Port)},
+			Password:         config.Password,
+			SentinelPassword: config.Password,
+			DB:               config.Database,
+			PoolSize:         500,
+			MaxIdleConns:    300,
+			MinIdleConns:    100,
 
-			rdb = redis.NewFailoverClient(&redis.FailoverOptions{
-				MasterName:       "mymaster",                                               // Name of the Redis master
-				SentinelAddrs:    []string{fmt.Sprintf("%s:%v", config.Host, config.Port)}, // Sentinel addresses
-				Password:         config.Password,
-				SentinelPassword: config.Password, // Sentinel password if required
-				DB:               config.Database,
-				PoolSize:         1000,
-			})
+			ConnMaxIdleTime: 5 * time.Minute,
+			ConnMaxLifetime: 30 * time.Minute,
+
+			PoolTimeout:  2 * time.Second,
+			DialTimeout:  2 * time.Second,
+			ReadTimeout:  1 * time.Second,
+			WriteTimeout: 1 * time.Second,
+		})
 
 			if _, err := rdb.Ping(ctx).Result(); err != nil {
 				panic(fmt.Errorf("redis ping failed: %w", err))

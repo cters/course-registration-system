@@ -74,7 +74,7 @@ cp rule-management-ui/.env.example rule-management-ui/.env
 
 2. Add the following line to /etc/hosts to resolve all hosts to 127.0.0.1:
 ```bash
-127.0.0.1       localhost redis postgres auth-service course-service registration-service decision-service
+127.0.0.1       localhost redis redis-sentinel postgres-auth postgres-course postgres-registration postgres-decision pgbouncer postgres auth-service course-service registration-service decision-service agent-service
 ```
 
 3. Build and start infrastructure + backend services.

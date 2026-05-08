@@ -77,26 +77,32 @@ func (b *RuleCacheBootstrapper) Bootstrap(ctx context.Context) error {
 
 	// Step 1: Try gRPC with retry
 	rules, err := b.fetchFromGRPCWithRetry(ctx)
-	if err == nil && len(rules) > 0 {
-		// Success: populate cache and persist to file
-		b.ruleCache.ReplaceAll(rules)
-		b.ruleCache.MarkLoaded()
-		b.logger.Info("Rule cache bootstrapped from Decision Service (gRPC)",
-			zap.Int("rule_count", len(rules)),
-		)
-
-		// Persist to JSON file (best effort, don't fail bootstrap on file write error)
-		if writeErr := b.saveToFile(rules); writeErr != nil {
-			b.logger.Warn("Failed to persist rules to JSON file",
-				zap.String("file", b.cacheFilePath),
-				zap.Error(writeErr),
-			)
-		} else {
-			b.logger.Info("Rules persisted to JSON file",
-				zap.String("file", b.cacheFilePath),
+	if err == nil {
+		if len(rules) > 0 {
+			b.ruleCache.ReplaceAll(rules)
+			b.ruleCache.MarkLoaded()
+			b.logger.Info("Rule cache bootstrapped from Decision Service (gRPC)",
 				zap.Int("rule_count", len(rules)),
 			)
+
+			if writeErr := b.saveToFile(rules); writeErr != nil {
+				b.logger.Warn("Failed to persist rules to JSON file",
+					zap.String("file", b.cacheFilePath),
+					zap.Error(writeErr),
+				)
+			} else {
+				b.logger.Info("Rules persisted to JSON file",
+					zap.String("file", b.cacheFilePath),
+					zap.Int("rule_count", len(rules)),
+				)
+			}
+			return nil
 		}
+
+		// gRPC succeeded but returned 0 rules — valid state (no policies configured)
+		b.ruleCache.ReplaceAll(make(map[string]json.RawMessage))
+		b.ruleCache.MarkLoaded()
+		b.logger.Info("Rule cache bootstrapped from Decision Service (gRPC) — 0 rules (allow-all policy)")
 		return nil
 	}
 
@@ -116,16 +122,19 @@ func (b *RuleCacheBootstrapper) Bootstrap(ctx context.Context) error {
 		return nil
 	}
 
-	// Step 3: Neither source available
+	// Step 3: Neither source available — mark loaded with empty rules (allow-all)
+	// This ensures soft rule evaluation doesn't produce 503 errors when no rules exist
+	b.ruleCache.ReplaceAll(make(map[string]json.RawMessage))
+	b.ruleCache.MarkLoaded()
 	if fileErr != nil {
-		b.logger.Error("Failed to load rules from JSON file",
+		b.logger.Warn("No rules available from any source — soft rule evaluation is allow-all",
 			zap.String("file", b.cacheFilePath),
 			zap.Error(fileErr),
 		)
+	} else {
+		b.logger.Warn("No rules available from any source — soft rule evaluation is allow-all")
 	}
-
-	b.logger.Error("Rule cache bootstrap failed: no rules available from any source. Soft rule evaluation will return errors.")
-	return fmt.Errorf("rule cache bootstrap failed: gRPC error: %v, file error: %v", err, fileErr)
+	return nil
 }
 
 // fetchFromGRPCWithRetry attempts to fetch rules from Decision Service with retry.
@@ -176,8 +185,9 @@ func (b *RuleCacheBootstrapper) fetchFromGRPC(ctx context.Context) (map[string]j
 	}
 
 	compiledDecisions := resp.GetCompiledDecisions()
+	// Empty is valid — means no soft rules exist yet (allow-all policy)
 	if len(compiledDecisions) == 0 {
-		return nil, fmt.Errorf("GetRuleSnapshot returned empty compiled decisions")
+		return make(map[string]json.RawMessage), nil
 	}
 
 	// Validate JSON and build result map

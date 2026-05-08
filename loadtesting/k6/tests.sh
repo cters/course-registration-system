@@ -317,7 +317,15 @@ do_seed() {
     "go_registration_count (class_id, shard_id, registration_count, max_capacity)" "$(pwd)/data/registration_count.csv"
   log_ok "Seeded $(( $(wc -l < data/registration_count.csv) - 1 )) shard rows into go_registration_count"
 
-  # 6) Flush Redis cache
+  # 6.5) Refresh materialized views
+  log_info "Refreshing materialized views..."
+  run_psql "$AUTH_DB_HOST" "$AUTH_DB_PORT" "$AUTH_DB_USER" "$AUTH_DB_PASS" "$AUTH_DB_NAME" \
+    -c "REFRESH MATERIALIZED VIEW mv_user_rule_facts;"
+  run_psql "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
+    -c "REFRESH MATERIALIZED VIEW mv_subject_rule_facts;"
+  log_ok "Materialized views refreshed"
+
+  # 7) Flush Redis cache
   log_info "Flushing Redis cache..."
   flush_redis || log_warn "Could not flush Redis (is it accessible?)"
   log_ok "Redis flushed"
