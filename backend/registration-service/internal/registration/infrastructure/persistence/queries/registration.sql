@@ -92,7 +92,7 @@ SELECT
     p.semester_id
 FROM go_registration r
 JOIN go_registration_periods p ON r.period_id = p.period_id
-WHERE r.class_id = $1 AND r.student_id = $2
+WHERE r.class_id = $1 AND r.student_id = $2 AND r.registration_status = 'success'
 LIMIT 1;
 
 -- name: ListRegistrationsByStatus :many
@@ -144,7 +144,7 @@ SELECT
   registration_status,
   registration_date
 FROM go_registration
-WHERE student_id = $1 AND period_id = $2
+WHERE student_id = $1 AND period_id = $2 AND registration_status = 'success'
 ORDER BY registration_date DESC;
 
 -- name: BulkCreateRegistrations :many

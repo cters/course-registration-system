@@ -216,11 +216,18 @@ func (c *ChangeClassUsecase) Execute(ctx context.Context, classID int32, student
 			zap.Int32("old_class_id", classID), zap.Error(releaseErr))
 	}
 
-	// Write-through: swap old classID for new classID in cache instead of invalidating.
+	// Update enrolled set synchronously: remove old class, add new class.
+	if removeErr := c.cacheService.RemoveEnrolled(ctx, studentID, reg.PeriodID, classID); removeErr != nil {
+		c.logger.Warn("Failed to remove old class from enrolled set",
+			zap.Int32("old_class_id", classID), zap.Error(removeErr))
+	}
+	if addErr := c.cacheService.AddEnrolled(ctx, studentID, reg.PeriodID, changeReq.NewClassID); addErr != nil {
+		c.logger.Warn("Failed to add new class to enrolled set",
+			zap.Int32("new_class_id", changeReq.NewClassID), zap.Error(addErr))
+	}
+
+	// Write-through: swap old classID for new classID in registration cache.
 	c.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
-		// Update enrolled set: remove old class, add new class
-		_ = c.cacheService.RemoveEnrolled(asyncCtx, studentID, reg.PeriodID, classID)
-		_ = c.cacheService.AddEnrolled(asyncCtx, studentID, reg.PeriodID, changeReq.NewClassID)
 		// Read current list, update the classID of the changed entry, write back.
 		regs, fetchErr := c.cacheService.GetStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
 		if fetchErr == nil {

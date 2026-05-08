@@ -71,10 +71,13 @@ func (w *WithdrawUsecase) Execute(ctx context.Context, classID int32, studentID 
 		w.logger.Warn("Failed to release slot in cache", zap.Int32("class_id", classID), zap.Error(releaseErr))
 	}
 
-	// Write-through: remove withdrawn class from cache instead of invalidating.
+	// Remove from enrolled set synchronously so re-enrollment gatekeeper is correct.
+	if removeErr := w.cacheService.RemoveEnrolled(ctx, studentID, reg.PeriodID, classID); removeErr != nil {
+		w.logger.Warn("Failed to remove from enrolled set", zap.Int32("class_id", classID), zap.Error(removeErr))
+	}
+
+	// Write-through: filter out withdrawn class from registration cache.
 	w.asyncExecutor.Do(ctx, func(asyncCtx context.Context) error {
-		// Remove from enrolled set so student can re-enroll if needed
-		_ = w.cacheService.RemoveEnrolled(asyncCtx, studentID, reg.PeriodID, classID)
 		// Read current list (cache hit or DB fallback), filter out withdrawn class, write back.
 		regs, fetchErr := w.cacheService.GetStudentRegistrations(asyncCtx, studentID, reg.PeriodID)
 		if fetchErr == nil {
