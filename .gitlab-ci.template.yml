@@ -3,12 +3,14 @@
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $DEFAULT_BRANCH
       changes:
-        - $SERVICE_DIR/**/*
+        compare_to: refs/heads/$DEFAULT_BRANCH
+        paths:
+          - $SERVICE_DIR/**/*
   variables:
     OCI_REGISTRY_PATH: "$OCI_REGISTRY/$OCI_REGISTRY_REPOSITORY/$PROJECT_NAME-$SERVICE_NAME"
   image:
     name: moby/buildkit:latest
-    entrypoint: [ "" ]
+    entrypoint: [""]
   before_script:
     - mkdir -p ~/.docker
     - |
@@ -34,10 +36,12 @@
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $DEFAULT_BRANCH
       changes:
-        - $SERVICE_DIR/**/*
+        compare_to: refs/heads/$DEFAULT_BRANCH
+        paths:
+          - $SERVICE_DIR/**/*
   image:
     name: ghcr.io/oras-project/oras:v1.3.0
-    entrypoint: [ "" ]
+    entrypoint: [""]
   variables:
     OCI_REGISTRY_PATH: "$OCI_REGISTRY/$OCI_REGISTRY_REPOSITORY/$PROJECT_NAME-$SERVICE_NAME"
     GIT_STRATEGY: none

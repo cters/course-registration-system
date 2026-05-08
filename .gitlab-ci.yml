@@ -45,19 +45,25 @@ build_image_agent:
     SERVICE_DIR: "./backend/agent-service"
     DOCKERFILE: "./backend/agent-service"
 
+build_image_frontend:
+  extends: .build_image
+  variables:
+    SERVICE_NAME: "frontend"
+    SERVICE_DIR: "./frontend"
+    DOCKERFILE: "./frontend"
+
 version_bump:
   stage: version
   image:
     name: alpine:latest
-    entrypoint: [ "/bin/sh", "-c" ]
+    entrypoint: ["/bin/sh", "-c"]
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $DEFAULT_BRANCH
       changes:
-        - backend/auth-service/**/*
-        - backend/course-service/**/*
-        - backend/registration-service/**/*
-        - backend/decision-service/**/*
-        - backend/agent-service/**/*
+        compare_to: refs/heads/$DEFAULT_BRANCH
+        paths:
+          - backend/**/*
+          - frontend/**/*
   before_script:
     - apk add --no-cache git
   script:
@@ -101,11 +107,10 @@ release_app:
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $DEFAULT_BRANCH
       changes:
-        - backend/auth-service/**/*
-        - backend/course-service/**/*
-        - backend/registration-service/**/*
-        - backend/decision-service/**/*
-        - backend/agent-service/**/*
+        compare_to: refs/heads/$DEFAULT_BRANCH
+        paths:
+          - backend/**/*
+          - frontend/**/*
   script:
     - echo "Version $VERSION"
   release:
@@ -142,3 +147,9 @@ copy_to_prod_agent:
   variables:
     SERVICE_NAME: "agent-service"
     SERVICE_DIR: "./backend/agent-service"
+
+copy_to_prod_frontend:
+  extends: .copy_to_prod
+  variables:
+    SERVICE_NAME: "frontend"
+    SERVICE_DIR: "./frontend"
