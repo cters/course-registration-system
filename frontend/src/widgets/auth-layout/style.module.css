@@ -1,0 +1,126 @@
+.page {
+  --text-1: #1f2937;
+  --text-2: #374151;
+  --muted: #6b7280;
+  --panel-border: #dbe6ff;
+  --panel-bg: #ecf2fb;
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--text-1);
+}
+
+/* Header */
+.header {
+  height: 40px;
+  background: var(--color-primary);
+  color: #fff;
+}
+.headerInner {
+  max-width: 1120px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+/* Main */
+.main {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px 16px 28px;
+  flex: 1;
+}
+.grid {
+  display: grid;
+  gap: 32px;
+}
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: 1.4fr 1fr;
+    align-items: center;
+  }
+}
+
+/* Left panel (login card wrapper) */
+.panel {
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  border-radius: 12px;
+  box-shadow: 0 1px 6px rgba(16, 24, 40, 0.06);
+}
+.panelInner {
+  padding: 24px;
+}
+@media (min-width: 640px) {
+  .panelInner {
+    padding: 32px;
+  }
+}
+
+/* Right side info */
+.aside {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+@media (min-width: 768px) {
+  .aside {
+    display: block;
+    padding-top: 8px;
+  }
+}
+.asideTitle {
+  font-weight: 600;
+  font-size: 15px;
+}
+.asideText {
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.link {
+  color: var(--primary);
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.note {
+  margin-top: 24px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Footer */
+.footer {
+  background: var(--color-primary);
+  color: #fff;
+}
+.footerInner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px;
+  font-size: 14px;
+}
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  opacity: 0.95;
+  align-items: center;
+}
+.brand {
+  font-weight: 600;
+}
+.copy {
+  margin-top: 6px;
+  opacity: 0.9;
+  font-size: 12px;
+}

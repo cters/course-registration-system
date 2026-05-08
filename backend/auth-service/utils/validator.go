@@ -5,18 +5,21 @@ import (
 	"net/http"
 
 	"github.com/go-playground/validator"
-	"gitlab.com/dacn9315724/course-registration-ddd/backend/shared-libs/pkg/response"
+	"gitlab.com/dacn9315724/course-registration-ddd/backend/auth-service/pkg/response"
 )
 
-func ValidateStruct(data interface{}, validate *validator.Validate) *response.APIError{
+var validate = validator.New()
+
+func ValidateStruct(data interface{}) *response.APIError{
 	err := validate.Struct(data)
+
 	if err == nil {
 		return nil
 	}
 
 	validationErrs, ok := err.(validator.ValidationErrors)
 	if !ok {
-		return response.NewAPIError(http.StatusBadRequest, "Validation failed", err.Error())
+		return response.NewValidationError("validation failed")
 	}
 
 	errorMessages := make(map[string]string)
@@ -30,5 +33,5 @@ func ValidateStruct(data interface{}, validate *validator.Validate) *response.AP
 		)
 	}
 
-	return response.NewAPIError(http.StatusBadRequest, "Validation failed", errorMessages)
+	return response.NewAPIError(http.StatusBadRequest, "VALIDATION_FAILED","Validation failed", errorMessages)
 }

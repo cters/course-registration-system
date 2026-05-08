@@ -1,0 +1,503 @@
+networks:
+  local-networks:
+    driver: bridge
+
+volumes:
+  registration_service_data:
+  postgres_auth:
+  postgres_course:
+  postgres_registration:
+  postgres_decision:
+  redis_data:
+  redis_sentinel_data:
+
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      # - "8443:443"
+      - "8081:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+    restart: unless-stopped
+    depends_on:
+      auth-service:
+        condition: service_started
+      course-service:
+        condition: service_started
+      registration-service:
+        condition: service_started
+      decision-service:
+        condition: service_started
+      agent-service:
+        condition: service_started
+    networks:
+      - local-networks
+
+  auth-service:
+    build:
+      context: ./backend/auth-service
+      dockerfile: Dockerfile
+    image: kng1259/crs-auth-service:0.0.1
+    container_name: auth_service
+    ports:
+      - "9091:9091"
+      - "50051:50051"
+    env_file:
+      - ./backend/auth-service/.env
+    environment:
+      - WRITE_DB_HOST=postgres-auth
+      - WRITE_DB_PORT=5432
+      - WRITE_DB_USER=auth_user
+      - WRITE_DB_PASSWORD=auth_pass
+      - WRITE_DB_NAME=auth_db
+      - READ_DB_HOST=postgres-auth
+      - READ_DB_PORT=5432
+      - READ_DB_USER=auth_user
+      - READ_DB_PASSWORD=auth_pass
+      - READ_DB_NAME=auth_db
+      - REDIS_HOST=redis-sentinel
+      - REDIS_PORT=26379
+      - REDIS_PASSWORD=redis_pass
+      - LOG_LEVEL=error
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - local-networks
+
+  course-service:
+    build:
+      context: ./backend/course-service
+      dockerfile: Dockerfile
+    image: kng1259/crs-course-service:0.0.1
+    container_name: course_service
+    ports:
+      - "9092:9092"
+      - "50052:50052"
+    env_file:
+      - ./backend/course-service/.env
+    environment:
+      - WRITE_DB_HOST=postgres-course
+      - WRITE_DB_PORT=5432
+      - WRITE_DB_USER=course_user
+      - WRITE_DB_PASSWORD=course_pass
+      - WRITE_DB_NAME=course_db
+      - READ_DB_HOST=postgres-course
+      - READ_DB_PORT=5432
+      - READ_DB_USER=course_user
+      - READ_DB_PASSWORD=course_pass
+      - READ_DB_NAME=course_db
+      - REDIS_HOST=redis-sentinel
+      - REDIS_PORT=26379
+      - REDIS_PASSWORD=redis_pass
+      - AUTH_SERVICE_URL=auth-service:50051
+      - REGISTRATION_SERVICE_URL=registration-service:50053
+      - LOG_LEVEL=error
+    depends_on:
+      postgres-course:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    networks:
+      - local-networks
+
+  registration-service:
+    build:
+      context: ./backend/registration-service
+      dockerfile: Dockerfile
+    image: kng1259/crs-registration-service:0.0.1
+    container_name: registration_service
+    read_only: true
+    volumes:
+      - registration_service_data:/home/nonroot/data
+    ports:
+      - "9093:9093"
+      - "50053:50053"
+    env_file:
+      - ./backend/registration-service/.env
+    environment:
+      - WRITE_DB_HOST=postgres-registration
+      - WRITE_DB_PORT=5432
+      - WRITE_DB_USER=registration_user
+      - WRITE_DB_PASSWORD=registration_pass
+      - WRITE_DB_NAME=registration_db
+      - READ_DB_HOST=postgres-registration
+      - READ_DB_PORT=5432
+      - READ_DB_USER=registration_user
+      - READ_DB_PASSWORD=registration_pass
+      - READ_DB_NAME=registration_db
+      - REDIS_HOST=redis-sentinel
+      - REDIS_PORT=26379
+      - REDIS_PASSWORD=redis_pass
+      - COURSE_ADDR=course-service:50052
+      - COURSE_SERVICE_URL=course-service:50052
+      - AUTH_ADDR=auth-service:50051
+      - DECISION_SERVICE_URL=decision-service:50054
+      - LOG_LEVEL=error
+    depends_on:
+      postgres-registration:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      course-service:
+        condition: service_started
+      auth-service:
+        condition: service_started
+      decision-service:
+        condition: service_started
+    networks:
+      - local-networks
+
+  agent-service:
+    build:
+      context: .
+      dockerfile: backend/agent-service/Dockerfile
+    image: kng1259/crs-agent-service:0.0.1
+    container_name: agent_service
+    ports:
+      - "9095:9095"
+    env_file:
+      - ./backend/agent-service/.env
+    environment:
+      - REDIS_HOST=redis-sentinel
+      - REDIS_PORT=26379
+      - REDIS_PASSWORD=redis_pass
+      - DECISION_SERVICE_URL=http://decision-service:9094
+      - CONVERSATION_TTL=24h
+      - LOG_LEVEL=error
+    depends_on:
+      redis:
+        condition: service_healthy
+      decision-service:
+        condition: service_started
+    networks:
+      - local-networks
+
+  decision-service:
+    build:
+      context: ./backend/decision-service
+      dockerfile: Dockerfile
+    image: kng1259/crs-decision-service:0.0.1
+    container_name: decision_service
+    ports:
+      - "9094:9094"
+      - "50054:50054"
+    env_file:
+      - ./backend/decision-service/.env
+    environment:
+      - WRITE_DB_HOST=postgres-decision
+      - WRITE_DB_PORT=5432
+      - WRITE_DB_USER=decision_user
+      - WRITE_DB_PASSWORD=decision_pass
+      - WRITE_DB_NAME=decision_db
+      - READ_DB_HOST=postgres-decision
+      - READ_DB_PORT=5432
+      - READ_DB_USER=decision_user
+      - READ_DB_PASSWORD=decision_pass
+      - READ_DB_NAME=decision_db
+      - REDIS_HOST=redis-sentinel
+      - REDIS_PORT=26379
+      - REDIS_PASSWORD=redis_pass
+      - LOG_LEVEL=error
+    depends_on:
+      postgres-decision:
+        condition: service_healthy
+      redis-sentinel:
+        condition: service_healthy
+    networks:
+      - local-networks
+
+  postgres-auth:
+    image: postgres:18.0
+    container_name: postgres_auth
+    command: postgres -c max_connections=500
+    environment:
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: auth_pass
+      POSTGRES_DB: auth_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_user -d auth_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_auth:/var/lib/postgresql/18/docker
+    networks:
+      - local-networks
+
+  postgres-course:
+    image: postgres:18.0
+    container_name: postgres_course
+    command: postgres -c max_connections=500
+    environment:
+      POSTGRES_USER: course_user
+      POSTGRES_PASSWORD: course_pass
+      POSTGRES_DB: course_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U course_user -d course_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_course:/var/lib/postgresql/18/docker
+    networks:
+      - local-networks
+
+  postgres-registration:
+    image: postgres:18.0
+    container_name: postgres_registration
+    command: postgres -c max_connections=500
+    environment:
+      POSTGRES_USER: registration_user
+      POSTGRES_PASSWORD: registration_pass
+      POSTGRES_DB: registration_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U registration_user -d registration_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_registration:/var/lib/postgresql/18/docker
+    networks:
+      - local-networks
+
+  postgres-decision:
+    image: postgres:18.0
+    container_name: postgres_decision
+    command: postgres -c max_connections=500
+    environment:
+      POSTGRES_USER: decision_user
+      POSTGRES_PASSWORD: decision_pass
+      POSTGRES_DB: decision_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U decision_user -d decision_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres_decision:/var/lib/postgresql/18/docker
+    networks:
+      - local-networks
+
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    container_name: pgbouncer
+    ports:
+      - "6432:6432"
+    volumes:
+      - ./backend/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./backend/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    networks:
+      - local-networks
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      postgres-course:
+        condition: service_healthy
+      postgres-registration:
+        condition: service_healthy
+      postgres-decision:
+        condition: service_healthy
+
+  redis:
+    image: bitnamisecure/redis:latest
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    environment:
+      - REDIS_PASSWORD=redis_pass
+    networks:
+      - local-networks
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-sentinel:
+    image: bitnamisecure/redis-sentinel:latest
+    container_name: redis_sentinel
+    ports:
+      - "26379:26379"
+    volumes:
+      - redis_sentinel_data:/data
+    environment:
+      - REDIS_MASTER_NAME=mymaster
+      - REDIS_MASTER_HOST=redis
+      - REDIS_MASTER_PORT_NUMBER=6379
+      - REDIS_SENTINEL_QUORUM=1
+      - REDIS_MASTER_PASSWORD=redis_pass
+      - REDIS_SENTINEL_PASSWORD=redis_pass
+      - REDIS_SENTINEL_ANNOUNCE_IP=redis
+      - REDIS_SENTINEL_ANNOUNCE_PORT=6379
+      - REDIS_SENTINEL_RESOLVE_HOSTNAMES=yes
+      - REDIS_SENTINEL_ANNOUNCE_HOSTNAMES=yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - local-networks
+
+  # build-seed-image:
+  #   image: kng1259/crs-goose:0.0.1
+  #   build:
+  #     context: ./backend
+  #     dockerfile: goose.Dockerfile
+  #   container_name: build_seed_image
+  #   restart: "no"
+  #   command: ["/pause"]
+  #   networks:
+  #     - local-networks
+
+  postgres-init-auth:
+    image: kng1259/crs-goose:0.0.1
+    build:
+      context: ./backend
+      dockerfile: goose.Dockerfile
+    restart: "no"
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+    command:
+      [
+        "goose",
+        "-dir",
+        "/migrations/auth",
+        "postgres",
+        "host=postgres-auth port=5432 user=auth_user password=auth_pass dbname=auth_db sslmode=disable",
+        "up",
+      ]
+    volumes:
+      - ./backend/auth-service/internal/auth/infrastructure/persistence/schema:/migrations/auth
+    networks:
+      - local-networks
+
+  postgres-init-course:
+    image: kng1259/crs-goose:0.0.1
+    build:
+      context: ./backend
+      dockerfile: goose.Dockerfile
+    container_name: postgres_init_course
+    restart: "no"
+    depends_on:
+      postgres-course:
+        condition: service_healthy
+    command:
+      [
+        "goose",
+        "-dir",
+        "/migrations/course",
+        "postgres",
+        "host=postgres-course port=5432 user=course_user password=course_pass dbname=course_db sslmode=disable",
+        "up",
+      ]
+    volumes:
+      - ./backend/course-service/internal/course/infrastructure/persistence/schema:/migrations/course
+    networks:
+      - local-networks
+
+  postgres-init-registration:
+    image: kng1259/crs-goose:0.0.1
+    build:
+      context: ./backend
+      dockerfile: goose.Dockerfile
+    container_name: postgres_init_registration
+    restart: "no"
+    depends_on:
+      postgres-registration:
+        condition: service_healthy
+    command:
+      [
+        "goose",
+        "-dir",
+        "/migrations/registration",
+        "postgres",
+        "host=postgres-registration port=5432 user=registration_user password=registration_pass dbname=registration_db sslmode=disable",
+        "up",
+      ]
+    volumes:
+      - ./backend/registration-service/internal/registration/infrastructure/persistence/schema:/migrations/registration
+    networks:
+      - local-networks
+
+  postgres-init-decision:
+    image: kng1259/crs-goose:0.0.1
+    build:
+      context: ./backend
+      dockerfile: goose.Dockerfile
+    container_name: postgres_init_decision
+    restart: "no"
+    depends_on:
+      postgres-decision:
+        condition: service_healthy
+    command:
+      [
+        "goose",
+        "-dir",
+        "/migrations/decision",
+        "postgres",
+        "host=postgres-decision port=5432 user=decision_user password=decision_pass dbname=decision_db sslmode=disable",
+        "up",
+      ]
+    volumes:
+      - ./backend/decision-service/internal/decision/infrastructure/persistence/decision/schema:/migrations/decision
+    networks:
+      - local-networks
+
+  postgres-seed-data:
+    image: postgres:18.0
+    container_name: postgres_seed_data
+    restart: "no"
+    depends_on:
+      postgres-init-auth:
+        condition: service_completed_successfully
+      postgres-init-course:
+        condition: service_completed_successfully
+      postgres-init-registration:
+        condition: service_completed_successfully
+      postgres-init-decision:
+        condition: service_completed_successfully
+    volumes:
+      - ./loadtesting/faker/data:/data
+      - ./loadtesting/faker/sql:/sql
+    networks:
+      - local-networks
+    command: [
+        "sh",
+        "-c",
+        "PGPASSWORD=auth_pass psql -h postgres-auth -U auth_user -d auth_db -f /sql/students.sql &&
+        PGPASSWORD=course_pass psql -h postgres-course -U course_user -d course_db -f /sql/courses.sql &&
+        PGPASSWORD=registration_pass psql -h postgres-registration -U registration_user -d registration_db -f /sql/registrations.sql",
+      ]
+
+  # dummy-service:
+  #   image: postgres:18.0
+  #   container_name: dummy_service
+  #   command: ["sh", "-c", "echo 'Done'"]
+  #   restart: "no"
+  #   depends_on:
+  #     postgres-seed-data:
+  #       condition: service_completed_successfully
+  #   networks:
+  #     - local-networks

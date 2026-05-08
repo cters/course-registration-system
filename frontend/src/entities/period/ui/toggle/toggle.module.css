@@ -1,0 +1,10 @@
+.wrapper {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--seg-bg);
+  box-shadow: 0 0 0 1px var(--seg-border);
+}

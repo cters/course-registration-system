@@ -1,0 +1,238 @@
+.class_header.class_header {
+  width: 100%;
+}
+
+.class_header.class_header td[data-label="#"] {
+  position: relative;
+}
+.class_header.class_header td[data-label="#"] svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.class_body.class_body > td {
+  padding-bottom: 0px;
+}
+
+.schedule_table.schedule_table tbody > tr:not(:first-child) > td {
+  padding-top: 4px;
+}
+
+.schedule_table.schedule_table > thead > tr {
+  background-color: var(--color-stone-50);
+}
+
+/* .class_header.class_header td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+} */
+
+@media only screen and (min-width: 768px) {
+  .class_header.class_header td[data-label="#"] svg {
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media only screen and (max-width: 768px) {
+  tr.class_header.class_header td {
+    border: none;
+  }
+
+  .class_header.class_header td[data-label="#"] svg {
+    right: 16px;
+    left: auto;
+  }
+
+  .class_header.class_header {
+    grid-template-columns: repeat(4, 1fr);
+    /* grid-template-columns: auto repeat(3, 1fr); */
+    /* grid-template-columns: repeat(2, auto 1fr); */
+    padding-top: 8px;
+    padding-inline: 8px;
+    row-gap: 0;
+  }
+
+  .class_header.class_header td,
+  .class_header.class_header td > * {
+    grid-column: unset;
+    padding: 4px;
+    text-wrap-mode: wrap;
+  }
+
+  .class_header.class_header td[data-label="group-class"] {
+    vertical-align: middle;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .class_header.class_header
+    > td[data-label]:not([data-label="#"]):nth-of-type(n + 4):nth-of-type(
+      -n + 8
+    ):not(:nth-last-child(2)) {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: span 2;
+    column-gap: 12px;
+    align-items: baseline;
+    color: black;
+  }
+
+  .class_header.class_header
+    > td[data-label]:not([data-label="#"]):nth-of-type(n + 3):nth-of-type(
+      -n + 8
+    )::before {
+    content: attr(data-label) ": ";
+    grid-column: 1;
+    font-weight: 600;
+    color: #6b7280;
+    font-size: 13px;
+  }
+
+  .class_header.class_header td:first-child {
+    grid-column: span 2;
+  }
+
+  .class_header.class_header td[data-label="#"],
+  .class_header.class_header td[data-type="enrolled_capacity"] {
+    grid-column: var(--col);
+    grid-row: 1;
+  }
+
+  .class_header.class_header td[data-type="enrolled_capacity"] {
+    --col: 3;
+  }
+
+  .class_header.class_header td[data-label="#"] {
+    --col: 4;
+    text-align: right;
+  }
+
+  .class_header.class_header td[data-type="lang"],
+  .class_header.class_header td[data-type="lecture-capacity"] {
+    grid-column: span 2;
+    grid-row: 2;
+  }
+
+  /* class_body  */
+  .class_body.class_body {
+    display: block;
+    grid-template-columns: unset;
+  }
+
+  .class_body.class_body > td {
+    padding-inline: 8px;
+    padding-bottom: 8px;
+  }
+
+  /* schedule_table */
+  .schedule_table.schedule_table tbody > tr {
+    display: block;
+    grid-template-columns: unset;
+  }
+
+  .schedule_table.schedule_table[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 600;
+    color: #6b7280;
+    padding-inline: 4px;
+  }
+
+  .schedule_table.schedule_table tbody > tr > td,
+  .schedule_table.schedule_table tbody > tr > td:first-child {
+    padding-block: 4px;
+  }
+
+  .schedule_table.schedule_table
+    > tbody
+    > tr
+    > td:not(:last-child):not(:empty):has(
+      + td:not(:empty):not(:last-child)
+    )::after {
+    content: " ·";
+    margin-left: 2px;
+    font-weight: 800;
+  }
+
+  .schedule_table.schedule_table tr > td {
+    color: black;
+  }
+
+  .schedule_table.schedule_table tr > td[data-type="day"] {
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+
+  .schedule_table.schedule_table tr > td[data-type="weeks"] {
+    display: block;
+  }
+
+  .schedule_table.schedule_table tr > td[data-type="weeks"]::before {
+    padding-top: 0px;
+    content: attr(data-label) ": ";
+    /* font-weight: 600; */
+    color: #6b7280;
+  }
+
+  .schedule_table.schedule_table tbody > tr > td:not(:last-child) {
+    padding-bottom: 2px;
+    line-height: 1.5;
+  }
+
+  .schedule_table.schedule_table tbody > tr > td:last-child {
+    padding-top: 0px;
+    margin-left: 26px;
+  }
+}
+
+@media only screen and (max-width: 560px) {
+  .class_header.class_header
+    > td[data-label]:not([data-label="#"]):nth-of-type(n + 4):nth-of-type(
+      -n + 8
+    ):not(:nth-last-child(2)) {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: span 4;
+    column-gap: 12px;
+    align-items: baseline;
+    color: black;
+  }
+
+  .class_header.class_header
+    > td[data-label]:not([data-label="#"]):nth-of-type(n + 4):nth-of-type(
+      -n + 8
+    )::before {
+    content: attr(data-label) ": ";
+    grid-column: span 2;
+    font-weight: 600;
+    color: #6b7280;
+    font-size: 13px;
+  }
+
+  .class_header.class_header
+    > td[data-label]:nth-of-type(n + 4):nth-of-type(-n + 7)
+    * {
+    grid-column: 3 / -1;
+    display: unset;
+  }
+
+  .class_header.class_header.class_header > td[data-label]:nth-child(3),
+  .class_header.class_header.class_header > td[data-label]:nth-child(8) {
+    display: flex;
+    grid-template-columns: unset;
+  }
+
+  .class_header.class_header > td[data-label]:nth-child(3)::before,
+  .class_header.class_header.class_header
+    > td[data-label]:nth-last-child(2)::before {
+    padding-right: 0.5em;
+  }
+
+  .class_header.class_header td:nth-last-child(2) {
+    padding-inline: 0;
+  }
+}

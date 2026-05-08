@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>SSE Test with Login</title>
+  </head>
+  <body>
+    <h1>Testing SSE with Login</h1>
+
+    <label for="email">Email:</label>
+    <input type="email" id="email" value="admin.nguyen@example.com" /><br />
+
+    <label for="password">Password:</label>
+    <input type="password" id="password" value="123456789" /><br />
+
+    <button onclick="handleLoginAndStart()">Login & Start</button>
+
+    <pre id="out"></pre>
+
+    <script>
+      let es;
+
+      function extractJobIdFromUrl() {
+        // Extract jobID from URL like /registration/register/3
+        const segments = window.location.pathname.split("/");
+        return segments[segments.length - 1];
+      }
+
+      async function login(email, password) {
+        const res = await fetch("http://localhost:9091/v1/api/auth/login", {
+          method: "POST",
+          credentials: "include", // Send cookies
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email, password }),
+        });
+
+        return res.ok;
+      }
+
+      function startSSE(jobID) {
+        const out = document.getElementById("out");
+        es = new EventSource(
+          `http://localhost:9092/v1/api/registration/events`,
+          { withCredentials: true } // allow cookie to be sent
+        );
+
+        es.addEventListener("registration", (e) => {
+          out.textContent += e.data + "\n";
+          const { status } = JSON.parse(e.data);
+          if (status === "done" || status === "failed") {
+            es.close();
+          }
+        });
+
+        es.onerror = (err) => {
+          out.textContent += "SSE Error.\n";
+          es.close();
+        };
+      }
+
+      async function handleLoginAndStart() {
+        const out = document.getElementById("out");
+        out.textContent = "";
+
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+
+        if (!email || !password) {
+          out.textContent = "Please enter email and password.\n";
+          return;
+        }
+
+        const success = await login(email, password);
+
+        if (!success) {
+          out.textContent += "Login failed.\n";
+          return;
+        }
+
+        out.textContent += "Login successful. Starting SSE...\n";
+
+        const jobID = extractJobIdFromUrl();
+        startSSE(jobID);
+      }
+    </script>
+  </body>
+</html>

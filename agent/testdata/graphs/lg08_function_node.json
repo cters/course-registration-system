@@ -1,0 +1,29 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 100, "y": 200},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "fn-1",
+      "name": "DiscountCalc",
+      "type": "functionNode",
+      "position": {"x": 450, "y": 200},
+      "content": "const handler = (input, { moment, env }) => {\n  const gpa = input.gpa || 0;\n  const credits = input.completedCredits || 0;\n  const semester = input.semester || 1;\n  const major = input.major || 'GENERAL';\n  const scholarship = input.scholarship || 'none';\n\n  // Base discount calculation\n  let baseDiscount = 0;\n  if (gpa >= 3.9) {\n    baseDiscount = 40;\n  } else if (gpa >= 3.7) {\n    baseDiscount = 30;\n  } else if (gpa >= 3.5) {\n    baseDiscount = 20;\n  } else if (gpa >= 3.0) {\n    baseDiscount = 10;\n  } else {\n    baseDiscount = 0;\n  }\n\n  // Credits bonus\n  let creditsBonus = 0;\n  if (credits >= 100) {\n    creditsBonus = 10;\n  } else if (credits >= 60) {\n    creditsBonus = 5;\n  }\n\n  // Semester loyalty bonus\n  let semesterBonus = 0;\n  if (semester >= 6) {\n    semesterBonus = 8;\n  } else if (semester >= 4) {\n    semesterBonus = 4;\n  }\n\n  // Major-specific multiplier\n  let majorMultiplier = 1.0;\n  if (major === 'CS' || major === 'EE') {\n    majorMultiplier = 1.1;\n  } else if (major === 'BIO' || major === 'CHEM') {\n    majorMultiplier = 1.05;\n  }\n\n  // Scholarship bonus\n  let scholarshipBonus = 0;\n  if (scholarship === 'gold') {\n    scholarshipBonus = 15;\n  } else if (scholarship === 'silver') {\n    scholarshipBonus = 10;\n  } else if (scholarship === 'bronze') {\n    scholarshipBonus = 5;\n  }\n\n  // Total discount (uncapped)\n  const totalDiscount = (baseDiscount + creditsBonus + semesterBonus + scholarshipBonus) * majorMultiplier;\n\n  // NOTE: discount is currently uncapped — see TODO below\n  // TODO: cap discount at a maximum value\n  const finalDiscount = totalDiscount;\n\n  const discountedAmount = input.baseFee * (1 - finalDiscount / 100);\n  const savingsAmount = input.baseFee - discountedAmount;\n\n  return {\n    discount: finalDiscount,\n    discountedFee: discountedAmount,\n    savings: savingsAmount,\n    breakdown: {\n      base: baseDiscount,\n      credits: creditsBonus,\n      semester: semesterBonus,\n      major: majorMultiplier,\n      scholarship: scholarshipBonus\n    }\n  };\n};"
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 800, "y": 200},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "fn-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "fn-1", "targetId": "output-1"}
+  ]
+}

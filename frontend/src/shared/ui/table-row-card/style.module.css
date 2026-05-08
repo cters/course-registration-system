@@ -1,0 +1,120 @@
+.card_header {
+  background-color: white;
+}
+.card_header > td {
+  /* border-top: 1px solid #e5e9f0; */
+  padding-top: calc(var(--spacing) * 2.5);
+}
+
+.card_header > td:first-child {
+  padding: calc(var(--spacing) * 2.5);
+  padding-bottom: 0;
+
+  /* border-left: 1px solid #e5e9f0; */
+
+  border-top-left-radius: 0.5rem;
+}
+
+.card_header > td:first-child div {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.card_header > td:last-child {
+  padding: calc(var(--spacing) * 2.5);
+  padding-bottom: 0;
+
+  /* border-right: 1px solid #e5e9f0; */
+  border-top-right-radius: 0.5rem;
+}
+
+.card_body > td {
+  padding: calc(var(--spacing) * 2.5);
+
+  /* border: 1px solid #e5e9f0;
+  border-top: none; */
+  border-bottom-left-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+
+  /* background-color: white; */
+}
+
+.card_header.outer_stroke > td {
+  border-top: 1px solid #e5e9f0;
+}
+
+.card_header.outer_stroke > td:first-child {
+  border-left: 1px solid #e5e9f0;
+}
+
+.card_header.outer_stroke > td:last-child {
+  border-right: 1px solid #e5e9f0;
+}
+
+.card_body.outer_stroke > td {
+  border: 1px solid #e5e9f0;
+  border-top: none;
+  background-color: white;
+}
+
+.card_body.inner_stroke {
+  --w: 1px;
+  --c: #e5e9f0;
+  border-bottom-left-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+  box-shadow: inset 1px 0 0 0 var(--c), /* left */ inset -1px 0 0 0 var(--c),
+    /* right */ inset 0 -1px 0 0 var(--c); /* bottom */
+}
+
+.card_header.inner_stroke {
+  --w: 1px;
+  --c: #e5e9f0;
+  border-top-left-radius: 0.5rem;
+  border-top-right-radius: 0.5rem;
+  box-shadow: inset 0 1px 0 0 var(--c), /* top */ inset 1px 0 0 0 var(--c),
+    /* left */ inset -1px 0 0 0 var(--c); /* right */
+}
+
+.card_header.divider td {
+  padding-block: 10px;
+  padding-inline: clamp(0.1rem, 1vw, 0.5rem);
+  border-bottom: 1px solid #e5e9f0;
+}
+
+.card_header.divider td:has(button) {
+  padding-block: 4px;
+}
+
+.card_body.divider td:first-child {
+  padding-top: 10px;
+}
+
+@media (max-width: 768px) {
+  .card_header {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 0.4fr max-content;
+  }
+
+  .card_header td:nth-child(2) {
+    grid-column: 1 / -1;
+    order: 4;
+    border-top: none;
+    border-inline: 1px solid #e5e9f0;
+    padding: 0 calc(var(--spacing) * 2.5);
+  }
+
+  .card_body,
+  .card_body > td,
+  .card_body table,
+  .card_body tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .card_body > td {
+    padding-top: 4px;
+  }
+}

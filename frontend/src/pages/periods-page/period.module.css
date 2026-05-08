@@ -1,0 +1,42 @@
+.period {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.period table tbody tr {
+  display: none;
+}
+
+/* ALL */
+.period:global(:has(#all:checked)) table tbody tr {
+  display: table-row;
+}
+
+/* Open */
+.period:global(:has(#open:checked)) table tbody tr[data-status="open"] {
+  display: table-row;
+}
+
+/* Pending */
+.period:global(:has(#pending:checked)) table tbody tr[data-status="pending"] {
+  display: table-row;
+}
+
+@media (max-width: 768px) {
+  .period table tbody tr {
+    display: none !important;
+  }
+
+  .period:global(:has(#all:checked)) table tbody tr {
+    display: grid !important;
+  }
+
+  .period:global(:has(#open:checked)) table tbody tr[data-status="open"] {
+    display: grid !important;
+  }
+
+  .period:global(:has(#pending:checked)) table tbody tr[data-status="pending"] {
+    display: grid !important;
+  }
+}

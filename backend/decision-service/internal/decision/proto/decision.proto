@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package decision;
+
+option go_package = "gen/decision";
+
+import "google/protobuf/struct.proto";
+
+service DecisionService {
+  // ExecuteDecision executes a decision by ID with provided input data
+  rpc ExecuteDecision(ExecuteDecisionRequest) returns (ExecuteDecisionResponse);
+  
+  // ExecuteActiveDecisions executes all active decisions with provided input data
+  // Decision Service determines which decisions to execute based on status
+  rpc ExecuteActiveDecisions(ExecuteActiveDecisionsRequest) returns (ExecuteActiveDecisionsResponse);
+  
+  // ValidateDecision validates a decision payload without executing it
+  rpc ValidateDecision(ValidateDecisionRequest) returns (ValidateDecisionResponse);
+  
+  // GetDecision retrieves a decision by ID
+  rpc GetDecision(GetDecisionRequest) returns (GetDecisionResponse);
+
+  // GetRuleSnapshot retrieves the compiled rule snapshot for enrollment validation
+  // Used by Registration Service to get pre-compiled rules for fast evaluation
+  rpc GetRuleSnapshot(GetRuleSnapshotRequest) returns (GetRuleSnapshotResponse);
+
+  // StreamRuleUpdates streams rule updates to subscribers (for real-time sync)
+  rpc StreamRuleUpdates(StreamRuleUpdatesRequest) returns (stream RuleUpdateEvent);
+}
+
+// ExecuteDecisionRequest contains the decision ID and input data for execution
+message ExecuteDecisionRequest {
+  int32 decision_id = 1;
+  google.protobuf.Struct input = 2;
+  map<string, string> metadata = 3; // Optional metadata for tracing, audit, etc.
+}
+
+// ExecuteDecisionResponse contains the execution result
+message ExecuteDecisionResponse {
+  bool success = 1;
+  google.protobuf.Struct result = 2;
+  repeated ErrorDetail errors = 3;
+  int64 executed_at = 4;
+}
+
+// ExecuteActiveDecisionsRequest executes all active decisions
+message ExecuteActiveDecisionsRequest {
+  google.protobuf.Struct input = 1;
+  map<string, string> metadata = 2; // Optional metadata for tracing, audit, etc.
+  string key = 3; // Optional: filter by decision key (e.g., "enroll", "withdraw")
+}
+
+// ExecuteActiveDecisionsResponse contains results from all executed decisions
+message ExecuteActiveDecisionsResponse {
+  bool success = 1;
+  google.protobuf.Struct result = 2;
+  repeated DecisionExecutionResult decisions = 3; // Results from each decision executed
+  repeated ErrorDetail errors = 4;
+  int64 executed_at = 5;
+}
+
+// DecisionExecutionResult contains the result of a single decision execution
+message DecisionExecutionResult {
+  int32 decision_id = 1;
+  string decision_name = 2;
+  bool success = 3;
+  google.protobuf.Struct result = 4;
+  repeated ErrorDetail errors = 5;
+}
+
+// ValidateDecisionRequest contains the decision payload to validate
+message ValidateDecisionRequest {
+  bytes payload = 1;
+}
+
+// ValidateDecisionResponse contains validation results
+message ValidateDecisionResponse {
+  bool is_valid = 1;
+  repeated ValidationError errors = 2;
+  string hash = 3;
+  int32 size = 4;
+}
+
+// GetDecisionRequest contains the decision ID
+message GetDecisionRequest {
+  int32 id = 1;
+}
+
+// GetDecisionResponse contains the decision details
+message GetDecisionResponse {
+  int32 id = 1;
+  string name = 2;
+  string description = 3;
+  bytes payload = 4;
+  string payload_hash = 5;
+  string status = 6;
+  string created_by = 7;
+  int64 created_at = 8;
+  string last_updated_by = 9;
+  int64 last_updated_at = 10;
+}
+
+// ErrorDetail represents an error that occurred during execution
+message ErrorDetail {
+  string code = 1;
+  string message = 2;
+  string field = 3;
+}
+
+// ValidationError represents a validation error
+message ValidationError {
+  string field = 1;
+  string message = 2;
+}
+
+// ============================================================================
+// Rule Snapshot Messages (for Registration Service)
+// ============================================================================
+
+// GetRuleSnapshotRequest requests the current rule snapshot
+message GetRuleSnapshotRequest {
+  string current_version = 1; // Client's current version (for conditional fetch)
+  bool include_payloads = 2;  // Whether to include compiled decision payloads
+}
+
+// GetRuleSnapshotResponse contains the compiled rule snapshot
+message GetRuleSnapshotResponse {
+  string version = 1;
+  string checksum = 2;
+  int64 compiled_at = 3;
+  bool is_modified = 4; // True if version differs from client's current_version
+  
+  // Pre-compiled lookup tables
+  map<uint64, bool> prerequisite_lookup = 5;
+  map<string, int32> credit_limit_by_program = 6;
+  
+  // Level restrictions: key = "year_level" (e.g., "1_3" = year 1, level 3)
+  map<string, bool> level_restrictions = 7;
+  
+  // Compiled decision payloads (only if include_payloads=true)
+  map<string, bytes> compiled_decisions = 8;
+  
+  // Rule definitions
+  repeated RuleDefinition rules = 9;
+  
+  // Global configuration
+  GlobalRuleConfig global_config = 10;
+}
+
+// RuleDefinition describes a rule
+message RuleDefinition {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string category = 4;  // CONFIG_GATE, HARD_CHECK, ALGORITHMIC, SOFT_CHECK
+  string type = 5;      // BITMASK, LOOKUP, COMPARISON, DMN, ZEN
+  int32 priority = 6;
+  bool is_enabled = 7;
+  bool is_critical = 8;
+}
+
+// GlobalRuleConfig contains global rule configuration
+message GlobalRuleConfig {
+  int32 default_max_credits = 1;
+  int32 default_min_credits = 2;
+  bool enable_soft_rules = 3;
+  bool peak_hour_skip_soft_rules = 4;
+}
+
+// StreamRuleUpdatesRequest subscribes to rule updates
+message StreamRuleUpdatesRequest {
+  string service_id = 1;      // ID of the subscribing service
+  string current_version = 2; // Client's current rule version
+}
+
+// RuleUpdateEvent is sent when rules are updated
+message RuleUpdateEvent {
+  string event_type = 1;     // RULE_UPDATED, RULE_CREATED, RULE_DELETED
+  string new_version = 2;    // New rule version after update
+  string checksum = 3;       // New checksum
+  int64 updated_at = 4;      // Timestamp of update
+  string updated_by = 5;     // Who made the update
+  repeated string affected_rules = 6; // IDs of affected rules
+}

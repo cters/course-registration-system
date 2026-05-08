@@ -1,0 +1,9 @@
+services:
+  web:
+    build:
+      # context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8081

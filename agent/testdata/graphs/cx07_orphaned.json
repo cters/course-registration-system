@@ -1,0 +1,92 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 100, "y": 300},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "table-1",
+      "name": "EligCheck",
+      "type": "decisionTableNode",
+      "position": {"x": 400, "y": 300},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "GPA", "field": "gpa"}],
+        "outputs": [{"id": "out-1", "name": "Eligible", "field": "eligible"}],
+        "rules": [
+          {"in-1": ">= 3.0", "out-1": "true"},
+          {"in-1": "< 3.0", "out-1": "false"}
+        ]
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 700, "y": 300},
+      "content": {}
+    },
+    {
+      "id": "orphan-1",
+      "name": "Orphan1",
+      "type": "expressionNode",
+      "position": {"x": 250, "y": 100},
+      "content": {
+        "expressions": [{"id": "ox-1", "key": "x1", "value": "gpa * 2"}],
+        "passThrough": false,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "orphan-2",
+      "name": "Orphan2",
+      "type": "expressionNode",
+      "position": {"x": 450, "y": 100},
+      "content": {
+        "expressions": [{"id": "ox-2", "key": "x2", "value": "credits + 10"}],
+        "passThrough": false,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "orphan-3",
+      "name": "Orphan3",
+      "type": "expressionNode",
+      "position": {"x": 650, "y": 100},
+      "content": {
+        "expressions": [{"id": "ox-3", "key": "x3", "value": "semester * 3"}],
+        "passThrough": false,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "orphan-4",
+      "name": "Orphan4",
+      "type": "expressionNode",
+      "position": {"x": 250, "y": 500},
+      "content": {
+        "expressions": [{"id": "ox-4", "key": "x4", "value": "gpa + credits"}],
+        "passThrough": false,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "orphan-5",
+      "name": "Orphan5",
+      "type": "expressionNode",
+      "position": {"x": 450, "y": 500},
+      "content": {
+        "expressions": [{"id": "ox-5", "key": "x5", "value": "year * 1.5"}],
+        "passThrough": false,
+        "executionMode": "single"
+      }
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "table-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "table-1", "targetId": "output-1"}
+  ]
+}

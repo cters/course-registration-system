@@ -1,0 +1,173 @@
+.chip {
+  display: inline-block;
+  width: fit-content;
+  color: inherit;
+  font-family: inherit;
+
+  padding: var(--chip-pt, 0.25rem) var(--chip-pl, 0.5rem);
+  font-size: var(--chip-fs, 0.875rem);
+  border-radius: var(--chip-radius, 0);
+  min-height: var(--chip-min-h, unset);
+}
+
+/* .chip.id,
+.chip.time {
+  border: 1px solid #8db5ef;
+  background-color: #e7f0fb;
+  height: fit-content;
+} */
+
+/* .chip.id {
+  padding: 0.125rem 0.38rem;
+  border-radius: 6px;
+}
+
+.chip.id p {
+  color: var(--color-main);
+  font-size: 14px;
+  font-weight: bold;
+} */
+
+/* .id {
+  padding: 0.125rem 0.38rem;
+  border-radius: 6px;
+  color: var(--color-main);
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.credit {
+  background-color: var(--color-main);
+  padding: 4px 16px;
+  border-radius: 100px;
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+} */
+
+/* chip.module.css */
+/* .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  user-select: none;
+  color: inherit;
+  font-family: inherit;
+  line-height: 1;
+} */
+
+/* nội dung text (sử dụng cho mọi variant) */
+.chip_text {
+  display: inline-block;
+  font-weight: 700;
+  color: inherit; /* kế thừa color từ parent */
+  line-height: normal;
+}
+
+/* ---------- kinds (variant) ---------- */
+/* credit: lớn, nền màu chính, chữ trắng */
+/* .credit {
+  background-color: var(--color-main, #2563eb);
+  color: white;
+  padding: 4px 16px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+} */
+
+/* id: border + bg nhạt, chữ đậm */
+/* .id {
+  background-color: #e7f0fb;
+  border: 1px solid #8db5ef;
+  color: var(--color-main, #2563eb);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+} */
+
+/* base for status kind (container), status color comes from compound classes */
+.credit {
+  background-color: var(--color-main, #2563eb);
+  color: white;
+  --chip-radius: 999px;
+}
+.id {
+  background-color: #e7f0fb;
+  border: 1px solid #8db5ef;
+  color: var(--color-main, #2563eb);
+  --chip-radius: 6px;
+}
+/* .id .chip_text {
+  font-weight: 700;
+} */
+
+.enrolled {
+  background-color: #f1f5f9;
+  border: 1px solid #e5e9f0;
+  --chip-radius: 999px;
+}
+
+.enrolled.full {
+  color: #d90000;
+}
+
+.enrolled.available {
+  color: #16a34a;
+}
+
+.statusBase {
+  --chip-radius: 999px;
+}
+
+.statusBase > .chip_text {
+  font-weight: 600;
+}
+
+.statusBase.open {
+  background-color: #e0ffe1;
+  color: #16a34a;
+}
+
+.statusBase.closed {
+  background-color: #ffe0e0;
+  color: #d90000;
+}
+
+.statusBase.pending {
+  background-color: #fff4e5;
+  color: #f97316;
+}
+
+/* --- size tokens: set variables for each size --- */
+.size-xl {
+  /* maps to xl row */
+  --chip-pl: 1rem; /* horizontal padding 16px */
+  --chip-pt: 0.25rem; /* vertical padding 4px */
+  --chip-fs: 1rem; /* 16px */
+}
+
+.size-lg {
+  --chip-pl: 0.4375rem; /* 7px */
+  --chip-pt: 0.1875rem; /* 3px */
+  --chip-fs: 0.875rem; /* 14px */
+}
+
+.size-md {
+  --chip-pl: 0.5rem; /* 8px */
+  --chip-pt: 0.25rem; /* 4px */
+  --chip-fs: 0.875rem; /* 14px */
+}
+
+.size-sm {
+  --chip-pl: 0.5rem; /* 8px */
+  --chip-pt: 0.125rem; /* 2px */
+  --chip-fs: 0.8125rem; /* 13px */
+}
+
+.size-xs {
+  --chip-pl: 0.46875rem; /* 7.5px */
+  --chip-pt: 0.125rem; /* 2px */
+  --chip-fs: 0.75rem; /* 12px */
+}

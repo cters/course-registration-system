@@ -1,0 +1,107 @@
+.noPadding {
+  padding: 0 !important;
+}
+.bottom_border td {
+  border-bottom: 1px solid #e5e9f0 !important;
+}
+
+.class_table > tbody > tr:nth-child(even) > td:first-child {
+  visibility: hidden;
+}
+
+@media (max-width: 768px) {
+  .class_table {
+    border: none !important;
+    padding: 0 !important;
+  }
+  .class_table td {
+    border: none !important;
+  }
+  .class_table {
+    padding: 8px;
+  }
+
+  .class_table > tbody > tr:nth-child(odd) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 6px;
+  }
+
+  .class_table > tbody > tr > td {
+    width: auto;
+    padding: 0;
+    text-align: left;
+  }
+
+  .class_table > tbody > tr > td:last-child,
+  .class_table > tbody > tr > td:nth-child(-n + 3) {
+    order: -1;
+  }
+
+  .class_table > tbody > tr > td[data-label]::before {
+    content: attr(data-label) ":";
+    font-weight: 600;
+    color: #6b7280;
+    font-size: 13px;
+    padding-right: 0.5em;
+  }
+
+  .class_table > tbody > tr > td:nth-child(n + 4):not(:last-child)[data-label] {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    column-gap: 0px;
+    align-items: baseline;
+  }
+  .class_table
+    > tbody
+    > tr
+    > td:nth-child(n + 4):not(:last-child)[data-label]::before {
+    grid-column: 1;
+    padding-right: 0;
+  }
+
+  .class_table > tbody > tr > td[data-label] {
+    color: black;
+  }
+
+  /* Even row for schedule table */
+  .class_table > tbody > tr:nth-child(even) {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+  }
+  .class_table > tbody > tr:nth-child(even) > td:first-child {
+    visibility: visible !important;
+  }
+
+  .schedule_table > tbody td {
+    padding: 0 !important;
+  }
+
+  .schedule_table > tbody > tr {
+    grid-template-columns: max-content 1fr max-content 1fr;
+    row-gap: 4px;
+  }
+  .schedule_table > tbody > tr > td[data-label] {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: span 2;
+    column-gap: 12px;
+    align-items: baseline;
+    color: black;
+  }
+
+  .schedule_table > tbody > tr > td[data-label]::before {
+    content: attr(data-label) ":";
+    grid-column: 1;
+    font-weight: 600;
+    color: #6b7280;
+    font-size: 13px;
+  }
+
+  .schedule_table > tbody > tr > td:nth-child(n + 5) {
+    display: grid;
+    grid-column: 1/-1;
+  }
+}

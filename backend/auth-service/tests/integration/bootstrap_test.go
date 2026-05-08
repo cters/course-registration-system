@@ -1,0 +1,104 @@
+package integration
+
+import (
+	"database/sql"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	_ "github.com/lib/pq"
+	"github.com/stretchr/testify/require"
+)
+
+var (
+	dsn string
+	db  *sql.DB
+)
+
+func findModuleRoot() (string, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", fmt.Errorf("go.mod not found from %s upwards", dir)
+		}
+		dir = parent
+	}
+}
+
+func RunGooseCmd(cmd string) error {
+	moduleRoot, err := findModuleRoot()
+	if err != nil {
+		return err
+	}
+
+	migrationsDir := filepath.Join(
+		moduleRoot,
+		"internal",
+		"auth",
+		"infrastructure",
+		"persistence",
+		"schema",
+	)
+	// Use DownTo 0 then Up for a full clean state
+	if cmd == "reset" {
+		// down to 0
+		c1 := exec.Command("goose", "-dir", migrationsDir, "postgres", dsn, "down-to", "0")
+		c1.Dir = moduleRoot
+		c1.Stdout = os.Stdout
+		c1.Stderr = os.Stderr
+		if err := c1.Run(); err != nil {
+			return err
+		}
+		// up
+		c2 := exec.Command("goose", "-dir", migrationsDir, "postgres", dsn, "up")
+		c2.Dir = moduleRoot
+		c2.Stdout = os.Stdout
+		c2.Stderr = os.Stderr
+		return c2.Run()
+	}
+
+	c := exec.Command("goose", "-dir", migrationsDir, "postgres", dsn, cmd)
+	c.Dir = moduleRoot
+	c.Stdout = os.Stdout
+	c.Stderr = os.Stderr
+	return c.Run()
+}
+
+// TestMain prepares the DB once for the integration test run. Individual tests
+// will reset DB to a clean seeded state as needed to preserve isolation.
+func TestMain(m *testing.M) {
+	// read DSN from env (set in CI/docker-compose.test.yml). Provide defaults for local dev.
+	dsn = "postgres://auth_user:auth_pass@127.0.0.1:5432/auth_db?sslmode=disable"
+
+	// ensure migrations can run; run a reset to create the schema + seed once
+	if err := RunGooseCmd("reset"); err != nil {
+        panic(err)
+    }
+
+	// open DB connection used by tests
+	var err error
+	db, err = sql.Open("postgres", dsn)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to open test database: %v\n", err)
+		os.Exit(2)
+	}
+	require.NoError(nil, db.Ping())
+
+	// wait a short moment so external services (if any) are ready
+	time.Sleep(150 * time.Millisecond)
+
+	code := m.Run()
+
+	_ = db.Close()
+	os.Exit(code)
+}

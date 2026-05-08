@@ -1,0 +1,142 @@
+@media (min-width: 769px) {
+  .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--color-sky-100);
+  }
+  .table tbody:nth-child(even) {
+    background-color: var(--color-slate-50);
+  }
+  .table tbody:not(:first-child) {
+    border-top: 1px solid var(--color-gray-200);
+  }
+}
+
+@media (max-width: 768px) {
+  .table {
+    display: flex;
+    flex-direction: column;
+
+    padding: 8px;
+  }
+  .table thead {
+    display: none;
+  }
+
+  .table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    margin-bottom: 16px;
+  }
+
+  .class {
+    border: 1px solid var(--color-gray-200);
+    border-radius: 8px;
+
+    padding: 8px;
+
+    box-shadow:
+      0 1px 2px rgba(16, 24, 40, 0.06),
+      0 4px 12px rgba(16, 24, 40, 0.08);
+  }
+
+  .class td {
+    padding: 0 !important;
+  }
+
+  .class tr td {
+    padding: 0;
+  }
+
+  .class tr {
+    display: grid;
+    grid-template-columns: auto auto auto 1fr auto;
+    row-gap: 4px;
+    column-gap: 12px;
+    /* flex-direction: column; */
+    font-size: 13px !important;
+  }
+  .class
+    tr:first-child
+    td:not(:last-child):not(:first-child):not(:nth-child(2)) {
+    order: -1;
+  }
+
+  .class tr:first-child td:last-child {
+    order: -2;
+    display: flex;
+    justify-content: flex-end;
+    grid-column: 5;
+  }
+  .class tr:first-child td:first-child,
+  .class tr:first-child td:nth-child(2) {
+    order: -3;
+  }
+
+  .class tr:first-child td:nth-child(2) {
+    grid-column: span 3;
+    margin-left: 8px;
+  }
+
+  .class tr:first-child td:not(td[data-type="Tuần"]) {
+    margin-top: 10px;
+  }
+
+  .class tr {
+    border-top: 0;
+  }
+  .class > tr > td:last-child {
+    display: block;
+  }
+
+  .class tr td[data-type="Tuần"] {
+    grid-column: 1 / -1;
+  }
+
+  .class tr td[data-type="Tuần"]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--color-slate-600);
+    white-space: nowrap;
+    grid-column: 1;
+    display: block;
+  }
+
+  .class tr td[data-type="Thứ"] {
+    color: var(--color-main);
+    font-weight: 600;
+  }
+
+  .class tr td[data-type="CS"] {
+    grid-column: span 2;
+  }
+
+  .class tr td[data-type="Tiết"]::before,
+  .class tr td[data-type="CS"]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--color-slate-600);
+    white-space: nowrap;
+  }
+
+  .class tr td[data-label] {
+    position: relative !important;
+  }
+
+  .class
+    tr
+    td[data-label]:not([data-type="Tuần"]):not([data-type="CS"])::after {
+    content: "•";
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-slate-600);
+    white-space: nowrap;
+    position: absolute;
+    right: -8px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}

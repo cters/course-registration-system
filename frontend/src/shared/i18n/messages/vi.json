@@ -1,0 +1,95 @@
+{
+  "title": "Đăng ký môn học",
+  "university": "Đại học Bách Khoa TP.HCM",
+  "description": "Hệ thống đăng ký môn học trực tuyến của Đại học Bách Khoa TP.HCM",
+  "schedule": {
+    "day": "Thứ",
+    "days": {
+      "mon": "Thứ 2",
+      "mon_short": "T2",
+      "tue": "Thứ 3",
+      "tue_short": "T3",
+      "wed": "Thứ 4",
+      "wed_short": "T4",
+      "thu": "Thứ 5",
+      "thu_short": "T5",
+      "fri": "Thứ 6",
+      "fri_short": "T6",
+      "sat": "Thứ 7",
+      "sat_short": "T7",
+      "sun": "Chủ nhật",
+      "sun_short": "CN"
+    },
+    "period": "Tiết",
+    "period_short": "T",
+    "room": "Phòng",
+    "campus": "CS",
+    "exercise-lab": "BT/TN",
+    "weeks": "Tuần"
+  },
+  "classInfo": {
+    "group-class": "Nhóm lớp",
+    "enrolled_capacity": "Dk/ Sĩ số",
+    "lang": "Ngôn ngữ",
+    "lecture-class": "Lớp LT",
+    "lecturer": "Giảng viên",
+    "lecture-capacity": "Sĩ số LT",
+    "exercise-class": "Lớp BT/TN",
+    "exercise-lecturer": "Giảng viên BT/TN"
+  },
+  "studentInfo": {
+    "student-id": "MSSV",
+    "name": "Họ tên",
+    "faculty": "Khoa",
+    "program": "Chương trình",
+    "course-year": "Khoá",
+    "academic-year": "Năm học",
+    "semester": "Học kỳ"
+  },
+  "auth": {
+    "login": "Đăng nhập",
+    "logout": "Đăng xuất",
+    "username": "Tên đăng nhập",
+    "password": "Mật khẩu"
+  },
+  "LoginPage": {},
+  "RegistrationPage": {
+    "title": "Đăng ký / Hiệu chỉnh",
+    "overview": {
+      "total-credit": "Tổng số tín chỉ đăng ký",
+      "total-courses": "Tổng số môn"
+    },
+    "list": "Danh sách",
+    "timetable": "Bảng",
+    "search-section": {
+      "title": "Chọn môn học",
+
+      "search": "Tìm",
+      "search-placeholder": "Tìm kiếm mã môn, tên môn...",
+
+      "choose": "Chọn"
+    },
+    "schedule-section-title": "Lịch đăng ký",
+    "form-title": "Phiếu đăng ký"
+  },
+  "DotPage": {
+    "history": "Lịch sử đăng ký",
+    "history-hint": "Xem lại các thao tác đăng ký, hủy hoặc thay đổi môn học của bạn",
+    "registration-status": "Trạng thái đăng ký",
+    "registration-period": "Đợt Đăng ký",
+    "registration-time": "Thời gian đăng ký",
+    "registration-from": "Mở",
+    "registration-to": "Đóng",
+    "not-available": "Chưa mở",
+    "open": "Đang mở",
+    "closed": "Đã đóng"
+  },
+  "common": {
+    "date": {
+      "from": "Từ ngày",
+      "to": "Đến ngày"
+    },
+    "logout": "Đăng xuất",
+    "userName": "Tên người dùng"
+  }
+}

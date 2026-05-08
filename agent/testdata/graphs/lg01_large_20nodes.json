@@ -1,0 +1,300 @@
+{
+  "nodes": [
+    {
+      "id": "input-1",
+      "name": "Request",
+      "type": "inputNode",
+      "position": {"x": 50, "y": 400},
+      "content": {"schema": ""}
+    },
+    {
+      "id": "expr-1",
+      "name": "Normalize",
+      "type": "expressionNode",
+      "position": {"x": 250, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-1", "key": "normalizedGpa", "value": "gpa / 4.0"},
+          {"id": "ex-2", "key": "semesterNum", "value": "semester * 1"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-2",
+      "name": "StandingCheck",
+      "type": "expressionNode",
+      "position": {"x": 450, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-3", "key": "isSenior", "value": "semesterNum >= 6"},
+          {"id": "ex-4", "key": "isJunior", "value": "semesterNum >= 4"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-3",
+      "name": "CreditsCheck",
+      "type": "expressionNode",
+      "position": {"x": 650, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-5", "key": "creditsOk", "value": "completedCredits >= 60"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-4",
+      "name": "GPACheck",
+      "type": "expressionNode",
+      "position": {"x": 850, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-6", "key": "gpaOk", "value": "normalizedGpa >= 0.6"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-1",
+      "name": "EligibilityTable",
+      "type": "decisionTableNode",
+      "position": {"x": 1050, "y": 400},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {"id": "in-1", "name": "GPA OK", "field": "gpaOk"},
+          {"id": "in-2", "name": "Credits OK", "field": "creditsOk"}
+        ],
+        "outputs": [
+          {"id": "out-1", "name": "Eligible", "field": "eligible"}
+        ],
+        "rules": [
+          {"in-1": "true", "in-2": "true", "out-1": "true"},
+          {"in-1": "false", "out-1": "false"},
+          {"in-2": "false", "out-1": "false"}
+        ]
+      }
+    },
+    {
+      "id": "switch-1",
+      "name": "MajorRouter",
+      "type": "switchNode",
+      "position": {"x": 1250, "y": 400},
+      "content": {
+        "hitPolicy": "first",
+        "statements": [
+          {"id": "s-1", "condition": "major == 'CS'", "isDefault": false},
+          {"id": "s-2", "condition": "major == 'EE'", "isDefault": false},
+          {"id": "s-3", "condition": "major == 'BIO'", "isDefault": false},
+          {"id": "s-default", "condition": "", "isDefault": true}
+        ]
+      }
+    },
+    {
+      "id": "table-2",
+      "name": "CSPrereqCheck",
+      "type": "decisionTableNode",
+      "position": {"x": 1500, "y": 100},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "Course", "field": "courseCode"}],
+        "outputs": [{"id": "out-1", "name": "HasPrereq", "field": "hasPrereq"}],
+        "rules": [
+          {"in-1": "\"CS401\"", "out-1": "true"},
+          {"in-1": "\"CS402\"", "out-1": "true"},
+          {"in-1": "\"CS501\"", "out-1": "true"}
+        ]
+      }
+    },
+    {
+      "id": "expr-5",
+      "name": "CSScoreCalc",
+      "type": "expressionNode",
+      "position": {"x": 1700, "y": 100},
+      "content": {
+        "expressions": [
+          {"id": "ex-7", "key": "csScore", "value": "normalizedGpa * 1.2"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-3",
+      "name": "EEPrereqCheck",
+      "type": "decisionTableNode",
+      "position": {"x": 1500, "y": 300},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "Course", "field": "courseCode"}],
+        "outputs": [{"id": "out-1", "name": "HasPrereq", "field": "hasPrereq"}],
+        "rules": [
+          {"in-1": "\"EE401\"", "out-1": "true"},
+          {"in-1": "\"EE402\"", "out-1": "true"}
+        ]
+      }
+    },
+    {
+      "id": "expr-6",
+      "name": "EEScoreCalc",
+      "type": "expressionNode",
+      "position": {"x": 1700, "y": 300},
+      "content": {
+        "expressions": [
+          {"id": "ex-8", "key": "eeScore", "value": "normalizedGpa * 1.1"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-4",
+      "name": "BioPrereqCheck",
+      "type": "decisionTableNode",
+      "position": {"x": 1500, "y": 500},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "Course", "field": "courseCode"}],
+        "outputs": [{"id": "out-1", "name": "HasPrereq", "field": "hasPrereq"}],
+        "rules": [
+          {"in-1": "\"BIO301\"", "out-1": "true"},
+          {"in-1": "\"BIO401\"", "out-1": "true"}
+        ]
+      }
+    },
+    {
+      "id": "expr-7",
+      "name": "BioScoreCalc",
+      "type": "expressionNode",
+      "position": {"x": 1700, "y": 500},
+      "content": {
+        "expressions": [
+          {"id": "ex-9", "key": "bioScore", "value": "normalizedGpa * 1.0"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-5",
+      "name": "DefaultEligCheck",
+      "type": "decisionTableNode",
+      "position": {"x": 1500, "y": 700},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "GPA", "field": "normalizedGpa"}],
+        "outputs": [{"id": "out-1", "name": "Score", "field": "defaultScore"}],
+        "rules": [
+          {"in-1": ">= 0.75", "out-1": "0.9"},
+          {"in-1": "< 0.75", "out-1": "0.7"}
+        ]
+      }
+    },
+    {
+      "id": "expr-8",
+      "name": "BonusCalc",
+      "type": "expressionNode",
+      "position": {"x": 1900, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-10", "key": "bonusPoints", "value": "isSenior ? 5 : (isJunior ? 3 : 0)"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-9",
+      "name": "PenaltyCalc",
+      "type": "expressionNode",
+      "position": {"x": 2100, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-11", "key": "penalty", "value": "hasPrereq ? 0 : 10"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-10",
+      "name": "WaiverCheck",
+      "type": "expressionNode",
+      "position": {"x": 2300, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-12", "key": "effectivePenalty", "value": "hasWaiver ? 0 : penalty"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "expr-11",
+      "name": "FinalScore",
+      "type": "expressionNode",
+      "position": {"x": 2500, "y": 400},
+      "content": {
+        "expressions": [
+          {"id": "ex-13", "key": "finalScore", "value": "normalizedGpa * 100 + bonusPoints - effectivePenalty"}
+        ],
+        "passThrough": true,
+        "executionMode": "single"
+      }
+    },
+    {
+      "id": "table-6",
+      "name": "ApprovalTable",
+      "type": "decisionTableNode",
+      "position": {"x": 2700, "y": 400},
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [{"id": "in-1", "name": "FinalScore", "field": "finalScore"}],
+        "outputs": [{"id": "out-1", "name": "Status", "field": "approvalStatus"}],
+        "rules": [
+          {"in-1": ">= 80", "out-1": "\"approved\""},
+          {"in-1": ">= 60", "out-1": "\"conditional\""},
+          {"in-1": "< 60", "out-1": "\"denied\""}
+        ]
+      }
+    },
+    {
+      "id": "output-1",
+      "name": "Result",
+      "type": "outputNode",
+      "position": {"x": 2950, "y": 400},
+      "content": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-1", "type": "edge", "sourceId": "input-1", "targetId": "expr-1"},
+    {"id": "e-2", "type": "edge", "sourceId": "expr-1", "targetId": "expr-2"},
+    {"id": "e-3", "type": "edge", "sourceId": "expr-2", "targetId": "expr-3"},
+    {"id": "e-4", "type": "edge", "sourceId": "expr-3", "targetId": "expr-4"},
+    {"id": "e-5", "type": "edge", "sourceId": "expr-4", "targetId": "table-1"},
+    {"id": "e-6", "type": "edge", "sourceId": "table-1", "targetId": "switch-1"},
+    {"id": "e-7", "type": "edge", "sourceId": "switch-1", "targetId": "table-2", "sourceHandle": "s-1"},
+    {"id": "e-8", "type": "edge", "sourceId": "switch-1", "targetId": "table-3", "sourceHandle": "s-2"},
+    {"id": "e-9", "type": "edge", "sourceId": "switch-1", "targetId": "table-4", "sourceHandle": "s-3"},
+    {"id": "e-10", "type": "edge", "sourceId": "switch-1", "targetId": "table-5", "sourceHandle": "s-default"},
+    {"id": "e-11", "type": "edge", "sourceId": "table-2", "targetId": "expr-5"},
+    {"id": "e-12", "type": "edge", "sourceId": "table-3", "targetId": "expr-6"},
+    {"id": "e-13", "type": "edge", "sourceId": "table-4", "targetId": "expr-7"},
+    {"id": "e-14", "type": "edge", "sourceId": "expr-5", "targetId": "expr-8"},
+    {"id": "e-15", "type": "edge", "sourceId": "expr-6", "targetId": "expr-8"},
+    {"id": "e-16", "type": "edge", "sourceId": "expr-7", "targetId": "expr-8"},
+    {"id": "e-17", "type": "edge", "sourceId": "table-5", "targetId": "expr-8"},
+    {"id": "e-18", "type": "edge", "sourceId": "expr-8", "targetId": "expr-9"},
+    {"id": "e-19", "type": "edge", "sourceId": "expr-9", "targetId": "expr-10"},
+    {"id": "e-20", "type": "edge", "sourceId": "expr-10", "targetId": "expr-11"},
+    {"id": "e-21", "type": "edge", "sourceId": "expr-11", "targetId": "table-6"},
+    {"id": "e-22", "type": "edge", "sourceId": "table-6", "targetId": "output-1"}
+  ]
+}
