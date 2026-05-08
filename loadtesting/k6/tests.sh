@@ -224,7 +224,7 @@ do_seed() {
   cd "$FAKER_DIR"
 
   # Check data files exist
-  for f in data/users.csv data/students.csv data/courses.csv data/classes.csv data/student_course_terms.csv; do
+  for f in data/users.csv data/students.csv data/courses.csv data/classes.csv data/student_course_terms.csv data/rooms.csv data/schedules.csv; do
     if [[ ! -f "$f" ]]; then
       log_error "Missing $f — run './tests.sh generate' first"
       exit 1
@@ -244,15 +244,19 @@ do_seed() {
   fi
   log_ok "Subjects upserted"
 
-  # 2) Seed courses + classes
-  log_info "Seeding courses and classes..."
+  # 2) Seed rooms, courses, classes, and schedules (order respects FK constraints)
+  log_info "Seeding rooms, courses, classes, and schedules..."
   run_psql "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
-    -c "DELETE FROM go_student_course_term; DELETE FROM go_class; DELETE FROM go_course;"
+    -c "DELETE FROM go_schedule; DELETE FROM go_student_course_term; DELETE FROM go_class; DELETE FROM go_course; DELETE FROM go_room;"
+  copy_and_import "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
+    "go_room (room_id, room_name, room_building, room_capacity)" "$(pwd)/data/rooms.csv"
   copy_and_import "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
     "go_course (course_id, subject_id, semester_id)" "$(pwd)/data/courses.csv"
   copy_and_import "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
     "go_class (class_id, semester_id, course_id, subject_id, class_semester, group_class, theory_capacity, practice_capacity, room_id, language, theory_lecturer, practice_lecturer, theory_instructor_id, practice_instructor_id, practice_room_id)" "$(pwd)/data/classes.csv"
-  log_ok "Seeded $(( $(wc -l < data/courses.csv) - 1 )) courses, $(( $(wc -l < data/classes.csv) - 1 )) classes"
+  copy_and_import "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
+    "go_schedule (schedule_id, class_id, subject_id, class_group, day_of_week, period_start, period_end, room_id, campus, weeks, weeks_mask, time_slot, room_name, building, day_of_week_name)" "$(pwd)/data/schedules.csv"
+  log_ok "Seeded $(( $(wc -l < data/rooms.csv) - 1 )) rooms, $(( $(wc -l < data/courses.csv) - 1 )) courses, $(( $(wc -l < data/classes.csv) - 1 )) classes, $(( $(wc -l < data/schedules.csv) - 1 )) schedules"
 
   # 2b) Seed student passed-subject records (prerequisite data)
   log_info "Seeding student course term (passed subjects)..."
@@ -592,7 +596,7 @@ do_clean() {
 
   log_info "Cleaning course data..."
   run_psql "$COURSE_DB_HOST" "$COURSE_DB_PORT" "$COURSE_DB_USER" "$COURSE_DB_PASS" "$COURSE_DB_NAME" \
-    -c "DELETE FROM go_student_course_term; DELETE FROM go_class; DELETE FROM go_course;"
+    -c "DELETE FROM go_schedule; DELETE FROM go_student_course_term; DELETE FROM go_class; DELETE FROM go_course; DELETE FROM go_room;"
 
   log_info "Cleaning auth data..."
   run_psql "$AUTH_DB_HOST" "$AUTH_DB_PORT" "$AUTH_DB_USER" "$AUTH_DB_PASS" "$AUTH_DB_NAME" \

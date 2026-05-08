@@ -35,6 +35,7 @@ func (sr *scheduleRepository) GetSchedulesByClassIDs(ctx context.Context, classI
 			PeriodEnd:    s.PeriodEnd,
 			RoomID:       s.RoomID,
 			Campus:       s.Campus,
+			Weeks: 		  *utils.FromNullString(s.Weeks),
 			WeeksMask:    s.WeeksMask, // Direct bitmask passthrough
 			RoomName:     *utils.FromNullString(s.RoomName),
 			RoomBuilding: *utils.FromNullString(s.RoomBuilding),
