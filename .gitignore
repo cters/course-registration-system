@@ -28,3 +28,4 @@
 # Go vendor directories (dependencies managed in go.mod/go.sum)
 backend/*/vendor/
 vendor/
+tools/z3_sidecar/.venv

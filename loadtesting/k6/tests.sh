@@ -54,6 +54,12 @@ REG_DB_USER="${REG_DB_USER:-registration_user}"
 REG_DB_PASS="${REG_DB_PASS:-registration_pass}"
 REG_DB_NAME="${REG_DB_NAME:-registration_db}"
 
+DECISION_DB_HOST="${DECISION_DB_HOST:-localhost}"
+DECISION_DB_PORT="${DECISION_DB_PORT:-5435}"
+DECISION_DB_USER="${DECISION_DB_USER:-decision_user}"
+DECISION_DB_PASS="${DECISION_DB_PASS:-decision_pass}"
+DECISION_DB_NAME="${DECISION_DB_NAME:-decision_db}"
+
 REDIS_HOST="${REDIS_HOST:-localhost}"
 REDIS_PORT="${REDIS_PORT:-6379}"
 REDIS_PASS="${REDIS_PASS:-redis_pass}"
@@ -329,7 +335,13 @@ do_seed() {
     -c "REFRESH MATERIALIZED VIEW mv_subject_rule_facts;"
   log_ok "Materialized views refreshed"
 
-  # 7) Flush Redis cache
+  # 7) Seed decision definitions
+  log_info "Seeding decision definitions..."
+  run_psql "$DECISION_DB_HOST" "$DECISION_DB_PORT" "$DECISION_DB_USER" "$DECISION_DB_PASS" "$DECISION_DB_NAME" \
+    -f sql/decision_definitions.sql
+  log_ok "Decision definitions seeded"
+
+  # 8) Flush Redis cache
   log_info "Flushing Redis cache..."
   flush_redis || log_warn "Could not flush Redis (is it accessible?)"
   log_ok "Redis flushed"

@@ -12,7 +12,7 @@ func RegisterSemesterRoutes(rg *gin.RouterGroup, handler *SemesterHandler) {
 	// Semesters
 	semGroup := rg.Group("/semester")
 	{
-		semGroup.GET("/", response.Wrap(handler.ListSemesters))
+		semGroup.GET("", response.Wrap(handler.ListSemesters))
 		semGroup.GET("/:semesterID", response.Wrap(handler.GetSemesterByID))
 	}
 
